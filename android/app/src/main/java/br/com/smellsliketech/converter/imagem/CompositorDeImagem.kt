@@ -177,9 +177,9 @@ internal object CompositorDeImagem {
     }
 
     /** O conteúdo da camada com os ajustes, no tamanho dela (antes da transformação). */
-    private fun camadaRaster(c: JSONObject, fontes: Map<String, FonteImagem>, k: Double): Raster? {
+    private fun camadaRaster(c: JSONObject, fontes: Map<String, FonteImagem>, k: Double, previa: Boolean): Raster? {
         val bruto = when (c.getString("tipo")) {
-            "foto" -> fotoRaster(c, fontes, k)
+            "foto" -> fotoRaster(c, fontes, if (previa) k * c.getDouble("escala").coerceAtMost(1.0) else k)
             "texto" -> textoRaster(c, k)
             else -> formaRaster(c, k)
         } ?: return null
@@ -200,7 +200,7 @@ internal object CompositorDeImagem {
             val v = cores[i]
             rgba[i * 4] = (v ushr 16).toByte(); rgba[i * 4 + 1] = (v ushr 8).toByte(); rgba[i * 4 + 2] = v.toByte(); rgba[i * 4 + 3] = (v ushr 24).toByte()
         }
-        AjustesDaImagem.aplicar(rgba, w, h, ajustes.copy(desfoque = ajustes.desfoque * r.k), AjustesDaImagem.semente(c.getString("id")))
+        AjustesDaImagem.aplicar(rgba, w, h, ajustes.copy(desfoque = ajustes.desfoque * r.k), AjustesDaImagem.semente(c.getString("id")), previa)
         for (i in cores.indices)
             cores[i] = ((rgba[i * 4 + 3].toInt() and 255) shl 24) or ((rgba[i * 4].toInt() and 255) shl 16) or
                 ((rgba[i * 4 + 1].toInt() and 255) shl 8) or (rgba[i * 4 + 2].toInt() and 255)
@@ -278,8 +278,8 @@ internal object CompositorDeImagem {
     }
 
     /** A camada posta na tela (transformada e com a máscara), antes da opacidade e da mistura. */
-    private fun naTela(c: JSONObject, fontes: Map<String, FonteImagem>, w: Int, h: Int, s: Double): Bitmap? {
-        val r = camadaRaster(c, fontes, s) ?: return null
+    private fun naTela(c: JSONObject, fontes: Map<String, FonteImagem>, w: Int, h: Int, s: Double, previa: Boolean): Bitmap? {
+        val r = camadaRaster(c, fontes, s, previa) ?: return null
         try {
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
@@ -345,7 +345,7 @@ internal object CompositorDeImagem {
         "saturation" -> comLum(comSat(b, sat(s)), lum(b[0], b[1], b[2]))
         "color" -> comLum(s, lum(b[0], b[1], b[2]))
         "luminosity" -> comLum(b, lum(s[0], s[1], s[2]))
-        else -> DoubleArray(3) { separavel(modo, b[it], s[it]) }
+        else -> error("Modo de mistura não separável inválido.")
     }
 
     /** Põe [camada] sobre [destino] pelo modo do W3C, com a opacidade da camada. */
@@ -358,6 +358,7 @@ internal object CompositorDeImagem {
         camada.getPixels(topo, 0, w, 0, 0, w, h)
         val cb = DoubleArray(3)
         val cs = DoubleArray(3)
+        val naoSeparavel = modo in listOf("hue", "saturation", "color", "luminosity")
         for (i in fundo.indices) {
             val t = topo[i]
             val asrc = ((t ushr 24) / 255.0) * opacidade
@@ -366,11 +367,11 @@ internal object CompositorDeImagem {
             val ab = (f ushr 24) / 255.0
             cb[0] = ((f shr 16) and 255) / 255.0; cb[1] = ((f shr 8) and 255) / 255.0; cb[2] = (f and 255) / 255.0
             cs[0] = ((t shr 16) and 255) / 255.0; cs[1] = ((t shr 8) and 255) / 255.0; cs[2] = (t and 255) / 255.0
-            val bm = misturar(modo, cb, cs)
+            val bm = if (naoSeparavel) misturar(modo, cb, cs) else null
             val ao = asrc + ab * (1 - asrc)
             var cor = (floor(ao * 255 + 0.5).toInt().coerceIn(0, 255)) shl 24
             for (k in 0..2) {
-                val cr = (1 - ab) * cs[k] + ab * bm[k].coerceIn(0.0, 1.0)
+                val cr = (1 - ab) * cs[k] + ab * (bm?.get(k) ?: separavel(modo, cb[k], cs[k])).coerceIn(0.0, 1.0)
                 val co = asrc * cr + (1 - asrc) * ab * cb[k]
                 cor = cor or ((floor(co / ao * 255 + 0.5).toInt().coerceIn(0, 255)) shl (16 - 8 * k))
             }
@@ -393,33 +394,38 @@ internal object CompositorDeImagem {
         if (!quadro.isNull("fundo")) canvas.drawColor(cor(quadro.getString("fundo")))
         val lista = doc.getJSONArray("layers")
         var base: Bitmap? = null
-        val donos = mutableListOf<Bitmap>()
         try {
             for (i in 0 until lista.length()) {
                 val c = lista.getJSONObject(i)
                 val recorte = c.getBoolean("recorte")
-                // Uma camada oculta ainda serve de base ao recorte das de cima, como no site.
-                val camada = naTela(c, fontes, w, h, s)
-                if (camada != null) donos += camada
-                if (!recorte) base = camada
-                if (!c.getBoolean("visivel") || camada == null) continue
-                var desenho: Bitmap = camada
-                if (recorte) {
-                    desenho = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-                    donos += desenho
-                    val clip = Canvas(desenho)
-                    val b = base
-                    if (b != null) {
-                        clip.drawBitmap(camada, 0f, 0f, null)
-                        clip.drawBitmap(b, 0f, 0f, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
-                    }
+                val visivel = c.getBoolean("visivel")
+                val serveDeBase = !recorte && lista.optJSONObject(i + 1)?.getBoolean("recorte") == true
+                if (!recorte) {
+                    base?.recycle()
+                    base = null
                 }
-                val modo = c.getString("mistura")
-                val opacidade = c.getDouble("opacidade")
-                if (modo == "normal") canvas.drawBitmap(desenho, 0f, 0f, Paint().apply { alpha = floor(opacidade * 255 + 0.5).toInt() })
-                else compor(saida, desenho, modo, opacidade)
+                if (!visivel && !serveDeBase) continue
+                if (recorte && base == null) continue
+                val camada = naTela(c, fontes, w, h, s, maxLado > 0) ?: continue
+                try {
+                    if (serveDeBase) base = camada
+                    if (!visivel) continue
+                    if (recorte) {
+                        val mascaraDeBase = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
+                        Canvas(camada).drawBitmap(base!!, 0f, 0f, mascaraDeBase)
+                    }
+                    val modo = c.getString("mistura")
+                    val opacidade = c.getDouble("opacidade")
+                    if (modo == "normal") canvas.drawBitmap(camada, 0f, 0f, Paint().apply { alpha = floor(opacidade * 255 + 0.5).toInt() })
+                    else compor(saida, camada, modo, opacidade)
+                } finally {
+                    if (camada !== base) camada.recycle()
+                }
             }
-        } finally { donos.forEach { it.recycle() } }
+        } catch (erro: Exception) {
+            saida.recycle()
+            throw erro
+        } finally { base?.recycle() }
         return saida
     }
 }

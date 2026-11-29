@@ -85,13 +85,14 @@ fun TelaInicial(
                 }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Text("O que você quer fazer?", fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 30.sp)
-                Text(
-                    "Tudo acontece no celular: nenhum arquivo é enviado para a internet.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 14.sp,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("O que você quer fazer?", fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 30.sp)
+                    Text(
+                        "Tudo acontece no celular: nenhum arquivo é enviado para a internet.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 14.sp,
+                    )
+                }
             }
             caminhos.forEach { caminho -> item(key = caminho.titulo) { CartaoDoCaminho(caminho) } }
             item(span = { GridItemSpan(maxLineSpan) }) {
