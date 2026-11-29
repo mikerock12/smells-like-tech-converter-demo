@@ -30,6 +30,8 @@ class ServicoDeConversao : Service() {
     private var encerrando = false
     private var agendada = false
     private var ultimoPedido = 0
+    /** Se startForeground já foi chamado desde o último encerrar(). */
+    private var emPrimeiroPlano = false
     private val atualizar = Runnable { agendada = false; atualizarNotificacao() }
     // Entre duas etapas (separar → reduzir ruído → preparar tempo e tom) a lista fica vazia
     // por um instante. Encerrar ali e subir de novo com o app em outra tela falhava (o
@@ -86,6 +88,12 @@ class ServicoDeConversao : Service() {
         if (encerrando) return
         val ativos = fila.ativos()
         if (ativos.isEmpty()) {
+            // Um trabalho curto pode terminar antes do onStartCommand. Mesmo assim, todo
+            // startForegroundService exige startForeground: sem ele o Android derruba o app
+            // (ForegroundServiceDidNotStartInTimeException).
+            if (!emPrimeiroPlano) primeiroPlano(NotificationCompat.Builder(this, CANAL).setSmallIcon(R.drawable.ic_conversao)
+                .setContentTitle("Concluído").setSilent(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build(),
+                if (tipos == 0) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else tipos)
             handler.removeCallbacks(encerrarSeVazio)
             handler.postDelayed(encerrarSeVazio, ESPERA_PARA_ENCERRAR_MS)
             return
@@ -93,19 +101,27 @@ class ServicoDeConversao : Service() {
         handler.removeCallbacks(encerrarSeVazio)
         segurarCpu()
         val trabalho = ativos.lastOrNull { it.etapa != "Na fila…" } ?: ativos.last()
+        if (Build.VERSION.SDK_INT >= 29) {
+            val tipo = if (Build.VERSION.SDK_INT >= 35 && ativos.all { it.midia })
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
+            else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            tipos = tipos or tipo
+        }
+        primeiroPlano(notificacao(trabalho, ativos.size), tipos)
+    }
+
+    private fun primeiroPlano(n: Notification, tipo: Int) {
         if (Build.VERSION.SDK_INT < 29) {
             // Android 9 não tem tipos de serviço em primeiro plano: a notificação basta.
-            startForeground(NOTIFICACAO, notificacao(trabalho, ativos.size))
+            startForeground(NOTIFICACAO, n)
+            emPrimeiroPlano = true
             return
         }
-        val tipo = if (Build.VERSION.SDK_INT >= 35 && ativos.all { it.midia })
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
-        else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-        tipos = tipos or tipo
         try {
             // Chamada nativa preserva também mediaProcessing (API 35).
             // Versões antigas do AndroidX filtram esse novo bit e passam tipo NONE.
-            startForeground(NOTIFICACAO, notificacao(trabalho, ativos.size), tipos)
+            startForeground(NOTIFICACAO, n, tipo)
+            emPrimeiroPlano = true
         } catch (erro: Exception) {
             // Só a atualização da notificação falhou: o serviço já está em primeiro plano.
             android.util.Log.w("ServicoDeConversao", "Notificação não atualizada: ${erro.message}")
@@ -137,6 +153,7 @@ class ServicoDeConversao : Service() {
         if (trava?.isHeld == true) trava?.release()
         trava = null
         stopForeground(STOP_FOREGROUND_REMOVE)
+        emPrimeiroPlano = false
         // Só o último pedido encerra: um trabalho que chegou agora mantém o serviço vivo.
         if (stopSelfResult(ultimoPedido)) vivo = false else encerrando = false
     }

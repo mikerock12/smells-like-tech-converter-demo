@@ -304,6 +304,8 @@ function Dentro({ conta, agora, aoSair }: { conta: Conta; agora: number; aoSair:
 
       <SeuUso conta={conta} />
 
+      <ApagarConta />
+
       <SemInternet />
     </>
   );
@@ -536,6 +538,45 @@ function SemInternet() {
           </p>
         </div>
       </div>
+    </section>
+  );
+}
+
+/** Apagar a conta pelo próprio site, sem precisar escrever para o suporte (PRIV-01). */
+function ApagarConta() {
+  const [confirmar, setConfirmar] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
+  async function apagar() {
+    setOcupado(true);
+    setAviso(null);
+    try {
+      const resposta = await fetch("/api/conta/apagar", { method: "POST" });
+      if (!resposta.ok) throw new Error();
+      window.location.assign("/conta");
+    } catch {
+      setAviso("Não deu para apagar agora. Tente de novo.");
+      setOcupado(false);
+    }
+  }
+  return (
+    <section className="plugin-page__secao">
+      <h2 className="panel__title">Apagar a conta</h2>
+      <p className="panel__descricao">
+        Apaga o cadastro, as sessões e o histórico de uso. As compras e as chaves continuam valendo e guardadas, por
+        obrigação fiscal: entrar de novo com o mesmo e-mail mostra as suas licenças outra vez.
+      </p>
+      <div className="plugin__acoes">
+        {confirmar ? (
+          <>
+            <button type="button" className="button" disabled={ocupado} onClick={() => void apagar()}>Sim, apagar a minha conta</button>
+            <button type="button" className="button button--ghost" disabled={ocupado} onClick={() => setConfirmar(false)}>Cancelar</button>
+          </>
+        ) : (
+          <button type="button" className="button button--ghost" onClick={() => setConfirmar(true)}>Apagar a minha conta</button>
+        )}
+      </div>
+      {aviso && <p className="notice">{aviso}</p>}
     </section>
   );
 }

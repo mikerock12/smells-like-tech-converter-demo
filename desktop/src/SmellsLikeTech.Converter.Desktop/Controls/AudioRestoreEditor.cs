@@ -107,7 +107,7 @@ public sealed class AudioRestoreEditor : UserControl
 
         if (options.Profile != "manual")
         {
-            var ai = new CheckBox { Content = "Reparo de compressão por IA (Apollo, experimental): recria os agudos que o MP3/AAC cortou, mantendo os graves do original", IsChecked = options.Ai };
+            var ai = new CheckBox { Content = "Reparo de compressão por IA (Apollo, experimental): recria os agudos que o MP3/AAC cortou, mantendo os graves do original. Fora do perfil MP3, só roda quando os agudos param de repente (compressão), não em microfone ou fita", IsChecked = options.Ai };
             ai.Checked += (_, _) => { options = options with { Ai = true }; Build(); };
             ai.Unchecked += (_, _) => { options = options with { Ai = false }; Build(); };
             root.Children.Add(ai);
@@ -115,7 +115,7 @@ public sealed class AudioRestoreEditor : UserControl
         if (options.Ai || (options.Profile == "manual" && options.Steps.GetValueOrDefault("compressao") > 0)) root.Children.Add(ApolloModel());
 
         root.Children.Add(Label("O formato vem da lista acima (WAV 24 bits, FLAC 24 bits ou MP3 320 kbps). Salvar em WAV ou FLAC não melhora a qualidade por si: só evita perder mais na hora de gravar."));
-        var keep = new CheckBox { Content = "Manter o volume original (o restaurado sai no mesmo volume da entrada, sem passar de −1 dBFS de pico: mais alto parece melhor sem ser)", IsChecked = options.KeepVolume };
+        var keep = new CheckBox { Content = "Manter o volume da entrada (o mesmo loudness em LUFS: mais alto parece melhor sem ser). Desligado, sai em −14 LUFS. Nos dois, o pico fica abaixo de −1 dBTP", IsChecked = options.KeepVolume };
         keep.Checked += (_, _) => options = options with { KeepVolume = true };
         keep.Unchecked += (_, _) => options = options with { KeepVolume = false };
         root.Children.Add(keep);
@@ -136,7 +136,7 @@ public sealed class AudioRestoreEditor : UserControl
         void Refresh()
         {
             var installed = tools.ApolloInstalled;
-            status.Text = $"Modelo Apollo ({Engine.Music.MusicTools.ApolloBytes / 1_000_000} MB): {(installed ? "baixado neste computador" : "ainda não baixado (baixa sozinho na primeira vez)")}. Lento: cerca de 7 vezes a duração do áudio.";
+            status.Text = $"Modelo Apollo ({Engine.Music.MusicTools.ApolloBytes / 1_000_000} MB): {(installed ? "baixado neste computador" : "ainda não baixado (baixa sozinho na primeira vez)")}. Lento: de 7 a 15 vezes a duração do áudio, medido; o tempo que falta aparece durante o reparo.";
             action.Content = installed ? "Excluir modelo" : "Baixar agora";
             action.IsEnabled = true;
         }

@@ -25,6 +25,8 @@ export default function AtivarChave() {
     }
     if (resultado.situacao === "invalida" && resultado.motivo === "sem-chave-publica") {
       setAviso("Este site ainda não foi configurado para reconhecer chaves (falta a chave pública no build).");
+    } else if (resultado.situacao === "invalida" && resultado.motivo === "revogada") {
+      setAviso("Esta chave foi revogada: o pagamento dela foi estornado ou contestado.");
     } else if (resultado.situacao === "invalida" && resultado.motivo === "assinatura") {
       setAviso("Essa chave não foi emitida por nós, ou foi alterada. Confira se copiou inteira.");
     } else {

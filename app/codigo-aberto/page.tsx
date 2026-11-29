@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { SiteFooter, SiteHeader } from "../SiteChrome";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/codigo-aberto" },
   title: "Código aberto — Smells Like Tech Converter",
   description:
     "Os projetos de código aberto que fazem as conversões do site, do app para Android e do aplicativo para Windows, com a licença de cada um.",

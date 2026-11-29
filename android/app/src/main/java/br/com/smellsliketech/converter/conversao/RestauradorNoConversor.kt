@@ -5,11 +5,10 @@ import br.com.smellsliketech.converter.conversao.ffmpeg.Ffmpeg
 import br.com.smellsliketech.converter.musica.BibliotecaDaMusica
 import br.com.smellsliketech.converter.musica.NucleoNativo
 import br.com.smellsliketech.converter.musica.RestauradorDeAudio
-import kotlin.math.abs
 
 /**
- * Restaurar áudio com IA (experimental) no conversor: diagnóstico, plano e reparo no núcleo
- * nativo, neste celular, e o arquivo no formato pedido. O original não muda. Roda no serviço
+ * Restaurar áudio com IA (experimental) no conversor: diagnóstico, medição, plano e a cadeia do
+ * v4 no núcleo nativo, neste celular, e o arquivo no formato pedido. O original não muda. Roda no serviço
  * em primeiro plano da fila, então continua com a tela apagada ou em outro app.
  */
 object RestauradorNoConversor {
@@ -23,14 +22,18 @@ object RestauradorNoConversor {
             try {
                 val r = biblioteca.restaurarAudio(copia, saida, pedido) { _, f -> aoAvancar((f * 100).toInt().coerceIn(0, 99)) }
                 val nome = RestauradorDeAudio.nomeDoRestaurado(entrada.nome, extensao)
-                val volume = when {
-                    abs(r.ganhoFinalDb) < 0.05 -> ""
-                    pedido.manterVolume -> " · volume igualado ao original (${"%+.1f".format(java.util.Locale.ROOT, r.ganhoFinalDb)} dB; sem passar de −1 dBFS de pico)"
-                    else -> " · volume subiu ${"%.1f".format(java.util.Locale.ROOT, r.ganhoFinalDb)} dB até o pico de −1 dBFS (mais alto que o original: compare no mesmo volume)"
-                }
-                val nota = if (r.plano.semMudanca) "${RestauradorDeAudio.textoDoAviso(r.plano.avisos.last())} ${RestauradorDeAudio.resumo(r.diagnostico)}"
-                    else "Restaurado: ${r.plano.etapas.joinToString { RestauradorDeAudio.rotuloDaEtapa(it.first) }} · Encontrado: ${RestauradorDeAudio.resumo(r.diagnostico)}" +
-                        " · Antes → depois: ${RestauradorDeAudio.antesEDepois(r.diagnostico, r.depois)}$volume · experimental"
+                // Item 10: o cartão diz o que foi feito (pelos relatórios), com as medidas de antes e depois.
+                val plano = r.plano
+                val avisos = plano.avisos.filter { it != "o_diagnostico_nao_garante_a_origem" }.map(RestauradorDeAudio::textoDoAviso).toMutableList()
+                val faltou = RestauradorDeAudio.faltouParaOVolume(plano, r.relatorioPos)
+                if (faltou > 0) avisos += "${RestauradorDeAudio.textoDoAviso("volume_nao_alcancado")} Faltaram ${"%.1f".format(java.util.Locale.forLanguageTag("pt-BR"), faltou)} LU."
+                r.segundosDoApollo?.let { avisos += "O Apollo levou ${it.toInt()} s neste celular." }
+                val nota = if (plano.semMudanca) "${RestauradorDeAudio.textoDoAviso(plano.avisos.last())} ${RestauradorDeAudio.resumo(r.diagnostico, r.medida)}"
+                    else "Restaurado: ${plano.etapas.joinToString { RestauradorDeAudio.rotuloDaEtapa(it.first) }}" +
+                        " · Feito: ${RestauradorDeAudio.oQueFoiFeito(plano, r.relatorioPre, r.relatorioPos, r.estatisticas?.getOrNull(0)?.toDouble() ?: 0.0)}" +
+                        " · Encontrado: ${RestauradorDeAudio.resumo(r.diagnostico, r.medida)}" +
+                        " · Antes → depois: ${RestauradorDeAudio.antesEDepois(r.diagnostico, r.depois, r.medida, r.medidaDepois)}" +
+                        (if (avisos.isNotEmpty()) " · ${avisos.joinToString(" ")}" else "") + " · experimental"
                 Saida.gravarArquivo(context, nome, Mimes.de(extensao), saida).copy(nota = nota)
             } catch (e: IllegalStateException) {
                 throw ErroDeConversao(e.message ?: "Não foi possível restaurar este áudio.", e)

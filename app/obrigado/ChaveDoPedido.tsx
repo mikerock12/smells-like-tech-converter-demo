@@ -7,7 +7,7 @@ import { PLANOS, alcanceDoPlano } from "@/packages/converter-core/precos.mjs";
 
 import { usePlano } from "@/lib/plano/usePlano";
 
-import { CHAVE_DA_VOLTA } from "../precos/BotaoDeCompra";
+import { CHAVE_DA_VOLTA, chaveDoSegredo } from "../precos/BotaoDeCompra";
 
 type Pedido = { ref: string; produto: string; plano: string; estado: string; chave: string | null; expira: string | null };
 
@@ -44,7 +44,16 @@ export default function ChaveDoPedido({ pedido }: { pedido: string }) {
 
     async function consultar() {
       try {
-        const resposta = await fetch(`/api/pedidos/${encodeURIComponent(pedido)}`, { cache: "no-store" });
+        let segredo: string | null = null;
+        try {
+          segredo = window.localStorage.getItem(chaveDoSegredo(pedido));
+        } catch {
+          // Sem armazenamento: consulta só o estado.
+        }
+        const resposta = await fetch(`/api/pedidos/${encodeURIComponent(pedido)}`, {
+          cache: "no-store",
+          headers: segredo ? { "X-Pedido-Segredo": segredo } : {},
+        });
         const corpo = (await resposta.json()) as Pedido & { erro?: string };
         if (!vivo) return;
         if (!resposta.ok) {
@@ -117,6 +126,27 @@ export default function ChaveDoPedido({ pedido }: { pedido: string }) {
             compre de novo
           </a>
           .
+        </p>
+      </aside>
+    );
+  }
+
+  if (!dados.chave && dados.estado === "pago") {
+    return (
+      <aside className="instalacao instalacao--pronta" aria-live="polite">
+        <span className="instalacao__selo">pago · chave emitida</span>
+        <h2>Pagamento confirmado. A chave foi para o seu e-mail</h2>
+        <p className="instalacao__detalhe">
+          Por segurança, a chave só aparece aqui no navegador que abriu o pagamento. Ela foi enviada ao e-mail da
+          compra e também fica na sua conta:{" "}
+          <a className="converter__link" href="/conta">
+            entre com o e-mail da compra
+          </a>{" "}
+          ou{" "}
+          <a className="converter__link" href="/chave">
+            recupere com o número do pedido
+          </a>
+          . Pedido {dados.ref}.
         </p>
       </aside>
     );

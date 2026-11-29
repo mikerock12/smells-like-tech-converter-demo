@@ -20,11 +20,13 @@
       "taxa": 44100,
       "planuraDoRuido": 0.2
     },
+    "medida": null,
     "opcoes": {
       "perfil": "auto"
     },
     "esperado": {
       "perfil": "auto",
+      "perfilAplicado": "leve",
       "etapas": [],
       "parametros": {
         "dc": 0,
@@ -52,6 +54,24 @@
         "eq16k": 0,
         "ruidoPorMinimos": 0,
         "ruidoDesdeHz": 0
+      },
+      "reparo": false,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 0,
+          "dehum": 0,
+          "humHz": 0,
+          "declip": 0,
+          "ruido": 0,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": 0,
+          "tetoDbtp": 0
+        }
       },
       "ia": null,
       "avisos": [
@@ -83,33 +103,34 @@
       "taxa": 44100,
       "planuraDoRuido": 0.7
     },
+    "medida": null,
     "opcoes": {
       "perfil": "archive",
       "intensidade": 50
     },
     "esperado": {
       "perfil": "archive",
+      "perfilAplicado": "archive",
       "etapas": [
-        "dc",
+        "grave",
         "zumbido",
         "estalos",
         "ruido",
-        "grave",
-        "brilho"
+        "volume"
       ],
       "parametros": {
-        "dc": 1,
-        "zumbidoHz": 60,
-        "zumbido": 0.9286,
+        "dc": 0,
+        "zumbidoHz": 0,
+        "zumbido": 0,
         "estalos": 0.675,
         "recorte": 0,
         "nivelDoRecorte": 0,
-        "ruido": 0.704,
-        "arDb": 0.75,
-        "corteGraveHz": 30,
-        "tetoDb": -1,
+        "ruido": 0,
+        "arDb": 0,
+        "corteGraveHz": 0,
+        "tetoDb": 0,
         "ganhoDb": 0,
-        "entradaDb": -0.7,
+        "entradaDb": 0,
         "transientes": 0,
         "eq31": 0,
         "eq63": 0,
@@ -123,6 +144,24 @@
         "eq16k": 0,
         "ruidoPorMinimos": 0,
         "ruidoDesdeHz": 0
+      },
+      "reparo": true,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 30,
+          "dehum": 1,
+          "humHz": 60,
+          "declip": 0,
+          "ruido": 0.5,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": -14,
+          "tetoDbtp": -1
+        }
       },
       "ia": null,
       "avisos": [
@@ -158,6 +197,7 @@
       "taxa": 44100,
       "planuraDoRuido": 0.55
     },
+    "medida": null,
     "opcoes": {
       "perfil": "live",
       "intensidade": 60,
@@ -165,24 +205,26 @@
     },
     "esperado": {
       "perfil": "live",
+      "perfilAplicado": "live",
       "etapas": [
+        "grave",
         "recorte",
         "ruido",
-        "grave"
+        "volume"
       ],
       "parametros": {
         "dc": 0,
         "zumbidoHz": 0,
         "zumbido": 0,
         "estalos": 0,
-        "recorte": 1,
-        "nivelDoRecorte": 0.8372,
-        "ruido": 0.1973,
+        "recorte": 0,
+        "nivelDoRecorte": 0,
+        "ruido": 0,
         "arDb": 0,
-        "corteGraveHz": 35,
-        "tetoDb": -1,
+        "corteGraveHz": 0,
+        "tetoDb": 0,
         "ganhoDb": 0,
-        "entradaDb": -1.45,
+        "entradaDb": 0,
         "transientes": 0,
         "eq31": 0,
         "eq63": 0,
@@ -197,9 +239,28 @@
         "ruidoPorMinimos": 0,
         "ruidoDesdeHz": 0
       },
+      "reparo": false,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 30,
+          "dehum": 0,
+          "humHz": 0,
+          "declip": 1,
+          "ruido": 0.3,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": -14,
+          "tetoDbtp": -1
+        }
+      },
       "ia": null,
       "avisos": [
-        "o_diagnostico_nao_garante_a_origem"
+        "o_diagnostico_nao_garante_a_origem",
+        "show_nao_recria_agudos"
       ],
       "semMudanca": false,
       "recomendacoes": [
@@ -229,12 +290,14 @@
       "taxa": 44100,
       "planuraDoRuido": 0.2
     },
+    "medida": null,
     "opcoes": {
       "perfil": "lossy",
       "intensidade": 35
     },
     "esperado": {
       "perfil": "lossy",
+      "perfilAplicado": "lossy",
       "etapas": [],
       "parametros": {
         "dc": 0,
@@ -263,10 +326,28 @@
         "ruidoPorMinimos": 0,
         "ruidoDesdeHz": 0
       },
+      "reparo": false,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 0,
+          "dehum": 0,
+          "humHz": 0,
+          "declip": 0,
+          "ruido": 0,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": 0,
+          "tetoDbtp": 0
+        }
+      },
       "ia": null,
       "avisos": [
         "o_diagnostico_nao_garante_a_origem",
-        "banda_limitada",
+        "banda_cortada_por_compressao",
         "reparo_de_compressao_por_ia_desligado",
         "sem_defeitos_suficientes"
       ],
@@ -295,12 +376,14 @@
       "taxa": 44100,
       "planuraDoRuido": 0.2
     },
+    "medida": null,
     "opcoes": {
       "perfil": "auto",
       "intensidade": 0
     },
     "esperado": {
       "perfil": "auto",
+      "perfilAplicado": "auto",
       "etapas": [],
       "parametros": {
         "dc": 0,
@@ -328,6 +411,24 @@
         "eq16k": 0,
         "ruidoPorMinimos": 0,
         "ruidoDesdeHz": 0
+      },
+      "reparo": false,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 0,
+          "dehum": 0,
+          "humHz": 0,
+          "declip": 0,
+          "ruido": 0,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": 0,
+          "tetoDbtp": 0
+        }
       },
       "ia": null,
       "avisos": [
@@ -361,6 +462,7 @@
       "taxa": 44100,
       "planuraDoRuido": 0.2
     },
+    "medida": null,
     "opcoes": {
       "perfil": "manual",
       "etapas": {
@@ -373,26 +475,28 @@
     },
     "esperado": {
       "perfil": "manual",
+      "perfilAplicado": "manual",
       "etapas": [
+        "grave",
         "zumbido",
         "recorte",
         "ruido",
-        "grave",
-        "brilho"
+        "brilho",
+        "volume"
       ],
       "parametros": {
         "dc": 0,
-        "zumbidoHz": 60,
-        "zumbido": 0.8,
+        "zumbidoHz": 0,
+        "zumbido": 0,
         "estalos": 0,
-        "recorte": 0.3,
-        "nivelDoRecorte": 0.8372,
-        "ruido": 0.4,
+        "recorte": 0,
+        "nivelDoRecorte": 0,
+        "ruido": 0,
         "arDb": -3,
-        "corteGraveHz": 40,
-        "tetoDb": -1,
+        "corteGraveHz": 0,
+        "tetoDb": 0,
         "ganhoDb": 0,
-        "entradaDb": -0.7,
+        "entradaDb": 0,
         "transientes": 0,
         "eq31": 0,
         "eq63": 0,
@@ -406,6 +510,24 @@
         "eq16k": 0,
         "ruidoPorMinimos": 0,
         "ruidoDesdeHz": 0
+      },
+      "reparo": true,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 40,
+          "dehum": 1,
+          "humHz": 60,
+          "declip": 1,
+          "ruido": 0.4,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": -14,
+          "tetoDbtp": -1
+        }
       },
       "ia": null,
       "avisos": [
@@ -436,6 +558,7 @@
       "taxa": 44100,
       "planuraDoRuido": 0.2
     },
+    "medida": null,
     "opcoes": {
       "perfil": "lossy",
       "intensidade": 35,
@@ -443,8 +566,10 @@
     },
     "esperado": {
       "perfil": "lossy",
+      "perfilAplicado": "lossy",
       "etapas": [
-        "compressao"
+        "compressao",
+        "volume"
       ],
       "parametros": {
         "dc": 0,
@@ -456,9 +581,9 @@
         "ruido": 0,
         "arDb": 0,
         "corteGraveHz": 0,
-        "tetoDb": -1,
+        "tetoDb": 0,
         "ganhoDb": 0,
-        "entradaDb": -0.7,
+        "entradaDb": 0,
         "transientes": 0,
         "eq31": 0,
         "eq63": 0,
@@ -473,14 +598,32 @@
         "ruidoPorMinimos": 0,
         "ruidoDesdeHz": 0
       },
+      "reparo": false,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 0,
+          "dehum": 0,
+          "humHz": 0,
+          "declip": 0,
+          "ruido": 0,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": -14,
+          "tetoDbtp": -1
+        }
+      },
       "ia": {
         "modelo": "apollo",
-        "mistura": 0.75,
+        "mistura": 1,
         "corteHz": 12500
       },
       "avisos": [
         "o_diagnostico_nao_garante_a_origem",
-        "banda_limitada"
+        "banda_cortada_por_compressao"
       ],
       "semMudanca": false,
       "recomendacoes": []
@@ -507,15 +650,15 @@
       "taxa": 44100,
       "planuraDoRuido": 0.2
     },
+    "medida": null,
     "opcoes": {
       "perfil": "auto",
       "ia": true
     },
     "esperado": {
       "perfil": "auto",
-      "etapas": [
-        "compressao"
-      ],
+      "perfilAplicado": "leve",
+      "etapas": [],
       "parametros": {
         "dc": 0,
         "zumbidoHz": 0,
@@ -526,9 +669,9 @@
         "ruido": 0,
         "arDb": 0,
         "corteGraveHz": 0,
-        "tetoDb": -1,
+        "tetoDb": 0,
         "ganhoDb": 0,
-        "entradaDb": -0.7,
+        "entradaDb": 0,
         "transientes": 0,
         "eq31": 0,
         "eq63": 0,
@@ -543,15 +686,30 @@
         "ruidoPorMinimos": 0,
         "ruidoDesdeHz": 0
       },
-      "ia": {
-        "modelo": "apollo",
-        "mistura": 0.75,
-        "corteHz": 16000
+      "reparo": false,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 0,
+          "dehum": 0,
+          "humHz": 0,
+          "declip": 0,
+          "ruido": 0,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": 0,
+          "tetoDbtp": 0
+        }
       },
+      "ia": null,
       "avisos": [
-        "o_diagnostico_nao_garante_a_origem"
+        "o_diagnostico_nao_garante_a_origem",
+        "sem_defeitos_suficientes"
       ],
-      "semMudanca": false,
+      "semMudanca": true,
       "recomendacoes": []
     }
   },
@@ -576,6 +734,7 @@
       "taxa": 44100,
       "planuraDoRuido": 0.2
     },
+    "medida": null,
     "opcoes": {
       "perfil": "manual",
       "etapas": {
@@ -584,8 +743,10 @@
     },
     "esperado": {
       "perfil": "manual",
+      "perfilAplicado": "manual",
       "etapas": [
-        "compressao"
+        "compressao",
+        "volume"
       ],
       "parametros": {
         "dc": 0,
@@ -597,9 +758,9 @@
         "ruido": 0,
         "arDb": 0,
         "corteGraveHz": 0,
-        "tetoDb": -1,
+        "tetoDb": 0,
         "ganhoDb": 0,
-        "entradaDb": -0.7,
+        "entradaDb": 0,
         "transientes": 0,
         "eq31": 0,
         "eq63": 0,
@@ -614,13 +775,32 @@
         "ruidoPorMinimos": 0,
         "ruidoDesdeHz": 0
       },
+      "reparo": false,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 0,
+          "dehum": 0,
+          "humHz": 0,
+          "declip": 0,
+          "ruido": 0,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": -14,
+          "tetoDbtp": -1
+        }
+      },
       "ia": {
         "modelo": "apollo",
         "mistura": 0.6,
         "corteHz": 16000
       },
       "avisos": [
-        "o_diagnostico_nao_garante_a_origem"
+        "o_diagnostico_nao_garante_a_origem",
+        "apollo_com_banda_cheia"
       ],
       "semMudanca": false,
       "recomendacoes": []
@@ -659,53 +839,72 @@
       "oitava8k": -12.863,
       "oitava16k": -20.6667
     },
+    "medida": null,
     "opcoes": {
       "perfil": "live",
       "intensidade": 35
     },
     "esperado": {
       "perfil": "live",
+      "perfilAplicado": "live",
       "etapas": [
-        "recorte",
         "grave",
-        "transientes",
-        "timbre"
+        "timbre",
+        "volume"
       ],
       "parametros": {
         "dc": 0,
         "zumbidoHz": 0,
         "zumbido": 0,
         "estalos": 0,
-        "recorte": 1,
-        "nivelDoRecorte": 0.1549,
+        "recorte": 0,
+        "nivelDoRecorte": 0,
         "ruido": 0,
         "arDb": 0,
-        "corteGraveHz": 35,
-        "tetoDb": -1,
+        "corteGraveHz": 0,
+        "tetoDb": 0,
         "ganhoDb": 0,
-        "entradaDb": -14.4483,
-        "transientes": 1,
-        "eq31": 2.9048,
-        "eq63": 5.0203,
-        "eq125": 4.0988,
-        "eq250": 1.4604,
-        "eq500": -0.9891,
-        "eq1k": -0.1323,
-        "eq2k": 1.0529,
-        "eq4k": 2.0457,
-        "eq8k": 3.3566,
-        "eq16k": 4.4273,
+        "entradaDb": 0,
+        "transientes": 0,
+        "eq31": 0,
+        "eq63": 0,
+        "eq125": 0,
+        "eq250": 0,
+        "eq500": 0,
+        "eq1k": 0,
+        "eq2k": 0,
+        "eq4k": 0,
+        "eq8k": 0,
+        "eq16k": 0,
         "ruidoPorMinimos": 0,
         "ruidoDesdeHz": 0
+      },
+      "reparo": false,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 30,
+          "dehum": 0,
+          "humHz": 0,
+          "declip": 0,
+          "ruido": 0,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0.82,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": -14,
+          "tetoDbtp": -1
+        }
       },
       "ia": null,
       "avisos": [
         "o_diagnostico_nao_garante_a_origem",
-        "gravacao_esmagada"
+        "picos_acima_de_0_dbfs",
+        "show_nao_recria_agudos"
       ],
       "semMudanca": false,
       "recomendacoes": [
-        "limitado",
         "timbre"
       ]
     }
@@ -743,52 +942,70 @@
       "oitava8k": -12.863,
       "oitava16k": -20.6667
     },
+    "medida": null,
     "opcoes": {
       "perfil": "auto",
       "intensidade": 35
     },
     "esperado": {
       "perfil": "auto",
+      "perfilAplicado": "leve",
       "etapas": [
-        "recorte",
-        "transientes",
-        "timbre"
+        "timbre",
+        "volume"
       ],
       "parametros": {
         "dc": 0,
         "zumbidoHz": 0,
         "zumbido": 0,
         "estalos": 0,
-        "recorte": 1,
-        "nivelDoRecorte": 0.1549,
+        "recorte": 0,
+        "nivelDoRecorte": 0,
         "ruido": 0,
         "arDb": 0,
         "corteGraveHz": 0,
-        "tetoDb": -1,
+        "tetoDb": 0,
         "ganhoDb": 0,
-        "entradaDb": -14.4483,
-        "transientes": 1,
-        "eq31": 2.6941,
-        "eq63": 4.8672,
-        "eq125": 3.634,
-        "eq250": 1.2413,
-        "eq500": -0.8408,
-        "eq1k": -0.1125,
-        "eq2k": 0.895,
-        "eq4k": 1.7388,
-        "eq8k": 2.8531,
-        "eq16k": 3.7632,
+        "entradaDb": 0,
+        "transientes": 0,
+        "eq31": 0,
+        "eq63": 0,
+        "eq125": 0,
+        "eq250": 0,
+        "eq500": 0,
+        "eq1k": 0,
+        "eq2k": 0,
+        "eq4k": 0,
+        "eq8k": 0,
+        "eq16k": 0,
         "ruidoPorMinimos": 0,
         "ruidoDesdeHz": 0
+      },
+      "reparo": false,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 0,
+          "dehum": 0,
+          "humHz": 0,
+          "declip": 0,
+          "ruido": 0,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0.328,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": -14,
+          "tetoDbtp": -1
+        }
       },
       "ia": null,
       "avisos": [
         "o_diagnostico_nao_garante_a_origem",
-        "gravacao_esmagada"
+        "picos_acima_de_0_dbfs"
       ],
       "semMudanca": false,
       "recomendacoes": [
-        "limitado",
         "timbre"
       ]
     }
@@ -826,30 +1043,31 @@
       "oitava8k": -7.0677,
       "oitava16k": -60
     },
+    "medida": null,
     "opcoes": {
       "perfil": "auto",
       "intensidade": 60
     },
     "esperado": {
       "perfil": "auto",
+      "perfilAplicado": "leve",
       "etapas": [
-        "recorte",
-        "transientes"
+        "volume"
       ],
       "parametros": {
         "dc": 0,
         "zumbidoHz": 0,
         "zumbido": 0,
         "estalos": 0,
-        "recorte": 0.2603,
-        "nivelDoRecorte": 0.3997,
+        "recorte": 0,
+        "nivelDoRecorte": 0,
         "ruido": 0,
         "arDb": 0,
         "corteGraveHz": 0,
-        "tetoDb": -1,
+        "tetoDb": 0,
         "ganhoDb": 0,
-        "entradaDb": -4.1149,
-        "transientes": 0.2603,
+        "entradaDb": 0,
+        "transientes": 0,
         "eq31": 0,
         "eq63": 0,
         "eq125": 0,
@@ -863,15 +1081,31 @@
         "ruidoPorMinimos": 0,
         "ruidoDesdeHz": 0
       },
+      "reparo": false,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 0,
+          "dehum": 0,
+          "humHz": 0,
+          "declip": 0,
+          "ruido": 0,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": -13.4181,
+          "tetoDbtp": -1
+        }
+      },
       "ia": null,
       "avisos": [
         "o_diagnostico_nao_garante_a_origem",
-        "gravacao_esmagada"
+        "picos_acima_de_0_dbfs"
       ],
       "semMudanca": false,
-      "recomendacoes": [
-        "limitado"
-      ]
+      "recomendacoes": []
     }
   },
   {
@@ -907,12 +1141,14 @@
       "oitava8k": -5.6965,
       "oitava16k": -60
     },
+    "medida": null,
     "opcoes": {
       "perfil": "auto",
       "intensidade": 35
     },
     "esperado": {
       "perfil": "auto",
+      "perfilAplicado": "leve",
       "etapas": [],
       "parametros": {
         "dc": 0,
@@ -940,6 +1176,24 @@
         "eq16k": 0,
         "ruidoPorMinimos": 0,
         "ruidoDesdeHz": 0
+      },
+      "reparo": false,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 0,
+          "dehum": 0,
+          "humHz": 0,
+          "declip": 0,
+          "ruido": 0,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": 0,
+          "tetoDbtp": 0
+        }
       },
       "ia": null,
       "avisos": [
@@ -985,6 +1239,7 @@
       "oitava8k": -12.863,
       "oitava16k": -20.6667
     },
+    "medida": null,
     "opcoes": {
       "perfil": "manual",
       "etapas": {
@@ -994,10 +1249,12 @@
     },
     "esperado": {
       "perfil": "manual",
+      "perfilAplicado": "manual",
       "etapas": [
         "recorte",
         "transientes",
-        "timbre"
+        "timbre",
+        "volume"
       ],
       "parametros": {
         "dc": 0,
@@ -1009,30 +1266,48 @@
         "ruido": 0,
         "arDb": 0,
         "corteGraveHz": 0,
-        "tetoDb": -1,
+        "tetoDb": 0,
         "ganhoDb": 0,
         "entradaDb": -11.7483,
         "transientes": 0.7,
-        "eq31": 2.4563,
-        "eq63": 4.6945,
-        "eq125": 3.1093,
-        "eq250": 0.9941,
-        "eq500": -0.6733,
-        "eq1k": -0.0901,
-        "eq2k": 0.7167,
-        "eq4k": 1.3925,
-        "eq8k": 2.2848,
-        "eq16k": 3.0136,
+        "eq31": 0,
+        "eq63": 0,
+        "eq125": 0,
+        "eq250": 0,
+        "eq500": 0,
+        "eq1k": 0,
+        "eq2k": 0,
+        "eq4k": 0,
+        "eq8k": 0,
+        "eq16k": 0,
         "ruidoPorMinimos": 0,
         "ruidoDesdeHz": 0
       },
+      "reparo": true,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 0,
+          "dehum": 0,
+          "humHz": 0,
+          "declip": 0,
+          "ruido": 0,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0.5,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": -14,
+          "tetoDbtp": -1
+        }
+      },
       "ia": null,
       "avisos": [
-        "o_diagnostico_nao_garante_a_origem"
+        "o_diagnostico_nao_garante_a_origem",
+        "picos_acima_de_0_dbfs"
       ],
       "semMudanca": false,
       "recomendacoes": [
-        "limitado",
         "timbre"
       ]
     }
@@ -1073,30 +1348,33 @@
       "estabilidade8k": -2.25,
       "estabilidade12k": -0.5
     },
+    "medida": null,
     "opcoes": {
       "perfil": "archive",
       "intensidade": 35
     },
     "esperado": {
       "perfil": "archive",
+      "perfilAplicado": "archive",
       "etapas": [
-        "dc",
+        "grave",
         "ruido",
-        "grave"
+        "timbre",
+        "volume"
       ],
       "parametros": {
-        "dc": 1,
+        "dc": 0,
         "zumbidoHz": 0,
         "zumbido": 0,
         "estalos": 0,
         "recorte": 0,
         "nivelDoRecorte": 0,
-        "ruido": 0.78,
+        "ruido": 0,
         "arDb": 0,
-        "corteGraveHz": 30,
-        "tetoDb": -1,
+        "corteGraveHz": 0,
+        "tetoDb": 0,
         "ganhoDb": 0,
-        "entradaDb": -0.5851,
+        "entradaDb": 0,
         "transientes": 0,
         "eq31": 0,
         "eq63": 0,
@@ -1108,8 +1386,26 @@
         "eq4k": 0,
         "eq8k": 0,
         "eq16k": 0,
-        "ruidoPorMinimos": 1,
-        "ruidoDesdeHz": 2000
+        "ruidoPorMinimos": 0,
+        "ruidoDesdeHz": 0
+      },
+      "reparo": false,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 30,
+          "dehum": 0,
+          "humHz": 0,
+          "declip": 0,
+          "ruido": 0.41,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0.287,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": -14,
+          "tetoDbtp": -1
+        }
       },
       "ia": null,
       "avisos": [
@@ -1157,14 +1453,19 @@
       "estabilidade8k": -2.25,
       "estabilidade12k": -0.5
     },
+    "medida": null,
     "opcoes": {
       "perfil": "auto",
       "intensidade": 80
     },
     "esperado": {
       "perfil": "auto",
+      "perfilAplicado": "archive",
       "etapas": [
-        "ruido"
+        "grave",
+        "ruido",
+        "timbre",
+        "volume"
       ],
       "parametros": {
         "dc": 0,
@@ -1173,12 +1474,12 @@
         "estalos": 0,
         "recorte": 0,
         "nivelDoRecorte": 0,
-        "ruido": 1,
+        "ruido": 0,
         "arDb": 0,
         "corteGraveHz": 0,
-        "tetoDb": -1,
+        "tetoDb": 0,
         "ganhoDb": 0,
-        "entradaDb": -0.5851,
+        "entradaDb": 0,
         "transientes": 0,
         "eq31": 0,
         "eq63": 0,
@@ -1190,8 +1491,26 @@
         "eq4k": 0,
         "eq8k": 0,
         "eq16k": 0,
-        "ruidoPorMinimos": 1,
-        "ruidoDesdeHz": 2000
+        "ruidoPorMinimos": 0,
+        "ruidoDesdeHz": 0
+      },
+      "reparo": false,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 30,
+          "dehum": 0,
+          "humHz": 0,
+          "declip": 0,
+          "ruido": 0.5,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0.35,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": -14,
+          "tetoDbtp": -1
+        }
       },
       "ia": null,
       "avisos": [
@@ -1239,15 +1558,19 @@
       "estabilidade8k": -7.5,
       "estabilidade12k": -8.25
     },
+    "medida": null,
     "opcoes": {
       "perfil": "live",
       "intensidade": 35
     },
     "esperado": {
       "perfil": "live",
+      "perfilAplicado": "live",
       "etapas": [
+        "grave",
         "ruido",
-        "grave"
+        "timbre",
+        "volume"
       ],
       "parametros": {
         "dc": 0,
@@ -1256,12 +1579,12 @@
         "estalos": 0,
         "recorte": 0,
         "nivelDoRecorte": 0,
-        "ruido": 0.1609,
+        "ruido": 0,
         "arDb": 0,
-        "corteGraveHz": 35,
-        "tetoDb": -1,
+        "corteGraveHz": 0,
+        "tetoDb": 0,
         "ganhoDb": 0,
-        "entradaDb": -1.1976,
+        "entradaDb": 0,
         "transientes": 0,
         "eq31": 0,
         "eq63": 0,
@@ -1273,12 +1596,31 @@
         "eq4k": 0,
         "eq8k": 0,
         "eq16k": 0,
-        "ruidoPorMinimos": 1,
-        "ruidoDesdeHz": 2000
+        "ruidoPorMinimos": 0,
+        "ruidoDesdeHz": 0
+      },
+      "reparo": false,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 30,
+          "dehum": 0,
+          "humHz": 0,
+          "declip": 0,
+          "ruido": 0.246,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0.41,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": -14,
+          "tetoDbtp": -1
+        }
       },
       "ia": null,
       "avisos": [
-        "o_diagnostico_nao_garante_a_origem"
+        "o_diagnostico_nao_garante_a_origem",
+        "show_nao_recria_agudos"
       ],
       "semMudanca": false,
       "recomendacoes": [
@@ -1287,7 +1629,7 @@
     }
   },
   {
-    "nome": "apollo ligado no show é usado",
+    "nome": "apollo ligado no show sem corte de compressão não roda (item 11)",
     "diagnostico": {
       "duracao": 15,
       "picoDb": -0.3024,
@@ -1322,6 +1664,7 @@
       "estabilidade8k": -7.5,
       "estabilidade12k": -8.25
     },
+    "medida": null,
     "opcoes": {
       "perfil": "live",
       "intensidade": 35,
@@ -1329,10 +1672,12 @@
     },
     "esperado": {
       "perfil": "live",
+      "perfilAplicado": "live",
       "etapas": [
-        "compressao",
+        "grave",
         "ruido",
-        "grave"
+        "timbre",
+        "volume"
       ],
       "parametros": {
         "dc": 0,
@@ -1341,12 +1686,12 @@
         "estalos": 0,
         "recorte": 0,
         "nivelDoRecorte": 0,
-        "ruido": 0.1609,
+        "ruido": 0,
         "arDb": 0,
-        "corteGraveHz": 35,
-        "tetoDb": -1,
+        "corteGraveHz": 0,
+        "tetoDb": 0,
         "ganhoDb": 0,
-        "entradaDb": -1.1976,
+        "entradaDb": 0,
         "transientes": 0,
         "eq31": 0,
         "eq63": 0,
@@ -1358,16 +1703,32 @@
         "eq4k": 0,
         "eq8k": 0,
         "eq16k": 0,
-        "ruidoPorMinimos": 1,
-        "ruidoDesdeHz": 2000
+        "ruidoPorMinimos": 0,
+        "ruidoDesdeHz": 0
       },
-      "ia": {
-        "modelo": "apollo",
-        "mistura": 0.75,
-        "corteHz": 15000
+      "reparo": false,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 30,
+          "dehum": 0,
+          "humHz": 0,
+          "declip": 0,
+          "ruido": 0.246,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0.41,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": -14,
+          "tetoDbtp": -1
+        }
       },
+      "ia": null,
       "avisos": [
-        "o_diagnostico_nao_garante_a_origem"
+        "o_diagnostico_nao_garante_a_origem",
+        "apollo_so_em_compressao",
+        "show_nao_recria_agudos"
       ],
       "semMudanca": false,
       "recomendacoes": [
@@ -1411,6 +1772,7 @@
       "estabilidade8k": -3.25,
       "estabilidade12k": -3.25
     },
+    "medida": null,
     "opcoes": {
       "perfil": "lossy",
       "intensidade": 0,
@@ -1418,8 +1780,10 @@
     },
     "esperado": {
       "perfil": "lossy",
+      "perfilAplicado": "lossy",
       "etapas": [
-        "compressao"
+        "compressao",
+        "volume"
       ],
       "parametros": {
         "dc": 0,
@@ -1431,7 +1795,7 @@
         "ruido": 0,
         "arDb": 0,
         "corteGraveHz": 0,
-        "tetoDb": -1,
+        "tetoDb": 0,
         "ganhoDb": 0,
         "entradaDb": 0,
         "transientes": 0,
@@ -1448,14 +1812,32 @@
         "ruidoPorMinimos": 0,
         "ruidoDesdeHz": 0
       },
+      "reparo": false,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 0,
+          "dehum": 0,
+          "humHz": 0,
+          "declip": 0,
+          "ruido": 0,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": -14,
+          "tetoDbtp": -1
+        }
+      },
       "ia": {
         "modelo": "apollo",
-        "mistura": 0.4,
+        "mistura": 1,
         "corteHz": 4000
       },
       "avisos": [
         "o_diagnostico_nao_garante_a_origem",
-        "banda_limitada"
+        "banda_cortada_por_compressao"
       ],
       "semMudanca": false,
       "recomendacoes": [
@@ -1499,6 +1881,7 @@
       "estabilidade8k": -3.25,
       "estabilidade12k": -3.25
     },
+    "medida": null,
     "opcoes": {
       "perfil": "manual",
       "ia": true,
@@ -1508,9 +1891,11 @@
     },
     "esperado": {
       "perfil": "manual",
+      "perfilAplicado": "manual",
       "etapas": [
         "compressao",
-        "ruido"
+        "ruido",
+        "volume"
       ],
       "parametros": {
         "dc": 0,
@@ -1519,10 +1904,10 @@
         "estalos": 0,
         "recorte": 0,
         "nivelDoRecorte": 0,
-        "ruido": 0.5,
+        "ruido": 0,
         "arDb": 0,
         "corteGraveHz": 0,
-        "tetoDb": -1,
+        "tetoDb": 0,
         "ganhoDb": 0,
         "entradaDb": 0,
         "transientes": 0,
@@ -1539,6 +1924,24 @@
         "ruidoPorMinimos": 0,
         "ruidoDesdeHz": 0
       },
+      "reparo": false,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 0,
+          "dehum": 0,
+          "humHz": 0,
+          "declip": 0,
+          "ruido": 0.5,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": -14,
+          "tetoDbtp": -1
+        }
+      },
       "ia": {
         "modelo": "apollo",
         "mistura": 1,
@@ -1546,7 +1949,1257 @@
       },
       "avisos": [
         "o_diagnostico_nao_garante_a_origem",
+        "banda_cortada_por_compressao"
+      ],
+      "semMudanca": false,
+      "recomendacoes": [
+        "timbre"
+      ]
+    }
+  },
+  {
+    "nome": "v4: mixagem limpa medida, nada muda",
+    "diagnostico": {
+      "duracao": 180,
+      "picoDb": -0.8,
+      "rmsDb": -16,
+      "cristaDb": 15.2,
+      "dc": 0,
+      "recorte": 0,
+      "pisoDeRuidoDb": -75,
+      "zumbidoHz": 50,
+      "zumbidoDb": 2,
+      "bandaHz": 20000,
+      "estalosPorMinuto": 0,
+      "correlacao": 0.8,
+      "silencio": 0.02,
+      "agudosDb": -25,
+      "dinamicaDb": 18,
+      "taxa": 44100,
+      "planuraDoRuido": 0.2
+    },
+    "medida": {
+      "lufs": -16,
+      "picoVerdadeiroDb": -0.6,
+      "overs": 0,
+      "bandaHz": 20000,
+      "quedaNaBordaDb": 6,
+      "zumbidoHz": 60,
+      "zumbidoDb": 2,
+      "plateia": 0.1,
+      "terco63": 13.3,
+      "terco80": 14.5,
+      "terco100": 8.5,
+      "terco125": 11.6,
+      "terco160": 9.5,
+      "terco200": 9.8,
+      "terco250": 10.8,
+      "terco315": 7.2,
+      "terco400": 8.4,
+      "terco500": 6.7,
+      "terco630": 5.2,
+      "terco800": 2,
+      "terco1000": -1.7,
+      "terco1250": -1.8,
+      "terco1600": -4.6,
+      "terco2000": -6.1,
+      "terco2500": -6.8,
+      "terco3150": -11.5,
+      "terco4000": -15.6,
+      "terco5000": -17.4,
+      "terco6300": -20.1,
+      "terco8000": -24.2,
+      "terco10000": -28.2,
+      "terco12500": -37.1,
+      "terco16000": -43.5
+    },
+    "opcoes": {
+      "perfil": "auto"
+    },
+    "esperado": {
+      "perfil": "auto",
+      "perfilAplicado": "leve",
+      "etapas": [],
+      "parametros": {
+        "dc": 0,
+        "zumbidoHz": 0,
+        "zumbido": 0,
+        "estalos": 0,
+        "recorte": 0,
+        "nivelDoRecorte": 0,
+        "ruido": 0,
+        "arDb": 0,
+        "corteGraveHz": 0,
+        "tetoDb": 0,
+        "ganhoDb": 0,
+        "entradaDb": 0,
+        "transientes": 0,
+        "eq31": 0,
+        "eq63": 0,
+        "eq125": 0,
+        "eq250": 0,
+        "eq500": 0,
+        "eq1k": 0,
+        "eq2k": 0,
+        "eq4k": 0,
+        "eq8k": 0,
+        "eq16k": 0,
+        "ruidoPorMinimos": 0,
+        "ruidoDesdeHz": 0
+      },
+      "reparo": false,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 0,
+          "dehum": 0,
+          "humHz": 0,
+          "declip": 0,
+          "ruido": 0,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": 0,
+          "tetoDbtp": 0
+        }
+      },
+      "ia": null,
+      "avisos": [
+        "o_diagnostico_nao_garante_a_origem",
+        "sem_defeitos_suficientes"
+      ],
+      "semMudanca": true,
+      "recomendacoes": []
+    }
+  },
+  {
+    "nome": "v4: parede de codec no automático vira perfil MP3",
+    "diagnostico": {
+      "duracao": 180,
+      "picoDb": -0.8,
+      "rmsDb": -16,
+      "cristaDb": 15.2,
+      "dc": 0,
+      "recorte": 0,
+      "pisoDeRuidoDb": -75,
+      "zumbidoHz": 50,
+      "zumbidoDb": 2,
+      "bandaHz": 15500,
+      "estalosPorMinuto": 0,
+      "correlacao": 0.8,
+      "silencio": 0.02,
+      "agudosDb": -25,
+      "dinamicaDb": 18,
+      "taxa": 44100,
+      "planuraDoRuido": 0.2
+    },
+    "medida": {
+      "lufs": -11,
+      "picoVerdadeiroDb": -0.6,
+      "overs": 0,
+      "bandaHz": 15500,
+      "quedaNaBordaDb": 38,
+      "zumbidoHz": 60,
+      "zumbidoDb": 2,
+      "plateia": 0.1,
+      "terco63": 13.3,
+      "terco80": 14.5,
+      "terco100": 8.5,
+      "terco125": 11.6,
+      "terco160": 9.5,
+      "terco200": 9.8,
+      "terco250": 10.8,
+      "terco315": 7.2,
+      "terco400": 8.4,
+      "terco500": 6.7,
+      "terco630": 5.2,
+      "terco800": 2,
+      "terco1000": -1.7,
+      "terco1250": -1.8,
+      "terco1600": -4.6,
+      "terco2000": -6.1,
+      "terco2500": -6.8,
+      "terco3150": -11.5,
+      "terco4000": -15.6,
+      "terco5000": -17.4,
+      "terco6300": -20.1,
+      "terco8000": -24.2,
+      "terco10000": -28.2,
+      "terco12500": -37.1,
+      "terco16000": -83.5
+    },
+    "opcoes": {
+      "perfil": "auto",
+      "intensidade": 50,
+      "ia": true
+    },
+    "esperado": {
+      "perfil": "auto",
+      "perfilAplicado": "lossy",
+      "etapas": [
+        "compressao",
+        "volume"
+      ],
+      "parametros": {
+        "dc": 0,
+        "zumbidoHz": 0,
+        "zumbido": 0,
+        "estalos": 0,
+        "recorte": 0,
+        "nivelDoRecorte": 0,
+        "ruido": 0,
+        "arDb": 0,
+        "corteGraveHz": 0,
+        "tetoDb": 0,
+        "ganhoDb": 0,
+        "entradaDb": 0,
+        "transientes": 0,
+        "eq31": 0,
+        "eq63": 0,
+        "eq125": 0,
+        "eq250": 0,
+        "eq500": 0,
+        "eq1k": 0,
+        "eq2k": 0,
+        "eq4k": 0,
+        "eq8k": 0,
+        "eq16k": 0,
+        "ruidoPorMinimos": 0,
+        "ruidoDesdeHz": 0
+      },
+      "reparo": false,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 0,
+          "dehum": 0,
+          "humHz": 0,
+          "declip": 0,
+          "ruido": 0,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": -14,
+          "tetoDbtp": -1
+        }
+      },
+      "ia": {
+        "modelo": "apollo",
+        "mistura": 1,
+        "corteHz": 12500
+      },
+      "avisos": [
+        "o_diagnostico_nao_garante_a_origem",
+        "banda_cortada_por_compressao"
+      ],
+      "semMudanca": false,
+      "recomendacoes": []
+    }
+  },
+  {
+    "nome": "v4: plateia no automático vira perfil show",
+    "diagnostico": {
+      "duracao": 180,
+      "picoDb": -0.8,
+      "rmsDb": -16,
+      "cristaDb": 15.2,
+      "dc": 0,
+      "recorte": 0,
+      "pisoDeRuidoDb": -45,
+      "zumbidoHz": 50,
+      "zumbidoDb": 2,
+      "bandaHz": 20000,
+      "estalosPorMinuto": 0,
+      "correlacao": 0.8,
+      "silencio": 0.02,
+      "agudosDb": -25,
+      "dinamicaDb": 18,
+      "taxa": 44100,
+      "planuraDoRuido": 0.5
+    },
+    "medida": {
+      "lufs": -12.5,
+      "picoVerdadeiroDb": -0.6,
+      "overs": 0,
+      "bandaHz": 16000,
+      "quedaNaBordaDb": 9,
+      "zumbidoHz": 60,
+      "zumbidoDb": 2,
+      "plateia": 0.72,
+      "terco63": 7.3,
+      "terco80": 8.5,
+      "terco100": 2.5,
+      "terco125": 5.6,
+      "terco160": 3.5,
+      "terco200": 11.8,
+      "terco250": 12.8,
+      "terco315": 9.2,
+      "terco400": 10.4,
+      "terco500": 8.7,
+      "terco630": 7.2,
+      "terco800": 4,
+      "terco1000": 0.3,
+      "terco1250": 0.2,
+      "terco1600": -2.6,
+      "terco2000": -4.1,
+      "terco2500": -4.8,
+      "terco3150": -9.5,
+      "terco4000": -13.6,
+      "terco5000": -22.4,
+      "terco6300": -25.1,
+      "terco8000": -29.2,
+      "terco10000": -33.2,
+      "terco12500": -42.1,
+      "terco16000": -48.5
+    },
+    "opcoes": {
+      "perfil": "auto",
+      "intensidade": 35
+    },
+    "esperado": {
+      "perfil": "auto",
+      "perfilAplicado": "live",
+      "etapas": [
+        "grave",
+        "ruido",
+        "timbre",
+        "volume"
+      ],
+      "parametros": {
+        "dc": 0,
+        "zumbidoHz": 0,
+        "zumbido": 0,
+        "estalos": 0,
+        "recorte": 0,
+        "nivelDoRecorte": 0,
+        "ruido": 0,
+        "arDb": 0,
+        "corteGraveHz": 0,
+        "tetoDb": 0,
+        "ganhoDb": 0,
+        "entradaDb": 0,
+        "transientes": 0,
+        "eq31": 0,
+        "eq63": 0,
+        "eq125": 0,
+        "eq250": 0,
+        "eq500": 0,
+        "eq1k": 0,
+        "eq2k": 0,
+        "eq4k": 0,
+        "eq8k": 0,
+        "eq16k": 0,
+        "ruidoPorMinimos": 0,
+        "ruidoDesdeHz": 0
+      },
+      "reparo": false,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 30,
+          "dehum": 0,
+          "humHz": 0,
+          "declip": 0,
+          "ruido": 0.246,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0.41,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": -14,
+          "tetoDbtp": -1
+        }
+      },
+      "ia": null,
+      "avisos": [
+        "o_diagnostico_nao_garante_a_origem",
+        "show_nao_recria_agudos"
+      ],
+      "semMudanca": false,
+      "recomendacoes": [
+        "ruido"
+      ]
+    }
+  },
+  {
+    "nome": "v4: fita em rampa com IA: sem Apollo, com exciter",
+    "diagnostico": {
+      "duracao": 180,
+      "picoDb": -0.8,
+      "rmsDb": -16,
+      "cristaDb": 15.2,
+      "dc": 0,
+      "recorte": 0,
+      "pisoDeRuidoDb": -75,
+      "zumbidoHz": 60,
+      "zumbidoDb": 9,
+      "bandaHz": 9500,
+      "estalosPorMinuto": 25,
+      "correlacao": 0.8,
+      "silencio": 0.02,
+      "agudosDb": -25,
+      "dinamicaDb": 18,
+      "taxa": 44100,
+      "planuraDoRuido": 0.2
+    },
+    "medida": {
+      "lufs": -21,
+      "picoVerdadeiroDb": -0.6,
+      "overs": 0,
+      "bandaHz": 9500,
+      "quedaNaBordaDb": 8,
+      "zumbidoHz": 60,
+      "zumbidoDb": 14,
+      "plateia": 0.1,
+      "terco63": 13.3,
+      "terco80": 14.5,
+      "terco100": 8.5,
+      "terco125": 11.6,
+      "terco160": 9.5,
+      "terco200": 9.8,
+      "terco250": 10.8,
+      "terco315": 7.2,
+      "terco400": 8.4,
+      "terco500": 6.7,
+      "terco630": 5.2,
+      "terco800": 2,
+      "terco1000": -1.7,
+      "terco1250": -1.8,
+      "terco1600": -4.6,
+      "terco2000": -6.1,
+      "terco2500": -6.8,
+      "terco3150": -11.5,
+      "terco4000": -15.6,
+      "terco5000": -17.4,
+      "terco6300": -32.1,
+      "terco8000": -36.2,
+      "terco10000": -40.2,
+      "terco12500": -49.1,
+      "terco16000": -55.5
+    },
+    "opcoes": {
+      "perfil": "archive",
+      "intensidade": 50,
+      "ia": true
+    },
+    "esperado": {
+      "perfil": "archive",
+      "perfilAplicado": "archive",
+      "etapas": [
+        "grave",
+        "zumbido",
+        "estalos",
+        "timbre",
+        "exciter",
+        "volume"
+      ],
+      "parametros": {
+        "dc": 0,
+        "zumbidoHz": 0,
+        "zumbido": 0,
+        "estalos": 0.55,
+        "recorte": 0,
+        "nivelDoRecorte": 0,
+        "ruido": 0,
+        "arDb": 0,
+        "corteGraveHz": 0,
+        "tetoDb": 0,
+        "ganhoDb": 0,
+        "entradaDb": 0,
+        "transientes": 0,
+        "eq31": 0,
+        "eq63": 0,
+        "eq125": 0,
+        "eq250": 0,
+        "eq500": 0,
+        "eq1k": 0,
+        "eq2k": 0,
+        "eq4k": 0,
+        "eq8k": 0,
+        "eq16k": 0,
+        "ruidoPorMinimos": 0,
+        "ruidoDesdeHz": 0
+      },
+      "reparo": true,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 30,
+          "dehum": 1,
+          "humHz": 60,
+          "declip": 0,
+          "ruido": 0,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0.35,
+          "bandaHz": 0,
+          "exciter": 1,
+          "alvoLufs": -14,
+          "tetoDbtp": -1
+        }
+      },
+      "ia": null,
+      "avisos": [
+        "o_diagnostico_nao_garante_a_origem",
+        "banda_limitada",
+        "apollo_so_em_compressao"
+      ],
+      "semMudanca": false,
+      "recomendacoes": [
+        "zumbido",
+        "estalos"
+      ]
+    }
+  },
+  {
+    "nome": "v4: zumbido do detector novo no automático",
+    "diagnostico": {
+      "duracao": 180,
+      "picoDb": -0.8,
+      "rmsDb": -16,
+      "cristaDb": 15.2,
+      "dc": 0,
+      "recorte": 0,
+      "pisoDeRuidoDb": -75,
+      "zumbidoHz": 50,
+      "zumbidoDb": 4,
+      "bandaHz": 20000,
+      "estalosPorMinuto": 0,
+      "correlacao": 0.8,
+      "silencio": 0.02,
+      "agudosDb": -25,
+      "dinamicaDb": 18,
+      "taxa": 44100,
+      "planuraDoRuido": 0.2
+    },
+    "medida": {
+      "lufs": -16,
+      "picoVerdadeiroDb": -0.6,
+      "overs": 0,
+      "bandaHz": 20000,
+      "quedaNaBordaDb": 6,
+      "zumbidoHz": 60,
+      "zumbidoDb": 13,
+      "plateia": 0.1,
+      "terco63": 13.3,
+      "terco80": 14.5,
+      "terco100": 8.5,
+      "terco125": 11.6,
+      "terco160": 9.5,
+      "terco200": 9.8,
+      "terco250": 10.8,
+      "terco315": 7.2,
+      "terco400": 8.4,
+      "terco500": 6.7,
+      "terco630": 5.2,
+      "terco800": 2,
+      "terco1000": -1.7,
+      "terco1250": -1.8,
+      "terco1600": -4.6,
+      "terco2000": -6.1,
+      "terco2500": -6.8,
+      "terco3150": -11.5,
+      "terco4000": -15.6,
+      "terco5000": -17.4,
+      "terco6300": -20.1,
+      "terco8000": -24.2,
+      "terco10000": -28.2,
+      "terco12500": -37.1,
+      "terco16000": -43.5
+    },
+    "opcoes": {
+      "perfil": "auto",
+      "intensidade": 35
+    },
+    "esperado": {
+      "perfil": "auto",
+      "perfilAplicado": "archive",
+      "etapas": [
+        "grave",
+        "zumbido",
+        "volume"
+      ],
+      "parametros": {
+        "dc": 0,
+        "zumbidoHz": 0,
+        "zumbido": 0,
+        "estalos": 0,
+        "recorte": 0,
+        "nivelDoRecorte": 0,
+        "ruido": 0,
+        "arDb": 0,
+        "corteGraveHz": 0,
+        "tetoDb": 0,
+        "ganhoDb": 0,
+        "entradaDb": 0,
+        "transientes": 0,
+        "eq31": 0,
+        "eq63": 0,
+        "eq125": 0,
+        "eq250": 0,
+        "eq500": 0,
+        "eq1k": 0,
+        "eq2k": 0,
+        "eq4k": 0,
+        "eq8k": 0,
+        "eq16k": 0,
+        "ruidoPorMinimos": 0,
+        "ruidoDesdeHz": 0
+      },
+      "reparo": false,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 30,
+          "dehum": 1,
+          "humHz": 60,
+          "declip": 0,
+          "ruido": 0,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": -14,
+          "tetoDbtp": -1
+        }
+      },
+      "ia": null,
+      "avisos": [
+        "o_diagnostico_nao_garante_a_origem"
+      ],
+      "semMudanca": false,
+      "recomendacoes": [
+        "zumbido"
+      ]
+    }
+  },
+  {
+    "nome": "v4: manter o volume da entrada",
+    "diagnostico": {
+      "duracao": 180,
+      "picoDb": -0.8,
+      "rmsDb": -16,
+      "cristaDb": 15.2,
+      "dc": 0,
+      "recorte": 0,
+      "pisoDeRuidoDb": -75,
+      "zumbidoHz": 50,
+      "zumbidoDb": 2,
+      "bandaHz": 20000,
+      "estalosPorMinuto": 0,
+      "correlacao": 0.8,
+      "silencio": 0.02,
+      "agudosDb": -25,
+      "dinamicaDb": 18,
+      "taxa": 44100,
+      "planuraDoRuido": 0.2
+    },
+    "medida": {
+      "lufs": -16,
+      "picoVerdadeiroDb": -0.6,
+      "overs": 0,
+      "bandaHz": 20000,
+      "quedaNaBordaDb": 6,
+      "zumbidoHz": 60,
+      "zumbidoDb": 2,
+      "plateia": 0.1,
+      "terco63": 13.3,
+      "terco80": 14.5,
+      "terco100": 8.5,
+      "terco125": 11.6,
+      "terco160": 9.5,
+      "terco200": 9.8,
+      "terco250": 10.8,
+      "terco315": 7.2,
+      "terco400": 8.4,
+      "terco500": 6.7,
+      "terco630": 5.2,
+      "terco800": 2,
+      "terco1000": -1.7,
+      "terco1250": -1.8,
+      "terco1600": -4.6,
+      "terco2000": -6.1,
+      "terco2500": -6.8,
+      "terco3150": 2.5,
+      "terco4000": -1.6,
+      "terco5000": -3.4,
+      "terco6300": -6.1,
+      "terco8000": -10.2,
+      "terco10000": -14.2,
+      "terco12500": -23.1,
+      "terco16000": -29.5
+    },
+    "opcoes": {
+      "perfil": "auto",
+      "intensidade": 60,
+      "manterVolume": true
+    },
+    "esperado": {
+      "perfil": "auto",
+      "perfilAplicado": "leve",
+      "etapas": [
+        "timbre",
+        "volume"
+      ],
+      "parametros": {
+        "dc": 0,
+        "zumbidoHz": 0,
+        "zumbido": 0,
+        "estalos": 0,
+        "recorte": 0,
+        "nivelDoRecorte": 0,
+        "ruido": 0,
+        "arDb": 0,
+        "corteGraveHz": 0,
+        "tetoDb": 0,
+        "ganhoDb": 0,
+        "entradaDb": 0,
+        "transientes": 0,
+        "eq31": 0,
+        "eq63": 0,
+        "eq125": 0,
+        "eq250": 0,
+        "eq500": 0,
+        "eq1k": 0,
+        "eq2k": 0,
+        "eq4k": 0,
+        "eq8k": 0,
+        "eq16k": 0,
+        "ruidoPorMinimos": 0,
+        "ruidoDesdeHz": 0
+      },
+      "reparo": false,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 0,
+          "dehum": 0,
+          "humHz": 0,
+          "declip": 0,
+          "ruido": 0,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0.4,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": -16,
+          "tetoDbtp": -1
+        }
+      },
+      "ia": null,
+      "avisos": [
+        "o_diagnostico_nao_garante_a_origem"
+      ],
+      "semMudanca": false,
+      "recomendacoes": [
+        "timbre"
+      ]
+    }
+  },
+  {
+    "nome": "v4: avançado com estalos sem detecção",
+    "diagnostico": {
+      "duracao": 180,
+      "picoDb": -0.8,
+      "rmsDb": -16,
+      "cristaDb": 15.2,
+      "dc": 0,
+      "recorte": 0,
+      "pisoDeRuidoDb": -75,
+      "zumbidoHz": 50,
+      "zumbidoDb": 2,
+      "bandaHz": 20000,
+      "estalosPorMinuto": 0,
+      "correlacao": 0.8,
+      "silencio": 0.02,
+      "agudosDb": -25,
+      "dinamicaDb": 18,
+      "taxa": 44100,
+      "planuraDoRuido": 0.2
+    },
+    "medida": {
+      "lufs": -16,
+      "picoVerdadeiroDb": -0.6,
+      "overs": 0,
+      "bandaHz": 20000,
+      "quedaNaBordaDb": 6,
+      "zumbidoHz": 60,
+      "zumbidoDb": 2,
+      "plateia": 0.1,
+      "terco63": 13.3,
+      "terco80": 14.5,
+      "terco100": 8.5,
+      "terco125": 11.6,
+      "terco160": 9.5,
+      "terco200": 9.8,
+      "terco250": 10.8,
+      "terco315": 7.2,
+      "terco400": 8.4,
+      "terco500": 6.7,
+      "terco630": 5.2,
+      "terco800": 2,
+      "terco1000": -1.7,
+      "terco1250": -1.8,
+      "terco1600": -4.6,
+      "terco2000": -6.1,
+      "terco2500": -6.8,
+      "terco3150": -11.5,
+      "terco4000": -15.6,
+      "terco5000": -17.4,
+      "terco6300": -20.1,
+      "terco8000": -24.2,
+      "terco10000": -28.2,
+      "terco12500": -37.1,
+      "terco16000": -43.5
+    },
+    "opcoes": {
+      "perfil": "manual",
+      "etapas": {
+        "estalos": 80,
+        "timbre": 40
+      }
+    },
+    "esperado": {
+      "perfil": "manual",
+      "perfilAplicado": "manual",
+      "etapas": [
+        "timbre",
+        "volume"
+      ],
+      "parametros": {
+        "dc": 0,
+        "zumbidoHz": 0,
+        "zumbido": 0,
+        "estalos": 0,
+        "recorte": 0,
+        "nivelDoRecorte": 0,
+        "ruido": 0,
+        "arDb": 0,
+        "corteGraveHz": 0,
+        "tetoDb": 0,
+        "ganhoDb": 0,
+        "entradaDb": 0,
+        "transientes": 0,
+        "eq31": 0,
+        "eq63": 0,
+        "eq125": 0,
+        "eq250": 0,
+        "eq500": 0,
+        "eq1k": 0,
+        "eq2k": 0,
+        "eq4k": 0,
+        "eq8k": 0,
+        "eq16k": 0,
+        "ruidoPorMinimos": 0,
+        "ruidoDesdeHz": 0
+      },
+      "reparo": false,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 0,
+          "dehum": 0,
+          "humHz": 0,
+          "declip": 0,
+          "ruido": 0,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0.4,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": -14,
+          "tetoDbtp": -1
+        }
+      },
+      "ia": null,
+      "avisos": [
+        "o_diagnostico_nao_garante_a_origem",
+        "estalos_nao_detectados"
+      ],
+      "semMudanca": false,
+      "recomendacoes": []
+    }
+  },
+  {
+    "nome": "v4: avançado com Apollo em microfone avisa",
+    "diagnostico": {
+      "duracao": 180,
+      "picoDb": -0.8,
+      "rmsDb": -16,
+      "cristaDb": 15.2,
+      "dc": 0,
+      "recorte": 0,
+      "pisoDeRuidoDb": -75,
+      "zumbidoHz": 50,
+      "zumbidoDb": 2,
+      "bandaHz": 9500,
+      "estalosPorMinuto": 0,
+      "correlacao": 0.8,
+      "silencio": 0.02,
+      "agudosDb": -25,
+      "dinamicaDb": 18,
+      "taxa": 44100,
+      "planuraDoRuido": 0.2
+    },
+    "medida": {
+      "lufs": -21,
+      "picoVerdadeiroDb": -0.6,
+      "overs": 0,
+      "bandaHz": 9500,
+      "quedaNaBordaDb": 8,
+      "zumbidoHz": 60,
+      "zumbidoDb": 14,
+      "plateia": 0.1,
+      "terco63": 13.3,
+      "terco80": 14.5,
+      "terco100": 8.5,
+      "terco125": 11.6,
+      "terco160": 9.5,
+      "terco200": 9.8,
+      "terco250": 10.8,
+      "terco315": 7.2,
+      "terco400": 8.4,
+      "terco500": 6.7,
+      "terco630": 5.2,
+      "terco800": 2,
+      "terco1000": -1.7,
+      "terco1250": -1.8,
+      "terco1600": -4.6,
+      "terco2000": -6.1,
+      "terco2500": -6.8,
+      "terco3150": -11.5,
+      "terco4000": -15.6,
+      "terco5000": -17.4,
+      "terco6300": -32.1,
+      "terco8000": -36.2,
+      "terco10000": -40.2,
+      "terco12500": -49.1,
+      "terco16000": -55.5
+    },
+    "opcoes": {
+      "perfil": "manual",
+      "etapas": {
+        "compressao": 100
+      }
+    },
+    "esperado": {
+      "perfil": "manual",
+      "perfilAplicado": "manual",
+      "etapas": [
+        "compressao",
+        "volume"
+      ],
+      "parametros": {
+        "dc": 0,
+        "zumbidoHz": 0,
+        "zumbido": 0,
+        "estalos": 0,
+        "recorte": 0,
+        "nivelDoRecorte": 0,
+        "ruido": 0,
+        "arDb": 0,
+        "corteGraveHz": 0,
+        "tetoDb": 0,
+        "ganhoDb": 0,
+        "entradaDb": 0,
+        "transientes": 0,
+        "eq31": 0,
+        "eq63": 0,
+        "eq125": 0,
+        "eq250": 0,
+        "eq500": 0,
+        "eq1k": 0,
+        "eq2k": 0,
+        "eq4k": 0,
+        "eq8k": 0,
+        "eq16k": 0,
+        "ruidoPorMinimos": 0,
+        "ruidoDesdeHz": 0
+      },
+      "reparo": false,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 0,
+          "dehum": 0,
+          "humHz": 0,
+          "declip": 0,
+          "ruido": 0,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": -14,
+          "tetoDbtp": -1
+        }
+      },
+      "ia": {
+        "modelo": "apollo",
+        "mistura": 1,
+        "corteHz": 6500
+      },
+      "avisos": [
+        "o_diagnostico_nao_garante_a_origem",
+        "banda_limitada",
+        "apollo_em_gravacao_de_microfone"
+      ],
+      "semMudanca": false,
+      "recomendacoes": [
+        "zumbido"
+      ]
+    }
+  },
+  {
+    "nome": "v4: chiado medido em 4–8 kHz com banda curta",
+    "diagnostico": {
+      "duracao": 180,
+      "picoDb": -0.8,
+      "rmsDb": -16,
+      "cristaDb": 15.2,
+      "dc": 0,
+      "recorte": 0,
+      "pisoDeRuidoDb": -75,
+      "zumbidoHz": 50,
+      "zumbidoDb": 2,
+      "bandaHz": 9000,
+      "estalosPorMinuto": 0,
+      "correlacao": 0.8,
+      "silencio": 0.02,
+      "agudosDb": -25,
+      "dinamicaDb": 18,
+      "taxa": 44100,
+      "planuraDoRuido": 0.2,
+      "estabilidade4k": -2,
+      "estabilidade8k": -40,
+      "estabilidade12k": -40
+    },
+    "medida": {
+      "lufs": -21,
+      "picoVerdadeiroDb": -0.6,
+      "overs": 0,
+      "bandaHz": 9000,
+      "quedaNaBordaDb": 8,
+      "zumbidoHz": 60,
+      "zumbidoDb": 2,
+      "plateia": 0.1,
+      "terco63": 13.3,
+      "terco80": 14.5,
+      "terco100": 8.5,
+      "terco125": 11.6,
+      "terco160": 9.5,
+      "terco200": 9.8,
+      "terco250": 10.8,
+      "terco315": 7.2,
+      "terco400": 8.4,
+      "terco500": 6.7,
+      "terco630": 5.2,
+      "terco800": 2,
+      "terco1000": -1.7,
+      "terco1250": -1.8,
+      "terco1600": -4.6,
+      "terco2000": -6.1,
+      "terco2500": -6.8,
+      "terco3150": -11.5,
+      "terco4000": -15.6,
+      "terco5000": -17.4,
+      "terco6300": -32.1,
+      "terco8000": -36.2,
+      "terco10000": -40.2,
+      "terco12500": -49.1,
+      "terco16000": -55.5
+    },
+    "opcoes": {
+      "perfil": "archive",
+      "intensidade": 35
+    },
+    "esperado": {
+      "perfil": "archive",
+      "perfilAplicado": "archive",
+      "etapas": [
+        "grave",
+        "ruido",
+        "timbre",
+        "exciter",
+        "volume"
+      ],
+      "parametros": {
+        "dc": 0,
+        "zumbidoHz": 0,
+        "zumbido": 0,
+        "estalos": 0,
+        "recorte": 0,
+        "nivelDoRecorte": 0,
+        "ruido": 0,
+        "arDb": 0,
+        "corteGraveHz": 0,
+        "tetoDb": 0,
+        "ganhoDb": 0,
+        "entradaDb": 0,
+        "transientes": 0,
+        "eq31": 0,
+        "eq63": 0,
+        "eq125": 0,
+        "eq250": 0,
+        "eq500": 0,
+        "eq1k": 0,
+        "eq2k": 0,
+        "eq4k": 0,
+        "eq8k": 0,
+        "eq16k": 0,
+        "ruidoPorMinimos": 0,
+        "ruidoDesdeHz": 0
+      },
+      "reparo": false,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 30,
+          "dehum": 0,
+          "humHz": 0,
+          "declip": 0,
+          "ruido": 0.41,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0.287,
+          "bandaHz": 0,
+          "exciter": 1,
+          "alvoLufs": -14,
+          "tetoDbtp": -1
+        }
+      },
+      "ia": null,
+      "avisos": [
+        "o_diagnostico_nao_garante_a_origem",
         "banda_limitada"
+      ],
+      "semMudanca": false,
+      "recomendacoes": [
+        "chiado"
+      ]
+    }
+  },
+  {
+    "nome": "v4: picos acima de 0 dBFS",
+    "diagnostico": {
+      "duracao": 180,
+      "picoDb": 1.2,
+      "rmsDb": -16,
+      "cristaDb": 15.2,
+      "dc": 0,
+      "recorte": 0,
+      "pisoDeRuidoDb": -75,
+      "zumbidoHz": 50,
+      "zumbidoDb": 2,
+      "bandaHz": 20000,
+      "estalosPorMinuto": 0,
+      "correlacao": 0.8,
+      "silencio": 0.02,
+      "agudosDb": -25,
+      "dinamicaDb": 18,
+      "taxa": 44100,
+      "planuraDoRuido": 0.2
+    },
+    "medida": {
+      "lufs": -16,
+      "picoVerdadeiroDb": 1.8,
+      "overs": 420,
+      "bandaHz": 20000,
+      "quedaNaBordaDb": 6,
+      "zumbidoHz": 60,
+      "zumbidoDb": 2,
+      "plateia": 0.1,
+      "terco63": 13.3,
+      "terco80": 14.5,
+      "terco100": 8.5,
+      "terco125": 11.6,
+      "terco160": 9.5,
+      "terco200": 9.8,
+      "terco250": 10.8,
+      "terco315": 7.2,
+      "terco400": 8.4,
+      "terco500": 6.7,
+      "terco630": 5.2,
+      "terco800": 2,
+      "terco1000": -1.7,
+      "terco1250": -1.8,
+      "terco1600": -4.6,
+      "terco2000": -6.1,
+      "terco2500": -6.8,
+      "terco3150": 2.5,
+      "terco4000": -1.6,
+      "terco5000": -3.4,
+      "terco6300": -6.1,
+      "terco8000": -10.2,
+      "terco10000": -14.2,
+      "terco12500": -23.1,
+      "terco16000": -29.5
+    },
+    "opcoes": {
+      "perfil": "auto",
+      "intensidade": 35
+    },
+    "esperado": {
+      "perfil": "auto",
+      "perfilAplicado": "leve",
+      "etapas": [
+        "timbre",
+        "volume"
+      ],
+      "parametros": {
+        "dc": 0,
+        "zumbidoHz": 0,
+        "zumbido": 0,
+        "estalos": 0,
+        "recorte": 0,
+        "nivelDoRecorte": 0,
+        "ruido": 0,
+        "arDb": 0,
+        "corteGraveHz": 0,
+        "tetoDb": 0,
+        "ganhoDb": 0,
+        "entradaDb": 0,
+        "transientes": 0,
+        "eq31": 0,
+        "eq63": 0,
+        "eq125": 0,
+        "eq250": 0,
+        "eq500": 0,
+        "eq1k": 0,
+        "eq2k": 0,
+        "eq4k": 0,
+        "eq8k": 0,
+        "eq16k": 0,
+        "ruidoPorMinimos": 0,
+        "ruidoDesdeHz": 0
+      },
+      "reparo": false,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 0,
+          "dehum": 0,
+          "humHz": 0,
+          "declip": 0,
+          "ruido": 0,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0.328,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": -14,
+          "tetoDbtp": -1
+        }
+      },
+      "ia": null,
+      "avisos": [
+        "o_diagnostico_nao_garante_a_origem",
+        "picos_acima_de_0_dbfs"
       ],
       "semMudanca": false,
       "recomendacoes": [
@@ -1575,6 +3228,7 @@
       "taxa": 44100,
       "planuraDoRuido": 0.2
     },
+    "medida": null,
     "opcoes": {
       "perfil": "xyz",
       "intensidade": 500,
@@ -1584,22 +3238,25 @@
     },
     "esperado": {
       "perfil": "auto",
+      "perfilAplicado": "archive",
       "etapas": [
-        "estalos"
+        "grave",
+        "estalos",
+        "volume"
       ],
       "parametros": {
         "dc": 0,
         "zumbidoHz": 0,
         "zumbido": 0,
-        "estalos": 0.8,
+        "estalos": 1,
         "recorte": 0,
         "nivelDoRecorte": 0,
         "ruido": 0,
         "arDb": 0,
         "corteGraveHz": 0,
-        "tetoDb": -1,
+        "tetoDb": 0,
         "ganhoDb": 0,
-        "entradaDb": -0.7,
+        "entradaDb": 0,
         "transientes": 0,
         "eq31": 0,
         "eq63": 0,
@@ -1613,6 +3270,24 @@
         "eq16k": 0,
         "ruidoPorMinimos": 0,
         "ruidoDesdeHz": 0
+      },
+      "reparo": true,
+      "cadeia": {
+        "pre": {
+          "hpfHz": 30,
+          "dehum": 0,
+          "humHz": 0,
+          "declip": 0,
+          "ruido": 0,
+          "pisoDb": 0
+        },
+        "pos": {
+          "eq": 0,
+          "bandaHz": 0,
+          "exciter": 0,
+          "alvoLufs": -14,
+          "tetoDbtp": -1
+        }
       },
       "ia": null,
       "avisos": [

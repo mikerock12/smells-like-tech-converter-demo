@@ -60,15 +60,21 @@ public sealed record BridgeOptions
         return int.TryParse(raw, out var port) && port is >= 1_024 and <= 65_535 ? port : DefaultPort;
     }
 
-    private static HashSet<string> DefaultOrigins() => new(StringComparer.Ordinal)
+    /// <summary>
+    /// So o site do conversor chama o plugin. A loja (smellsliketech.com.br) nao fala com
+    /// ele, e as portas de desenvolvimento ficam fora do build de release: qualquer app
+    /// local na porta 3000 conseguiria, senao, mandar converter arquivos desta maquina.
+    /// Quem desenvolve o site em Release usa SMELLSLIKETECH_ORIGENS.
+    /// </summary>
+    private static HashSet<string> DefaultOrigins()
     {
-        "https://converter.smellsliketech.com.br",
-        "https://www.smellsliketech.com.br",
-        "https://smellsliketech.com.br",
-        // Desenvolvimento do proprio site.
-        "http://localhost:3000",
-        "http://127.0.0.1:3000"
-    };
+        var origens = new HashSet<string>(StringComparer.Ordinal) { "https://converter.smellsliketech.com.br" };
+#if DEBUG
+        origens.Add("http://localhost:3000");
+        origens.Add("http://127.0.0.1:3000");
+#endif
+        return origens;
+    }
 
     /// <summary>Aceita apenas a origem completa: esquema, host e porta. Nada de caminho ou curinga.</summary>
     public static bool TryNormalizeOrigin(string candidate, out string origin)

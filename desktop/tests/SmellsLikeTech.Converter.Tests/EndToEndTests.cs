@@ -5,6 +5,7 @@ using UglyToad.PdfPig.Content;
 using SmellsLikeTech.Converter.Engine.Documents;
 using SmellsLikeTech.Converter.Core.Abstractions;
 using SmellsLikeTech.Converter.Core.Jobs;
+using SmellsLikeTech.Converter.Core.Media;
 using SmellsLikeTech.Converter.Core.Options;
 using SmellsLikeTech.Converter.Core.Queue;
 using SmellsLikeTech.Converter.Engine.FFmpeg;
@@ -170,7 +171,7 @@ public class EndToEndTests : IAsyncLifetime
     public async Task JpegXl_PreservaAlfaNaFilaDoAplicativo()
     {
         var source = Path.Combine(root, "transparente.png");
-        using (var original = new ImageMagick.MagickImage(new ImageMagick.MagickColor(20, 80, 130, 127), 8, 5))
+        using (var original = new ImageMagick.MagickImage(ImageMagick.MagickColor.FromRgba(20, 80, 130, 127), 8, 5))
             original.Write(source, ImageMagick.MagickFormat.Png32);
         var job = new ConversionJob
         {
@@ -186,7 +187,102 @@ public class EndToEndTests : IAsyncLifetime
         Assert.Equal(8u, decoded.Width);
         Assert.Equal(5u, decoded.Height);
         using var pixels = decoded.GetPixels();
-        Assert.Equal(new byte[] { 20, 80, 130, 127 }, pixels.GetPixel(0, 0).ToArray());
+        Assert.Equal(new byte[] { 20, 80, 130, 127 }, pixels.ToByteArray(0, 0, 1, 1, "RGBA"));
+    }
+
+    private async Task<string> ConverterImagem(string source, ImageConvertOptions options, string nome)
+    {
+        var job = new ConversionJob
+        {
+            Options = options, InputPath = source, Input = await inspector.InspectAsync(source, CancellationToken.None),
+            OutputDirectory = destination, OutputBaseName = nome,
+        };
+        return Assert.Single((await RunAsync(job, JobStatus.Completed)).OutputFiles);
+    }
+
+    [Fact]
+    public async Task JpegXl_JpegReversivelVoltaByteAByte()
+    {
+        if (SmellsLikeTech.Converter.Engine.Image.JpegXlTools.Find() is null) return;
+        var jpeg = Path.Combine(root, "foto.jpg");
+        using (var original = new ImageMagick.MagickImage("gradient:#2a6fb0-#f0c040", 96, 64)) { original.Quality = 85; original.Write(jpeg, ImageMagick.MagickFormat.Jpeg); }
+        var jxl = await ConverterImagem(jpeg, new ImageConvertOptions { OutputFormat = "jxl", JxlProfile = JpegXlProfiles.ReversibleJpeg }, "reversivel");
+        Assert.True(new FileInfo(jxl).Length < new FileInfo(jpeg).Length, "o JXL guarda o JPEG em menos bytes");
+        var deVolta = await ConverterImagem(jxl, new ImageConvertOptions { OutputFormat = "jpg" }, "de-volta");
+        Assert.Equal(File.ReadAllBytes(jpeg), File.ReadAllBytes(deVolta));
+        // Com mudança de tamanho não é mais o mesmo JPEG: recusa com a explicação.
+        var job = new ConversionJob
+        {
+            Options = new ImageConvertOptions { OutputFormat = "jxl", JxlProfile = JpegXlProfiles.ReversibleJpeg, ResizeMode = ImageResizeMode.Percent, Percent = 50 },
+            InputPath = jpeg, Input = await inspector.InspectAsync(jpeg, CancellationToken.None), OutputDirectory = destination, OutputBaseName = "recusado",
+        };
+        await RunAsync(job, JobStatus.Failed);
+    }
+
+    [Fact]
+    public async Task JpegXl_DezesseisBitsPreservaAPrecisao()
+    {
+        var png = Path.Combine(root, "16bits.png");
+        using (var original = new ImageMagick.MagickImage("gradient:#000000-#ffffff", 4, 1024))
+        {
+            original.Depth = 16;
+            original.Write(png, ImageMagick.MagickFormat.Png48);
+        }
+        var jxl = await ConverterImagem(png, new ImageConvertOptions { OutputFormat = "jxl", JxlProfile = "sem-perdas", BitDepth = 16 }, "dezesseis");
+        using var lido = new ImageMagick.MagickImage(jxl);
+        Assert.Equal(16u, lido.Depth);
+        using var a = new ImageMagick.MagickImage(png);
+        // Sem perdas em 16 bits: mais de 256 tons distintos voltam iguais.
+        Assert.Equal(0, a.Compare(lido, ImageMagick.ErrorMetric.Absolute));
+        var oito = await ConverterImagem(png, new ImageConvertOptions { OutputFormat = "jxl", JxlProfile = "sem-perdas", BitDepth = 8 }, "oito");
+        using var lido8 = new ImageMagick.MagickImage(oito);
+        Assert.Equal(8u, lido8.Depth);
+    }
+
+    [Fact]
+    public async Task JpegXl_GifAnimadoViraJxlAnimadoEVolta()
+    {
+        var tools = SmellsLikeTech.Converter.Engine.Image.JpegXlTools.Find();
+        if (tools is null) return;
+        var gif = Path.Combine(root, "animado.gif");
+        using (var quadros = new ImageMagick.MagickImageCollection())
+        {
+            foreach (var cor in new[] { "#ff0000", "#00ff00", "#0000ff" })
+            {
+                var q = new ImageMagick.MagickImage(new ImageMagick.MagickColor(cor), 32, 32) { AnimationDelay = 20 };
+                quadros.Add(q);
+            }
+            quadros.Write(gif, ImageMagick.MagickFormat.Gif);
+        }
+        var jxl = await ConverterImagem(gif, new ImageConvertOptions { OutputFormat = "jxl", JxlProfile = "sem-perdas" }, "animado");
+        Assert.True(tools.IsAnimated(jxl));
+        var deVolta = await ConverterImagem(jxl, new ImageConvertOptions { OutputFormat = "gif" }, "animado-de-volta");
+        using var lidos = new ImageMagick.MagickImageCollection(deVolta);
+        Assert.Equal(3, lidos.Count);
+    }
+
+    [Fact]
+    public void JpegXl_PerfisBatemComOJs()
+    {
+        using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "jxl-casos.json")));
+        foreach (var caso in document.RootElement.GetProperty("parametros").EnumerateArray())
+        {
+            var pedido = caso.GetProperty("pedido");
+            double? Num(string k) => pedido.TryGetProperty(k, out var v) ? v.GetDouble() : null;
+            var p = JpegXlProfiles.Resolve(pedido.TryGetProperty("perfil", out var perfil) ? perfil.GetString() : null, Num("qualidade") ?? 90,
+                Num("esforco") is { } e ? (int)e : null, (int)(Num("bits") ?? 8));
+            var esperado = caso.GetProperty("esperado");
+            Assert.Equal(esperado.GetProperty("perfil").GetString(), p.Profile);
+            Assert.Equal(esperado.GetProperty("distancia").GetDouble(), p.Distance, 4);
+            Assert.Equal(esperado.GetProperty("qualidade").GetDouble(), p.Quality, 4);
+            Assert.Equal(esperado.GetProperty("esforco").GetInt32(), p.Effort);
+            Assert.Equal(esperado.GetProperty("semPerdas").GetBoolean(), p.Lossless);
+            Assert.Equal(esperado.GetProperty("bits").GetInt32(), p.Bits);
+        }
+        foreach (var c in document.RootElement.GetProperty("distancias").EnumerateArray())
+            Assert.Equal(c.GetProperty("distancia").GetDouble(), JpegXlProfiles.DistanceFromQuality(c.GetProperty("qualidade").GetDouble()), 4);
+        foreach (var c in document.RootElement.GetProperty("qualidades").EnumerateArray())
+            Assert.Equal(c.GetProperty("qualidade").GetDouble(), JpegXlProfiles.QualityFromDistance(c.GetProperty("distancia").GetDouble()), 4);
     }
 
     [Fact]
@@ -207,8 +303,8 @@ public class EndToEndTests : IAsyncLifetime
         using var image = new ImageMagick.MagickImage(Assert.Single(result.OutputFiles));
         Assert.Equal(ImageMagick.MagickFormat.Jxl, image.Format);
         using var pixels = image.GetPixels();
-        Assert.Equal(new byte[] { 36, 156, 214, 255 }, pixels.GetPixel(0, 0).ToArray());
-        Assert.Equal(new byte[4], pixels.GetPixel(31, 23).ToArray());
+        Assert.Equal(new byte[] { 36, 156, 214, 255 }, pixels.ToByteArray(0, 0, 1, 1, "RGBA"));
+        Assert.Equal(new byte[4], pixels.ToByteArray(31, 23, 1, 1, "RGBA"));
     }
 
     [Fact]

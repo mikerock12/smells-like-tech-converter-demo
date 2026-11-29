@@ -30,7 +30,7 @@ public class ImageProjectTests
         using var pixels = decoded.GetPixels();
         for (int y = 0; y < 10; y++)
             for (int x = 0; x < 12; x++)
-                Assert.Equal(x < 8 ? new byte[] { 36, 156, 214, 255 } : new byte[4], pixels.GetPixel(x, y).ToArray());
+                Assert.Equal(x < 8 ? new byte[] { 36, 156, 214, 255 } : new byte[4], pixels.ToByteArray(x, y, 1, 1, "RGBA"));
         project.Apply(original);
         Assert.Equal(new ImageFrame(32, 24), project.Document.Canvas);
     }
@@ -58,6 +58,6 @@ public class ImageProjectTests
         var transparent = new byte[4];
         for (int y = 0; y < 24; y++)
             for (int x = 0; x < 32; x++)
-                Assert.Equal(x < 16 ? blue : transparent, pixels.GetPixel(x, y).ToArray());
+                Assert.Equal(x < 16 ? blue : transparent, pixels.ToByteArray(x, y, 1, 1, "RGBA"));
     }
 }

@@ -3,21 +3,30 @@ package br.com.smellsliketech.converter.musica
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlin.math.abs
+import kotlin.math.pow
 import kotlin.math.sqrt
 
 /**
  * Os tratamentos novos sobre WAV float32 em fluxo (a música não precisa caber na memória do
  * celular): refino dos agudos das faixas (Wiener do núcleo) e
- * o restaurador de áudio (diagnóstico, plano e reparo do núcleo). Mesmas regras do site e do
- * Windows.
+ * o restaurador de áudio v4 (diagnóstico, medição, plano e a cadeia do núcleo, sobre o arquivo
+ * inteiro). Mesmas regras do site e do Windows.
  */
 object TratamentosDaSeparacao {
     private const val BLOCO = 1 shl 15
 
-    /** [depois]: as medidas do resultado, no volume final; [ganhoFinalDb]: o ganho do fim. */
+    /**
+     * [depois]: as medidas do resultado, no volume final; [ganhoFinalDb]: o ganho do fim; [medida] e
+     * [medidaDepois]: a medição da cadeia; [relatorioPre]/[relatorioPos]: o que cada metade fez.
+     */
     data class Restaurado(val plano: RestauradorDeAudio.Plano, val diagnostico: Map<String, Double>, val estatisticas: FloatArray?,
-                          val depois: Map<String, Double> = diagnostico, val ganhoFinalDb: Double = 0.0)
+                          val depois: Map<String, Double> = diagnostico, val ganhoFinalDb: Double = 0.0,
+                          val medida: Map<String, Double>? = null, val medidaDepois: Map<String, Double>? = null,
+                          val relatorioPre: Map<String, Double>? = null, val relatorioPos: Map<String, Double>? = null,
+                          val segundosDoApollo: Double? = null)
 
     /** Só o diagnóstico de um WAV (o do resultado). */
     fun diagnosticar(wav: File): Map<String, Double> = FonteWav(wav).use { fonte ->
@@ -105,127 +114,181 @@ object TratamentosDaSeparacao {
         error("WAV sem cabeçalho de formato.")
     }
 
-    /** Diagnóstico → plano → reparo de um WAV float32, com a conferência antes de devolver. */
+    /** Mais que isso não cabe com folga na memória do celular de uma vez (a cadeia do v4 pega o arquivo todo). */
+    const val MINUTOS_MAXIMOS = 40
+
     /**
-     * [antesDoReparo]: com o plano pedindo a IA (Apollo), devolve um WAV (mesma taxa, canais e
-     * duração) que o reparo usa no lugar do original; recebe o plano e um progresso de 0 a 1.
+     * Restaurador v4 sobre um WAV float32: diagnóstico e medição → plano → reparo em fluxo
+     * (estalos, brilho, transientes) → cadeia pre → [apollo] → cadeia post, com a conferência
+     * antes de devolver. [apollo]: com o plano pedindo a IA, recebe o plano, o WAV limpo (mesma
+     * taxa e canais) e um progresso de 0 a 1, e devolve o WAV do Apollo com a mesma duração.
+     * [nivelar]: iguala o RMS ao do original no fim (A/B do Estúdio de Música).
      */
     suspend fun restaurar(wav: File, saida: File, opcoes: RestauradorDeAudio.Opcoes, nivelar: Boolean, trabalho: Job?,
                           progresso: (String, Double) -> Unit,
-                          antesDoReparo: (suspend (RestauradorDeAudio.Plano, (Double) -> Unit) -> File)? = null): Restaurado {
+                          apollo: (suspend (RestauradorDeAudio.Plano, File, (Double) -> Unit) -> File)? = null): Restaurado {
+        check(NucleoNativo.temCadeia) { "O restaurador precisa do núcleo de áudio nativo 1.5." }
         val taxa = taxaDoWav(wav)
-        FonteWav(wav).use { fonte ->
-            check(fonte.quadros > 0) { "O arquivo não tem áudio." }
-            val estereo = fonte.canais > 1
-            val e = NucleoNativo.plano(BLOCO)
-            val d = NucleoNativo.plano(BLOCO)
-            val esquerda = FloatArray(BLOCO)
-            val direita = FloatArray(BLOCO)
-            var energiaDeEntrada = 0.0
-            var picoDeEntrada = 0.0
-            val diagnostico: Map<String, Double>
-            val perfil: FloatArray
-            NucleoNativo.Analisador(taxa).use { analisador ->
-                var i = 0L
-                while (i < fonte.quadros) {
-                    trabalho?.ensureActive()
-                    val n = minOf(BLOCO.toLong(), fonte.quadros - i).toInt()
-                    fonte.copiar(0, i, n, esquerda)
-                    fonte.copiar(1, i, n, direita)
-                    for (k in 0 until n) {
-                        energiaDeEntrada += (esquerda[k] * esquerda[k] + direita[k] * direita[k]).toDouble()
-                        picoDeEntrada = maxOf(picoDeEntrada, abs(esquerda[k]).toDouble(), abs(direita[k]).toDouble())
-                    }
-                    e.asFloatBuffer().put(esquerda, 0, n)
-                    d.asFloatBuffer().put(direita, 0, n)
-                    analisador.alimentar(n, e, if (estereo) d else null)
-                    i += n
-                    progresso("Analisando a qualidade", 0.25 * i / fonte.quadros)
-                }
-                diagnostico = analisador.resultado()
-                perfil = analisador.perfil()
+        val (e, d, quadros, canais) = lerTudo(wav, trabalho)
+        check(quadros <= MINUTOS_MAXIMOS * 60L * taxa) { "No celular, a restauração aceita até $MINUTOS_MAXIMOS minutos. Para áudios maiores, use o aplicativo do Windows." }
+        val (diagnostico, perfil) = diagnosticarBuffers(e, d, quadros, taxa, trabalho) { f -> progresso("Analisando a qualidade", 0.15 * f) }
+        val medida = NucleoNativo.medirAudio(taxa, e, d, quadros)
+        val plano = RestauradorDeAudio.planejar(diagnostico, opcoes, medida)
+        if (plano.semMudanca) {
+            wav.copyTo(saida, overwrite = true)
+            return Restaurado(plano, diagnostico, null, medida = medida, medidaDepois = medida)
+        }
+        var estatisticas: FloatArray? = null
+        if (plano.reparo) estatisticas = repararBuffers(e, d, quadros, taxa, plano.parametros, perfil, trabalho) { f -> progresso("Tirando estalos", 0.15 + 0.1 * f) }
+        trabalho?.ensureActive()
+        progresso("Zumbido, recorte e ruído", 0.25)
+        val relatorioPre = NucleoNativo.cadeia("pre", taxa, e, d, quadros, plano.cadeia.pre)
+        var segundosDoApollo: Double? = null
+        var eFinal = e
+        var dFinal = d
+        if (plano.ia != null && apollo != null) {
+            val limpo = File(saida.path + ".limpo.wav")
+            escreverTudo(limpo, e, d, quadros, taxa)
+            val inicio = System.nanoTime()
+            val doApollo = apollo(plano, limpo) { f ->
+                // Item 1: o "faltam" pelo ritmo medido aqui.
+                val passado = (System.nanoTime() - inicio) / 1e9
+                val faltam = if (f > 0.02) passado * (1 - f) / f else Double.NaN
+                val texto = if (faltam.isFinite()) "Reparando a compressão (Apollo) · faltam ~${if (faltam < 90) "${faltam.toInt()} s" else "${(faltam / 60).toInt()} min"}" else "Reparando a compressão (Apollo)"
+                progresso(texto, 0.35 + 0.55 * f)
             }
-            val plano = RestauradorDeAudio.planejar(diagnostico, opcoes)
-            if (plano.semMudanca) {
-                wav.copyTo(saida, overwrite = true)
-                return Restaurado(plano, diagnostico, null)
-            }
-            val canais = if (estereo) 2 else 1
-            var deReparo = 0.25
-            val doApollo = if (plano.ia != null && antesDoReparo != null) {
-                antesDoReparo(plano) { f -> progresso("Reparando a compressão (Apollo)", 0.25 + 0.6 * f) }.also { deReparo = 0.85 }
-            } else null
-            val origem = doApollo?.let { FonteWav(it) } ?: fonte
-            try {
-            doApollo?.let { check(origem.quadros == fonte.quadros) { "A duração do áudio restaurado pelo Apollo não confere." } }
-            val parcial = File(saida.path + ".parcial")
-            var energiaDeSaida = 0.0
-            var picoDeSaida = 0.0
-            val estatisticas: FloatArray
-            NucleoNativo.Reparo(taxa, plano.parametros, perfil).use { reparo ->
-                EscritorDeWav(parcial, canais, taxa).use { escritor ->
-                    val atraso = reparo.latencia
-                    val total = fonte.quadros + atraso
-                    var inicio = 0L
-                    while (inicio < total) {
-                        trabalho?.ensureActive()
-                        val n = minOf(BLOCO.toLong(), total - inicio).toInt()
-                        if (inicio < fonte.quadros) { origem.copiar(0, inicio, n, esquerda); origem.copiar(1, inicio, n, direita) }
-                        else { esquerda.fill(0f, 0, n); direita.fill(0f, 0, n) }
-                        e.asFloatBuffer().put(esquerda, 0, n)
-                        d.asFloatBuffer().put(direita, 0, n)
-                        reparo.processar(n, e, if (estereo) d else null)
-                        e.asFloatBuffer().get(esquerda, 0, n)
-                        d.asFloatBuffer().get(direita, 0, n)
-                        val de = maxOf(0L, atraso - inicio).toInt()
-                        val quantos = minOf((n - de).toLong(), fonte.quadros - (inicio + de - atraso)).toInt()
-                        if (quantos > 0) {
-                            for (k in de until de + quantos) {
-                                check(esquerda[k].isFinite() && (!estereo || direita[k].isFinite())) { "A restauração produziu amostras inválidas; o original não foi alterado." }
-                                energiaDeSaida += (esquerda[k] * esquerda[k] + (if (estereo) direita[k] * direita[k] else esquerda[k] * esquerda[k])).toDouble()
-                                picoDeSaida = maxOf(picoDeSaida, abs(esquerda[k]).toDouble(), if (estereo) abs(direita[k]).toDouble() else 0.0)
-                            }
-                            val l = esquerda.copyOfRange(de, de + quantos)
-                            escritor.escreverCanais(if (estereo) listOf(l, direita.copyOfRange(de, de + quantos)) else listOf(l), quantos)
-                        }
-                        inicio += n
-                        progresso("Restaurando", deReparo + (0.95 - deReparo) * minOf(1.0, inicio.toDouble() / total))
-                    }
-                }
-                estatisticas = reparo.estatisticas()
-            }
-            // Conferência: mesma duração e som de verdade (a entrada não era silêncio).
-            FonteWav(parcial).use { check(it.quadros == fonte.quadros) { "A duração do áudio restaurado não confere." } }
-            check(!(picoDeEntrada > 1e-3 && picoDeSaida < 1e-3)) { "O áudio restaurado ficou em silêncio; o original não foi alterado." }
-            // Nivelar (A/B do estúdio e "manter o volume original", o padrão): o RMS do original, de −6 a
-            // +12 dB. Sem nivelar, quando o plano baixou a entrada: o volume volta até o pico de −1 dBFS.
-            // Nos dois, sem passar desse pico.
-            val teto = 0.8912509381337456
-            var ganho = if (nivelar && energiaDeSaida > 0) sqrt(energiaDeEntrada / energiaDeSaida).coerceIn(0.5, 4.0)
-                else if ((plano.parametros["entradaDb"] ?: 0.0) < 0) 4.0 else 1.0
-            if (ganho > 1) ganho = if (picoDeSaida > 0) maxOf(1.0, minOf(ganho, teto / picoDeSaida)) else 1.0
-            val ganhoDb = 20 * kotlin.math.log10(ganho)
-            if (abs(ganho - 1) < 1e-4) {
-                check(parcial.renameTo(saida.also { it.delete() })) { "Não foi possível guardar o áudio restaurado." }
-            } else {
-                FonteWav(parcial).use { r ->
-                    EscritorDeWav(saida, canais, taxa).use { final ->
-                        var i = 0L
-                        while (i < r.quadros) {
-                            val n = minOf(BLOCO.toLong(), r.quadros - i).toInt()
-                            r.copiar(0, i, n, esquerda); r.copiar(1, i, n, direita)
-                            for (k in 0 until n) { esquerda[k] = (esquerda[k] * ganho).toFloat(); direita[k] = (direita[k] * ganho).toFloat() }
-                            final.escreverCanais(if (estereo) listOf(esquerda, direita) else listOf(esquerda), n)
-                            i += n
-                        }
-                    }
-                }
-                parcial.delete()
-            }
-            return Restaurado(plano, diagnostico, estatisticas, diagnosticar(saida), ganhoDb)
-            } finally {
-                if (doApollo != null) (origem as FonteWav).close()
+            segundosDoApollo = (System.nanoTime() - inicio) / 1e9
+            limpo.delete()
+            val lido = lerTudo(doApollo, trabalho)
+            check(lido.quadros == quadros && lido.canais == canais) { "A duração do áudio restaurado pelo Apollo não confere." }
+            eFinal = lido.esquerda
+            dFinal = lido.direita
+        }
+        trabalho?.ensureActive()
+        progresso("Timbre e volume", 0.92)
+        val relatorioPos = NucleoNativo.cadeia("pos", taxa, eFinal, dFinal, quadros, plano.cadeia.pos)
+        var ganhoDb = relatorioPos["ganhoDb"] ?: 0.0
+        conferirAmostras(eFinal, dFinal, quadros)
+        if (nivelar) ganhoDb += nivelarAoOriginal(diagnostico, eFinal, dFinal, quadros)
+        val (depois, _) = diagnosticarBuffers(eFinal, dFinal, quadros, taxa, trabalho) {}
+        // Item 12: nada de devolver um arquivo quase mudo no lugar do áudio.
+        check(!RestauradorDeAudio.saidaQuaseSilenciosa(diagnostico["rmsDb"] ?: Double.NaN, depois["rmsDb"] ?: Double.NaN)) { RestauradorDeAudio.textoDoAviso("saida_quase_silenciosa") }
+        val medidaDepois = NucleoNativo.medirAudio(taxa, eFinal, dFinal, quadros)
+        escreverTudo(saida, eFinal, dFinal, quadros, taxa)
+        return Restaurado(plano, diagnostico, estatisticas, depois, ganhoDb, medida, medidaDepois, relatorioPre, relatorioPos, segundosDoApollo)
+    }
+
+    private data class Audio(val esquerda: ByteBuffer, val direita: ByteBuffer?, val quadros: Int, val canais: Int)
+
+    /** Um trecho de [buffer] a partir do quadro [inicio], na ordem nativa (o núcleo lê dali). */
+    private fun trecho(buffer: ByteBuffer, inicio: Int): ByteBuffer =
+        buffer.duplicate().order(ByteOrder.nativeOrder()).also { it.position(inicio * Float.SIZE_BYTES) }
+
+    /** O WAV inteiro em buffers diretos (fora do heap do Java; mono: direita nula). */
+    private fun lerTudo(wav: File, trabalho: Job?): Audio = FonteWav(wav).use { fonte ->
+        check(fonte.quadros in 1..(Int.MAX_VALUE / Float.SIZE_BYTES).toLong()) { "O arquivo não tem áudio ou é longo demais." }
+        val n = fonte.quadros.toInt()
+        val e = NucleoNativo.plano(n)
+        val d = if (fonte.canais > 1) NucleoNativo.plano(n) else null
+        val bloco = FloatArray(BLOCO)
+        var i = 0
+        while (i < n) {
+            trabalho?.ensureActive()
+            val q = minOf(BLOCO, n - i)
+            fonte.copiar(0, i.toLong(), q, bloco)
+            e.asFloatBuffer().apply { position(i) }.put(bloco, 0, q)
+            if (d != null) { fonte.copiar(1, i.toLong(), q, bloco); d.asFloatBuffer().apply { position(i) }.put(bloco, 0, q) }
+            i += q
+        }
+        Audio(e, d, n, fonte.canais.coerceAtMost(2))
+    }
+
+    private fun escreverTudo(wav: File, e: ByteBuffer, d: ByteBuffer?, quadros: Int, taxa: Int) {
+        EscritorDeWav(wav, if (d != null) 2 else 1, taxa).use { escritor ->
+            val l = FloatArray(BLOCO)
+            val r = FloatArray(BLOCO)
+            var i = 0
+            while (i < quadros) {
+                val q = minOf(BLOCO, quadros - i)
+                e.asFloatBuffer().apply { position(i) }.get(l, 0, q)
+                if (d != null) d.asFloatBuffer().apply { position(i) }.get(r, 0, q)
+                escritor.escreverCanais(if (d != null) listOf(l, r) else listOf(l), q)
+                i += q
             }
         }
+    }
+
+    private fun diagnosticarBuffers(e: ByteBuffer, d: ByteBuffer?, quadros: Int, taxa: Int, trabalho: Job?, progresso: (Double) -> Unit): Pair<Map<String, Double>, FloatArray> =
+        NucleoNativo.Analisador(taxa).use { analisador ->
+            var i = 0
+            while (i < quadros) {
+                trabalho?.ensureActive()
+                val q = minOf(BLOCO, quadros - i)
+                analisador.alimentar(q, trecho(e, i), d?.let { trecho(it, i) })
+                i += q
+                progresso(i.toDouble() / quadros)
+            }
+            analisador.resultado() to analisador.perfil()
+        }
+
+    /** O reparo em fluxo sobre os buffers, no lugar, com a latência descontada. */
+    private fun repararBuffers(e: ByteBuffer, d: ByteBuffer?, quadros: Int, taxa: Int, parametros: Map<String, Double>, perfil: FloatArray, trabalho: Job?,
+                               progresso: (Double) -> Unit): FloatArray = NucleoNativo.Reparo(taxa, parametros, perfil).use { reparo ->
+        val atraso = reparo.latencia
+        val be = NucleoNativo.plano(BLOCO)
+        val bd = NucleoNativo.plano(BLOCO)
+        val l = FloatArray(BLOCO)
+        val r = FloatArray(BLOCO)
+        // A saída atrasada volta para o mesmo buffer: o que já foi lido não é lido de novo.
+        val total = quadros + atraso
+        var inicio = 0
+        while (inicio < total) {
+            trabalho?.ensureActive()
+            val n = minOf(BLOCO, total - inicio)
+            val tem = (quadros - inicio).coerceIn(0, n)
+            l.fill(0f, 0, n); r.fill(0f, 0, n)
+            if (tem > 0) { e.asFloatBuffer().apply { position(inicio) }.get(l, 0, tem); d?.asFloatBuffer()?.apply { position(inicio) }?.get(r, 0, tem) }
+            be.asFloatBuffer().put(l, 0, n)
+            bd.asFloatBuffer().put(r, 0, n)
+            reparo.processar(n, be, if (d != null) bd else null)
+            be.asFloatBuffer().get(l, 0, n)
+            bd.asFloatBuffer().get(r, 0, n)
+            val de = inicio - atraso
+            val primeiro = maxOf(0, -de)
+            val ultimo = minOf(n, quadros - de)
+            if (ultimo > primeiro) {
+                e.asFloatBuffer().apply { position(de + primeiro) }.put(l, primeiro, ultimo - primeiro)
+                d?.asFloatBuffer()?.apply { position(de + primeiro) }?.put(r, primeiro, ultimo - primeiro)
+            }
+            inicio += n
+            progresso(minOf(1.0, inicio.toDouble() / total))
+        }
+        reparo.estatisticas()
+    }
+
+    private fun conferirAmostras(e: ByteBuffer, d: ByteBuffer?, quadros: Int) {
+        val fe = e.asFloatBuffer()
+        val fd = d?.asFloatBuffer()
+        for (i in 0 until quadros) check(fe[i].isFinite() && (fd == null || fd[i].isFinite())) { "A restauração produziu amostras inválidas; o original não foi alterado." }
+    }
+
+    /** A/B do estúdio: o RMS do original (de −6 a +12 dB), sem passar de −1 dBFS de pico. Devolve o ganho em dB. */
+    private fun nivelarAoOriginal(original: Map<String, Double>, e: ByteBuffer, d: ByteBuffer?, quadros: Int): Double {
+        val fe = e.asFloatBuffer()
+        val fd = d?.asFloatBuffer()
+        var energia = 0.0
+        var pico = 0.0
+        for (i in 0 until quadros) {
+            energia += fe[i] * fe[i].toDouble(); pico = maxOf(pico, abs(fe[i]).toDouble())
+            if (fd != null) { energia += fd[i] * fd[i].toDouble(); pico = maxOf(pico, abs(fd[i]).toDouble()) }
+        }
+        val rms = sqrt(energia / (quadros * (if (fd != null) 2 else 1)))
+        val alvo = 10.0.pow((original["rmsDb"] ?: Double.NaN) / 20)
+        if (!(rms > 0) || !alvo.isFinite()) return 0.0
+        var ganho = (alvo / rms).coerceIn(0.5, 4.0)
+        if (ganho > 1 && pico > 0) ganho = maxOf(1.0, minOf(ganho, 0.8912509381337456 / pico))
+        if (abs(ganho - 1) < 1e-4) return 0.0
+        for (i in 0 until quadros) { fe.put(i, (fe[i] * ganho).toFloat()); fd?.put(i, (fd[i] * ganho).toFloat()) }
+        return 20 * kotlin.math.log10(ganho)
     }
 }

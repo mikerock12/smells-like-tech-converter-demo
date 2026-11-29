@@ -21,7 +21,7 @@ public static class BackgroundRemover
 
     public static async Task RemoveImageAsync(string input,string output,CancellationToken token)
     {
-        using var image=new MagickImage(input);image.AutoOrient();
+        using var image=new MagickImage(input);image.AutoOrient();image.Depth=8; // Q16-HDRI: sem isto o Rgba sai em 16 bits
         var rgba=image.ToByteArray(MagickFormat.Rgba);
         await RemoveRgbaAsync(rgba,(int)image.Width,(int)image.Height,token);
         token.ThrowIfCancellationRequested();
@@ -44,7 +44,7 @@ public static class BackgroundRemover
                 token.ThrowIfCancellationRequested();
                 using var small=new MagickImage(rgba,new MagickReadSettings {Width=(uint)width,Height=(uint)height,Depth=8,Format=MagickFormat.Rgba});
                 small.Scale(new MagickGeometry(Side,Side) {IgnoreAspectRatio=true}); // média de área: rápida e suficiente para a entrada do modelo
-                var rgb=small.ToByteArray(MagickFormat.Rgb); var max=Math.Max(1,(int)rgb.Max()); var n=Side*Side;
+                small.Depth=8; var rgb=small.ToByteArray(MagickFormat.Rgb); var max=Math.Max(1,(int)rgb.Max()); var n=Side*Side;
                 float[] means=[.485f,.456f,.406f],std=[.229f,.224f,.225f];
                 var input=new DenseTensor<float>(new[]{1,3,Side,Side});
                 for(var i=0;i<n;i++) for(var c=0;c<3;c++) input.Buffer.Span[c*n+i]=(rgb[i*3+c]/(float)max-means[c])/std[c];

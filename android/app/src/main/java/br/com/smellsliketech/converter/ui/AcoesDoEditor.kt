@@ -22,6 +22,8 @@ enum class AcaoEditor(val desenho: String) {
     FILTRO("M4,7 L20,7 M4,17 L20,17 M8,4 L8,10 M16,14 L16,20"),
     EFEITOS("M11,4 L13,10 L19,12 L13,14 L11,20 L9,14 L3,12 L9,10 Z M19,3 L19,7 M17,5 L21,5"),
     TEXTO("M4,5 L20,5 M12,5 L12,20 M8,20 L16,20"),
+    // A aba Som das figurinhas (Aba.SOM) usa o mesmo nome: AcaoEditor.valueOf(aba.name).
+    SOM("M4,9 L8,9 L13,5 L13,19 L8,15 L4,15 Z M16,9 Q18.5,12 16,15 M18.5,6.5 Q23,12 18.5,17.5"),
     AUDIO("M9,18 L9,4 L20,2 L20,16 M9,4 L20,2 M9,16 C1,12 1,24 9,20 M20,14 C12,10 12,22 20,18"),
     CONTORNO("M4,4 L20,4 L20,20 L4,20 Z M8,8 L16,8 L16,16 L8,16 Z"),
     EMOJI("M12,3 A9,9 0,1 1,11.9,3 M8,9 L8,10 M16,9 L16,10 M7,14 Q12,21 17,14"),

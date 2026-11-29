@@ -81,6 +81,8 @@ export type Trabalho = {
   bytesDeEntrada: number;
   bytesDeSaida: number;
   arquivos: ArquivoProduzido[];
+  /** Chave para baixar por link direto (plugin 0.9.26+). */
+  chaveDoArquivo?: string;
 };
 
 export type ArquivoProduzido = {
@@ -91,6 +93,8 @@ export type ArquivoProduzido = {
 
 export type ArquivoEscolhido = {
   caminho: string;
+  /** Ficha do arquivo escolhido (plugin 0.9.26+). O site manda a ficha, não o caminho. */
+  escolha?: string;
   nome: string;
   bytes: number;
 };

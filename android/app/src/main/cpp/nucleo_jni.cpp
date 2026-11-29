@@ -341,4 +341,50 @@ JNIEXPORT void JNICALL JNI_NUCLEO(destruirReparo)(JNIEnv*, jobject, jlong reparo
     slt_audio_repair_destroy(ponteiro<slt_audio_repair_handle>(reparo));
 }
 
+/* Restaurador v4 (ABI 1.5): o arquivo inteiro em buffers diretos, no lugar. */
+JNIEXPORT jfloatArray JNICALL JNI_NUCLEO(medirAudio)(JNIEnv* env, jobject, jint taxa, jobject esquerda, jobject direita, jint n) {
+    float* e = direto<float>(env, esquerda, n);
+    float* d = direto<float>(env, direita, n);
+    if (taxa <= 0 || e == nullptr || (direita != nullptr && d == nullptr)) return nullptr;
+    float valores[SLT_MEASURE_FIELDS] = {};
+    if (slt_audio_measure(static_cast<uint32_t>(taxa), e, d, static_cast<uint32_t>(n), valores, SLT_MEASURE_FIELDS) != SLT_OK) return nullptr;
+    jfloatArray saida = env->NewFloatArray(SLT_MEASURE_FIELDS);
+    if (saida != nullptr) env->SetFloatArrayRegion(saida, 0, SLT_MEASURE_FIELDS, valores);
+    return saida;
+}
+JNIEXPORT jfloatArray JNICALL JNI_NUCLEO(cadeia)(JNIEnv* env, jobject, jboolean depois, jint taxa, jobject esquerda, jobject direita, jint n, jfloatArray parametros) {
+    float* e = direto<float>(env, esquerda, n);
+    float* d = direto<float>(env, direita, n);
+    if (taxa <= 0 || e == nullptr || (direita != nullptr && d == nullptr) || parametros == nullptr) return nullptr;
+    const jsize quantos = env->GetArrayLength(parametros);
+    float p[8] = {};
+    if (quantos <= 0 || quantos > 8) return nullptr;
+    env->GetFloatArrayRegion(parametros, 0, quantos, p);
+    float relatorio[SLT_CHAIN_POST_REPORT] = {};
+    const uint32_t campos = depois ? SLT_CHAIN_POST_REPORT : SLT_CHAIN_PRE_REPORT;
+    const slt_result r = depois
+        ? slt_audio_chain_post(static_cast<uint32_t>(taxa), e, d, static_cast<uint32_t>(n), p, static_cast<uint32_t>(quantos), relatorio, campos)
+        : slt_audio_chain_pre(static_cast<uint32_t>(taxa), e, d, static_cast<uint32_t>(n), p, static_cast<uint32_t>(quantos), relatorio, campos);
+    if (r != SLT_OK) return nullptr;
+    jfloatArray saida = env->NewFloatArray(static_cast<jsize>(campos));
+    if (saida != nullptr) env->SetFloatArrayRegion(saida, 0, static_cast<jsize>(campos), relatorio);
+    return saida;
+}
+
+JNIEXPORT jint JNICALL JNI_NUCLEO(preencherImagem)(JNIEnv* env, jobject, jbyteArray rgba, jint largura, jint altura, jbyteArray mascara, jint raio) {
+    if (rgba == nullptr || mascara == nullptr || largura <= 0 || altura <= 0) return SLT_ERROR_INVALID_ARGUMENT;
+    const int64_t n = static_cast<int64_t>(largura) * altura;
+    if (env->GetArrayLength(rgba) != n * 4 || env->GetArrayLength(mascara) != n) return SLT_ERROR_INVALID_ARGUMENT;
+    jbyte* pixels = env->GetByteArrayElements(rgba, nullptr);
+    jbyte* marcas = env->GetByteArrayElements(mascara, nullptr);
+    slt_result r = SLT_ERROR_OUT_OF_MEMORY;
+    if (pixels != nullptr && marcas != nullptr)
+        r = slt_image_inpaint(reinterpret_cast<uint8_t*>(pixels), static_cast<uint32_t>(largura), static_cast<uint32_t>(altura),
+                              reinterpret_cast<const uint8_t*>(marcas), static_cast<uint32_t>(raio));
+    // 0: copia os pixels de volta para o array Java; JNI_ABORT: a máscara não mudou.
+    if (marcas != nullptr) env->ReleaseByteArrayElements(mascara, marcas, JNI_ABORT);
+    if (pixels != nullptr) env->ReleaseByteArrayElements(rgba, pixels, r == SLT_OK ? 0 : JNI_ABORT);
+    return static_cast<jint>(r);
+}
+
 }  // extern "C"

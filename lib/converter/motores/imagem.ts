@@ -221,7 +221,7 @@ async function encaixarExato(imagem: ImageData, largura: number, altura: number,
 
 // ==================== codificação ====================
 
-export async function codificar(imagem: ImageData, formato: FormatId, qualidade: number): Promise<ArrayBuffer> {
+export async function codificar(imagem: ImageData, formato: FormatId, qualidade: number, opcoes: Record<string, unknown> = {}): Promise<ArrayBuffer> {
   switch (formato) {
     case "jpg":
       return encodeJpeg(imagem, { quality: qualidade });
@@ -230,7 +230,7 @@ export async function codificar(imagem: ImageData, formato: FormatId, qualidade:
     case "png":
       return encodePng(imagem);
     case "jxl":
-      return (await import("./jxl")).codificarJxl(imagem, qualidade);
+      { const jxl = await import("./jxl"); return jxl.codificarJxl(imagem, qualidade, jxl.pedidoJxl({ qualidade, ...opcoes })); }
     case "bmp":
       return codificarBmp(imagem);
     case "ico":
@@ -270,7 +270,7 @@ export async function motorDeImagem(contexto: ContextoDoMotor): Promise<{ saidas
     if (precisaAchatar) imagem = achatar(imagem, String(opcoes.fundo ?? "#ffffff"));
 
     passo("gravando", 0.65);
-    const bytes = await codificar(imagem, formato, Number(opcoes.qualidade ?? 82));
+    const bytes = await codificar(imagem, formato, Number(opcoes.qualidade ?? 82), opcoes);
     if (contexto.cancelado()) return { saidas };
 
     saidas.push({

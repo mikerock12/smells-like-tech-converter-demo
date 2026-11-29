@@ -7,6 +7,9 @@ import { DEPOIMENTOS } from "@/packages/conteudo/depoimentos.mjs";
 import BotaoGooglePlay from "./BotaoGooglePlay";
 import PluginBadge from "./PluginBadge";
 import { SiteFooter, SiteHeader } from "./SiteChrome";
+
+/** A home declara o próprio canonical (auditoria SEO-01); o layout não, para não valer em todas. */
+export const metadata = { alternates: { canonical: "/" } };
 
 /**
  * Home.

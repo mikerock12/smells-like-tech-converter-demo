@@ -66,49 +66,78 @@ self.onmessage = async (evento: MessageEvent<Pedido>) => {
   try {
     if (p.tipo === "diagnosticarAudio") {
       const nucleo = await carregarWasm();
-      const diagnostico = nucleo.diagnosticar({ canais: p.canais, taxa: p.taxa, progresso: (f: number) => self.postMessage({ tipo: "progresso", fracao: f }), cancelado: () => cancelado });
-      self.postMessage({ tipo: "diagnostico", diagnostico: diagnostico.valores, plano: planejarRestauracao(diagnostico.valores, p.opcoes) });
+      const diagnostico = nucleo.diagnosticar({ canais: p.canais, taxa: p.taxa, progresso: (f: number) => self.postMessage({ tipo: "progresso", fracao: 0.9 * f }), cancelado: () => cancelado });
+      const medida = nucleo.tem("cadeia") ? nucleo.medirArquivo({ canais: p.canais, taxa: p.taxa }) : null;
+      self.postMessage({ tipo: "diagnostico", diagnostico: diagnostico.valores, medida, plano: planejarRestauracao(diagnostico.valores, p.opcoes, medida) });
       return;
     }
     if (p.tipo === "restaurarAudio") {
-      // Restaurador: diagnóstico → plano → reparo, tudo no núcleo nativo, neste aparelho.
+      // Restaurador v4: diagnóstico e medição → plano → reparo em fluxo (estalos, brilho,
+      // transientes) → cadeia pre → Apollo → cadeia post, tudo neste aparelho.
       const nucleo = await carregarWasm();
-      const diagnostico = nucleo.diagnosticar({ canais: p.canais, taxa: p.taxa, progresso: (f: number) => self.postMessage({ tipo: "progresso", fracao: 0.25 * f }), cancelado: () => cancelado });
-      const plano = planejarRestauracao(diagnostico.valores, p.opcoes);
-      self.postMessage({ tipo: "diagnostico", diagnostico: diagnostico.valores, plano });
+      const progresso = (etapa: string, fracao: number) => self.postMessage({ tipo: "progresso", etapa, fracao });
+      const diagnostico = nucleo.diagnosticar({ canais: p.canais, taxa: p.taxa, progresso: (f: number) => progresso("Analisando a qualidade", 0.15 * f), cancelado: () => cancelado });
+      const medida = nucleo.tem("cadeia") ? nucleo.medirArquivo({ canais: p.canais, taxa: p.taxa }) : null;
+      const plano = planejarRestauracao(diagnostico.valores, p.opcoes, medida);
+      self.postMessage({ tipo: "diagnostico", diagnostico: diagnostico.valores, medida, plano });
       let canais = p.canais;
       let estatisticas = null;
-      let deReparo = 0.25;
-      if (plano.ia) {
-        // Reparo de compressão por IA (Apollo), antes dos filtros. A página já trouxe o áudio a 44,1 kHz.
-        if (p.taxa !== APOLLO.taxa) throw new Error("O Apollo precisa do áudio a 44,1 kHz.");
-        self.postMessage({ tipo: "progresso", etapa: "Reparando a compressão (Apollo)", fracao: 0.25 });
-        const ort = await import("onnxruntime-web/wasm");
-        ort.env.wasm.wasmPaths = new URL("/motores/recorte/", self.location.href).href;
-        ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) : 1;
-        const sessao = await ort.InferenceSession.create(new Uint8Array(await modelo("apollo")), { graphOptimizationLevel: "all", enableCpuMemArena: false, executionProviders: ["wasm"] });
-        try {
-          const corte = new ort.Tensor("float32", new Float32Array([plano.ia.corteHz]), [1]);
-          const mistura = new ort.Tensor("float32", new Float32Array([plano.ia.mistura]), [1]);
-          canais = await restaurarComApollo(p.canais, async (bloco) => {
-            const audio = new ort.Tensor("float32", bloco, [1, 2, APOLLO.bloco]);
-            try {
-              const { restaurado } = await sessao.run({ audio, corte, mistura });
-              try { return (restaurado.data as Float32Array).slice(); } finally { restaurado.dispose(); }
-            } finally { audio.dispose(); }
-          }, (f) => self.postMessage({ tipo: "progresso", etapa: "Reparando a compressão (Apollo)", fracao: 0.25 + 0.6 * f }), () => cancelado);
-        } finally { await sessao.release(); }
-        deReparo = 0.85;
-      }
+      let relatorioPre = null;
+      let relatorioPos = null;
+      let tempoDoApollo = null;
       if (!plano.semMudanca) {
-        const pronto = nucleo.reparar({ canais, taxa: p.taxa, parametros: plano.parametros, perfil: diagnostico.perfil,
-          progresso: (f: number) => self.postMessage({ tipo: "progresso", etapa: "Restaurando", fracao: deReparo + (1 - deReparo) * f }), cancelado: () => cancelado });
-        canais = pronto.canais;
-        estatisticas = pronto.estatisticas;
+        if (!medida) throw new Error("Este núcleo não tem a cadeia do restaurador v4.");
+        if (plano.reparo) {
+          const pronto = nucleo.reparar({ canais, taxa: p.taxa, parametros: plano.parametros, perfil: diagnostico.perfil,
+            progresso: (f: number) => progresso("Tirando estalos", 0.15 + 0.1 * f), cancelado: () => cancelado });
+          canais = pronto.canais;
+          estatisticas = pronto.estatisticas;
+        }
+        if (cancelado) throw new Error("Restauração cancelada.");
+        progresso("Zumbido, recorte e ruído", 0.25);
+        const pre = nucleo.cadeia("pre", { canais, taxa: p.taxa, parametros: plano.cadeia.pre });
+        canais = pre.canais;
+        relatorioPre = pre.relatorio;
+        if (plano.ia) {
+          // Reparo de compressão por IA (Apollo), depois da limpeza e antes do timbre. A página
+          // já trouxe o áudio a 44,1 kHz.
+          if (p.taxa !== APOLLO.taxa) throw new Error("O Apollo precisa do áudio a 44,1 kHz.");
+          progresso("Reparando a compressão (Apollo)", 0.35);
+          const ort = await import("onnxruntime-web/wasm");
+          ort.env.wasm.wasmPaths = new URL("/motores/recorte/", self.location.href).href;
+          ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) : 1;
+          const sessao = await ort.InferenceSession.create(new Uint8Array(await modelo("apollo")), { graphOptimizationLevel: "all", enableCpuMemArena: false, executionProviders: ["wasm"] });
+          const comeco = performance.now();
+          try {
+            const corte = new ort.Tensor("float32", new Float32Array([plano.ia.corteHz]), [1]);
+            const mistura = new ort.Tensor("float32", new Float32Array([plano.ia.mistura]), [1]);
+            const duracao = canais[0].length / p.taxa;
+            canais = await restaurarComApollo(canais, async (bloco) => {
+              const audio = new ort.Tensor("float32", bloco, [1, 2, APOLLO.bloco]);
+              try {
+                const { restaurado } = await sessao.run({ audio, corte, mistura });
+                try { return (restaurado.data as Float32Array).slice(); } finally { restaurado.dispose(); }
+              } finally { audio.dispose(); }
+            }, (f) => {
+              // Item 1: o "faltam" vem do ritmo medido aqui, não de uma promessa fixa.
+              const passado = (performance.now() - comeco) / 1000;
+              const faltam = f > 0.02 ? Math.round(passado * (1 - f) / f) : null;
+              self.postMessage({ tipo: "progresso", etapa: faltam === null ? "Reparando a compressão (Apollo)" : `Reparando a compressão (Apollo) · faltam ~${faltam < 90 ? `${faltam} s` : `${Math.round(faltam / 60)} min`}`, fracao: 0.35 + 0.55 * f });
+            }, () => cancelado);
+            tempoDoApollo = { segundos: Math.round((performance.now() - comeco) / 100) / 10, rtf: Math.round(((performance.now() - comeco) / 1000 / duracao) * 100) / 100 };
+          } finally { await sessao.release(); }
+        }
+        if (cancelado) throw new Error("Restauração cancelada.");
+        progresso("Timbre e volume", 0.92);
+        const pos = nucleo.cadeia("pos", { canais, taxa: p.taxa, parametros: plano.cadeia.pos });
+        canais = pos.canais;
+        relatorioPos = pos.relatorio;
       }
       // As medidas do resultado (o cartão mostra antes e depois, não só a entrada).
       const depois = plano.semMudanca ? diagnostico.valores : nucleo.diagnosticar({ canais, taxa: p.taxa }).valores;
-      self.postMessage({ tipo: "restauradoAudio", canais, diagnostico: diagnostico.valores, depois, plano, estatisticas }, canais === p.canais ? [] : canais.map((c: Float32Array) => c.buffer));
+      const medidaDepois = plano.semMudanca || !medida ? medida : nucleo.medirArquivo({ canais, taxa: p.taxa });
+      self.postMessage({ tipo: "restauradoAudio", canais, diagnostico: diagnostico.valores, depois, medida, medidaDepois, plano, estatisticas, relatorioPre, relatorioPos, tempoDoApollo },
+        canais === p.canais ? [] : canais.map((c: Float32Array) => c.buffer));
       return;
     }
     if (p.tipo === "restaurar") {

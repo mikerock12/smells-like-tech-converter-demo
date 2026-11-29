@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { SiteFooter, SiteHeader } from "../SiteChrome";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/privacidade" },
   title: "Política de privacidade — Smells Like Tech Converter",
   description: "O que o site sabe sobre você (quase nada) e o que faz com isso.",
 };
