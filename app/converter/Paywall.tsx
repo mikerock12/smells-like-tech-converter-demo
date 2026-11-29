@@ -32,7 +32,7 @@ export default function Paywall({ bloqueio, ferramenta }: { bloqueio: Bloqueio; 
       {ferramenta ? (
         <p>
           Você já converte no seu computador, sem upload. O Pro {recurso ? `libera “${recurso}” e ` : ""}tira o teto: arquivo por
-          vez, duração de vídeo, páginas de PDF, transcrição e OCR.
+          vez, duração de vídeo, páginas de PDF, transcrição, narração, OCR e separação de faixas.
         </p>
       ) : (
         <p>

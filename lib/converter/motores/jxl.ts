@@ -1,5 +1,6 @@
 import criarEncoder from "@jsquash/jxl/codec/enc/jxl_enc";
 import { defaultOptions } from "@jsquash/jxl/meta";
+import { parametrosJxl, recusaJxl } from "@/packages/converter-core/jxl.mjs";
 import { ConversionError } from "../protocol";
 
 // O codec float usa vários buffers simultâneos antes de entregar o RGBA8.
@@ -73,8 +74,25 @@ function conferirCabecalho(bytes: Uint8Array) {
   const classe = bits(2);
   const profundidade = classe === 3 ? 1 + bits(6) : [8, 10, 12][classe];
   if (flutuante || profundidade > 8) {
-    throw new ConversionError("jxl_unsupported_feature", "Este leitor trabalha com JPEG XL de até 8 bits.");
+    throw new ConversionError("jxl_unsupported_feature",
+      `Este JPEG XL tem ${flutuante ? "cores em ponto flutuante (HDR)" : `${profundidade} bits por canal`}: no navegador ele cairia para 8 bits sem avisar. Para manter a precisão, use o plugin ou o aplicativo.`);
   }
+}
+
+/**
+ * O pedido de JPEG XL das opções da ferramenta (perfil, esforço, profundidade). O navegador só
+ * faz 8 bits a partir de pixels: JPEG reversível e 16 bits são do plugin e do aplicativo.
+ */
+export function pedidoJxl(opcoes: Record<string, unknown>) {
+  const perfil = String(opcoes.perfilJxl ?? "qualidade");
+  const bits = Number(opcoes.profundidadeJxl ?? 8);
+  const motivo = recusaJxl("navegador", { bits, reconstruirJpeg: perfil === "jpeg-reversivel" });
+  if (motivo) {
+    throw new ConversionError(motivo, perfil === "jpeg-reversivel"
+      ? "O JPEG reversível (o mesmo JPEG de volta, byte a byte) precisa do plugin ou do aplicativo: o navegador só grava JPEG XL a partir dos pixels."
+      : "JPEG XL de 16 bits precisa do plugin ou do aplicativo: o navegador grava 8 bits por canal.");
+  }
+  return parametrosJxl({ perfil, qualidade: Number(opcoes.qualidade ?? 90), esforco: Number(opcoes.esforcoJxl ?? 7), bits });
 }
 
 export async function decodificarJxl(buffer: ArrayBuffer) {
@@ -93,15 +111,17 @@ export async function jxlDoCanvas(canvas: OffscreenCanvas, qualidade: number) {
 // A oficina já distribui trabalhos entre Web Workers. Usar um encoder por
 // worker evita iniciar uma segunda fila de threads a cada conversão.
 let carregamento: ReturnType<typeof criarEncoder> | undefined;
-export async function codificarJxl(imagem: ImageData, qualidade: number): Promise<ArrayBuffer> {
+export async function codificarJxl(imagem: ImageData, qualidade: number, pedido?: ReturnType<typeof parametrosJxl>): Promise<ArrayBuffer> {
   conferirDimensoes(imagem.width, imagem.height);
   carregamento ??= criarEncoder({ noInitialRun: true }).catch((erro: unknown) => {
     carregamento = undefined;
     throw erro;
   });
   const codec = await carregamento;
+  // O perfil manda (distância → qualidade, a conta da libjxl); sem ele, vale a barra de qualidade.
+  const p = pedido ?? parametrosJxl({ qualidade });
   const bytes = codec.encode(imagem.data as Uint8ClampedArray<ArrayBuffer>, imagem.width, imagem.height,
-    { ...defaultOptions, quality: qualidade, lossless: qualidade === 100 });
+    { ...defaultOptions, quality: p.semPerdas ? 100 : p.qualidade, effort: p.esforco, lossless: p.semPerdas });
   if (!bytes) throw new ConversionError("jxl_encode_failed", "O codec JPEG XL não conseguiu gravar a imagem.");
   return bytes.slice().buffer;
 }

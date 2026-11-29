@@ -60,11 +60,14 @@ export class PluginClient {
     caminho: string,
     opcoes: Record<string, unknown>,
     nomeDeSaida?: string,
+    escolha?: string,
   ): Promise<Trabalho> {
+    // O plugin novo só aceita arquivos escolhidos no seletor dele; a ficha identifica a
+    // escolha. O caminho segue junto para o plugin anterior à ficha.
     const resposta = await this.buscar("/v1/trabalhos/caminho", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ caminho, opcoes, nomeDeSaida }),
+      body: JSON.stringify({ caminho, escolha, opcoes, nomeDeSaida }),
     });
 
     if (!resposta.ok) throw await this.erro(resposta);
@@ -121,8 +124,10 @@ export class PluginClient {
   }
 
   /** Endereço para baixar um arquivo produzido. */
-  enderecoDoArquivo(id: string, indice: number): string {
-    return `${this.base}/v1/trabalhos/${id}/arquivo/${indice}`;
+  enderecoDoArquivo(id: string, indice: number, chave?: string): string {
+    const base = `${this.base}/v1/trabalhos/${id}/arquivo/${indice}`;
+    // Link <a download> não manda Origin: o plugin 0.9.26+ exige a chave do trabalho.
+    return chave ? `${base}?chave=${encodeURIComponent(chave)}` : base;
   }
 
   /**

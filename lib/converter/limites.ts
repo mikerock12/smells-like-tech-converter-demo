@@ -19,6 +19,8 @@ export interface ItemParaConverter {
   readonly arquivo?: File;
   /** Só quando veio pelo seletor do plugin: nada foi copiado. */
   readonly caminho?: string;
+  /** Ficha do seletor do plugin para este arquivo. */
+  readonly escolha?: string;
 }
 
 /**
@@ -85,7 +87,9 @@ export async function conferirLimites(
       for (const item of itens) {
         if (!item.arquivo) continue;
         const segundos = await duracaoDaMidia(item.arquivo);
-        if (segundos !== null && segundos > teto * 60) {
+        // Duração ilegível não passa no grátis (QUO-05): antes, um vídeo sem metadados em 8 s escapava.
+        if (segundos === null) return naoMedido(item.nome, "a duração");
+        if (segundos > teto * 60) {
           return {
             contador: "video",
             mensagem: `“${item.nome}” tem ${Math.round(segundos / 60)} minutos. No grátis, vídeo vai até ${teto} minutos por arquivo.`,
@@ -100,7 +104,8 @@ export async function conferirLimites(
       const { contarPaginas } = await import("./pagina/pdfjs");
       for (const item of itens) {
         if (!item.arquivo || !/\.pdf$/i.test(item.nome)) continue;
-        const paginas = await contarPaginas(item.arquivo).catch(() => 0);
+        const paginas = await contarPaginas(item.arquivo).catch(() => null);
+        if (paginas === null) return naoMedido(item.nome, "as páginas");
         if (paginas > teto) {
           return {
             contador: "pdf",
@@ -128,8 +133,10 @@ export async function conferirLimites(
       if (restante === null) return null;
       let total = 0;
       for (const item of itens) {
-        if (!item.arquivo) continue;
-        total += ((await duracaoDaMidia(item.arquivo)) ?? 0) / 60;
+        if (!item.arquivo) return naoMedido(item.nome, "a duração");
+        const segundos = await duracaoDaMidia(item.arquivo);
+        if (segundos === null) return naoMedido(item.nome, "a duração");
+        total += segundos / 60;
       }
       if (total > restante) {
         return {
@@ -150,6 +157,29 @@ export async function conferirLimites(
       }
       return null;
     }
+    case "separacao": {
+      const restante = restanteHoje(plano, "separacao");
+      if (restante !== null && itens.length > restante) {
+        return {
+          contador: "separacao",
+          mensagem:
+            restante === 0
+              ? `As ${limiteDoPlano(plano, "separacao")} separações de faixas de hoje já foram. Amanhã elas voltam.`
+              : `Hoje ainda cabem ${frase("separações", restante, "separação")} de faixas no grátis; você escolheu ${itens.length}.`,
+        };
+      }
+      const teto = limiteDoPlano(plano, "separacaoDuracao");
+      for (const item of itens) {
+        if (teto === null) break;
+        if (!item.arquivo) return naoMedido(item.nome, "a duração");
+        const segundos = await duracaoDaMidia(item.arquivo);
+        if (segundos === null) return naoMedido(item.nome, "a duração");
+        if (segundos > teto) {
+          return { contador: "separacaoDuracao", mensagem: `“${item.nome}” tem ${Math.round(segundos)} s. No grátis, a separação de faixas vai até ${teto} s por música.` };
+        }
+      }
+      return null;
+    }
     case "ocr": {
       const restante = restanteHoje(plano, "ocr");
       if (restante !== null && itens.length > restante) {
@@ -166,4 +196,19 @@ export async function conferirLimites(
     default:
       return null;
   }
+}
+
+/** O grátis não deixa passar o que não consegue medir (auditoria QUO-05). */
+function naoMedido(nome: string, oQue: string): Bloqueio {
+  return {
+    contador: "lote",
+    mensagem: `Não consegui medir ${oQue} de “${nome}” aqui no navegador. No grátis, só passa o que dá para medir; no Pro não há esse limite.`,
+  };
+}
+
+/** Minutos de transcrição de um grupo, para somar o que foi realmente usado (QUO-04). */
+export async function minutosDaTranscricao(itens: readonly ItemParaConverter[]): Promise<number> {
+  let segundos = 0;
+  for (const item of itens) segundos += (item.arquivo ? await duracaoDaMidia(item.arquivo) : null) ?? 0;
+  return Math.max(1, Math.ceil(segundos / 60));
 }

@@ -15,10 +15,17 @@ public sealed partial class MusicTools
     {
         /// <summary>As medidas do resultado (no volume final): o cartão mostra antes e depois.</summary>
         public IReadOnlyDictionary<string, double> After { get; init; } = Diagnosis;
-        /// <summary>O ganho do fim (dB): igualar ao original ou subir até −1 dBFS de pico.</summary>
+        /// <summary>A medição da cadeia (BS.1770, banda, zumbido…) antes e depois.</summary>
+        public IReadOnlyDictionary<string, double>? Measure { get; init; }
+        public IReadOnlyDictionary<string, double>? MeasureAfter { get; init; }
+        /// <summary>Os relatórios das duas metades da cadeia (o cartão diz o que foi feito).</summary>
+        public IReadOnlyDictionary<string, double>? PreReport { get; init; }
+        public IReadOnlyDictionary<string, double>? PostReport { get; init; }
+        /// <summary>O ganho do volume final (dB), do relatório da cadeia (e do nivelamento do estúdio).</summary>
         public double FinalGainDb { get; init; }
+        /// <summary>Quanto o Apollo levou nesta máquina (item 1: o tempo medido).</summary>
+        public double? ApolloSeconds { get; init; }
     }
-
     private const int Block = 1 << 15;
 
     /// <summary>Taxa de um WAV (cabeçalho fmt).</summary>
@@ -95,13 +102,16 @@ public sealed partial class MusicTools
 
     /// <summary>
     /// Restaura um arquivo de áudio (qualquer formato que o FFmpeg leia) e grava no formato
-    /// pedido. `levelMatch`: iguala o RMS ao do original (A/B do estúdio). O original não muda.
+    /// pedido, pela cadeia do v4: diagnóstico e medição → plano → reparo em fluxo (estalos,
+    /// brilho, transientes) → cadeia pre → Apollo → cadeia post. `levelMatch`: iguala o RMS ao
+    /// do original no fim (A/B do Estúdio de Música). O original não muda.
     /// </summary>
     public async Task<RestorationResult> RestoreAudioAsync(string input, string output, AudioRestoration.Options options,
         IProgress<(string Stage, double Fraction)>? progress, CancellationToken token, bool levelMatch = false, int? rate = null,
         HttpClient? http = null)
     {
-        if (!MusicNative.HasAudioRestoration) throw new ConversionException("operation_not_available", "O restaurador precisa do núcleo nativo (slt_native.dll) 1.2 ou mais novo.");
+        if (!MusicNative.HasAudioRestoration || !MusicNative.HasAudioChain)
+            throw new ConversionException("operation_not_available", "O restaurador precisa do núcleo nativo (slt_native.dll) 1.5 ou mais novo.");
         var work = Path.Combine(tempRoot, $"restauracao-{Guid.NewGuid():N}");
         Directory.CreateDirectory(work);
         try
@@ -111,35 +121,75 @@ public sealed partial class MusicTools
             string[] taxa = rate is { } r ? ["-ar", r.ToString(System.Globalization.CultureInfo.InvariantCulture)] : [];
             await FfmpegAsync(["-hide_banner", "-nostdin", "-y", "-i", input, "-vn", "-af", "aformat=channel_layouts=mono|stereo", .. taxa, "-c:a", "pcm_f32le", decoded], token);
             var sampleRate = RateOf(decoded);
+            var (left, right) = await Task.Run(() => ReadAll(decoded, token), token);
+            var (diagnosis, profile) = await Task.Run(() => Diagnose(left, right, sampleRate, f => progress?.Report(("Analisando a qualidade", 0.15 * f)), token), token);
+            var measure = MusicNative.MeasureAudio((uint)sampleRate, left, right);
+            var plan = AudioRestoration.Build(diagnosis, options, measure);
             var restored = Path.Combine(work, "restaurado.wav");
-            var analysis = await Task.Run(() => Analyze(decoded, sampleRate, options, progress, token), token);
-            var plan = analysis.Plan;
-            var repairInput = decoded;
-            var from = 0.25;
-            if (plan.Ai is { } ai && !plan.NoChange)
+            if (plan.NoChange)
             {
-                // Reparo de compressão por IA (Apollo) antes dos filtros, a 44,1 kHz estéreo; depois volta à taxa e aos canais do arquivo.
+                progress?.Report(("Gravando o arquivo", 0.97));
+                await EncodeAsync(decoded, output, options.Format, token);
+                return new RestorationResult(output, plan, diagnosis, null) { Measure = measure, MeasureAfter = measure };
+            }
+            (double, double, double, double)? stats = null;
+            if (plan.Repair)
+            {
+                stats = await Task.Run(() => RepairInMemory(left, right, sampleRate, plan.Parameters, profile, f => progress?.Report(("Tirando estalos", 0.15 + 0.1 * f)), token), token);
+            }
+            token.ThrowIfCancellationRequested();
+            progress?.Report(("Zumbido, recorte e ruído", 0.25));
+            var preReport = await Task.Run(() => MusicNative.AudioChain("pre", (uint)sampleRate, left, right, plan.Chain.Pre), token);
+            double? apolloSeconds = null;
+            if (plan.Ai is { } ai)
+            {
+                // Reparo de compressão por IA (Apollo), depois da limpeza e antes do timbre, a 44,1 kHz
+                // estéreo; depois volta à taxa e aos canais do arquivo.
                 if (!await VerifyAsync(ApolloPath, MusicApollo.Bytes, MusicApollo.Sha256, token))
                 {
                     if (http is null) throw new ConversionException("model_missing", "O modelo Apollo não está baixado. Baixe-o nas opções do restaurador.");
                     await EnsureApolloAsync(http, new DirectProgress<double>(f => progress?.Report(("Baixando o modelo Apollo (só na primeira vez)", f))), token);
                 }
+                var limpo = Path.Combine(work, "limpo.wav");
+                WriteAll(limpo, left, right, sampleRate);
                 var at44 = Path.Combine(work, "apollo-entrada.wav");
-                await FfmpegAsync(["-hide_banner", "-nostdin", "-y", "-i", decoded, "-ac", "2", "-ar", "44100", "-c:a", "pcm_f32le", at44], token);
+                await FfmpegAsync(["-hide_banner", "-nostdin", "-y", "-i", limpo, "-ac", "2", "-ar", "44100", "-c:a", "pcm_f32le", at44], token);
                 var apollo = Path.Combine(work, "apollo.wav");
-                await Task.Run(() => MusicApollo.Restore(ApolloPath, at44, apollo, ai.CutoffHz, ai.Mix,
-                    new DirectProgress<double>(f => progress?.Report(("Reparando a compressão (Apollo)", 0.25 + 0.6 * f))), token), token);
-                repairInput = Path.Combine(work, "apollo-de-volta.wav");
-                await FfmpegAsync(["-hide_banner", "-nostdin", "-y", "-i", apollo, "-ac", analysis.Channels.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    "-ar", sampleRate.ToString(System.Globalization.CultureInfo.InvariantCulture), "-c:a", "pcm_f32le", repairInput], token);
-                FitLength(repairInput, analysis.Frames, analysis.Channels, sampleRate, token);
-                from = 0.85;
+                var relogio = System.Diagnostics.Stopwatch.StartNew();
+                await Task.Run(() => MusicApollo.Restore(ApolloPath, at44, apollo, ai.CutoffHz, ai.Mix, new DirectProgress<double>(f =>
+                {
+                    // Item 1: o "faltam" pelo ritmo medido aqui.
+                    var passado = relogio.Elapsed.TotalSeconds;
+                    var faltam = f > 0.02 ? passado * (1 - f) / f : double.NaN;
+                    var texto = double.IsFinite(faltam) ? $"Reparando a compressão (Apollo) · faltam ~{(faltam < 90 ? $"{faltam:0} s" : $"{faltam / 60:0} min")}" : "Reparando a compressão (Apollo)";
+                    progress?.Report((texto, 0.35 + 0.55 * f));
+                }), token), token);
+                apolloSeconds = relogio.Elapsed.TotalSeconds;
+                var deVolta = Path.Combine(work, "apollo-de-volta.wav");
+                await FfmpegAsync(["-hide_banner", "-nostdin", "-y", "-i", apollo, "-ac", (right is null ? 1 : 2).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    "-ar", sampleRate.ToString(System.Globalization.CultureInfo.InvariantCulture), "-c:a", "pcm_f32le", deVolta], token);
+                FitLength(deVolta, left.Length, right is null ? 1 : 2, sampleRate, token);
+                (left, right) = ReadAll(deVolta, token);
             }
-            var (diagnosis, stats, finalGain) = await Task.Run(() => Repair(repairInput, restored, sampleRate, analysis, levelMatch || options.KeepVolume, progress, from, token), token);
-            var after = plan.NoChange ? diagnosis : await Task.Run(() => DiagnoseFile(restored, sampleRate, token), token);
+            token.ThrowIfCancellationRequested();
+            progress?.Report(("Timbre e volume", 0.92));
+            var postReport = await Task.Run(() => MusicNative.AudioChain("pos", (uint)sampleRate, left, right, plan.Chain.Post), token);
+            var finalGainDb = postReport.TryGetValue("ganhoDb", out var gdb) ? gdb : 0;
+            if (left.Any(v => !float.IsFinite(v)) || (right is not null && right.Any(v => !float.IsFinite(v))))
+                throw new ConversionException("restore_invalid", "A restauração produziu amostras inválidas; o original não foi alterado.");
+            if (levelMatch) finalGainDb += MatchLevel(diagnosis, left, right);
+            var (after, _) = Diagnose(left, right, sampleRate, null, token);
+            // Item 12: nada de devolver um arquivo quase mudo no lugar do áudio.
+            if (AudioRestoration.NearlySilent(diagnosis.GetValueOrDefault("rmsDb", double.NaN), after.GetValueOrDefault("rmsDb", double.NaN)))
+                throw new ConversionException("restore_invalid", AudioRestoration.WarningText("saida_quase_silenciosa"));
+            var measureAfter = MusicNative.MeasureAudio((uint)sampleRate, left, right);
+            WriteAll(restored, left, right, sampleRate);
             progress?.Report(("Gravando o arquivo", 0.97));
             await EncodeAsync(restored, output, options.Format, token);
-            return new RestorationResult(output, plan, diagnosis, stats) { After = after, FinalGainDb = 20 * Math.Log10(finalGain) };
+            return new RestorationResult(output, plan, diagnosis, stats)
+            {
+                After = after, Measure = measure, MeasureAfter = measureAfter, PreReport = preReport, PostReport = postReport, FinalGainDb = finalGainDb, ApolloSeconds = apolloSeconds,
+            };
         }
         finally
         {
@@ -147,36 +197,110 @@ public sealed partial class MusicTools
         }
     }
 
-    private sealed record Analysis(AudioRestoration.Plan Plan, IReadOnlyDictionary<string, double> Diagnosis, float[] Profile,
-        double InputEnergy, double InputPeak, long Frames, int Channels);
-
-    /// <summary>Diagnóstico e plano (e o que a conferência do fim precisa do original).</summary>
-    private static Analysis Analyze(string input, int rate, AudioRestoration.Options options, IProgress<(string Stage, double Fraction)>? progress, CancellationToken token)
+    /// <summary>O WAV inteiro em memória (mono: direito nulo). A cadeia do v4 trabalha sobre o arquivo todo.</summary>
+    private static (float[] Left, float[]? Right) ReadAll(string wav, CancellationToken token)
     {
-        using var source = new MappedWavSource(input);
+        using var source = new MappedWavSource(wav);
         if (source.Frames <= 0) throw new ConversionException("invalid_wav", "O arquivo não tem áudio.");
-        var stereo = source.Channels > 1;
-        var left = new float[Block];
-        var right = new float[Block];
-        IReadOnlyDictionary<string, double> diagnosis;
-        float[] profile;
-        double inputEnergy = 0, inputPeak = 0;
-        using (var analyzer = new MusicNative.AudioAnalyzer((uint)rate))
+        if (source.Frames > int.MaxValue / 2) throw new ConversionException("too_long", "O áudio é longo demais para restaurar de uma vez.");
+        var frames = (int)source.Frames;
+        var left = new float[frames];
+        var right = source.Channels > 1 ? new float[frames] : null;
+        var bloco = new float[Block];
+        for (var i = 0; i < frames; i += Block)
         {
-            for (long i = 0; i < source.Frames; i += Block)
-            {
-                token.ThrowIfCancellationRequested();
-                var n = (int)Math.Min(Block, source.Frames - i);
-                source.Copy(0, i, n, left);
-                source.Copy(1, i, n, right);
-                for (var k = 0; k < n; k++) { inputEnergy += left[k] * left[k] + right[k] * right[k]; inputPeak = Math.Max(inputPeak, Math.Max(Math.Abs(left[k]), Math.Abs(right[k]))); }
-                analyzer.Feed(left.AsSpan(0, n), stereo ? right.AsSpan(0, n) : default);
-                progress?.Report(("Analisando a qualidade", 0.25 * (i + n) / source.Frames));
-            }
-            diagnosis = analyzer.Result();
-            profile = analyzer.NoiseProfile();
+            token.ThrowIfCancellationRequested();
+            var n = Math.Min(Block, frames - i);
+            source.Copy(0, i, n, bloco);
+            Array.Copy(bloco, 0, left, i, n);
+            if (right is null) continue;
+            source.Copy(1, i, n, bloco);
+            Array.Copy(bloco, 0, right, i, n);
         }
-        return new Analysis(AudioRestoration.Build(diagnosis, options), diagnosis, profile, inputEnergy, inputPeak, source.Frames, stereo ? 2 : 1);
+        return (left, right);
+    }
+
+    private static void WriteAll(string wav, float[] left, float[]? right, int rate)
+    {
+        using var writer = new StreamingWavWriter(wav, right is null ? 1 : 2, rate);
+        var l = new float[Block];
+        var r = new float[Block];
+        for (var i = 0; i < left.Length; i += Block)
+        {
+            var n = Math.Min(Block, left.Length - i);
+            Array.Copy(left, i, l, 0, n);
+            if (right is not null) Array.Copy(right, i, r, 0, n);
+            writer.Write(right is null ? [l] : [l, r], 0, n);
+        }
+    }
+
+    /// <summary>Diagnóstico (e perfil de ruído) de canais em memória.</summary>
+    private static (IReadOnlyDictionary<string, double>, float[]) Diagnose(float[] left, float[]? right, int rate, Action<double>? progress, CancellationToken token)
+    {
+        using var analyzer = new MusicNative.AudioAnalyzer((uint)rate);
+        for (var i = 0; i < left.Length; i += Block)
+        {
+            token.ThrowIfCancellationRequested();
+            var n = Math.Min(Block, left.Length - i);
+            analyzer.Feed(left.AsSpan(i, n), right is null ? default : right.AsSpan(i, n));
+            progress?.Invoke((i + n) / (double)left.Length);
+        }
+        return (analyzer.Result(), analyzer.NoiseProfile());
+    }
+
+    /// <summary>O reparo em fluxo sobre os canais em memória, no lugar, com a latência descontada.</summary>
+    private static (double, double, double, double) RepairInMemory(float[] left, float[]? right, int rate, IReadOnlyDictionary<string, double> parameters, float[] profile,
+        Action<double> progress, CancellationToken token)
+    {
+        using var repair = new MusicNative.AudioRepair((uint)rate, parameters, profile);
+        var latency = repair.Latency;
+        var frames = left.Length;
+        var outL = new float[frames];
+        var outR = right is null ? null : new float[frames];
+        var l = new float[Block];
+        var r = new float[Block];
+        var total = frames + latency;
+        for (var start = 0; start < total; start += Block)
+        {
+            token.ThrowIfCancellationRequested();
+            var n = Math.Min(Block, total - start);
+            var have = Math.Clamp(frames - start, 0, n);
+            Array.Clear(l, 0, n);
+            Array.Clear(r, 0, n);
+            if (have > 0) { Array.Copy(left, start, l, 0, have); if (right is not null) Array.Copy(right, start, r, 0, have); }
+            repair.Process(l.AsSpan(0, n), right is null ? default : r.AsSpan(0, n));
+            var de = start - latency;
+            var primeiro = Math.Max(0, -de);
+            var ultimo = Math.Min(n, frames - de);
+            if (ultimo > primeiro)
+            {
+                Array.Copy(l, primeiro, outL, de + primeiro, ultimo - primeiro);
+                if (outR is not null) Array.Copy(r, primeiro, outR, de + primeiro, ultimo - primeiro);
+            }
+            progress(Math.Min(1, (start + n) / (double)total));
+        }
+        Array.Copy(outL, left, frames);
+        if (right is not null && outR is not null) Array.Copy(outR, right, frames);
+        return repair.Stats();
+    }
+
+    /// <summary>A/B do estúdio: o RMS do original (de −6 a +12 dB), sem passar de −1 dBFS de pico. Devolve o ganho em dB.</summary>
+    private static double MatchLevel(IReadOnlyDictionary<string, double> original, float[] left, float[]? right)
+    {
+        double energia = 0, pico = 0;
+        foreach (var v in left) { energia += v * v; pico = Math.Max(pico, Math.Abs(v)); }
+        if (right is not null) foreach (var v in right) { energia += v * v; pico = Math.Max(pico, Math.Abs(v)); }
+        var rms = Math.Sqrt(energia / (left.Length * (right is null ? 1 : 2)));
+        var alvo = Math.Pow(10, original.GetValueOrDefault("rmsDb", double.NaN) / 20);
+        if (!(rms > 0) || !double.IsFinite(alvo)) return 0;
+        const double ceiling = 0.8912509381337456;
+        var ganho = Math.Clamp(alvo / rms, 0.5, 4);
+        if (ganho > 1 && pico > 0) ganho = Math.Max(1, Math.Min(ganho, ceiling / pico));
+        if (Math.Abs(ganho - 1) < 1e-4) return 0;
+        var g = (float)ganho;
+        for (var i = 0; i < left.Length; i++) left[i] *= g;
+        if (right is not null) for (var i = 0; i < right.Length; i++) right[i] *= g;
+        return 20 * Math.Log10(ganho);
     }
 
     /// <summary>Só o diagnóstico de um WAV (o do resultado).</summary>
@@ -221,88 +345,6 @@ public sealed partial class MusicTools
             }
         }
         File.Move(temp, wav, overwrite: true);
-    }
-
-    /// <summary>Reparo do núcleo sobre `input` (o original ou o que saiu do Apollo), com a conferência antes de devolver.</summary>
-    private static (IReadOnlyDictionary<string, double>, (double, double, double, double)?, double) Repair(string input, string output, int rate, Analysis analysis,
-        bool levelMatch, IProgress<(string Stage, double Fraction)>? progress, double from0, CancellationToken token)
-    {
-        var (plan, diagnosis, profile, inputEnergy, inputPeak, _, channels) = analysis;
-        using var source = new MappedWavSource(input);
-        var stereo = channels > 1;
-        var left = new float[Block];
-        var right = new float[Block];
-        if (plan.NoChange)
-        {
-            File.Copy(input, output, overwrite: true);
-            return (diagnosis, null, 1);
-        }
-        var temp = output + ".parcial";
-        double outputEnergy = 0, outputPeak = 0;
-        (double, double, double, double) stats;
-        using (var repair = new MusicNative.AudioRepair((uint)rate, plan.Parameters, profile))
-        using (var writer = new StreamingWavWriter(temp, channels, rate))
-        {
-            var latency = repair.Latency;
-            var total = source.Frames + latency;
-            for (long start = 0; start < total; start += Block)
-            {
-                token.ThrowIfCancellationRequested();
-                var n = (int)Math.Min(Block, total - start);
-                if (start < source.Frames) { source.Copy(0, start, n, left); source.Copy(1, start, n, right); }
-                else { Array.Clear(left, 0, n); Array.Clear(right, 0, n); }
-                repair.Process(left.AsSpan(0, n), stereo ? right.AsSpan(0, n) : default);
-                var from = (int)Math.Max(0, latency - start);
-                var count = (int)Math.Min(n - from, source.Frames - (start + from - latency));
-                if (count > 0)
-                {
-                    for (var k = from; k < from + count; k++)
-                    {
-                        if (!float.IsFinite(left[k]) || (stereo && !float.IsFinite(right[k])))
-                            throw new ConversionException("restore_invalid", "A restauração produziu amostras inválidas; o original não foi alterado.");
-                        outputEnergy += left[k] * left[k] + (stereo ? right[k] * right[k] : left[k] * left[k]);
-                        outputPeak = Math.Max(outputPeak, Math.Max(Math.Abs(left[k]), stereo ? Math.Abs(right[k]) : 0));
-                    }
-                    var l = left[from..(from + count)];
-                    writer.Write(stereo ? [l, right[from..(from + count)]] : [l], 0, count);
-                }
-                progress?.Report(("Restaurando", from0 + (0.95 - from0) * Math.Min(1, (start + n) / (double)total)));
-            }
-            stats = repair.Stats();
-        }
-        // Conferência: duração igual, som de verdade (a entrada não era silêncio).
-        using (var check = new MappedWavSource(temp))
-        {
-            if (check.Frames != source.Frames) throw new ConversionException("restore_invalid", "A duração do áudio restaurado não confere.");
-        }
-        if (inputPeak > 1e-3 && outputPeak < 1e-3)
-            throw new ConversionException("restore_invalid", "O áudio restaurado ficou em silêncio; o original não foi alterado.");
-        // Nivelar (A/B do estúdio e "manter o volume original", o padrão): o RMS do original, de −6 a
-        // +12 dB. Sem nivelar, quando o plano baixou a entrada: o volume volta até o pico de −1 dBFS.
-        // Nos dois, sem passar desse pico.
-        const double ceiling = 0.8912509381337456;
-        var gain = levelMatch && outputEnergy > 0 ? Math.Clamp(Math.Sqrt(inputEnergy / outputEnergy), 0.5, 4)
-            : plan.Parameters.GetValueOrDefault("entradaDb") < 0 ? 4 : 1;
-        if (gain > 1) gain = outputPeak > 0 ? Math.Max(1, Math.Min(gain, ceiling / outputPeak)) : 1;
-        if (Math.Abs(gain - 1) < 1e-4)
-        {
-            File.Move(temp, output, overwrite: true);
-            return (diagnosis, stats, 1);
-        }
-        using (var restored = new MappedWavSource(temp))
-        using (var final = new StreamingWavWriter(output, channels, rate))
-        {
-            for (long i = 0; i < restored.Frames; i += Block)
-            {
-                var n = (int)Math.Min(Block, restored.Frames - i);
-                restored.Copy(0, i, n, left);
-                restored.Copy(1, i, n, right);
-                for (var k = 0; k < n; k++) { left[k] *= (float)gain; right[k] *= (float)gain; }
-                final.Write(stereo ? [left, right] : [left], 0, n);
-            }
-        }
-        File.Delete(temp);
-        return (diagnosis, stats, gain);
     }
 
     /// <summary>WAV float → formato do restaurador (WAV 24/32f, FLAC 24, MP3 320).</summary>

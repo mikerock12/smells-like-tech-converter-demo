@@ -182,9 +182,11 @@ export function perguntasFrequentes(ferramenta) {
   } else if (ferramenta.limite === "transcricao") {
     limite = `${gratis.transcricao} minutos de transcrição por dia, para testar. O Pro transcreve sem limite, com a mesma qualidade.`;
   } else if (ferramenta.limite === "narracao") {
-    limite = `${gratis.narracao.toLocaleString("pt-BR")} caracteres de narração por dia. O Pro narra sem limite, com a mesma qualidade.`;
+    limite = `${gratis.narracao.toLocaleString("pt-BR")} caracteres de narração por dia, contados no texto extraído (também de PDF, Word e imagem). O Pro narra sem limite, com a mesma qualidade.`;
   } else if (ferramenta.limite === "ocr") {
     limite = `${gratis.ocr} páginas de reconhecimento de texto por dia. Qualidade igual à do Pro.`;
+  } else if (ferramenta.limite === "separacao") {
+    limite = `${gratis.separacao} separações de faixas por dia, com músicas de até ${gratis.separacaoDuracao} s. O Pro separa sem limite.`;
   } else {
     limite = `${gratis.lote} arquivos por vez, vídeo até ${gratis.video} min, PDF até ${gratis.pdf} páginas. Qualidade igual à do Pro.`;
   }
@@ -232,4 +234,19 @@ export function contagemDePaginas() {
     pares: PARES.length,
     ferramentas: FERRAMENTAS.length,
   };
+}
+
+/**
+ * A linha curta do limite grátis de uma ferramenta, a mesma das constantes de precos.mjs
+ * (auditoria TXT-01): a narração mostra caracteres, a transcrição minutos, e assim por diante.
+ */
+export function linhaDoLimiteGratis(ferramenta) {
+  const g = LIMITES.gratis;
+  switch (ferramenta?.limite) {
+    case "narracao": return `${g.narracao.toLocaleString("pt-BR")} caracteres de narração por dia`;
+    case "transcricao": return `${g.transcricao} minutos de transcrição por dia`;
+    case "ocr": return `${g.ocr} páginas de reconhecimento de texto por dia`;
+    case "separacao": return `${g.separacao} separações por dia · músicas de até ${g.separacaoDuracao} s`;
+    default: return `${g.lote} arquivos por vez · vídeo até ${g.video} min · PDF até ${g.pdf} páginas`;
+  }
 }

@@ -91,6 +91,12 @@ public sealed record TrabalhoResposta
     public long BytesDeSaida { get; init; }
     public required IReadOnlyList<ArquivoResposta> Arquivos { get; init; }
 
+    /// <summary>
+    /// Chave de download deste trabalho. Um link &lt;a download&gt; nao manda Origin;
+    /// sem ela, o plugin recusa baixar o resultado por navegacao direta.
+    /// </summary>
+    public string? ChaveDoArquivo { get; init; }
+
     public static TrabalhoResposta De(JobSnapshot snapshot) => new()
     {
         Id = snapshot.Id,
@@ -141,7 +147,14 @@ public sealed record ArquivoResposta
 /// <summary>Criacao de job a partir de um arquivo que ja esta no disco desta maquina.</summary>
 public sealed record TrabalhoPorCaminhoPedido
 {
-    public required string Caminho { get; init; }
+    /// <summary>Caminho devolvido por /v1/escolher. So vale se o usuario o escolheu nesta execucao do plugin.</summary>
+    public string? Caminho { get; init; }
+
+    /// <summary>Ficha opaca devolvida por /v1/escolher. Preferida ao caminho.</summary>
+    public string? Escolha { get; init; }
+
+    /// <summary>Fichas dos arquivos extras, na mesma ordem de <see cref="Caminhos"/>.</summary>
+    public IReadOnlyList<string>? Escolhas { get; init; }
     public required JsonElement Opcoes { get; init; }
     public string? NomeDeSaida { get; init; }
 
@@ -153,6 +166,9 @@ public sealed record TrabalhoPorCaminhoPedido
 public sealed record ArquivoEscolhido
 {
     public required string Caminho { get; init; }
+
+    /// <summary>Ficha opaca que representa este arquivo por uma hora. O site manda a ficha, nao o caminho.</summary>
+    public required string Escolha { get; init; }
     public required string Nome { get; init; }
     public required long Bytes { get; init; }
 }

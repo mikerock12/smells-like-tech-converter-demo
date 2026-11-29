@@ -1,0 +1,454 @@
+{
+ "retoques": [
+  {
+   "id": "pele-natural",
+   "rotulo": "Pele natural",
+   "grupo": "rosto",
+   "origem": "copia",
+   "mistura": "normal",
+   "opacidade": 0.55,
+   "ajustes": {
+    "desfoque": 6,
+    "realces": -0.1
+   },
+   "dica": "Suaviza manchas e poros grandes e mantém a textura. Pinte sobre a pele, sem olhos, boca e sobrancelhas."
+  },
+  {
+   "id": "brilho-oleoso",
+   "rotulo": "Brilho oleoso",
+   "grupo": "rosto",
+   "origem": "copia",
+   "mistura": "darken",
+   "opacidade": 0.7,
+   "ajustes": {
+    "realces": -0.5,
+    "brancos": -0.3
+   },
+   "dica": "Tira o brilho da testa, do nariz e do queixo."
+  },
+  {
+   "id": "vermelhidao",
+   "rotulo": "Vermelhidão",
+   "grupo": "rosto",
+   "origem": "copia",
+   "mistura": "normal",
+   "opacidade": 0.7,
+   "ajustes": {
+    "hsl": [
+     {
+      "h": 4,
+      "s": -0.35,
+      "l": 0.02
+     },
+     {
+      "h": 0,
+      "s": -0.15,
+      "l": 0
+     },
+     {
+      "h": 0,
+      "s": 0,
+      "l": 0
+     },
+     {
+      "h": 0,
+      "s": 0,
+      "l": 0
+     },
+     {
+      "h": 0,
+      "s": 0,
+      "l": 0
+     },
+     {
+      "h": 0,
+      "s": 0,
+      "l": 0
+     },
+     {
+      "h": 0,
+      "s": 0,
+      "l": 0
+     },
+     {
+      "h": 0,
+      "s": -0.2,
+      "l": 0
+     }
+    ]
+   },
+   "dica": "Acalma manchas vermelhas e irritação."
+  },
+  {
+   "id": "olheiras",
+   "rotulo": "Olheiras",
+   "grupo": "rosto",
+   "origem": "copia",
+   "mistura": "normal",
+   "opacidade": 0.6,
+   "ajustes": {
+    "exposicao": 0.35,
+    "sombras": 0.35,
+    "saturacao": 0.85
+   },
+   "dica": "Clareia a sombra debaixo dos olhos sem apagar o contorno."
+  },
+  {
+   "id": "rugas",
+   "rotulo": "Linhas finas",
+   "grupo": "rosto",
+   "origem": "copia",
+   "mistura": "lighten",
+   "opacidade": 0.5,
+   "ajustes": {
+    "desfoque": 3,
+    "exposicao": 0.1
+   },
+   "dica": "Atenua linhas finas e marcas de expressão. Use pouco: rugas fazem parte do rosto."
+  },
+  {
+   "id": "olhos",
+   "rotulo": "Olhos",
+   "grupo": "rosto",
+   "origem": "copia",
+   "mistura": "normal",
+   "opacidade": 0.7,
+   "ajustes": {
+    "exposicao": 0.25,
+    "nitidez": 0.6,
+    "vibrance": 0.25
+   },
+   "dica": "Clareia e dá nitidez à íris e aos cílios."
+  },
+  {
+   "id": "dentes",
+   "rotulo": "Dentes",
+   "grupo": "rosto",
+   "origem": "copia",
+   "mistura": "normal",
+   "opacidade": 0.8,
+   "ajustes": {
+    "saturacao": 0.55,
+    "exposicao": 0.2,
+    "temperatura": -0.1
+   },
+   "dica": "Tira o amarelado sem chegar ao branco puro."
+  },
+  {
+   "id": "cabelo",
+   "rotulo": "Brilho do cabelo",
+   "grupo": "rosto",
+   "origem": "copia",
+   "mistura": "normal",
+   "opacidade": 0.6,
+   "ajustes": {
+    "contraste": 1.2,
+    "realces": 0.2,
+    "nitidez": 0.4
+   },
+   "dica": "Dá brilho e definição aos fios."
+  },
+  {
+   "id": "base",
+   "rotulo": "Base",
+   "grupo": "maquiagem",
+   "origem": "copia",
+   "mistura": "normal",
+   "opacidade": 0.5,
+   "ajustes": {
+    "desfoque": 4,
+    "saturacao": 0.95
+   },
+   "dica": "Uniformiza a pele como uma base leve."
+  },
+  {
+   "id": "batom",
+   "rotulo": "Batom",
+   "grupo": "maquiagem",
+   "origem": "cor",
+   "cor": "#a3243b",
+   "mistura": "color",
+   "opacidade": 0.55,
+   "dica": "Pinte só os lábios."
+  },
+  {
+   "id": "blush",
+   "rotulo": "Blush",
+   "grupo": "maquiagem",
+   "origem": "cor",
+   "cor": "#e2777a",
+   "mistura": "soft-light",
+   "opacidade": 0.45,
+   "dica": "Pinte as maçãs do rosto, com o pincel macio."
+  },
+  {
+   "id": "sombra",
+   "rotulo": "Sombra dos olhos",
+   "grupo": "maquiagem",
+   "origem": "cor",
+   "cor": "#7b5a9e",
+   "mistura": "multiply",
+   "opacidade": 0.35,
+   "dica": "Pinte a pálpebra móvel."
+  },
+  {
+   "id": "delineador",
+   "rotulo": "Delineador",
+   "grupo": "maquiagem",
+   "origem": "cor",
+   "cor": "#1b1b1f",
+   "mistura": "multiply",
+   "opacidade": 0.8,
+   "dica": "Pincel fino e duro, rente aos cílios."
+  },
+  {
+   "id": "rimel",
+   "rotulo": "Cílios",
+   "grupo": "maquiagem",
+   "origem": "cor",
+   "cor": "#141416",
+   "mistura": "multiply",
+   "opacidade": 0.6,
+   "dica": "Pinte por cima dos cílios."
+  },
+  {
+   "id": "sobrancelha",
+   "rotulo": "Sobrancelhas",
+   "grupo": "maquiagem",
+   "origem": "cor",
+   "cor": "#4a3426",
+   "mistura": "multiply",
+   "opacidade": 0.4,
+   "dica": "Preenche as falhas das sobrancelhas."
+  },
+  {
+   "id": "contorno",
+   "rotulo": "Contorno",
+   "grupo": "maquiagem",
+   "origem": "cor",
+   "cor": "#7b5a47",
+   "mistura": "multiply",
+   "opacidade": 0.3,
+   "dica": "Abaixo das maçãs do rosto e nas laterais do nariz."
+  },
+  {
+   "id": "iluminador",
+   "rotulo": "Iluminador",
+   "grupo": "maquiagem",
+   "origem": "cor",
+   "cor": "#fff0d8",
+   "mistura": "screen",
+   "opacidade": 0.35,
+   "dica": "No alto das maçãs do rosto, no nariz e no arco do cupido."
+  }
+ ],
+ "maquiagens": [
+  {
+   "id": "natural",
+   "rotulo": "Natural",
+   "itens": [
+    {
+     "id": "base",
+     "opacidade": 0.4
+    },
+    {
+     "id": "blush",
+     "cor": "#e59a8f",
+     "opacidade": 0.3
+    },
+    {
+     "id": "batom",
+     "cor": "#c26a6a",
+     "opacidade": 0.35
+    }
+   ]
+  },
+  {
+   "id": "diurna",
+   "rotulo": "Leve / diurna",
+   "itens": [
+    {
+     "id": "base",
+     "opacidade": 0.45
+    },
+    {
+     "id": "blush",
+     "cor": "#e98a86",
+     "opacidade": 0.4
+    },
+    {
+     "id": "rimel",
+     "opacidade": 0.5
+    },
+    {
+     "id": "batom",
+     "cor": "#c9566a",
+     "opacidade": 0.45
+    }
+   ]
+  },
+  {
+   "id": "noite",
+   "rotulo": "Noite",
+   "itens": [
+    {
+     "id": "base",
+     "opacidade": 0.5
+    },
+    {
+     "id": "sombra",
+     "cor": "#4b3a5c",
+     "opacidade": 0.45
+    },
+    {
+     "id": "delineador",
+     "opacidade": 0.85
+    },
+    {
+     "id": "rimel",
+     "opacidade": 0.7
+    },
+    {
+     "id": "contorno",
+     "opacidade": 0.35
+    },
+    {
+     "id": "batom",
+     "cor": "#7d1730",
+     "opacidade": 0.6
+    }
+   ]
+  },
+  {
+   "id": "glamour",
+   "rotulo": "Glamour",
+   "itens": [
+    {
+     "id": "base",
+     "opacidade": 0.55
+    },
+    {
+     "id": "sombra",
+     "cor": "#8a6a3c",
+     "opacidade": 0.4
+    },
+    {
+     "id": "delineador",
+     "opacidade": 0.9
+    },
+    {
+     "id": "rimel",
+     "opacidade": 0.75
+    },
+    {
+     "id": "iluminador",
+     "opacidade": 0.45
+    },
+    {
+     "id": "contorno",
+     "opacidade": 0.35
+    },
+    {
+     "id": "batom",
+     "cor": "#b01f3c",
+     "opacidade": 0.6
+    }
+   ]
+  },
+  {
+   "id": "anos-90",
+   "rotulo": "Vintage / anos 90",
+   "itens": [
+    {
+     "id": "base",
+     "opacidade": 0.45
+    },
+    {
+     "id": "sombra",
+     "cor": "#8c6b5a",
+     "opacidade": 0.35
+    },
+    {
+     "id": "contorno",
+     "cor": "#6e4c3d",
+     "opacidade": 0.4
+    },
+    {
+     "id": "batom",
+     "cor": "#8a4b44",
+     "opacidade": 0.55
+    },
+    {
+     "id": "sobrancelha",
+     "opacidade": 0.45
+    }
+   ]
+  },
+  {
+   "id": "editorial",
+   "rotulo": "Editorial",
+   "itens": [
+    {
+     "id": "base",
+     "opacidade": 0.5
+    },
+    {
+     "id": "sombra",
+     "cor": "#2f6f8f",
+     "opacidade": 0.45
+    },
+    {
+     "id": "delineador",
+     "opacidade": 0.9
+    },
+    {
+     "id": "iluminador",
+     "opacidade": 0.5
+    },
+    {
+     "id": "batom",
+     "cor": "#d14b2f",
+     "opacidade": 0.5
+    }
+   ]
+  },
+  {
+   "id": "festa",
+   "rotulo": "Festa",
+   "itens": [
+    {
+     "id": "base",
+     "opacidade": 0.5
+    },
+    {
+     "id": "sombra",
+     "cor": "#b23a8a",
+     "opacidade": 0.45
+    },
+    {
+     "id": "delineador",
+     "opacidade": 0.85
+    },
+    {
+     "id": "rimel",
+     "opacidade": 0.75
+    },
+    {
+     "id": "iluminador",
+     "cor": "#ffe6f0",
+     "opacidade": 0.5
+    },
+    {
+     "id": "blush",
+     "cor": "#e0607e",
+     "opacidade": 0.45
+    },
+    {
+     "id": "batom",
+     "cor": "#c0186b",
+     "opacidade": 0.6
+    }
+   ]
+  }
+ ]
+}

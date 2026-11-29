@@ -7,6 +7,7 @@ import { SiteFooter, SiteHeader } from "../SiteChrome";
 import BuscaDeFerramentas from "./BuscaDeFerramentas";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/ferramentas" },
   title: "Todas as ferramentas — Smells Like Tech Converter",
   description:
     "Conversor e editor de imagem, áudio, vídeo, PDF, legenda e voz num lugar só. Tudo roda no seu computador: sem upload, sem cadastro, sem marca d'água.",

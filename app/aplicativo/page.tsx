@@ -7,9 +7,10 @@ import ConferenciaDoInstalador from "../ConferenciaDoInstalador";
 import { SiteFooter, SiteHeader } from "../SiteChrome";
 
 export const metadata: Metadata = {
-  title: "Aplicativo para Windows com licença vitalícia — Smells Like Tech Converter",
+  alternates: { canonical: "/aplicativo" },
+  title: "Aplicativo para Windows com licença vitalícia",
   description:
-    "O programa completo para Windows: vídeo, áudio, imagem, PDF, transcrição e narração, com fila, histórico e lote. Pague uma vez, use para sempre. 7 dias de teste completo.",
+    "O programa completo para Windows: vídeo, áudio, imagem, PDF, transcrição e narração, com fila e lote. Pague uma vez, use para sempre.",
 };
 
 const passos = [

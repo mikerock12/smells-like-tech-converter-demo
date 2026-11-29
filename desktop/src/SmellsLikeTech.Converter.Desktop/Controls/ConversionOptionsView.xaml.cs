@@ -79,7 +79,11 @@ public sealed partial class ConversionOptionsView : UserControl
                 Rotation = Value(ImageRotationCombo, RotationDegrees.None),
                 FlipHorizontal = ImageFlipHorizontalCheck.IsChecked == true,
                 KeepTransparency = KeepTransparencyCheck.IsChecked == true,
-                StripMetadata = StripMetadataCheck.IsChecked == true
+                StripMetadata = StripMetadataCheck.IsChecked == true,
+                JxlProfile = format == "jxl" ? (JxlProfileCombo.SelectedItem as Choice<string>)?.Value : null,
+                JxlEffort = Math.Clamp((int)(double.IsFinite(JxlEffortBox.Value) ? JxlEffortBox.Value : 7), 1, 9),
+                BitDepth = format == "jxl" ? Value(BitDepthCombo, 8) : 8,
+                ReconstructJpeg = ReconstructJpegCheck.IsChecked == true,
             },
 
             OperationIds.VideoConvert => BuildVideoOptions(format),
@@ -276,6 +280,11 @@ public sealed partial class ConversionOptionsView : UserControl
                 ImageFlipHorizontalCheck.IsChecked = image.FlipHorizontal;
                 KeepTransparencyCheck.IsChecked = image.KeepTransparency;
                 StripMetadataCheck.IsChecked = image.StripMetadata;
+                SelectValue(JxlProfileCombo, image.JxlProfile ?? "qualidade");
+                JxlEffortBox.Value = image.JxlEffort;
+                SelectValue(BitDepthCombo, image.BitDepth);
+                ReconstructJpegCheck.IsChecked = image.ReconstructJpeg;
+                ShowImageFormatOptions(image.OutputFormat);
                 break;
 
             case VideoToGifOptions gif:
@@ -419,12 +428,21 @@ public sealed partial class ConversionOptionsView : UserControl
 
     // ==================== Eventos dos campos ====================
 
+    /// <summary>JPEG XL só com saída .jxl; a reconstrução do JPEG só com saída .jpg.</summary>
+    private void ShowImageFormatOptions(string format)
+    {
+        JxlPanel.Visibility = Collapsed(format == "jxl");
+        ReconstructJpegCheck.Visibility = Collapsed(format is "jpg" or "jpeg");
+    }
+
     private void OnFormatChanged(object sender, SelectionChangedEventArgs e)
     {
         if (suppressSelection || FormatCombo.SelectedItem is not Choice<string> choice)
         {
             return;
         }
+
+        if (operation?.Id == OperationIds.ImageConvert) ShowImageFormatOptions(choice.Value);
 
         // Formatos sem perda não usam bitrate.
         var lossless = AudioAllowlist.IsLossless(choice.Value);
@@ -560,6 +578,15 @@ public sealed partial class ConversionOptionsView : UserControl
         RotationCombo.SelectedIndex = 0;
         ImageRotationCombo.ItemsSource = new List<Choice<RotationDegrees>>(rotations);
         ImageRotationCombo.SelectedIndex = 0;
+
+        var jxlProfiles = JpegXlProfiles.All
+            .Select(p => new Choice<string>(p.Distance is null ? p.Label : $"{p.Label} (distância {p.Distance.Value.ToString("0.#", CultureInfo.CurrentCulture)})", p.Id))
+            .Append(new Choice<string>("JPEG reversível: o mesmo JPEG de volta, byte a byte (só JPEG de entrada)", JpegXlProfiles.ReversibleJpeg))
+            .ToList();
+        JxlProfileCombo.ItemsSource = jxlProfiles;
+        JxlProfileCombo.SelectedIndex = 0;
+        BitDepthCombo.ItemsSource = new List<Choice<int>> { new("8 bits (compatível)", 8), new("16 bits (alta fidelidade)", 16) };
+        BitDepthCombo.SelectedIndex = 0;
 
         AudioActionCombo.ItemsSource = new List<Choice<AudioTrackAction>>
         {

@@ -380,7 +380,7 @@ export default function Estudio() {
       });});
       if(cancelado) throw new ExportacaoCancelada();if(final.erro) throw new Error(final.erro);
       if(!final.arquivos.length || !final.arquivos[0].nome.toLowerCase().endsWith(".srt")) throw new Error("Atualize o plugin para gerar legendas temporizadas.");
-      const resposta=await fetch(cliente.enderecoDoArquivo(final.id,final.arquivos[0].indice));
+      const resposta=await fetch(cliente.enderecoDoArquivo(final.id,final.arquivos[0].indice,final.chaveDoArquivo));
       if(!resposta.ok) throw new Error("Não foi possível ler as legendas do plugin.");
       const textos=textosDaLegenda(await resposta.text(),duracaoTotal(original));
       mudar(p=>p===original?({...p,textos:[...p.textos.filter(t=>!t.id.startsWith("legenda-")),...textos]}):p);
@@ -443,7 +443,7 @@ export default function Estudio() {
         if (cancelado || final.arquivos.length === 0) throw new ExportacaoCancelada();
         if (!pro) registrarUso(projeto.saida === "texto" ? "transcricao" : "estudio", projeto.saida === "texto" ? Math.ceil(total / 60) : 1);
         const arquivo = final.arquivos[0];
-        setResultado({ nome: arquivo.nome, url: cliente.enderecoDoArquivo(final.id, arquivo.indice), bytes: arquivo.bytes, doPlugin: true });
+        setResultado({ nome: arquivo.nome, url: cliente.enderecoDoArquivo(final.id, arquivo.indice, final.chaveDoArquivo), bytes: arquivo.bytes, doPlugin: true });
         setVerResultado(true);
         setSujo(false);
       } else {

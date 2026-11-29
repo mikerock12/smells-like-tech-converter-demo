@@ -1,6 +1,6 @@
 "use client";
 
-import { lerOpcoesDoRestaurador, nomeDoRestaurado, resumoAntesEDepois, resumoDoDiagnostico, textoDoAviso, ETAPAS_DO_RESTAURADOR } from "@/packages/converter-core/restaurador.mjs";
+import { faltouParaOVolume, lerOpcoesDoRestaurador, nomeDoRestaurado, resumoAntesEDepois, resumoDoDiagnostico, rotuloDaEtapa, textoDoAviso, textoDoQueFoiFeito } from "@/packages/converter-core/restaurador.mjs";
 import { FORMATOS_DE_EXPORTACAO } from "@/packages/converter-core/musica-master.mjs";
 import { conferirSaida, detalhesDosProblemas, picoDb } from "@/packages/converter-core/validacao-de-saida.mjs";
 import { codificar, formatosDisponiveis } from "@/lib/musica/exportar";
@@ -10,8 +10,8 @@ import { ConversionError, type ContextoDoMotor, type Saida } from "../protocol";
 import { decodificarAudio } from "./audio";
 
 /**
- * Restaurar áudio com IA (experimental), no navegador: lê, diagnostica, planeja e repara no
- * núcleo nativo (WebAssembly), confere a saída e grava no formato escolhido. O original não
+ * Restaurar áudio com IA (experimental), no navegador: lê, diagnostica, mede, planeja e passa
+ * pela cadeia do v4 no núcleo nativo (WebAssembly), confere a saída e grava no formato escolhido. O original não
  * muda e nada sai do aparelho. Sem defeitos suficientes, o áudio sai como entrou (avisado).
  */
 export async function restaurar(contexto: ContextoDoMotor): Promise<{ saidas: Saida[]; nota: string }> {
@@ -29,6 +29,8 @@ export async function restaurar(contexto: ContextoDoMotor): Promise<{ saidas: Sa
     pronto = await restaurarAudio(pcm.canais, pcm.sampleRate, opcoes, (etapa, f) => contexto.progresso(etapa, 0.05 + 0.85 * f), controle.signal);
   } catch (erro) {
     if (contexto.cancelado()) throw new ConversionError("cancelado", "Cancelado.");
+    if (erro instanceof Error && erro.message === "saida_quase_silenciosa") throw new ConversionError("saida_invalida", textoDoAviso("saida_quase_silenciosa"));
+    if (erro instanceof Error && /longo demais/.test(erro.message)) throw new ConversionError("longo_demais", erro.message);
     console.error("[audio.restaurar] a restauração falhou:", erro);
     throw new ConversionError("restauracao_falhou", "Não foi possível restaurar este áudio neste navegador. Tente pelo plugin ou pelo aplicativo.", `restaurar: ${erro instanceof Error ? erro.message : String(erro)}`);
   } finally {
@@ -48,22 +50,28 @@ export async function restaurar(contexto: ContextoDoMotor): Promise<{ saidas: Sa
   const formato = FORMATOS_DE_EXPORTACAO.find((f) => f.id === pedido) ?? FORMATOS_DE_EXPORTACAO[0];
   const blob = await codificar(formato.id, canais[0], canais[1], pcm.sampleRate);
   const saidas: Saida[] = [{ nome: nomeDoRestaurado(entrada.nome, formato.extensao), mime: blob.type || "application/octet-stream", bytes: await blob.arrayBuffer(), duracao: quadros / pcm.sampleRate }];
+const plano = pronto.plano;
+  const faltou = faltouParaOVolume(plano, pronto.relatorioPos);
   if (opcoes.relatorio) {
     // Só medidas e versões: nada do áudio, nenhum caminho do aparelho.
-    const relatorio = { ferramenta: "audio.restaurar", versao: pronto.plano.versao, nucleo: "ABI 1.4", perfil: pronto.plano.perfil,
+    const relatorio = { ferramenta: "audio.restaurar", versao: plano.versao, nucleo: "ABI 1.5", perfil: plano.perfil, perfilAplicado: plano.perfilAplicado,
       // No Avançado não há intensidade: valem as etapas.
-      intensidade: pronto.plano.perfil === "manual" ? null : opcoes.intensidade, etapasPedidas: pronto.plano.perfil === "manual" ? opcoes.etapas : undefined,
-      manterVolume: opcoes.manterVolume, ganhoFinalDb: Math.round(pronto.ganhoFinalDb * 100) / 100,
-      diagnostico: pronto.diagnostico, depois: pronto.depois, etapas: pronto.plano.etapas, parametros: pronto.plano.parametros, avisos: pronto.plano.avisos, estatisticas: pronto.estatisticas, motor: pronto.plano.ia ? "Apollo (ONNX, CC BY-SA 4.0) e núcleo nativo (WebAssembly)" : "núcleo nativo (WebAssembly)", ia: pronto.plano.ia };
+      intensidade: plano.perfil === "manual" ? null : opcoes.intensidade, etapasPedidas: plano.perfil === "manual" ? opcoes.etapas : undefined,
+      manterVolume: opcoes.manterVolume, ganhoFinalDb: Math.round(pronto.ganhoFinalDb * 100) / 100, faltouLu: faltou,
+      diagnostico: pronto.diagnostico, medida: pronto.medida, depois: pronto.depois, medidaDepois: pronto.medidaDepois, etapas: plano.etapas, parametros: plano.parametros, cadeia: plano.cadeia,
+      relatorioPre: pronto.relatorioPre, relatorioPos: pronto.relatorioPos, avisos: plano.avisos, estatisticas: pronto.estatisticas, tempoDoApollo: pronto.tempoDoApollo,
+      motor: plano.ia ? "Apollo (ONNX, CC BY-SA 4.0) e núcleo nativo (WebAssembly)" : "núcleo nativo (WebAssembly)", ia: plano.ia };
     saidas.push({ nome: nomeDoRestaurado(entrada.nome, "json").replace(/\.json$/, "-relatorio.json"), mime: "application/json", bytes: new TextEncoder().encode(JSON.stringify(relatorio, null, 2)).buffer as ArrayBuffer });
   }
-  const etapas = pronto.plano.etapas.map((e) => ETAPAS_DO_RESTAURADOR.find((x) => x.id === e.id)?.rotulo ?? e.id).join(", ");
-  const volume = Math.abs(pronto.ganhoFinalDb) < 0.05 ? "" : opcoes.manterVolume
-    ? ` · volume igualado ao original (${pronto.ganhoFinalDb > 0 ? "+" : ""}${pronto.ganhoFinalDb.toFixed(1)} dB; sem passar de −1 dBFS de pico)`
-    : ` · volume subiu ${pronto.ganhoFinalDb.toFixed(1)} dB até o pico de −1 dBFS (mais alto que o original: compare no mesmo volume)`;
-  const nota = pronto.plano.semMudanca
-    ? `${textoDoAviso(pronto.plano.avisos.at(-1) ?? "sem_defeitos_suficientes")} ${resumoDoDiagnostico(pronto.diagnostico)}`
-    : `Restaurado: ${etapas} · Encontrado: ${resumoDoDiagnostico(pronto.diagnostico)} · Antes → depois: ${resumoAntesEDepois(pronto.diagnostico, pronto.depois)}${volume} · experimental`;
+  // Item 10: o cartão diz o que foi feito (pelos relatórios), com as medidas de antes e depois.
+  const etapas = plano.etapas.map((e) => rotuloDaEtapa(e.id)).join(", ");
+  const feito = textoDoQueFoiFeito(plano, pronto.relatorioPre, pronto.relatorioPos, pronto.estatisticas);
+  const avisos = plano.avisos.filter((id) => !["o_diagnostico_nao_garante_a_origem"].includes(id)).map(textoDoAviso);
+  if (faltou > 0) avisos.push(`${textoDoAviso("volume_nao_alcancado")} Faltaram ${faltou.toFixed(1).replace(".", ",")} LU.`);
+  if (pronto.tempoDoApollo) avisos.push(`O Apollo levou ${pronto.tempoDoApollo.segundos.toFixed(0)} s neste aparelho (${pronto.tempoDoApollo.rtf.toFixed(1).replace(".", ",")}× a duração).`);
+  const nota = plano.semMudanca
+    ? `${textoDoAviso(plano.avisos.at(-1) ?? "sem_defeitos_suficientes")} ${resumoDoDiagnostico(pronto.diagnostico, pronto.medida)}`
+    : `Restaurado: ${etapas} · Feito: ${feito} · Encontrado: ${resumoDoDiagnostico(pronto.diagnostico, pronto.medida)} · Antes → depois: ${resumoAntesEDepois(pronto.diagnostico, pronto.depois, pronto.medida, pronto.medidaDepois)}${avisos.length ? ` · ${avisos.join(" ")}` : ""} · experimental`;
   if (pedido !== opcoes.formato) return { saidas, nota: `${nota} · Este navegador não grava ${opcoes.formato.toUpperCase()}; saiu em WAV 24 bits.` };
   return { saidas, nota };
 }

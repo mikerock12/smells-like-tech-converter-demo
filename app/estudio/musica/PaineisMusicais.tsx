@@ -14,6 +14,9 @@ import { usePlugin } from "@/lib/plugin/usePlugin";
 import type { PedidoDeSeparacaoMusical, Trabalho } from "@/lib/plugin/protocolo";
 import { exportarMusica, formatosDisponiveis, type Exportado } from "@/lib/musica/exportar";
 import { MotorDaMusica, type ResultadoDaEntrada } from "@/lib/musica/motor";
+import { consumirCota } from "@/lib/plano/contadores";
+import { usePlano } from "@/lib/plano/usePlano";
+import { limite } from "@/packages/converter-core/precos.mjs";
 import { useAndamento } from "@/lib/segundo-plano";
 import { ETAPAS_DO_RESTAURADOR, VERSAO_DO_RESTAURADOR, resumoDoDiagnostico, textoDoAviso } from "@/packages/converter-core/restaurador.mjs";
 import { ganhoDeNivelamento, restaurarAudio } from "@/lib/musica/restaurador";
@@ -171,6 +174,7 @@ export function PainelDeSeparacao({ projeto, canaisDe, mudar, carregarMidia }: {
   mudar: Mudar;
   carregarMidia: (projetoId: string, midiaId: string, canais?: Float32Array[]) => Promise<void>;
 }) {
+  const { pro } = usePlano();
   const clipes = projeto.faixas.flatMap((f) => f.clipes.filter((c) => !c.mudo).map((c) => ({ faixa: f, clipe: c })));
   const [escolhido, setEscolhido] = useState(clipes[0]?.clipe.id ?? "");
   const [modoEscolhido, setModo] = useState("4");
@@ -249,7 +253,7 @@ export function PainelDeSeparacao({ projeto, canaisDe, mudar, carregarMidia }: {
     if (final.arquivos.length !== definicao.faixas.length) throw new Error("O plugin devolveu uma quantidade inesperada de faixas.");
     const faixas = [];
     for (const [i, f] of definicao.faixas.entries()) {
-      const resposta = await fetch(plugin.cliente.enderecoDoArquivo(final.id, final.arquivos[i].indice), { headers: { "X-Smells-Like-Tech": "1" } });
+      const resposta = await fetch(plugin.cliente.enderecoDoArquivo(final.id, final.arquivos[i].indice, final.chaveDoArquivo), { headers: { "X-Smells-Like-Tech": "1" } });
       if (!resposta.ok) throw new Error("Não deu para receber as faixas do plugin.");
       faixas.push({ id: f.id, rotulo: f.rotulo, canais: lerWav(new Uint8Array(await resposta.arrayBuffer())).canais });
     }
@@ -262,6 +266,18 @@ export function PainelDeSeparacao({ projeto, canaisDe, mudar, carregarMidia }: {
     const canais = canaisDe(alvo.clipe.midia);
     if (!canais) return;
     setMensagem(null);
+    // A separação dentro do projeto conta no mesmo limite diário da ferramenta avulsa (QUO-03).
+    if (!pro) {
+      const teto = limite("gratis", "separacaoDuracao");
+      if (teto !== null && canais[0].length / projeto.taxa > teto + 0.5) {
+        setMensagem(`No grátis, a separação vai até ${teto} s por trecho. Corte o clipe ou use o Pro.`);
+        return;
+      }
+      if (consumirCota("gratis", "separacao", 1) === "limite") {
+        setMensagem(`As ${limite("gratis", "separacao")} separações de faixas de hoje já foram. Amanhã elas voltam; no Pro não há limite.`);
+        return;
+      }
+    }
     try {
       let faixas;
       if (delegar) faixas = await separarNoPlugin(canais);

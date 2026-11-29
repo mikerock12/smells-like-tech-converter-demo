@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const title = "Smells Like Tech Converter — converta sem enviar seus arquivos";
+const title = "Smells Like Tech Converter: converta sem enviar arquivos";
 const description =
   "Converta imagens e arquivos dentro do seu próprio navegador. Nada é enviado para servidor: a conversão acontece no seu computador, sem upload e sem cadastro.";
 

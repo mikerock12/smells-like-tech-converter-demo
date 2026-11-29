@@ -194,6 +194,30 @@
                         ValueChanged="OnImageQualityChanged" />
             </StackPanel>
 
+            <!-- JPEG XL: perfil, esforço e profundidade (só com saída .jxl). -->
+            <StackPanel x:Name="JxlPanel" Spacing="12" Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock Text="Perfil do JPEG XL" Style="{StaticResource FieldLabelStyle}" />
+                    <ComboBox x:Name="JxlProfileCombo" HorizontalAlignment="Stretch" />
+                </StackPanel>
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Esforço (1 a 9: mais lento, menor)" Style="{StaticResource FieldLabelStyle}" />
+                        <NumberBox x:Name="JxlEffortBox" Value="7" Minimum="1" Maximum="9" SpinButtonPlacementMode="Compact" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="Profundidade de cor" Style="{StaticResource FieldLabelStyle}" />
+                        <ComboBox x:Name="BitDepthCombo" HorizontalAlignment="Stretch" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+            <CheckBox x:Name="ReconstructJpegCheck" IsChecked="True" Visibility="Collapsed"
+                      Content="Se a entrada for um JPEG XL feito de JPEG, devolver o JPEG original byte a byte" />
+
             <StackPanel Orientation="Horizontal" Spacing="18">
                 <CheckBox x:Name="ImageFlipHorizontalCheck" Content="Espelhar" />
                 <CheckBox x:Name="KeepTransparencyCheck" Content="Manter transparência" IsChecked="True" />

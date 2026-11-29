@@ -46,6 +46,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import br.com.smellsliketech.converter.figurinhas.EfeitosDoSom
+import br.com.smellsliketech.converter.figurinhas.PresetDoSom
+import br.com.smellsliketech.converter.figurinhas.SomDaFigurinha
+import br.com.smellsliketech.converter.figurinhas.Timbre
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -214,7 +222,7 @@ private fun ListaDePacotes(modelo: FigurinhasViewModel, novaFigurinha: () -> Uni
                 }
             }
         }
-        Dica("O WhatsApp exige de ${Regras.MINIMO} a ${Regras.MAXIMO} figurinhas por pacote, todas estáticas ou todas animadas. Depois de adicionado, o pacote atualiza no WhatsApp quando você põe ou tira figurinhas.")
+        Dica("Pode ser uma figurinha só: quando o pacote tem menos de ${Regras.MINIMO}, o app completa com cópias, que é o mínimo do WhatsApp. Até ${Regras.MAXIMO} por pacote, todas estáticas ou todas animadas. Depois de adicionado, o pacote atualiza no WhatsApp quando você põe ou tira figurinhas.")
     }
 }
 
@@ -290,7 +298,18 @@ private fun DetalheDoPacote(
         if (instalados.isEmpty()) {
             Aviso("O WhatsApp não está instalado neste celular.")
         } else if (!pacote.prontoParaWhatsApp) {
-            Text("${if (pacote.faltam == 1) "Falta" else "Faltam"} ${pacote.faltam} figurinha${if (pacote.faltam == 1) "" else "s"} para o WhatsApp aceitar o pacote.", color = Cores.amarelo, fontSize = 13.sp)
+            Text("Crie a primeira figurinha para mandar ao WhatsApp.", color = Cores.amarelo, fontSize = 13.sp)
+        } else if (pacote.copiasParaOMinimo > 0) {
+            Text("O WhatsApp pede ${Regras.MINIMO} por pacote: o app completa com ${if (pacote.copiasParaOMinimo == 1) "uma cópia" else "${pacote.copiasParaOMinimo} cópias"}.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+        }
+        val enviarUma = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { resultado ->
+            if (resultado.resultCode == Activity.RESULT_OK) modelo.aviso = "Figurinha enviada ao WhatsApp."
+        }
+        if (pacote.figurinhas.size == 1) instalados.forEach { whatsapp ->
+            if (remember(whatsapp) { WhatsApp.aceitaUma(contexto, whatsapp) }) OutlinedButton(
+                onClick = { modelo.enviarUmaAoWhatsApp(pacote, pacote.figurinhas.first(), whatsapp) { enviarUma.launch(it) } },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Mandar só esta figurinha ao ${if (whatsapp == WhatsApp.BUSINESS) "WhatsApp Business" else "WhatsApp"}") }
         }
         instalados.forEach { whatsapp ->
             val jaEsta = remember(pacote.versao, whatsapp) { WhatsApp.jaAdicionado(contexto, whatsapp, pacote) }
@@ -331,7 +350,8 @@ private fun DetalheDoPacote(
     }
 }
 
-private enum class Aba(val rotulo: String) { CAMADAS("Camadas"), ENQUADRAR("Enquadrar"), RECORTAR("Recortar"), FUNDO("Fundo"), FILTRO("Filtro"), TEXTO("Texto"), EFEITOS("Efeitos"), CONTORNO("Contorno"), EMOJI("Emoji") }
+/** As abas do editor de figurinha; cada uma tem o ícone de mesmo nome em [AcaoEditor] (AbasDaFigurinhaTest). */
+internal enum class Aba(val rotulo: String) { CAMADAS("Camadas"), ENQUADRAR("Enquadrar"), RECORTAR("Recortar"), FUNDO("Fundo"), FILTRO("Filtro"), TEXTO("Texto"), EFEITOS("Efeitos"), SOM("Som"), CONTORNO("Contorno"), EMOJI("Emoji") }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -552,6 +572,7 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, pedirSaida: () -> Uni
                         }
                         Dica("Arraste o texto na prévia para mover; pinça aproxima e torção gira. Zoom, giro e inclinação finos ficam em Enquadrar.")
                     }
+                    Aba.SOM -> AbaDoSom(modelo)
                     Aba.EFEITOS -> if (!modelo.podeUsarEfeitos) {
                         Dica("Efeitos precisam de figurinha animada, e esta está num pacote de estáticas: o WhatsApp não mistura os dois tipos. Crie uma figurinha nova para usar efeitos.")
                     } else {
@@ -867,5 +888,80 @@ private fun Modifier.fundoXadrez(): Modifier = this.background(Color(0xFF2A2A33)
         }
         y += quadrado
         linha++
+    }
+}
+
+/**
+ * O som da figurinha: galeria, som livre sorteado do catálogo e gravação na hora, com
+ * edição rápida. O WhatsApp ainda não abriu a API de figurinhas com som para outros apps;
+ * o som fica guardado na figurinha e vai junto quando a API sair.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AbaDoSom(modelo: FigurinhasViewModel) {
+    val contexto = LocalContext.current
+    val galeria = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> uri?.let(modelo::somDaGaleria) }
+    val microfone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) modelo.alternarGravacaoDoSom() else modelo.aviso = "Sem a permissão do microfone não dá para gravar o som."
+    }
+    Dica("O WhatsApp acabou de lançar as figurinhas com som, mas ainda não liberou para outros apps. O som fica guardado nesta figurinha e vai junto assim que liberar; por enquanto ela vai ao WhatsApp sem som.")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { galeria.launch("audio/*") }, enabled = modelo.trabalhandoNoSom == null && !modelo.gravandoSom) { Text("Da galeria") }
+        OutlinedButton(onClick = modelo::somAleatorio, enabled = modelo.trabalhandoNoSom == null && !modelo.gravandoSom) { Text("Som aleatório livre") }
+        Button(onClick = {
+            if (modelo.gravandoSom || contexto.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) modelo.alternarGravacaoDoSom()
+            else microfone.launch(android.Manifest.permission.RECORD_AUDIO)
+        }, enabled = modelo.trabalhandoNoSom == null) { Text(if (modelo.gravandoSom) "Parar a gravação" else "Gravar agora") }
+    }
+    modelo.trabalhandoNoSom?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp) }
+    if (modelo.gravandoSom) Text("Gravando… até ${SomDaFigurinha.DURACAO_MAX_ESTATICA.toInt()} s.", color = Cores.amarelo, fontSize = 13.sp)
+    val som = modelo.som ?: return
+    val total = modelo.brutoDoSom?.segundos ?: som.duracao
+    Text(
+        "${when (som.origem) { SomDaFigurinha.Origem.GALERIA -> "Da galeria"; SomDaFigurinha.Origem.CATALOGO_LIVRE -> "Som livre"; SomDaFigurinha.Origem.GRAVACAO -> "Gravado agora" }} · " +
+            "trecho de ${"%.1f".format(som.duracao)} s de ${"%.1f".format(total)} s",
+        fontWeight = FontWeight.SemiBold,
+    )
+    som.credito?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = modelo::ouvirSom, enabled = modelo.trabalhandoNoSom == null) { Text("Ouvir") }
+        OutlinedButton(onClick = modelo::removerSom) { Text("Tirar o som") }
+    }
+    Rotulado("Começo do trecho") {
+        Slider(value = som.inicio.toFloat(), onValueChange = { v -> modelo.mudarSom { it.copy(inicio = v.toDouble()) } },
+            valueRange = 0f..(total - 0.1).coerceAtLeast(0.1).toFloat())
+    }
+    Rotulado("Duração (até ${SomDaFigurinha.duracaoMaxima(modelo.animada).toInt()} s)") {
+        Slider(value = som.duracao.toFloat(), onValueChange = { v -> modelo.mudarSom { it.copy(duracao = v.toDouble()) } },
+            valueRange = 0.1f..SomDaFigurinha.duracaoMaxima(modelo.animada).toFloat())
+    }
+    Rotulado("Efeitos prontos") {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            PresetDoSom.entries.forEach { preset ->
+                FilterChip(som.efeitos == preset.efeitos, { modelo.mudarSom { it.copy(efeitos = preset.efeitos) } }, { Text(preset.rotulo) })
+            }
+        }
+    }
+    val e = som.efeitos
+    fun mudar(novo: EfeitosDoSom) = modelo.mudarSom { it.copy(efeitos = novo) }
+    Rotulado("Tom: ${if (e.tom >= 0) "+" else ""}${e.tom.toInt()} semitons") {
+        Slider(value = e.tom.toFloat(), onValueChange = { mudar(e.copy(tom = Math.round(it).toDouble())) }, valueRange = -12f..12f, steps = 23)
+    }
+    Rotulado("Velocidade: ${"%.2f".format(e.velocidade)}×") {
+        Slider(value = e.velocidade.toFloat(), onValueChange = { mudar(e.copy(velocidade = it.toDouble())) }, valueRange = 0.5f..2f)
+    }
+    Rotulado("Timbre") {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Timbre.entries.forEach { t -> FilterChip(e.timbre == t, { mudar(e.copy(timbre = t)) }, { Text(t.rotulo) }) }
+        }
+    }
+    Rotulado("Reverb") { Slider(value = e.reverb.toFloat(), onValueChange = { mudar(e.copy(reverb = it.toDouble())) }) }
+    Rotulado("Eco") { Slider(value = e.eco.toFloat(), onValueChange = { mudar(e.copy(eco = it.toDouble())) }) }
+    Rotulado("Tremolo") { Slider(value = e.tremolo.toFloat(), onValueChange = { mudar(e.copy(tremolo = it.toDouble())) }) }
+    Rotulado("Volume: ${(e.volume * 100).toInt()}%") { Slider(value = e.volume.toFloat(), onValueChange = { mudar(e.copy(volume = it.toDouble())) }, valueRange = 0f..2f) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(e.reduzirRuido, { mudar(e.copy(reduzirRuido = it)) }); Text("Reduzir ruído")
+        Spacer(Modifier.width(12.dp))
+        Checkbox(e.robotico, { mudar(e.copy(robotico = it)) }); Text("Robótico")
     }
 }

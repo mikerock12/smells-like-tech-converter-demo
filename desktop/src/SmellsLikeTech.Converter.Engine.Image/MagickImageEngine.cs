@@ -61,6 +61,9 @@ public sealed class MagickImageEngine(IConverterLog log) : IConversionEngine
     {
         context.Progress.Report(JobProgress.At(0.05, JobStage.PreparingInput));
 
+        // JPEG XL sem passar pelos pixels: JPEG reversível, JPEG original de volta e animação.
+        if (ConvertWithLibjxl(context, inputPath, options, cancellationToken) is { } direto) return direto;
+
         using var image = ReadImage(inputPath);
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -95,6 +98,78 @@ public sealed class MagickImageEngine(IConverterLog log) : IConversionEngine
         return new EngineResult(
             [output],
             $"{image.Width}x{image.Height} · {MediaInfo.FormatBytes(inputSize)} → {MediaInfo.FormatBytes(outputSize)}");
+    }
+
+    private static bool StartsWith(string path, ReadOnlySpan<byte> magic)
+    {
+        Span<byte> head = stackalloc byte[12];
+        using var stream = File.OpenRead(path);
+        var n = stream.Read(head);
+        return n >= magic.Length && head[..magic.Length].SequenceEqual(magic);
+    }
+
+    private static bool IsJpeg(string path) => StartsWith(path, [0xFF, 0xD8, 0xFF]);
+    private static bool IsGif(string path) => StartsWith(path, "GIF8"u8);
+    private static bool IsJxl(string path) => StartsWith(path, [0xFF, 0x0A]) || StartsWith(path, [0, 0, 0, 0x0C, 0x4A, 0x58, 0x4C, 0x20, 0x0D, 0x0A, 0x87, 0x0A]);
+
+    /// <summary>
+    /// Os caminhos da libjxl, quando cabem: JPEG reversível (o JPEG entra inteiro no JXL), JXL feito
+    /// de JPEG → o mesmo JPEG, GIF animado → JXL animado e JXL animado → GIF/WebP. Nulo: segue
+    /// pelo Magick.NET.
+    /// </summary>
+    private EngineResult? ConvertWithLibjxl(EngineContext context, string input, ImageConvertOptions options, CancellationToken token)
+    {
+        var reversivel = options.OutputFormat == "jxl" && options.JxlProfile == JpegXlProfiles.ReversibleJpeg;
+        var tools = JpegXlTools.Find();
+        if (reversivel)
+        {
+            if (!IsJpeg(input)) throw new ConversionException("jxl_unsupported_feature", "O JPEG reversível só aceita JPEG na entrada.");
+            if (!options.KeepsGeometry) throw new ConversionException("jxl_unsupported_feature", "O JPEG reversível guarda o JPEG como está: tire as mudanças de tamanho, proporção, giro e espelho.");
+            if (tools is null) throw new ConversionException("jxl_codec_unavailable", "As ferramentas da libjxl não estão instaladas: reinstale o aplicativo.");
+        }
+        if (tools is null) return null;
+        var output = context.Workspace.OutputPath($"result.{options.OutputExtension}");
+        context.Progress.Report(JobProgress.At(0.3, JobStage.Encoding));
+        string nota;
+        if (reversivel)
+        {
+            tools.JpegToJxl(input, output, options.JxlEffort, token);
+            nota = "JPEG reversível: o JPEG original está inteiro dentro do JXL (o mesmo arquivo volta ao converter para JPG)";
+        }
+        else if (options.OutputFormat == "jpg" && options.ReconstructJpeg && options.KeepsGeometry && IsJxl(input) && tools.HasJpegReconstruction(input, token))
+        {
+            tools.JxlToJpeg(input, output, token);
+            nota = "JPEG original reconstruído byte a byte a partir do JPEG XL";
+        }
+        else if (options.OutputFormat == "jxl" && options.KeepsGeometry && IsGif(input) && IsAnimatedGif(input))
+        {
+            var p = JpegXlProfiles.Resolve(options.JxlProfile, options.Quality, options.JxlEffort, options.BitDepth);
+            tools.Encode(input, output, p.Distance, p.Effort, token);
+            nota = $"GIF animado → JPEG XL animado ({(p.Lossless ? "sem perdas" : $"distância {p.Distance:0.##}")})";
+        }
+        else if (options.OutputFormat is "gif" or "webp" && IsJxl(input) && tools.IsAnimated(input, token))
+        {
+            // djxl → APNG (todos os quadros e tempos) → Magick.NET grava GIF ou WebP animado.
+            var apng = context.Workspace.OutputPath("quadros.apng");
+            tools.Decode(input, apng, 8, token);
+            using var quadros = new MagickImageCollection();
+            quadros.Read(apng, MagickFormat.APng);
+            quadros.Coalesce();
+            foreach (var quadro in quadros) ApplyGeometry((MagickImage)quadro, options);
+            if (options.OutputFormat == "gif") quadros.Optimize();
+            quadros.Write(output, ResolveFormat(options.OutputFormat));
+            File.Delete(apng);
+            nota = $"JPEG XL animado → {options.OutputFormat.ToUpperInvariant()} animado ({quadros.Count} quadros)";
+        }
+        else return null;
+        context.Progress.Report(JobProgress.At(1, JobStage.WritingOutput));
+        return new EngineResult([output], $"{nota} · {MediaInfo.FormatBytes(new FileInfo(input).Length)} → {MediaInfo.FormatBytes(new FileInfo(output).Length)}");
+    }
+
+    private static bool IsAnimatedGif(string path)
+    {
+        try { return MagickImageInfo.ReadCollection(path).Take(2).Count() > 1; }
+        catch (MagickException) { return false; }
     }
 
     private static MagickImage ReadImage(string path)
@@ -252,13 +327,27 @@ public sealed class MagickImageEngine(IConverterLog log) : IConversionEngine
 
         if (options.StripMetadata)
         {
+            // Sai o que identifica (EXIF, GPS, XMP, IPTC); o perfil de cor fica, ou as cores mudam.
+            var icc = image.GetColorProfile();
             image.Strip();
+            if (icc is not null) image.SetProfile(icc);
         }
 
-        if (format is not (MagickFormat.Png or MagickFormat.Bmp or MagickFormat.Tiff))
+        if (format == MagickFormat.Jxl)
+        {
+            // O perfil manda (distância → qualidade, a conta da libjxl); sem perdas é qualidade 100.
+            var p = JpegXlProfiles.Resolve(options.JxlProfile, options.Quality, options.JxlEffort, options.BitDepth);
+            image.Quality = p.Lossless ? 100u : (uint)Math.Clamp((int)Math.Floor(p.Quality + 0.5), 1, 99);
+            image.Settings.SetDefine(MagickFormat.Jxl, "effort", p.Effort.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            image.Depth = (uint)p.Bits;
+        }
+        else if (format is not (MagickFormat.Png or MagickFormat.Bmp or MagickFormat.Tiff))
         {
             image.Quality = (uint)Math.Clamp(options.Quality, 1, 100);
         }
+
+        // Com o Magick.NET Q16-HDRI a imagem pode vir em 16 bits: os formatos de 8 bits saem em 8.
+        if (format is MagickFormat.Jpeg or MagickFormat.WebP or MagickFormat.Gif or MagickFormat.Bmp or MagickFormat.Ico) image.Depth = 8;
 
         if (format == MagickFormat.Ico)
         {

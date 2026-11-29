@@ -72,6 +72,7 @@ import br.com.smellsliketech.converter.conversao.ModeloWhisper
 import br.com.smellsliketech.converter.conversao.ModelosWhisper
 import br.com.smellsliketech.converter.conversao.ModoDeDividir
 import br.com.smellsliketech.converter.conversao.Opcoes
+import br.com.smellsliketech.converter.conversao.PerfisJxl
 import br.com.smellsliketech.converter.conversao.Proporcao
 import br.com.smellsliketech.converter.conversao.Relogio
 import br.com.smellsliketech.converter.conversao.Resultado
@@ -297,6 +298,22 @@ private fun Ajustes(modelo: OficinaViewModel, ferramenta: Ferramenta, opcoes: Op
     when (ferramenta) {
         Ferramenta.IMAGEM_CONVERTER, Ferramenta.IMAGEM_COMPRIMIR, Ferramenta.IMAGEM_REDIMENSIONAR -> {
             if (perdeQualidade) Escolha("Qualidade", listOf(95, 85, 75, 60, 45, 30), opcoes.qualidade, { "$it%" }) { mudar(opcoes.copy(qualidade = it)) }
+            if (opcoes.formato == "jxl") {
+                // JPEG XL: os perfis do plano, o JPEG reversível, o esforço e 8 ou 16 bits (RGBA_F16, que guarda HDR).
+                val perfis = PerfisJxl.TODOS.map { it.id } + PerfisJxl.JPEG_REVERSIVEL
+                Escolha("Perfil do JPEG XL", perfis, opcoes.perfilJxl, { id ->
+                    if (id == PerfisJxl.JPEG_REVERSIVEL) "JPEG reversível" else PerfisJxl.TODOS.first { it.id == id }.rotulo
+                }) { mudar(opcoes.copy(perfilJxl = it)) }
+                if (opcoes.perfilJxl == PerfisJxl.JPEG_REVERSIVEL) Dica("Só com JPEG na entrada e sem mudar tamanho, proporção ou giro: o JPEG entra inteiro no JXL e volta byte a byte ao converter para JPG.")
+                else {
+                    if (opcoes.perfilJxl == "qualidade") Escolha("Qualidade", listOf(95, 90, 85, 75, 60, 45, 30), opcoes.qualidade, { "$it%" }) { mudar(opcoes.copy(qualidade = it)) }
+                    Escolha("Esforço", listOf(3, 5, 7, 9), opcoes.esforcoJxl, { "$it" }) { mudar(opcoes.copy(esforcoJxl = it)) }
+                    Escolha("Profundidade de cor", listOf(8, 16), opcoes.profundidadeJxl, { if (it == 16) "16 bits (alta fidelidade)" else "8 bits" }) { mudar(opcoes.copy(profundidadeJxl = it)) }
+                }
+            }
+            if (opcoes.formato == "jpg" && ferramenta == Ferramenta.IMAGEM_CONVERTER) {
+                Chave("JXL feito de JPEG: devolver o JPEG original", opcoes.reconstruirJpeg) { mudar(opcoes.copy(reconstruirJpeg = it)) }
+            }
             Escolha("Largura máxima", listOf(0, 3840, 2560, 1920, 1280, 1080, 800, 640, 320), opcoes.larguraMaxima, { comOriginal(it, " px") }) { mudar(opcoes.copy(larguraMaxima = it)) }
             if (opcoes.formato == "ico") Dica("O ícone sai quadrado, com os tamanhos de 16 a 256 px.")
         }
@@ -619,6 +636,9 @@ private fun TelaDaLicenca(modelo: OficinaViewModel, fechar: () -> Unit) {
                             Text("Para continuar convertendo, assine por mês ou compre a licença vitalícia.", fontWeight = FontWeight.SemiBold)
                         }
                     }
+                    if (modelo.situacao !is Acesso.Situacao.Ativa) modelo.recusaDaChave?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                    }
                     val ativa = modelo.situacao is Acesso.Situacao.Ativa || modelo.situacao is Acesso.Situacao.Comprada
                     val assinada = modelo.situacao is Acesso.Situacao.Assinada
                     if (!ativa && !assinada) {
@@ -673,7 +693,7 @@ private fun TelaDaLicenca(modelo: OficinaViewModel, fechar: () -> Unit) {
             item {
                 Text(
                     if (pelaPlay) "A assinatura renova todo mês e pode ser cancelada na Google Play; a vitalícia não vence. As duas valem nos celulares com a mesma conta Google."
-                    else "A mensal libera 31 dias por pagamento, sem renovação automática; a vitalícia vale em até 3 celulares seus e não vence. Minha conta, no site, guarda todas as suas chaves.",
+                    else "Pelo site, a mensal libera 31 dias por pagamento, sem renovação automática; pela Google Play, ela é uma assinatura que renova sozinha. A vitalícia vale em até 3 celulares seus (o app registra cada um) e não vence. Minha conta, no site, guarda todas as suas chaves e mostra os aparelhos.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp,
                 )
