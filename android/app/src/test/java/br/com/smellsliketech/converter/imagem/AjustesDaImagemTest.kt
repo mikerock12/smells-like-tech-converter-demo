@@ -46,6 +46,30 @@ class AjustesDaImagemTest {
         }
     }
 
+    @Test fun desfoqueDaPreviaSeAproximaDaExportacaoEPreservaAlfa() {
+        val w = 240
+        val h = 160
+        val imagem = ByteArray(w * h * 4) { i ->
+            val x = i / 4 % w
+            when (i % 4) {
+                0 -> if (x < w / 2) 20 else 220
+                1 -> x
+                2 -> w - x
+                else -> 40 + x / 2
+            }.toByte()
+        }
+        val exportacao = imagem.copyOf()
+        val previa = imagem.copyOf()
+        val a = Ajustes(desfoque = 60.0)
+        AjustesDaImagem.aplicar(exportacao, w, h, a, 0)
+        AjustesDaImagem.aplicar(previa, w, h, a, 0, previa = true)
+        for (i in imagem.indices) {
+            if (i % 4 == 3) assertEquals(imagem[i], previa[i])
+            else assertTrue(kotlin.math.abs((exportacao[i].toInt() and 255) - (previa[i].toInt() and 255)) <= 8)
+        }
+        assertTrue(previa[4 * (w / 2)] != imagem[4 * (w / 2)])
+    }
+
     @Test fun mascarasRuidoSementesEPerspectivaBatemComOJs() {
         val mascaras = casos.getJSONArray("mascaras")
         for (i in 0 until mascaras.length()) {

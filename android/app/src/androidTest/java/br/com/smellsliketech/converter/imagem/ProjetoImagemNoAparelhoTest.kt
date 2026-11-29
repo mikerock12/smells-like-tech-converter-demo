@@ -15,6 +15,43 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class ProjetoImagemNoAparelhoTest {
+    @Test fun todosOsTemasGeramColagensEditaveisQueReabrem() {
+        val fotos = List(4) { i ->
+            val bitmap = Bitmap.createBitmap(156 + 30 * i, 210 - 20 * i, Bitmap.Config.ARGB_8888).apply {
+                eraseColor(Color.rgb(14 + 31 * i, 112, 215 - 32 * i))
+            }
+            val dados = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            bitmap.recycle()
+            "Foto ${i + 1}" to ProjetoImagem.fonteDeColagem(dados.toByteArray())
+        }
+        try {
+            for (tema in TemaDaColagem.entries) {
+                val selecionadas = fotos.take(tema.espacos.size)
+                val doc = tema.documento(selecionadas)
+                val fontes = selecionadas.map { it.second }.associateBy { it.id }
+                val zip = ByteArrayOutputStream().also { ProjetoImagem.salvar(doc, fontes, it) }
+                val (aberto, originais) = ProjetoImagem.abrir(zip.toByteArray().inputStream())
+                val previa = ProjetoImagem.render(aberto, originais, 480)
+                try {
+                    val camadas = aberto.getJSONArray("layers")
+                    assertEquals(2 * selecionadas.size, camadas.length())
+                    assertEquals(480, maxOf(previa.width, previa.height))
+                    for ((i, espaco) in tema.espacos.withIndex()) {
+                        val foto = camadas.getJSONObject(selecionadas.size + i)
+                        assertEquals(selecionadas[i].first, foto.getString("nome"))
+                        assertEquals("foto", foto.getString("tipo"))
+                        val x = (espaco.x + espaco.largura / 2) * previa.width / tema.largura
+                        val y = (espaco.y + espaco.altura / 2) * previa.height / tema.altura
+                        assertEquals(selecionadas[i].second.bitmap.getPixel(40, 40), previa.getPixel(x, y))
+                    }
+                } finally {
+                    previa.recycle()
+                    originais.values.forEach { it.bitmap.recycle() }
+                }
+            }
+        } finally { fotos.forEach { it.second.bitmap.recycle() } }
+    }
+
     @Test fun recortaProjetoDoChromiumEPreservaCamadas() {
         val assets = InstrumentationRegistry.getInstrumentation().context.assets
         val (doc, fontes) = assets.open("editor-navegador.sltimage").use { ProjetoImagem.abrir(it) }
