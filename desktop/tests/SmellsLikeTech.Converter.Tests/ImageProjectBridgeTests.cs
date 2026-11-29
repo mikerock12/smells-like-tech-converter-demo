@@ -51,6 +51,12 @@ public sealed class ImageProjectBridgeTests
         using var client = new HttpClient { BaseAddress = bridge.Endereco };
         client.DefaultRequestHeaders.Add(BridgeOptions.RequiredHeader, "1");
         client.DefaultRequestHeaders.Add("Origin", "https://converter.smellsliketech.com.br");
+        using var dadosPareamento = new StringContent(
+            JsonSerializer.Serialize(new { codigo = bridge.NovoCodigoDePareamento() }), System.Text.Encoding.UTF8, "application/json");
+        using var pareou = await client.PostAsync("/v1/parear", dadosPareamento, token);
+        pareou.EnsureSuccessStatusCode();
+        using var sessao = JsonDocument.Parse(await pareou.Content.ReadAsStringAsync(token));
+        client.DefaultRequestHeaders.Add(PareamentoLocal.Cabecalho, sessao.RootElement.GetProperty("sessao").GetString());
         var hello = await client.GetFromJsonAsync<JsonElement>("/v1/ola", token);
         Assert.Contains(hello.GetProperty("operacoes").EnumerateArray(), op =>
             op.GetProperty("id").GetString() == "image.renderProject" && op.GetProperty("disponivel").GetBoolean());

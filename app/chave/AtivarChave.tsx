@@ -1,5 +1,6 @@
 "use client";
 
+import { Turnstile } from "@/lib/conta/Turnstile";
 import { useState } from "react";
 
 import { PLANOS } from "@/packages/converter-core/precos.mjs";
@@ -7,7 +8,9 @@ import { chaveLegivel } from "@/packages/licenca/index.mjs";
 
 import { usePlano } from "@/lib/plano/usePlano";
 
-export default function AtivarChave() {
+export default function AtivarChave({ sitekey }: { sitekey?: string }) {
+  const [token, setToken] = useState("");
+  const [desafio, setDesafio] = useState(0);
   const { estado, ativar, remover, pronto } = usePlano();
   const [texto, setTexto] = useState("");
   const [aviso, setAviso] = useState<string | null>(null);
@@ -27,6 +30,10 @@ export default function AtivarChave() {
       setAviso("Este site ainda não foi configurado para reconhecer chaves (falta a chave pública no build).");
     } else if (resultado.situacao === "invalida" && resultado.motivo === "revogada") {
       setAviso("Esta chave foi revogada: o pagamento dela foi estornado ou contestado.");
+    } else if (resultado.situacao === "invalida" && resultado.motivo === "limite-aparelhos") {
+      setAviso("O limite de aparelhos foi atingido. Libere um aparelho na página Minha conta e tente novamente.");
+    } else if (resultado.situacao === "invalida" && resultado.motivo === "ativacao-online") {
+      setAviso("Conecte-se à internet para confirmar a ativação deste navegador.");
     } else if (resultado.situacao === "invalida" && resultado.motivo === "assinatura") {
       setAviso("Essa chave não foi emitida por nós, ou foi alterada. Confira se copiou inteira.");
     } else {
@@ -43,7 +50,7 @@ export default function AtivarChave() {
       const resposta = await fetch("/api/chave/recuperar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pedido, email }),
+        body: JSON.stringify({ pedido, email, token }),
       });
       const corpo = (await resposta.json()) as { chave?: string; erro?: string };
       if (!resposta.ok || !corpo.chave) {
@@ -56,6 +63,8 @@ export default function AtivarChave() {
       setAviso("Sem conexão com a loja agora.");
     } finally {
       setBuscando(false);
+      setToken("");
+      setDesafio((n) => n + 1);
     }
   }
 
@@ -118,7 +127,9 @@ export default function AtivarChave() {
           com o e-mail da compra: todas as suas chaves estão lá. Ou informe aqui o e-mail e o número do pedido
           (SLT-XXXX-XXXX, no e-mail e no comprovante do Mercado Pago).
         </p>
+        <p className="panel__descricao">Para confirmar a compra, <a className="converter__link" href="/conta">entre em Minha conta</a> com o e-mail do pedido.</p>
         <form className="grid" onSubmit={recuperar}>
+          {sitekey && <Turnstile key={desafio} sitekey={sitekey} acao="chave_recuperar" atualizar={setToken} />}
           <label className="field">
             <span className="field__label">E-mail da compra</span>
             <input type="email" value={email} onChange={(evento) => setEmail(evento.target.value)} required autoComplete="email" />
@@ -128,7 +139,7 @@ export default function AtivarChave() {
             <input type="text" value={pedido} onChange={(evento) => setPedido(evento.target.value.toUpperCase())} placeholder="SLT-XXXX-XXXX" required />
           </label>
           <div className="field field--wide">
-            <button type="submit" className="button" disabled={buscando}>
+            <button type="submit" className="button" disabled={buscando || (!!sitekey && !token)}>
               {buscando ? "Procurando…" : "Recuperar a chave"}
             </button>
           </div>

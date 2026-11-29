@@ -35,18 +35,18 @@ if (-not [IO.Path]::GetFullPath($payloadDir).StartsWith($raizArtefatos, [StringC
 $exeName = "SmellsLikeTechPlugin.exe"
 
 if (-not $Version) {
-    $props = Get-Content (Join-Path $desktopDir "Directory.Build.props") -Raw
+    $props = (Get-Content $project -Raw) + (Get-Content (Join-Path $desktopDir "Directory.Build.props") -Raw)
     if ($props -match "<Version>([^<]+)</Version>") { $Version = $Matches[1] } else { $Version = "0.1.0" }
 }
 
 Write-Host "Smells Like Tech Converter — Plugin $Version" -ForegroundColor Yellow
 
-# O plugin trava o próprio executável enquanto roda: sem encerrar, o publish falha.
-$rodando = Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($exeName)) -ErrorAction SilentlyContinue
-if ($rodando) {
-    Write-Host "-> encerrando o plugin em execução…" -ForegroundColor DarkGray
-    $rodando | Stop-Process -Force
-    Start-Sleep -Seconds 2
+# Uma cópia instalada fora da pasta de publicação não bloqueia a compilação.
+$exeDaPublicacao = [IO.Path]::GetFullPath((Join-Path $payloadDir $exeName))
+$rodandoDaPublicacao = Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($exeName)) -ErrorAction SilentlyContinue |
+    Where-Object { $_.Path -eq $exeDaPublicacao }
+if ($rodandoDaPublicacao -and -not $SkipPublish) {
+    throw "A cópia na pasta de publicação está em uso: $exeDaPublicacao"
 }
 
 if (-not $SkipPublish) {
@@ -114,7 +114,7 @@ if (-not $SkipVerify) {
     if (-not (Test-Path $instalado)) { throw "A instalação de teste não produziu $exeName." }
 
     Write-Host "-> ligando o plugin instalado e perguntando quem ele é…" -ForegroundColor Cyan
-    $processo = Start-Process -FilePath $instalado -PassThru
+    $processo = Start-Process -FilePath $instalado -PassThru -WindowStyle Hidden
     try {
         $apresentacao = $null
         foreach ($tentativa in 1..30) {

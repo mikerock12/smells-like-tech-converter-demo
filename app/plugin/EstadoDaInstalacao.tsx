@@ -16,6 +16,23 @@ export default function EstadoDaInstalacao() {
   const cliente = useMemo(() => new PluginClient(), []);
   const [estado, setEstado] = useState<EstadoDoPlugin>({ situacao: "procurando" });
   const [procurando, setProcurando] = useState(false);
+  const [codigo, setCodigo] = useState("");
+  const [aviso, setAviso] = useState("");
+
+  async function parear(evento: React.FormEvent) {
+    evento.preventDefault();
+    setProcurando(true);
+    setAviso("");
+    try {
+      await cliente.parear(codigo);
+      setCodigo("");
+      setEstado(await cliente.procurar());
+    } catch (erro) {
+      setAviso(erro instanceof Error ? erro.message : "Não foi possível vincular o navegador.");
+    } finally {
+      setProcurando(false);
+    }
+  }
 
   const procurar = useCallback(async () => {
     setProcurando(true);
@@ -37,7 +54,7 @@ export default function EstadoDaInstalacao() {
 
       // Enquanto não aparece, continua olhando de longe em longe: a pessoa pode estar
       // instalando agora mesmo, e a página deve reagir sozinha quando ele ligar.
-      if (resultado.situacao !== "ligado") {
+      if (resultado.situacao !== "ligado" && resultado.situacao !== "parear") {
         temporizador = window.setTimeout(tentar, 4_000);
       }
     }
@@ -76,6 +93,22 @@ export default function EstadoDaInstalacao() {
         <a className="primary-action" href="/converter">
           Ir para o conversor <span aria-hidden="true">→</span>
         </a>
+      </aside>
+    );
+  }
+
+  if (estado.situacao === "parear") {
+    return (
+      <aside className="instalacao">
+        <h2>Vincule este navegador ao plugin</h2>
+        <p className="instalacao__detalhe">No ícone do plugin ao lado do relógio do Windows, escolha “Copiar código para vincular navegador”. Cole o código abaixo.</p>
+        <form className="grid" onSubmit={parear}>
+          <label className="field"><span>Código de pareamento</span>
+            <input autoComplete="off" spellCheck={false} maxLength={32} value={codigo} onChange={(evento) => setCodigo(evento.target.value)} />
+          </label>
+          <button type="submit" className="button" disabled={procurando || codigo.trim().length !== 32}>Vincular navegador</button>
+        </form>
+        {aviso && <p role="status">{aviso}</p>}
       </aside>
     );
   }

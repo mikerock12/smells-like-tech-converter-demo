@@ -150,7 +150,7 @@ export const PRODUTOS = deepFreeze([
     centavos: 34900,
     dias: null,
     periodo: "pagamento único",
-    nota: "Aplicativos para Windows e Android e Pro vitalício no site e no plugin. Em até 3 aparelhos de cada.",
+    nota: "Aplicativos para Windows e Android e Pro vitalício no site e no plugin. Até 3 ativações compartilhadas entre navegadores e aparelhos.",
   },
 ]);
 
@@ -239,7 +239,8 @@ export const COMPARATIVO = deepFreeze([
   { item: "Transcrição e legenda (Whisper local)", gratis: "3 minutos por dia, para testar", pro: "Sem limite" },
   { item: "Narração (texto → voz)", gratis: "1.500 caracteres por dia", pro: "Sem limite" },
   { item: "Foto e PDF escaneado → texto (OCR)", gratis: "5 páginas por dia", pro: "Sem limite" },
-  { item: "Estúdio: exportações de vídeo, GIF, imagem e áudio", gratis: "3 por dia", pro: "Sem limite" },
+  { item: "Estúdio de vídeo e áudio: exportações", gratis: "3 por dia", pro: "Sem limite" },
+  { item: "Estúdio de imagem: exportações", gratis: "3 por dia em um contador próprio", pro: "Sem limite" },
   { item: "Estúdio: duração do projeto", gratis: "Até 1 min (Stories, Status, Reels curtos)", pro: "Sem limite" },
   { item: "Estúdio: remoção de fundo", gratis: "Fotos, stickers e GIFs", pro: "Também em vídeo, quadro a quadro" },
   { item: "Criação musical: gravação multipista e mixer", gratis: "1 projeto novo por semana (reabrir e exportar à vontade)", pro: "Sem limite" },

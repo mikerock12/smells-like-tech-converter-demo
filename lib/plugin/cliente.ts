@@ -1,5 +1,6 @@
 import {
   CABECALHO,
+  CABECALHO_DE_PAREAMENTO,
   ENDERECO_DO_PLUGIN,
   PROTOCOLO_ESPERADO,
   TEMPO_DE_BUSCA_MS,
@@ -16,6 +17,14 @@ import {
  * existe**. A busca falha em silêncio, rápido, e o site segue funcionando com o
  * conversor do navegador. Nada de erro no console, nada de aviso vermelho.
  */
+const CHAVE_DO_PLUGIN = "slt.plugin.sessao";
+let sessaoVolatil: string | null = null;
+
+function sessaoDoPlugin(): string | null {
+  try { return localStorage.getItem(CHAVE_DO_PLUGIN) ?? sessaoVolatil; }
+  catch { return sessaoVolatil; }
+}
+
 export class PluginClient {
   constructor(private readonly base: string = ENDERECO_DO_PLUGIN) {}
 
@@ -30,16 +39,29 @@ export class PluginClient {
       const resposta = await this.buscar("/v1/ola", { method: "GET" }, TEMPO_DE_BUSCA_MS);
       if (!resposta.ok) return { situacao: "ausente" };
 
-      const apresentacao = (await resposta.json()) as Apresentacao;
+      const apresentacao = (await resposta.json()) as Apresentacao & { pareamentoNecessario?: boolean };
       if (apresentacao.papel !== "plugin") return { situacao: "ausente" };
       if (apresentacao.protocolo !== PROTOCOLO_ESPERADO) {
         return { situacao: "desatualizado", protocolo: apresentacao.protocolo };
       }
 
+      if (apresentacao.pareamentoNecessario) return { situacao: "parear" };
       return { situacao: "ligado", apresentacao };
     } catch {
       return { situacao: "ausente" };
     }
+  }
+
+  async parear(codigo: string): Promise<void> {
+    const resposta = await this.buscar("/v1/parear", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ codigo: codigo.trim().toUpperCase() }),
+    });
+    if (!resposta.ok) throw await this.erro(resposta);
+    const { sessao } = await resposta.json() as { sessao: string };
+    sessaoVolatil = sessao;
+    try { localStorage.setItem(CHAVE_DO_PLUGIN, sessao); } catch { /* vale nesta visita */ }
   }
 
   /** Abre a caixa de seleção do Windows. Devolve null quando a pessoa desiste. */
@@ -139,6 +161,10 @@ export class PluginClient {
    */
   acompanhar(id: string, aoMudar: (trabalho: Trabalho) => void): () => void {
     let encerrado = false;
+    if (sessaoDoPlugin()) {
+      void this.consultarAteOFim(id, aoMudar, () => encerrado);
+      return () => { encerrado = true; };
+    }
 
     const fonte = new EventSource(`${this.base}/v1/trabalhos/${id}/eventos`);
 
@@ -194,6 +220,8 @@ export class PluginClient {
   private buscar(caminho: string, inicial: RequestInit, tempoLimiteMs?: number): Promise<Response> {
     const cabecalhos = new Headers(inicial.headers);
     cabecalhos.set(CABECALHO, "1");
+    const sessao = sessaoDoPlugin();
+    if (sessao) cabecalhos.set(CABECALHO_DE_PAREAMENTO, sessao);
 
     return fetch(`${this.base}${caminho}`, {
       ...inicial,

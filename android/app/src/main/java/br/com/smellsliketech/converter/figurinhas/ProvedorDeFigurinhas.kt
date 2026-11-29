@@ -35,8 +35,16 @@ class ProvedorDeFigurinhas : ContentProvider() {
         return true
     }
 
+    private fun rota(uri: Uri): Int {
+        if (uri.scheme != "content" || uri.encodedAuthority != autoridade) return UriMatcher.NO_MATCH
+        if (uri.pathSegments.any { it == "." || it == ".." || '/' in it || '\\' in it || it.any(Char::isISOControl) }) {
+            return UriMatcher.NO_MATCH
+        }
+        return rotas.match(uri)
+    }
+
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor? =
-        when (rotas.match(uri)) {
+        when (rota(uri)) {
             LISTA -> cursorDePacotes(pacotes.listar().filter { it.prontoParaWhatsApp }, uri)
             UM_PACOTE -> cursorDePacotes(listOfNotNull(pacotes.ler(uri.lastPathSegment.orEmpty())), uri)
             FIGURINHAS -> cursorDeFigurinhas(uri)
@@ -76,7 +84,7 @@ class ProvedorDeFigurinhas : ContentProvider() {
     }
 
     override fun openAssetFile(uri: Uri, mode: String): AssetFileDescriptor {
-        if (rotas.match(uri) != ARQUIVO || mode != "r") throw FileNotFoundException("Só leitura de figurinhas: $uri")
+        if (rota(uri) != ARQUIVO || mode != "r") throw FileNotFoundException("Só leitura de figurinhas: $uri")
         val partes = uri.pathSegments
         val id = partes.getOrNull(partes.size - 2).orEmpty()
         val nome = partes.lastOrNull().orEmpty()
@@ -93,7 +101,7 @@ class ProvedorDeFigurinhas : ContentProvider() {
         return AssetFileDescriptor(ParcelFileDescriptor.open(arquivo, ParcelFileDescriptor.MODE_READ_ONLY), 0, AssetFileDescriptor.UNKNOWN_LENGTH)
     }
 
-    override fun getType(uri: Uri): String = when (rotas.match(uri)) {
+    override fun getType(uri: Uri): String = when (rota(uri)) {
         LISTA -> "vnd.android.cursor.dir/vnd.$autoridade.$METADATA"
         UM_PACOTE -> "vnd.android.cursor.item/vnd.$autoridade.$METADATA"
         FIGURINHAS -> "vnd.android.cursor.dir/vnd.$autoridade.$STICKERS"

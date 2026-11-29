@@ -242,6 +242,7 @@ export function contagemDePaginas() {
  */
 export function linhaDoLimiteGratis(ferramenta) {
   const g = LIMITES.gratis;
+  if (ferramenta?.id === "audio.restaurar") return `${g.lote} arquivos por vez · áudio até 1 hora no navegador`;
   switch (ferramenta?.limite) {
     case "narracao": return `${g.narracao.toLocaleString("pt-BR")} caracteres de narração por dia`;
     case "transcricao": return `${g.transcricao} minutos de transcrição por dia`;

@@ -1,6 +1,9 @@
 package br.com.smellsliketech.converter.licenca
 
+import android.annotation.SuppressLint
 import android.content.Context
+import android.provider.Settings
+import java.security.MessageDigest
 import br.com.smellsliketech.converter.BuildConfig
 import java.time.Duration
 import java.time.Instant
@@ -76,6 +79,24 @@ class Acesso(
     /** Identificador aleatório deste celular, só para contar ativações. Nunca o IMEI nem o ANDROID_ID. */
     fun dispositivo(): String = preferencias.getString(DISPOSITIVO, null) ?: java.util.UUID.randomUUID().toString().replace("-", "")
         .also { preferencias.edit().putString(DISPOSITIVO, it).apply() }
+
+    /** O servidor recebe só o resumo do identificador restrito a este app e usuário do Android. */
+    @SuppressLint("HardwareIds")
+    fun idDaAvaliacao(): String? {
+        if (preferencias.getBoolean(AVALIACAO_REGISTRADA, false)) return null
+        val id = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
+        if (id.isNullOrBlank()) return null
+        val bytes = MessageDigest.getInstance("SHA-256").digest("${context.packageName}|avaliacao|$id".toByteArray(Charsets.UTF_8))
+        return bytes.joinToString("") { "%02x".format(it) }
+    }
+
+    @Synchronized
+    fun guardarInicioDaAvaliacao(inicio: Long) {
+        if (inicio <= 0) return
+        val local = preferencias.getLong(PRIMEIRA_ABERTURA, inicio)
+        preferencias.edit().putLong(PRIMEIRA_ABERTURA, minOf(local, inicio))
+            .putBoolean(AVALIACAO_REGISTRADA, true).apply()
+    }
 
     fun chaveGuardada(): String? = preferencias.getString(CHAVE, null)
 
@@ -195,6 +216,7 @@ class Acesso(
         private const val CHAVE = "chave"
         private const val RECIBO = "recibo_da_play"
         private const val ASSINATURA_DO_RECIBO = "assinatura_do_recibo_da_play"
+        private const val AVALIACAO_REGISTRADA = "avaliacao_registrada"
         private const val PRIMEIRA_ABERTURA = "primeira_abertura"
         private const val ULTIMO_VISTO = "ultimo_instante_visto"
         private const val LISTA_DE_REVOGADAS = "lista_de_revogadas"

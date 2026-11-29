@@ -101,7 +101,7 @@ export default function TermosDoAndroid() {
           <p>
             Conexão é necessária para compras e restauração pela loja, para baixar modelos sob demanda e para buscar e baixar
             conteúdo de catálogos online, como músicas e efeitos do Openverse. Esses fluxos não enviam suas gravações,
-            arquivos de entrada ou projetos para conversão. Para detalhes, consulte a <a href="/privacidade">política de privacidade</a>.
+            arquivos de entrada ou projetos para conversão. Para manter a data de início da avaliação após reinstalar, o app pode enviar um resumo do identificador restrito ao Android deste app, sem enviar IMEI ou e-mail. Para detalhes, consulte a <a href="/privacidade">política de privacidade</a>.
           </p>
         </section>
 
