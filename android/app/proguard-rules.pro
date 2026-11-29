@@ -29,3 +29,10 @@
 
 # Criação musical: o teste instrumentado no build R8 usa as classes do núcleo.
 -keep class br.com.smellsliketech.converter.musica.** { *; }
+
+# Room (banco interno do WorkManager, que chega pelo ML Kit/Play Services): o Room 2.5 cria a
+# classe gerada <Banco>_Impl por reflexão, com o construtor sem argumentos. A regra que a
+# biblioteca traz ("-keep class * extends RoomDatabase", sem membros) não preserva o construtor
+# no modo completo do R8, e o processo morria na partida, antes da primeira tela
+# (InstantiationException em WorkDatabase, 1.0.31).
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
