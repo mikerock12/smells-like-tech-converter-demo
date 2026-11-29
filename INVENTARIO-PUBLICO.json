@@ -1,5 +1,5 @@
 {
-  "commit": "a98a50cfe2eb19c6e6dfd42391bb7c7d1f47d634",
+  "commit": "eeadff29325f3b83b85b936adec666c17e587cf4",
   "repository": "https://github.com/mikerock12/smells-like-tech-converter-demo",
   "originals": [
     {
@@ -39,13 +39,13 @@
     },
     {
       "path": "android/app/build.gradle.kts",
-      "sha256": "16f86c3f471b71b7eaf41d94d9699f58ff337472016a165bb7cdde6db8e077d7",
+      "sha256": "50193c6c94942ab73ead5108ecde42ab68cd673509580afc5442aa985e8b0937",
       "bytes": 10175
     },
     {
       "path": "android/app/proguard-rules.pro",
-      "sha256": "320b8ea039cb1d853425e1cc5eb024e9b083dc9f804bad8f7c1dc6e9390808a8",
-      "bytes": 1803
+      "sha256": "f4bc33995a249f002721f9673d167294e2ea10bfc8f3192c5a30ef78f9680481",
+      "bytes": 2282
     },
     {
       "path": "android/app/proguard-test.pro",
@@ -1858,6 +1858,11 @@
       "bytes": 1907
     },
     {
+      "path": "android/play/ficha-1.0.32.md",
+      "sha256": "b79d2b970bccaf65c954fcc138dffb737bf5fcac6365900b04c98e066a2b129a",
+      "bytes": 636
+    },
+    {
       "path": "android/play/ficha-1.0.6.md",
       "sha256": "a6d922dcfb5d3bc7d38963c2ab2746d1d74d69d932a28b1c0ae3873408310d2c",
       "bytes": 3763
@@ -1881,6 +1886,11 @@
       "path": "android/play/icone-512.png",
       "sha256": "42961ab1b7f0758c313d7e064d98bb1f716d70ac721362905058677b216edf9f",
       "bytes": 345096
+    },
+    {
+      "path": "android/play/pagina-1.0.31.md",
+      "sha256": "db042031a169b99be84755c2e7747ed03a13ba967295818db7139acba877c319",
+      "bytes": 4365
     },
     {
       "path": "android/settings.gradle.kts",
