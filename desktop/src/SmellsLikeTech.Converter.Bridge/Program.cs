@@ -70,7 +70,7 @@ internal static class Program
                 {
                     await servidorLigado.DisposeAsync();
                     await servicosLigados.DisposeAsync();
-                })
+                }, servidorLigado.NovoCodigoDePareamento)
             {
                 AoAbrirPasta = () => AbrirPasta(servicosLigados.OutputDirectory)
             };

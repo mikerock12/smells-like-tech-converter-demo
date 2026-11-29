@@ -33,10 +33,9 @@ import kotlin.coroutines.resume
 fun novaLoja(contexto: Context, ouvinte: Loja.Ouvinte): Loja = LojaDaPlay(contexto.applicationContext, ouvinte)
 
 /**
- * O faturamento da Google Play. O app fala com a Play Store por IPC, e quem acessa a rede é
- * ela: o app continua sem permissão de internet. O recibo é conferido no celular
- * ([ReciboDaPlay]) antes de liberar, e só então a compra é confirmada ao Google — compra
- * não confirmada em 3 dias é devolvida ao cliente.
+ * O faturamento da Google Play usa a Play Store. O servidor confirma o token quando está
+ * disponível, e o recibo assinado continua sendo validado no aparelho. A compra só é
+ * confirmada ao Google após essa validação.
  */
 private class LojaDaPlay(contexto: Context, private val ouvinte: Loja.Ouvinte) : Loja, PurchasesUpdatedListener {
     private val escopo = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -124,9 +123,13 @@ private class LojaDaPlay(contexto: Context, private val ouvinte: Loja.Ouvinte) :
     }
 
     private suspend fun tratar(compra: Purchase) {
-        if (ReciboDaPlay.PRODUTO !in compra.products && ReciboDaPlay.PRODUTO_MENSAL !in compra.products) return
+        val produto = compra.products.firstOrNull { it == ReciboDaPlay.PRODUTO || it == ReciboDaPlay.PRODUTO_MENSAL } ?: return
         when (compra.purchaseState) {
             Purchase.PurchaseState.PURCHASED -> {
+                if (verificarNaPlay(produto, compra.purchaseToken) == SituacaoNoServidor.INVALIDA) {
+                    if (produto == ReciboDaPlay.PRODUTO_MENSAL) ouvinte.semAssinatura() else ouvinte.semCompra()
+                    return
+                }
                 if (!ouvinte.comprou(compra.originalJson, compra.signature)) return
                 if (!compra.isAcknowledged) {
                     cliente.acknowledgePurchase(AcknowledgePurchaseParams.newBuilder().setPurchaseToken(compra.purchaseToken).build())

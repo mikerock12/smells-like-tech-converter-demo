@@ -40,6 +40,10 @@ export default function PluginPanel({
 
   if (estado.situacao === "procurando") return null;
 
+  if (estado.situacao === "parear") {
+    return <p className="converter__limites"><a className="converter__link" href="/plugin">Vincule este navegador ao plugin</a> para converter arquivos do Windows.</p>;
+  }
+
   if (estado.situacao === "ausente") {
     return (
       <section className="plugin plugin--convite" aria-labelledby="plugin-titulo">

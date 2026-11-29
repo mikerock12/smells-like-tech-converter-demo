@@ -1,3 +1,4 @@
+import { ambiente } from "@/lib/nuvem/ambiente";
 import type { Metadata } from "next";
 
 import { SiteFooter, SiteHeader } from "../SiteChrome";
@@ -9,7 +10,8 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-export default function PaginaDaChave() {
+export default async function PaginaDaChave() {
+  const { TURNSTILE_SITE_KEY } = await ambiente();
   return (
     <>
       <SiteHeader page="chave" />
@@ -22,15 +24,14 @@ export default function PaginaDaChave() {
             <em>sem internet.</em>
           </h1>
           <p className="plugin-page__lead">
-            A chave é um texto assinado digitalmente. Colada aqui, ela fica neste navegador, não consulta servidor nenhum
-            e não sabe nada sobre os seus arquivos. Quem comprou também pode{" "}
+            A chave é assinada digitalmente. A ativação registra este navegador, e o Pro funciona por até sete dias sem conexão. Quem comprou também pode{" "}
             <a className="converter__link" href="/conta">
               entrar na conta
             </a>{" "}
             com o e-mail da compra: a chave vem sozinha.
           </p>
         </header>
-        <AtivarChave />
+        <AtivarChave sitekey={TURNSTILE_SITE_KEY} />
       </main>
       <SiteFooter />
     </>

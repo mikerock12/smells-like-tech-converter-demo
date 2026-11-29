@@ -35,6 +35,7 @@ public sealed record BridgeOptions
     public static BridgeOptions FromEnvironment()
     {
         var origins = DefaultOrigins();
+#if DEBUG
         var configured = Environment.GetEnvironmentVariable("SMELLSLIKETECH_ORIGENS");
         if (!string.IsNullOrWhiteSpace(configured))
         {
@@ -47,6 +48,7 @@ public sealed record BridgeOptions
             }
         }
 
+#endif
         return new BridgeOptions
         {
             Port = ReadPort(),
@@ -64,7 +66,7 @@ public sealed record BridgeOptions
     /// So o site do conversor chama o plugin. A loja (smellsliketech.com.br) nao fala com
     /// ele, e as portas de desenvolvimento ficam fora do build de release: qualquer app
     /// local na porta 3000 conseguiria, senao, mandar converter arquivos desta maquina.
-    /// Quem desenvolve o site em Release usa SMELLSLIKETECH_ORIGENS.
+    /// Origens adicionais só entram em builds de desenvolvimento.
     /// </summary>
     private static HashSet<string> DefaultOrigins()
     {

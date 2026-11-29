@@ -1,37 +1,34 @@
 "use client";
 
 import { conferirCriacaoMusical, semanaDeSaoPaulo } from "@/packages/converter-core/musica-plano.mjs";
+import { abrirBanco, agoraQueNaoVolta, chavesDeUso, gravar, observarNoServidor } from "@/lib/plano/contadores";
 
-/**
- * Projetos musicais criados na semana (segunda a domingo, horário de Brasília), guardados no
- * navegador por id. Reabrir não conta; limpar os dados do site zera (limite de conveniência).
- */
-
-const PREFIXO = "slt.uso.musica.";
-
-export function criadosNaSemana(): string[] {
-  try {
-    const lista = JSON.parse(localStorage.getItem(PREFIXO + semanaDeSaoPaulo()) ?? "[]");
-    return Array.isArray(lista) ? lista.filter((id) => typeof id === "string") : [];
-  } catch {
-    return [];
-  }
+function semanaAtual(): string {
+  return semanaDeSaoPaulo(new Date(agoraQueNaoVolta()));
 }
 
-export function podeCriar(plano: "gratis" | "pro", projetoId: string) {
-  return conferirCriacaoMusical(plano, { projetoId, criadosNaSemana: criadosNaSemana() });
-}
-
-export function registrarCriacao(projetoId: string): void {
+/** Reabrir o mesmo projeto mantém o mesmo identificador e não consome outra criação. */
+export async function registrarCriacao(plano: "gratis" | "pro", projetoId: string) {
+  await abrirBanco();
+  const semana = semanaAtual();
+  const prefixo = `slt.uso.musica-projetos.${semana}.`;
+  const ids = new Set(chavesDeUso(prefixo).map((chave) => chave.slice(prefixo.length)));
   try {
-    const semana = semanaDeSaoPaulo();
-    const lista = criadosNaSemana();
-    if (!lista.includes(projetoId)) localStorage.setItem(PREFIXO + semana, JSON.stringify([...lista, projetoId]));
-    for (let i = localStorage.length - 1; i >= 0; i -= 1) {
-      const chave = localStorage.key(i);
-      if (chave?.startsWith(PREFIXO) && chave !== PREFIXO + semana) localStorage.removeItem(chave);
+    const legados: unknown = JSON.parse(localStorage.getItem(`slt.uso.musica.${semana}`) ?? "[]");
+    if (Array.isArray(legados)) {
+      for (const id of legados) {
+        if (typeof id !== "string" || ids.has(id)) continue;
+        gravar(prefixo + id, 1);
+        ids.add(id);
+      }
     }
   } catch {
-    // Sem armazenamento, sem contador.
+    // As criações do IndexedDB continuam disponíveis.
   }
+  const bloqueio = conferirCriacaoMusical(plano, { projetoId, criadosNaSemana: [...ids] });
+  if (!bloqueio && !ids.has(projetoId)) {
+    gravar(prefixo + projetoId, 1);
+    if (plano === "gratis") observarNoServidor("musica", 1);
+  }
+  return bloqueio;
 }
