@@ -60,15 +60,15 @@ internal fun AjustesDoRestaurador(opcoes: Opcoes, mudar: (Opcoes) -> Unit) {
                 Text("Reparo de compressão por IA (Apollo, experimental)", Modifier.weight(1f).padding(end = 8.dp), fontSize = 13.sp)
                 Switch(atual.ia, { gravar(atual.copy(ia = it)) })
             }
-            Dica("Para MP3/AAC de taxa baixa: o Apollo recria os agudos que a compressão cortou e mantém os graves do original. É pesado no celular (bem mais que a duração da música) e baixa o modelo na primeira vez.")
+            Dica("Para MP3/AAC de taxa baixa: o Apollo recria os agudos que a compressão cortou e mantém os graves do original. Fora do perfil MP3, só roda quando os agudos param de repente (compressão), não em microfone ou fita. É pesado no celular: o tempo que falta aparece durante o reparo. Baixa o modelo na primeira vez.")
         }
         if (Apollo.disponivel && (atual.ia || (atual.perfil == "manual" && (atual.etapas["compressao"] ?: 0) > 0))) ModeloApollo()
         Dica("O formato vem da lista acima. Salvar em WAV ou FLAC não melhora a qualidade por si: só evita perder mais na hora de gravar.")
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Manter o volume original", Modifier.weight(1f).padding(end = 8.dp), fontSize = 13.sp)
+            Text("Manter o volume da entrada", Modifier.weight(1f).padding(end = 8.dp), fontSize = 13.sp)
             Switch(atual.manterVolume, { gravar(atual.copy(manterVolume = it)) })
         }
-        Dica("O restaurado sai no mesmo volume da entrada (sem passar de −1 dBFS de pico), para a comparação ser justa: mais alto parece melhor sem ser. Desligado, sobe até o pico de −1 dBFS.")
+        Dica("Ligado, o restaurado sai no mesmo loudness (LUFS) da entrada, para a comparação ser justa: mais alto parece melhor sem ser. Desligado, sai em −14 LUFS, o volume das plataformas de música. Nos dois, o pico fica abaixo de −1 dBTP.")
     }
 }
 

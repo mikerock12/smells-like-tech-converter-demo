@@ -43,6 +43,32 @@ object WhatsApp {
             .putExtra("sticker_pack_authority", ProvedorDeFigurinhas.autoridade(contexto.packageName))
             .putExtra("sticker_pack_name", pacote.nome)
 
+    /**
+     * Uma figurinha avulsa para o seletor do WhatsApp, sem pacote. A ação
+     * `SEND_STICKER` não é documentada pelo WhatsApp: foi achada por engenharia reversa da
+     * versão 2.26.41 (WhatsApp/stickers não a cita). Quem chama trata a falta dela e cai no
+     * pacote completado com cópias (decisão do titular em 28/11/2026).
+     */
+    fun intencaoDeEnviarUma(contexto: Context, whatsapp: String, pacote: PacoteDeFigurinhas, figurinha: Figurinha): Intent {
+        val arquivo = Uri.Builder().scheme("content").authority(ProvedorDeFigurinhas.autoridade(contexto.packageName))
+            .appendPath("stickers_asset").appendPath(pacote.id).appendPath(figurinha.arquivo).build()
+        return Intent(ACAO_ENVIAR_UMA)
+            .setPackage(whatsapp)
+            .setDataAndType(arquivo, "image/webp")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            .putExtra("sticker_pack_id", pacote.id)
+            .putExtra("sticker_pack_name", pacote.nome)
+            .putExtra("sticker_pack_publisher", pacote.autor)
+            .putExtra("sticker_accessibility_text", figurinha.emojis.joinToString(" ").ifBlank { pacote.nome })
+            .putExtra("sticker_pack_play_store_link", "https://play.google.com/store/apps/details?id=${contexto.packageName}")
+    }
+
+    /** O WhatsApp instalado aceita a figurinha avulsa? */
+    fun aceitaUma(contexto: Context, whatsapp: String): Boolean =
+        Intent(ACAO_ENVIAR_UMA).setPackage(whatsapp).setType("image/webp").resolveActivity(contexto.packageManager) != null
+
+    private const val ACAO_ENVIAR_UMA = "com.whatsapp.intent.action.SEND_STICKER"
+
     /** Avisa o WhatsApp de que o pacote mudou (figurinha nova, removida, nome). */
     fun avisarMudanca(contexto: Context) {
         val base = Uri.Builder().scheme("content").authority(ProvedorDeFigurinhas.autoridade(contexto.packageName)).build()

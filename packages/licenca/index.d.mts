@@ -31,3 +31,11 @@ export declare function importarPrivada(pkcs8Base64Url: string): Promise<CryptoK
 export declare function assinarLicenca(carga: CargaDaLicenca, privada: CryptoKey): Promise<string>;
 export declare function verificarLicenca(chave: string, publica: CryptoKey): Promise<Verificacao>;
 export declare function vencida(carga: CargaDaLicenca, agora?: number): boolean;
+
+export declare const PREFIXO_DA_REVOGACAO: "SLR1";
+export declare const PREFIXO_DA_ATIVACAO: "SLA1";
+export interface ListaDeRevogacao { readonly v: 1; readonly geradaEm: string; readonly ids: readonly string[] }
+export interface Ativacao { readonly v: 1; readonly id: string; readonly dispositivo: string; readonly emitida: string }
+export declare function assinarDocumento(prefixo: string, carga: unknown, privada: CryptoKey): Promise<string>;
+export declare function verificarDocumento<T = unknown>(prefixo: string, texto: string, publica: CryptoKey): Promise<T | null>;
+export declare function listaDeRevogacaoValida(carga: unknown): carga is ListaDeRevogacao;

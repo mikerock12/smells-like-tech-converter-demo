@@ -42,6 +42,16 @@ public sealed record ImageConvertOptions : JobOptions
     public bool KeepTransparency { get; init; } = true;
     public bool StripMetadata { get; init; } = true;
 
+    /// <summary>JPEG XL: perfil (<see cref="JpegXlProfiles"/>; "jpeg-reversivel" guarda o JPEG inteiro), esforço e profundidade.</summary>
+    public string? JxlProfile { get; init; }
+    public int JxlEffort { get; init; } = 7;
+    public int BitDepth { get; init; } = 8;
+    /// <summary>JXL → JPEG: devolver o JPEG original quando o JXL foi feito de um JPEG.</summary>
+    public bool ReconstructJpeg { get; init; } = true;
+
+    /// <summary>Sem mudança de tamanho, proporção, giro nem espelho (o que o JPEG reversível exige).</summary>
+    public bool KeepsGeometry => ResizeMode == ImageResizeMode.None && AspectRatio == AspectRatioMode.Original && Rotation == RotationDegrees.None && !FlipHorizontal && !FlipVertical;
+
     public const int MaxDimension = 20_000;
 
     public override void Validate()
@@ -55,6 +65,11 @@ public sealed record ImageConvertOptions : JobOptions
         {
             throw new ConversionException("invalid_quality", "Qualidade deve estar entre 1 e 100.");
         }
+
+        if (JxlProfile is not null && JxlProfile != JpegXlProfiles.ReversibleJpeg && JpegXlProfiles.All.All(p => p.Id != JxlProfile))
+            throw new ConversionException("invalid_option", $"Perfil de JPEG XL desconhecido: '{JxlProfile}'.");
+        if (JxlEffort is < 1 or > 9) throw new ConversionException("invalid_option", "O esforço do JPEG XL vai de 1 a 9.");
+        if (BitDepth is not (8 or 16)) throw new ConversionException("invalid_option", "A profundidade de cor é 8 ou 16 bits.");
 
         switch (ResizeMode)
         {

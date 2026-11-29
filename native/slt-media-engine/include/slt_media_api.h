@@ -41,7 +41,7 @@ extern "C" {
 
 /* Versão da ABI: maior << 16 | menor. A maior muda quando algo deixa de ser compatível. */
 #define SLT_API_VERSION_MAJOR 1u
-#define SLT_API_VERSION_MINOR 4u
+#define SLT_API_VERSION_MINOR 6u
 #define SLT_API_VERSION ((SLT_API_VERSION_MAJOR << 16) | SLT_API_VERSION_MINOR)
 
 typedef enum slt_result {
@@ -71,6 +71,8 @@ typedef enum slt_result {
 #define SLT_CAP_AUDIO_REPAIR  (1u << 11) /* reparo conservador do restaurador (DSP, sem IA), ABI 1.2 */
 #define SLT_CAP_AUDIO_DELIMIT (1u << 12) /* ganho de entrada, transientes e equilíbrio tonal no reparo, ABI 1.3 */
 #define SLT_CAP_AUDIO_HISS    (1u << 13) /* chiado sem pausas (diagnóstico e reparo) e zumbido estável, ABI 1.4 */
+#define SLT_CAP_AUDIO_CHAIN   (1u << 14) /* restaurador v4: medição BS.1770, cadeia pre/post sobre o arquivo inteiro, ABI 1.5 */
+#define SLT_CAP_IMAGE_INPAINT (1u << 15) /* preenchimento de áreas da imagem (Telea, marcha rápida), ABI 1.6 */
 
 SLT_API uint32_t slt_get_api_version(void);
 SLT_API uint32_t slt_get_capabilities(void);
@@ -489,6 +491,71 @@ SLT_API uint32_t slt_audio_repair_latency(const slt_audio_repair_handle* repair)
 SLT_API slt_result slt_audio_repair_process(slt_audio_repair_handle* repair, float* left, float* right, uint32_t frame_count);
 SLT_API slt_result slt_audio_repair_stats(const slt_audio_repair_handle* repair, float* values, uint32_t capacity);
 SLT_API void slt_audio_repair_destroy(slt_audio_repair_handle* repair);
+
+/* ------------------------------------------------------------------ restaurador v4: cadeia offline (ABI 1.5) */
+
+/* O arquivo inteiro de uma vez (planar; mono: right nulo). Ordem fixa: medir → pre (DC/HPF,
+ * zumbido, recorte, ruído) → Apollo no cliente → post (autoEQ, exciter, loudness e teto). */
+
+/* Valores de slt_audio_measure. */
+#define SLT_MEASURE_LOUDNESS_LUFS      0  /* BS.1770-4 integrado */
+#define SLT_MEASURE_TRUE_PEAK_DB       1  /* pico verdadeiro (4×), dBTP */
+#define SLT_MEASURE_OVERS              2  /* amostras com |x| > 1 */
+#define SLT_MEASURE_BANDWIDTH_HZ       3  /* onde o espectro médio fica 50 dB abaixo do pico */
+#define SLT_MEASURE_BAND_EDGE_DROP_DB  4  /* queda logo acima da banda: ≥ 30 = parede de codec */
+#define SLT_MEASURE_HUM_HZ             5  /* 50 ou 60 */
+#define SLT_MEASURE_HUM_DB             6  /* média das 3 harmônicas mais proeminentes (Welch 0,5 Hz) */
+#define SLT_MEASURE_CROWD              7  /* 0 a 1: descorrelação L/R em 300 Hz a 3 kHz (plateia) */
+#define SLT_MEASURE_THIRD_FIRST        8  /* 8 a 32: nível por terço (63 Hz a 16 kHz) ÷ média de 500 Hz a 2 kHz, dB */
+#define SLT_MEASURE_THIRDS            25
+#define SLT_MEASURE_FIELDS            33
+
+/* Parâmetros de slt_audio_chain_pre; zero desliga cada etapa. */
+#define SLT_CHAIN_HPF_HZ            0  /* passa-altas (e DC); abaixo de 10 desliga; o v4 usa 30 */
+#define SLT_CHAIN_DEHUM             1  /* 1 liga o rejeita-faixa nas harmônicas com mais de 3 dB */
+#define SLT_CHAIN_HUM_HZ            2  /* 50 ou 60 força a rede; 0 = a medida */
+#define SLT_CHAIN_DECLIP            3  /* 1 refaz os topos recortados por spline */
+#define SLT_CHAIN_NOISE             4  /* 0 a 1: dose da subtração espectral (0,3 show, 0,5 fita) */
+#define SLT_CHAIN_NOISE_FLOOR_DB    5  /* ganho mínimo (negativo); 0 = −12 dB */
+#define SLT_CHAIN_PRE_PARAMS        6
+
+#define SLT_CHAIN_REPORT_HUM_HZ         0
+#define SLT_CHAIN_REPORT_HUM_BEFORE_DB  1
+#define SLT_CHAIN_REPORT_HUM_AFTER_DB   2
+#define SLT_CHAIN_REPORT_HUM_NOTCHES    3
+#define SLT_CHAIN_REPORT_CLIPS          4
+#define SLT_CHAIN_REPORT_NOISE_DB       5  /* redução média, dB (≤ 0) */
+#define SLT_CHAIN_PRE_REPORT            6
+
+/* Parâmetros de slt_audio_chain_post. */
+#define SLT_CHAIN_EQ                0  /* 0 a 1: dose do autoEQ por terço contra a curva-alvo */
+#define SLT_CHAIN_BAND_HZ           1  /* banda útil; 0 = medir (depois do Apollo ela muda) */
+#define SLT_CHAIN_EXCITER           2  /* 1 liga, e só age com banda entre 7 e 13 kHz */
+#define SLT_CHAIN_TARGET_LUFS       3  /* alvo (negativo); 0 = manter o volume */
+#define SLT_CHAIN_CEILING_DBTP      4  /* teto em pico verdadeiro (negativo); 0 = −1 dBTP */
+#define SLT_CHAIN_POST_PARAMS       5
+
+#define SLT_CHAIN_REPORT_EQ_MAX_DB      0
+#define SLT_CHAIN_REPORT_BANDWIDTH_HZ   1
+#define SLT_CHAIN_REPORT_EXCITER        2
+#define SLT_CHAIN_REPORT_LUFS_BEFORE    3
+#define SLT_CHAIN_REPORT_GAIN_DB        4
+#define SLT_CHAIN_REPORT_LIMITER_DB     5
+#define SLT_CHAIN_REPORT_TRUE_PEAK_DB   6
+#define SLT_CHAIN_REPORT_LUFS_AFTER     7
+#define SLT_CHAIN_POST_REPORT           8
+
+SLT_API slt_result slt_audio_measure(uint32_t sample_rate, const float* left, const float* right, uint32_t frame_count, float* values, uint32_t capacity);
+SLT_API slt_result slt_audio_chain_pre(uint32_t sample_rate, float* left, float* right, uint32_t frame_count, const float* params, uint32_t param_count, float* report, uint32_t report_capacity);
+SLT_API slt_result slt_audio_chain_post(uint32_t sample_rate, float* left, float* right, uint32_t frame_count, const float* params, uint32_t param_count, float* report, uint32_t report_capacity);
+
+/* ------------------------------------------------------------------ imagem (ABI 1.6) */
+
+/* Preenche, no lugar, os pixels de `rgba` (RGBA8, sem pré-multiplicar, largura × altura) onde
+ * `mask` (um byte por pixel) é diferente de zero, a partir dos vizinhos conhecidos num raio de
+ * `radius` pixels (1 a 64; 5 é o usual). Método de Telea (marcha rápida). Para remover objetos,
+ * manchas e fios; o editor de imagem dos três clientes chama esta mesma função. */
+SLT_API slt_result slt_image_inpaint(uint8_t* rgba, uint32_t width, uint32_t height, const uint8_t* mask, uint32_t radius);
 
 /* ------------------------------------------------------------------ memória (só WebAssembly) */
 

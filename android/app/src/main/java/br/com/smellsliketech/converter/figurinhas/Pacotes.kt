@@ -50,9 +50,32 @@ data class PacoteDeFigurinhas(
     val versao: Int,
     val figurinhas: List<Figurinha>,
 ) {
-    val prontoParaWhatsApp: Boolean get() = figurinhas.size in Regras.MINIMO..Regras.MAXIMO
+    /**
+     * O WhatsApp exige 3 figurinhas por pacote. Com 1 ou 2, o pacote vai completado com
+     * cópias da mesma figurinha (decisão do titular em 28/11/2026): quem quer só uma
+     * figurinha não precisa inventar outras duas.
+     */
+    val prontoParaWhatsApp: Boolean get() = figurinhas.size in 1..Regras.MAXIMO
     val cheio: Boolean get() = figurinhas.size >= Regras.MAXIMO
-    val faltam: Int get() = (Regras.MINIMO - figurinhas.size).coerceAtLeast(0)
+    /** Sempre zero agora; mantido para os textos antigos. */
+    val faltam: Int get() = if (figurinhas.isEmpty()) 1 else 0
+    /** Quantas cópias entram para chegar ao mínimo do WhatsApp. */
+    val copiasParaOMinimo: Int get() = if (figurinhas.isEmpty()) 0 else (Regras.MINIMO - figurinhas.size).coerceAtLeast(0)
+
+    /** O que o WhatsApp lê: as figurinhas e, se faltar, cópias com nomes próprios. */
+    val figurinhasParaOWhatsApp: List<Figurinha>
+        get() = figurinhas + (0 until copiasParaOMinimo).map { k ->
+            val base = figurinhas[k % figurinhas.size]
+            base.copy(arquivo = nomeDaCopia(base.arquivo, k + 2))
+        }
+
+    companion object {
+        private val COPIA = Regex("""^(.+)-copia([23])(\.[a-z]+)$""")
+        fun nomeDaCopia(arquivo: String, numero: Int): String =
+            arquivo.substringBeforeLast('.') + "-copia$numero." + arquivo.substringAfterLast('.')
+        /** O arquivo original de uma cópia, ou o próprio nome. */
+        fun original(arquivo: String): String = COPIA.matchEntire(arquivo)?.let { it.groupValues[1] + it.groupValues[3] } ?: arquivo
+    }
 }
 
 /**
@@ -171,7 +194,7 @@ class Pacotes(private val contexto: Context) {
      * Mantém identificador, imagens e emojis; muda a versão só se algum tempo for ajustado.
      */
     fun prepararParaWhatsApp(pacote: PacoteDeFigurinhas): PacoteDeFigurinhas {
-        require(pacote.prontoParaWhatsApp) { "O pacote precisa ter de 3 a 30 figurinhas." }
+        require(pacote.prontoParaWhatsApp) { "O pacote precisa ter de 1 a 30 figurinhas." }
         val alteradas = mutableListOf<Pair<File, ByteArray>>()
         pacote.figurinhas.forEach { figurinha ->
             val arquivo = arquivo(pacote, figurinha.arquivo)

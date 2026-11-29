@@ -433,27 +433,28 @@ class BibliotecaDaMusica(private val contexto: Context) {
     }
 
     /**
-     * Restaura um arquivo de áudio (experimental): decodifica para WAV float, diagnostica,
-     * planeja e repara no núcleo nativo e grava no formato pedido. O original não muda.
+     * Restaura um arquivo de áudio (experimental): decodifica para WAV float, diagnostica, mede,
+     * planeja e passa pela cadeia do v4 no núcleo nativo e grava no formato pedido. O original não muda.
      * [taxa] nula mantém a taxa do arquivo; [nivelar] iguala o volume ao do original (A/B).
      */
     suspend fun restaurarAudio(entrada: File, saida: File, opcoes: RestauradorDeAudio.Opcoes, taxa: Int? = null, nivelar: Boolean = false,
                                progresso: (String, Double) -> Unit): TratamentosDaSeparacao.Restaurado = withContext(Dispatchers.Default) {
-        check(NucleoNativo.temRestaurador) { "O restaurador precisa do núcleo de áudio nativo 1.2." }
+        check(NucleoNativo.temRestaurador && NucleoNativo.temCadeia) { "O restaurador precisa do núcleo de áudio nativo 1.5." }
         val trabalho = File(temporaria, "restauracao-${System.nanoTime()}").apply { mkdirs() }
         try {
             progresso("Lendo o áudio", 0.0)
             val wav = File(trabalho, "entrada.wav")
             ffmpeg(listOf("-i", entrada.absolutePath, "-vn", "-af", "aformat=channel_layouts=mono|stereo") + (taxa?.let { listOf("-ar", "$it") } ?: emptyList()) + listOf("-c:a", "pcm_f32le", wav.absolutePath))
             val restaurado = File(trabalho, "restaurado.wav")
-            val r = TratamentosDaSeparacao.restaurar(wav, restaurado, opcoes, nivelar || opcoes.manterVolume, coroutineContext[kotlinx.coroutines.Job], progresso) { plano, avancar ->
-                // Reparo de compressão por IA (Apollo) a 44,1 kHz estéreo; volta à taxa e aos canais do arquivo.
+            val r = TratamentosDaSeparacao.restaurar(wav, restaurado, opcoes, nivelar, coroutineContext[kotlinx.coroutines.Job], progresso) { plano, limpo, avancar ->
+                // Reparo de compressão por IA (Apollo), sobre o áudio já limpo, a 44,1 kHz estéreo;
+                // volta à taxa e aos canais do arquivo.
                 val ia = plano.ia!!
                 check(Apollo.disponivel) { "O Apollo precisa de um aparelho de 64 bits." }
                 if (!(apolloPronto && hashDe(apollo) == Apollo.SHA256)) garantirApollo { f -> progresso("Baixando o modelo Apollo (só na primeira vez)", f) }
-                val (quadros, canais, taxaDoWav) = FonteWav(wav).use { Triple(it.quadros, it.canais, TratamentosDaSeparacao.taxaDoWav(wav)) }
+                val (quadros, canais, taxaDoWav) = FonteWav(limpo).use { Triple(it.quadros, it.canais, TratamentosDaSeparacao.taxaDoWav(limpo)) }
                 val a44 = File(trabalho, "apollo-entrada.wav")
-                ffmpeg(listOf("-i", wav.absolutePath, "-ac", "2", "-ar", "${Apollo.TAXA}", "-c:a", "pcm_f32le", a44.absolutePath))
+                ffmpeg(listOf("-i", limpo.absolutePath, "-ac", "2", "-ar", "${Apollo.TAXA}", "-c:a", "pcm_f32le", a44.absolutePath))
                 val pronto = File(trabalho, "apollo.wav")
                 InferenciaOnnx(apollo.absolutePath, minOf(4, br.com.smellsliketech.converter.conversao.Processadores.paraInferencia()), economizarMemoria = true).use { sessao ->
                     FonteWav(a44).use { fonte -> EscritorDeWav(pronto, 2, Apollo.TAXA).use { escritor ->

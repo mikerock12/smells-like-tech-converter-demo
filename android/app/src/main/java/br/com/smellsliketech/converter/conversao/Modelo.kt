@@ -174,6 +174,12 @@ data class Opcoes(
     val graus: Int = 0,
     val espelharHorizontal: Boolean = false,
     val espelharVertical: Boolean = false,
+    /** JPEG XL: perfil (PerfisJxl; "jpeg-reversivel" guarda o JPEG inteiro), esforço 1–9 e profundidade 8 ou 16. */
+    val perfilJxl: String = "qualidade",
+    val esforcoJxl: Int = 7,
+    val profundidadeJxl: Int = 8,
+    /** JXL → JPG: devolver o JPEG original quando o JXL foi feito de um JPEG. */
+    val reconstruirJpeg: Boolean = true,
 
     // Áudio (também a trilha de vídeo → áudio e a narração)
     /** kbps; 0 = o padrão do formato. */

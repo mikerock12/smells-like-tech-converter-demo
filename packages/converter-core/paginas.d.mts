@@ -33,3 +33,4 @@ export declare function paginaDeBusca(slug: string): PaginaDeBusca | null;
 export declare function slugsEmOrdemDePrioridade(): string[];
 export declare function perguntasFrequentes(ferramenta: Ferramenta): Pergunta[];
 export declare function contagemDePaginas(): { priorizadas: number; total: number; pares: number; ferramentas: number };
+export declare function linhaDoLimiteGratis(ferramenta: { limite?: string } | null | undefined): string;

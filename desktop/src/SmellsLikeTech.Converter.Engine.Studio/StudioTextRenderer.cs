@@ -79,7 +79,7 @@ public sealed class StudioTextRenderer(string fontsDirectory)
         image.Write(outputPath, MagickFormat.Png32);
     }
 
-    private static void Draw(MagickImage image, string font, double size, string line, double x, double y, IMagickColor<byte> fill, IMagickColor<byte>? stroke, double strokeWidth, TextAlignment alignment)
+    private static void Draw(MagickImage image, string font, double size, string line, double x, double y, IMagickColor<float> fill, IMagickColor<float>? stroke, double strokeWidth, TextAlignment alignment)
     {
         var drawables = new Drawables()
             .Font(font)
@@ -148,7 +148,7 @@ public sealed class StudioTextRenderer(string fontsDirectory)
     }
 
     /// <summary>"#RRGGBB" ou "#RRGGBBAA" (CSS); vazio ou invalido vira nulo.</summary>
-    public static IMagickColor<byte>? Color(string? hex)
+    public static IMagickColor<float>? Color(string? hex)
     {
         if (string.IsNullOrWhiteSpace(hex) || hex[0] != '#' || (hex.Length != 7 && hex.Length != 9))
         {

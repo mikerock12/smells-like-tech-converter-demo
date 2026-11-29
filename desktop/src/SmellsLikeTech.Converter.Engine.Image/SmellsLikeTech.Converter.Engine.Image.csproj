@@ -6,8 +6,13 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="14.16.0" />
+    <PackageReference Include="Magick.NET-Q16-HDRI-AnyCPU" Version="14.16.0" />
     <PackageReference Include="SkiaSharp" Version="3.119.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Catálogo de retoques e maquiagem gerado de packages/converter-core/imagem-retoques.mjs. -->
+    <EmbeddedResource Include="..\..\..\packages\converter-core\imagem-retoques.json" LogicalName="imagem-retoques.json" Link="imagem-retoques.json" />
   </ItemGroup>
 
   <ItemGroup>

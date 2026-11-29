@@ -158,14 +158,19 @@ public sealed class MusicEngine(MusicTools tools, Func<HttpClient> http) : IConv
         {
             // Só medidas e versões: nada do áudio nem caminhos do computador.
             var report = Path.ChangeExtension(output, null) + "-relatorio.json";
+            static System.Text.Json.Nodes.JsonObject? Obj(IReadOnlyDictionary<string, double>? d) => d is null ? null
+                : new System.Text.Json.Nodes.JsonObject(d.Select(kv => KeyValuePair.Create(kv.Key, (System.Text.Json.Nodes.JsonNode?)(double.IsFinite(kv.Value) ? kv.Value : null))));
             var json = new System.Text.Json.Nodes.JsonObject
             {
-                ["ferramenta"] = OperationIds.AudioRestore, ["versao"] = AudioRestoration.Version, ["nucleo"] = "ABI 1.4", ["perfil"] = result.Plan.Profile,
+                ["ferramenta"] = OperationIds.AudioRestore, ["versao"] = AudioRestoration.Version, ["nucleo"] = "ABI 1.5", ["perfil"] = result.Plan.Profile, ["perfilAplicado"] = result.Plan.AppliedProfile,
                 // No Avançado não há intensidade: valem as etapas.
                 ["intensidade"] = result.Plan.Profile == "manual" ? null : o.Intensity,
-                ["manterVolume"] = o.KeepVolume, ["ganhoFinalDb"] = Math.Round(result.FinalGainDb, 2),
-                ["diagnostico"] = new System.Text.Json.Nodes.JsonObject(result.Diagnosis.Select(kv => KeyValuePair.Create(kv.Key, (System.Text.Json.Nodes.JsonNode?)kv.Value))),
-                ["depois"] = new System.Text.Json.Nodes.JsonObject(result.After.Select(kv => KeyValuePair.Create(kv.Key, (System.Text.Json.Nodes.JsonNode?)kv.Value))),
+                ["manterVolume"] = o.KeepVolume, ["ganhoFinalDb"] = Math.Round(result.FinalGainDb, 2), ["faltouLu"] = AudioRestoration.MissingLoudness(result.Plan, result.PostReport),
+                ["diagnostico"] = Obj(result.Diagnosis), ["medida"] = Obj(result.Measure), ["depois"] = Obj(result.After), ["medidaDepois"] = Obj(result.MeasureAfter),
+                ["cadeia"] = new System.Text.Json.Nodes.JsonObject { ["pre"] = Obj(result.Plan.Chain.Pre), ["pos"] = Obj(result.Plan.Chain.Post) },
+                ["relatorioPre"] = Obj(result.PreReport), ["relatorioPos"] = Obj(result.PostReport),
+                ["parametros"] = Obj(result.Plan.Parameters),
+                ["tempoDoApolloS"] = result.ApolloSeconds is { } seg ? Math.Round(seg, 1) : null,
                 ["ia"] = result.Plan.Ai is { } ai ? new System.Text.Json.Nodes.JsonObject { ["modelo"] = ai.Model, ["mistura"] = ai.Mix, ["corteHz"] = ai.CutoffHz } : null,
                 ["etapas"] = new System.Text.Json.Nodes.JsonArray([.. result.Plan.Steps.Select(st => (System.Text.Json.Nodes.JsonNode?)new System.Text.Json.Nodes.JsonObject { ["id"] = st.Id, ["quanto"] = st.Amount })]),
                 ["avisos"] = new System.Text.Json.Nodes.JsonArray([.. result.Plan.Warnings.Select(w => (System.Text.Json.Nodes.JsonNode?)w)]),
@@ -174,17 +179,23 @@ public sealed class MusicEngine(MusicTools tools, Func<HttpClient> http) : IConv
             await File.WriteAllTextAsync(report, json.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }), token);
             outputs.Add(report);
         }
-        var steps = string.Join(", ", result.Plan.Steps.Select(s => AudioRestoration.StepLabel(s.Id)));
-        var note = result.Plan.NoChange
-            ? $"{AudioRestoration.WarningText(result.Plan.Warnings[^1])} {AudioRestoration.Summary(result.Diagnosis)}"
-            : $"Restaurado: {steps} · Encontrado: {AudioRestoration.Summary(result.Diagnosis)} · Antes → depois: {AudioRestoration.BeforeAfter(result.Diagnosis, result.After)}{VolumeNote(o.KeepVolume, result.FinalGainDb)} · experimental";
-        return new EngineResult(outputs, note);
+        return new EngineResult(outputs, RestorationNote(result));
     }
 
-    private static string VolumeNote(bool keep, double gainDb) => Math.Abs(gainDb) < 0.05 ? ""
-        : keep ? $" · volume igualado ao original ({gainDb:+0.0;-0.0} dB; sem passar de −1 dBFS de pico)"
-        : $" · volume subiu {gainDb:0.0} dB até o pico de −1 dBFS (mais alto que o original: compare no mesmo volume)";
-
+    /// <summary>O cartão do resultado (item 10): o que foi feito, pelos relatórios, e as medidas antes e depois.</summary>
+    public static string RestorationNote(MusicTools.RestorationResult result)
+    {
+        var plan = result.Plan;
+        if (plan.NoChange) return $"{AudioRestoration.WarningText(plan.Warnings[^1])} {AudioRestoration.Summary(result.Diagnosis, result.Measure)}";
+        var steps = string.Join(", ", plan.Steps.Select(s => AudioRestoration.StepLabel(s.Id)));
+        var done = AudioRestoration.WhatWasDone(plan, result.PreReport, result.PostReport, result.Stats?.Clicks ?? 0);
+        var warnings = plan.Warnings.Where(w => w != "o_diagnostico_nao_garante_a_origem").Select(AudioRestoration.WarningText).ToList();
+        var missing = AudioRestoration.MissingLoudness(plan, result.PostReport);
+        if (missing > 0) warnings.Add($"{AudioRestoration.WarningText("volume_nao_alcancado")} Faltaram {missing.ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))} LU.");
+        if (result.ApolloSeconds is { } s) warnings.Add($"O Apollo levou {s:0} s nesta máquina.");
+        return $"Restaurado: {steps} · Feito: {done} · Encontrado: {AudioRestoration.Summary(result.Diagnosis, result.Measure)} · Antes → depois: {AudioRestoration.BeforeAfter(result.Diagnosis, result.After, result.Measure, result.MeasureAfter)}"
+            + (warnings.Count > 0 ? $" · {string.Join(" ", warnings)}" : "") + " · experimental";
+    }
     private async Task<EngineResult> SeparateAsync(EngineContext context, CancellationToken cancellationToken)
     {
         if (context.Job.Options is not MusicSeparateOptions options || context.Job.InputPath is null)

@@ -52,6 +52,8 @@ public partial class App : Application
     internal static async Task InitializeServicesAsync(IProgress<StartupStage>? progress = null)
     {
         services ??= await AppServices.StartAsync(progress);
+        // Revogação e ativação da licença com rede, sem atrasar a abertura (LIC-01, PAY-01).
+        _ = Task.Run(() => services.SyncLicenseAsync());
     }
 
     internal static void RegisterMainWindow(Window window) => MainWindow = window;

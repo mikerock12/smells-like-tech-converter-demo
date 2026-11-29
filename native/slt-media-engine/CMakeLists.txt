@@ -22,10 +22,12 @@ set(SLT_FONTES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/consistencia.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/efeitos.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/espectral.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/imagem.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/json.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/mascaras.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/misturador.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/motor.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/cadeia.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/reparo.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/restauracao.cpp)
 
@@ -116,9 +118,21 @@ if(SLT_BUILD_TESTS AND NOT ANDROID)
   target_link_libraries(slt_reparo PRIVATE slt_native)
   slt_opcoes(slt_reparo)
   add_test(NAME reparo COMMAND slt_reparo)
+  # Restaurador v4: medição e cadeia offline (ABI 1.5).
+  add_executable(slt_cadeia ${CMAKE_CURRENT_SOURCE_DIR}/tests/cadeia.cpp)
+  target_link_libraries(slt_cadeia PRIVATE slt_native)
+  slt_opcoes(slt_cadeia)
+  add_test(NAME cadeia COMMAND slt_cadeia)
+  # Editor de imagem: preenchimento de áreas (ABI 1.6).
+  add_executable(slt_imagem ${CMAKE_CURRENT_SOURCE_DIR}/tests/imagem.cpp)
+  target_link_libraries(slt_imagem PRIVATE slt_native)
+  slt_opcoes(slt_imagem)
+  add_test(NAME imagem COMMAND slt_imagem)
   if(WIN32)
     add_custom_command(TARGET slt_abi POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:slt_native> $<TARGET_FILE_DIR:slt_abi>)
     add_custom_command(TARGET slt_reparo POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:slt_native> $<TARGET_FILE_DIR:slt_reparo>)
+    add_custom_command(TARGET slt_cadeia POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:slt_native> $<TARGET_FILE_DIR:slt_cadeia>)
+    add_custom_command(TARGET slt_imagem POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:slt_native> $<TARGET_FILE_DIR:slt_imagem>)
   endif()
   if(TARGET slt_vst3)
     # Ferramenta da curadoria da biblioteca de VST3 (fora do CTest).

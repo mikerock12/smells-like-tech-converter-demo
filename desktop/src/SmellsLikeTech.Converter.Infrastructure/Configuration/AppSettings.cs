@@ -57,6 +57,26 @@ public sealed record AppSettings
     /// <summary>Primeira abertura, em ISO 8601. Define quando o teste acaba.</summary>
     public string FirstRunAt { get; init; } = string.Empty;
 
+    /// <summary>Quando a chave foi colada; conta a tolerancia da ativacao (LIC-01).</summary>
+    public string LicenseKeyStoredAt { get; init; } = string.Empty;
+
+    /// <summary>Identificador aleatorio deste aparelho, so para contar ativacoes. Nunca o hardware.</summary>
+    public string LicenseDeviceId { get; init; } = string.Empty;
+
+    /// <summary>Comprovante SLA1 devolvido pelo servidor ao registrar este aparelho.</summary>
+    public string LicenseActivation { get; init; } = string.Empty;
+
+    /// <summary>Id da licenca recusada por limite de aparelhos, para avisar sem nova consulta.</summary>
+    public string LicenseRefusedForDeviceLimit { get; init; } = string.Empty;
+
+    /// <summary>Lista SLR1 de revogadas mais recente e quando foi baixada.</summary>
+    public string LicenseRevocationList { get; init; } = string.Empty;
+
+    public string LicenseRevocationCheckedAt { get; init; } = string.Empty;
+
+    /// <summary>Maior instante ja visto, contra relogio voltado no teste.</summary>
+    public string LastSeenAt { get; init; } = string.Empty;
+
     // --- Estado da janela. Na primeira execucao abre maximizada; depois volta como ficou. ---
 
     public bool WindowMaximized { get; init; } = true;

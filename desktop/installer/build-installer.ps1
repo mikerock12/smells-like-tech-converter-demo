@@ -73,6 +73,18 @@ if (-not $SkipPublish) {
     Write-Host "-> biblioteca VST3: $((Get-ChildItem $vst3 -Directory).Count) plugin(s) incluído(s)" -ForegroundColor Cyan
 }
 
+# Ferramentas da libjxl (cjxl, djxl, jxlinfo, BSD-3): JPEG reversível e JXL animado.
+# Vêm de scripts/libjxl-windows.ps1 (versão e SHA-256 fixos); as licenças vão junto.
+if (-not $SkipPublish) {
+    & pwsh (Join-Path $desktopDir "..\scripts\libjxl-windows.ps1") -Conferir | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Ferramentas da libjxl ausentes: rode pwsh scripts/libjxl-windows.ps1 antes." }
+    $libjxl = Join-Path $payloadDir "ferramentas\libjxl"
+    New-Item -ItemType Directory -Force -Path $libjxl | Out-Null
+    Copy-Item -Path (Join-Path $desktopDir "..\build\nativo\libjxl\v0.13.0\*") -Destination $libjxl -Recurse -Force
+    Write-Host "-> libjxl v0.13.0: $((Get-ChildItem $libjxl -Filter *.exe).Count) ferramenta(s) incluída(s)" -ForegroundColor Cyan
+}
+
+
 # O .pri carrega o XAML compilado; sem ele o app publicado não abre.
 if (-not (Test-Path (Join-Path $payloadDir "SmellsLikeTechConverter.pri"))) {
     throw "SmellsLikeTechConverter.pri ausente no payload: verifique EnableMsixTooling no csproj."

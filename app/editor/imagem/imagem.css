@@ -58,3 +58,32 @@
   .foto-area aside { padding: .85rem; }
   .foto-area aside:first-child > button:not([aria-pressed]) { grid-column: auto; }
 }
+
+/* Editor P0: camadas, faixas com − e +, alças da seleção e painéis de ajuste. */
+.foto-area aside .foto-props, .foto-area aside details, .foto-area aside .foto-camadas, .foto-area aside .foto-acoes { grid-column: 1 / -1; }
+.foto-props { border: 0; padding: 0; margin: 0; display: grid; gap: .5rem; min-width: 0; }
+.foto-props details { display: grid; gap: .55rem; border-top: 1px solid #738192; padding-top: .35rem; }
+.foto-props details[open] > :not(summary) { margin-bottom: .45rem; }
+.foto-faixa > span { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) 2.4rem; gap: .35rem; align-items: center; }
+.foto-faixa > span button { min-height: 2.4rem; padding: 0; }
+.foto-camadas { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; max-height: 22rem; overflow: auto; }
+.foto-camadas li { display: grid; grid-template-columns: minmax(0, 1fr) 2.75rem 2.75rem; gap: .3rem; }
+.foto-camadas li > button:first-child { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.foto-camadas li > button:not(:first-child) { padding: 0; }
+.foto-acoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem; }
+.foto-palco { position: relative; display: inline-block; max-width: 100%; }
+.foto-palco canvas { touch-action: none; }
+.foto-palco svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.foto-palco polygon { fill: none; stroke: var(--orange, #ff7a00); stroke-width: 2px; vector-effect: non-scaling-stroke; stroke-dasharray: 6 4; }
+.foto-par { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; }
+.foto-hsl { border: 1px solid #738192; border-radius: .4rem; padding: .4rem .6rem; display: grid; gap: .4rem; }
+.foto-ferramentas { display: inline-flex; gap: .3rem; flex-wrap: wrap; }
+.foto-dica { font-size: .85rem; opacity: .85; margin: 0; }
+.foto-editor textarea { font: inherit; min-width: 0; resize: vertical; }
+@media (max-width: 64rem) {
+  .foto-area { grid-template-columns: minmax(0, 1fr); }
+  .foto-area section { order: -1; }
+}
+
+/* Rastro da borracha de "Remover objeto": a área que será preenchida. */
+.foto-palco svg .foto-rastro { fill: none; stroke: rgb(255 60 60 / 45%); stroke-linecap: round; stroke-linejoin: round; }

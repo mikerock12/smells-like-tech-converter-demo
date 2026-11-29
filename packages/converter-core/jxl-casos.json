@@ -1,0 +1,265 @@
+{
+  "parametros": [
+    {
+      "pedido": {},
+      "esperado": {
+        "perfil": "qualidade",
+        "distancia": 1,
+        "qualidade": 90,
+        "esforco": 7,
+        "semPerdas": false,
+        "bits": 8
+      }
+    },
+    {
+      "pedido": {
+        "qualidade": 90
+      },
+      "esperado": {
+        "perfil": "qualidade",
+        "distancia": 1,
+        "qualidade": 90,
+        "esforco": 7,
+        "semPerdas": false,
+        "bits": 8
+      }
+    },
+    {
+      "pedido": {
+        "qualidade": 100
+      },
+      "esperado": {
+        "perfil": "qualidade",
+        "distancia": 0,
+        "qualidade": 100,
+        "esforco": 7,
+        "semPerdas": true,
+        "bits": 8
+      }
+    },
+    {
+      "pedido": {
+        "qualidade": 30
+      },
+      "esperado": {
+        "perfil": "qualidade",
+        "distancia": 6.4,
+        "qualidade": 30,
+        "esforco": 7,
+        "semPerdas": false,
+        "bits": 8
+      }
+    },
+    {
+      "pedido": {
+        "qualidade": 10
+      },
+      "esperado": {
+        "perfil": "qualidade",
+        "distancia": 15.2667,
+        "qualidade": 10,
+        "esforco": 7,
+        "semPerdas": false,
+        "bits": 8
+      }
+    },
+    {
+      "pedido": {
+        "qualidade": 1
+      },
+      "esperado": {
+        "perfil": "qualidade",
+        "distancia": 23.8677,
+        "qualidade": 1,
+        "esforco": 7,
+        "semPerdas": false,
+        "bits": 8
+      }
+    },
+    {
+      "pedido": {
+        "perfil": "sem-perdas"
+      },
+      "esperado": {
+        "perfil": "sem-perdas",
+        "distancia": 0,
+        "qualidade": 100,
+        "esforco": 7,
+        "semPerdas": true,
+        "bits": 8
+      }
+    },
+    {
+      "pedido": {
+        "perfil": "fidelidade"
+      },
+      "esperado": {
+        "perfil": "fidelidade",
+        "distancia": 0.5,
+        "qualidade": 95.5556,
+        "esforco": 7,
+        "semPerdas": false,
+        "bits": 8
+      }
+    },
+    {
+      "pedido": {
+        "perfil": "alta"
+      },
+      "esperado": {
+        "perfil": "alta",
+        "distancia": 1,
+        "qualidade": 90,
+        "esforco": 7,
+        "semPerdas": false,
+        "bits": 8
+      }
+    },
+    {
+      "pedido": {
+        "perfil": "compacto",
+        "esforco": 9
+      },
+      "esperado": {
+        "perfil": "compacto",
+        "distancia": 2,
+        "qualidade": 78.8889,
+        "esforco": 9,
+        "semPerdas": false,
+        "bits": 8
+      }
+    },
+    {
+      "pedido": {
+        "perfil": "alta",
+        "bits": 16
+      },
+      "esperado": {
+        "perfil": "alta",
+        "distancia": 1,
+        "qualidade": 90,
+        "esforco": 7,
+        "semPerdas": false,
+        "bits": 16
+      }
+    },
+    {
+      "pedido": {
+        "perfil": "xyz",
+        "qualidade": 500,
+        "esforco": 0
+      },
+      "esperado": {
+        "perfil": "qualidade",
+        "distancia": 0,
+        "qualidade": 100,
+        "esforco": 1,
+        "semPerdas": true,
+        "bits": 8
+      }
+    },
+    {
+      "pedido": {
+        "qualidade": 75,
+        "esforco": 3,
+        "bits": 8
+      },
+      "esperado": {
+        "perfil": "qualidade",
+        "distancia": 2.35,
+        "qualidade": 75,
+        "esforco": 3,
+        "semPerdas": false,
+        "bits": 8
+      }
+    }
+  ],
+  "distancias": [
+    {
+      "qualidade": 100,
+      "distancia": 0
+    },
+    {
+      "qualidade": 99,
+      "distancia": 0.19
+    },
+    {
+      "qualidade": 95,
+      "distancia": 0.55
+    },
+    {
+      "qualidade": 90,
+      "distancia": 1
+    },
+    {
+      "qualidade": 75,
+      "distancia": 2.35
+    },
+    {
+      "qualidade": 50,
+      "distancia": 4.6
+    },
+    {
+      "qualidade": 30,
+      "distancia": 6.4
+    },
+    {
+      "qualidade": 29,
+      "distancia": 6.5077
+    },
+    {
+      "qualidade": 15,
+      "distancia": 11.725
+    },
+    {
+      "qualidade": 1,
+      "distancia": 23.8677
+    },
+    {
+      "qualidade": 0,
+      "distancia": 25
+    }
+  ],
+  "qualidades": [
+    {
+      "distancia": 0,
+      "qualidade": 100
+    },
+    {
+      "distancia": 0.1,
+      "qualidade": 99.9999
+    },
+    {
+      "distancia": 0.5,
+      "qualidade": 95.5556
+    },
+    {
+      "distancia": 1,
+      "qualidade": 90
+    },
+    {
+      "distancia": 2,
+      "qualidade": 78.8889
+    },
+    {
+      "distancia": 3,
+      "qualidade": 67.7778
+    },
+    {
+      "distancia": 6.4,
+      "qualidade": 30
+    },
+    {
+      "distancia": 7,
+      "qualidade": 26.1871
+    },
+    {
+      "distancia": 10,
+      "qualidade": 18.0468
+    },
+    {
+      "distancia": 25,
+      "qualidade": 0
+    }
+  ]
+}

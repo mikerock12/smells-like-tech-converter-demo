@@ -2,42 +2,172 @@ import { limite as limiteDoPlano } from "@/packages/converter-core/precos.mjs";
 import type { Contador } from "@/packages/converter-core/catalogo.mjs";
 
 /**
- * Contadores diários do plano grátis, no próprio navegador.
+ * Contadores diários do plano grátis (camada 1 da auditoria QUO-01).
  *
- * Não existe servidor contando nada: os limites são de conveniência e ficam no
- * localStorage de quem usa, zerando à meia-noite local. Quem limpar o armazenamento
- * zera o contador — e tudo bem. O objetivo não é policiar, é tornar o Pro a escolha
- * óbvia para quem usa todo dia.
+ * O processamento é local e o grátis funciona offline, então a cota mora no aparelho. O
+ * que mudou em 28/11/2026, sem quebrar o offline:
+ *
+ * - o contador fica no localStorage **e** no IndexedDB, e vale o maior dos dois: limpar só
+ *   um deles não zera nada;
+ * - cada valor leva uma conferência com o sal deste navegador, para a edição manual do
+ *   localStorage não passar despercebida (não é segurança de verdade: é atrito);
+ * - o dia é o de Brasília e nunca volta: o maior instante já visto vale como "agora",
+ *   então atrasar o relógio não devolve a cota;
+ * - cada uso também vai, sem bloquear nada, para /api/cota/orcamento (camada 2 em modo de
+ *   observação), que conta por aparelho e rede no servidor.
  */
 
 const PREFIXO = "slt.uso.";
+const ULTIMO_INSTANTE = "slt.uso.ultimo-instante";
+const SAL = "slt.uso.sal";
+const DISPOSITIVO = "slt.uso.dispositivo";
 
-function chaveDeHoje(contador: Contador): string {
-  const hoje = new Date();
-  const dia = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
-  return `${PREFIXO}${contador}.${dia}`;
+function agoraQueNaoVolta(): number {
+  const agora = Date.now();
+  try {
+    const visto = Number(localStorage.getItem(ULTIMO_INSTANTE) ?? 0) || 0;
+    if (agora > visto) localStorage.setItem(ULTIMO_INSTANTE, String(agora));
+    return Math.max(agora, visto);
+  } catch {
+    return agora;
+  }
 }
 
-export function usoDeHoje(contador: Contador): number {
+/** "2026-11-28", no fuso de Brasília. */
+export function diaDeBrasilia(instante = agoraQueNaoVolta()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(instante);
+}
+
+function chaveDeHoje(contador: Contador): string {
+  return `${PREFIXO}${contador}.${diaDeBrasilia()}`;
+}
+
+function sal(): string {
   try {
-    return Number(localStorage.getItem(chaveDeHoje(contador)) ?? 0) || 0;
+    let valor = localStorage.getItem(SAL);
+    if (!valor) {
+      valor = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
+      localStorage.setItem(SAL, valor);
+    }
+    return valor;
+  } catch {
+    return "sem-armazenamento";
+  }
+}
+
+/** FNV-1a de 32 bits sobre chave, valor e sal. */
+function conferencia(chave: string, valor: number): string {
+  let h = 0x811c9dc5;
+  for (const c of `${chave}|${valor}|${sal()}`) {
+    h ^= c.charCodeAt(0);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(36);
+}
+
+/** Valor guardado no IndexedDB, espelhado na memória ao abrir a página. */
+const espelho = new Map<string, number>();
+let banco: Promise<IDBDatabase | null> | null = null;
+
+function abrirBanco(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === "undefined") return Promise.resolve(null);
+  banco ??= new Promise((resolve) => {
+    try {
+      const pedido = indexedDB.open("slt-cotas", 1);
+      pedido.onupgradeneeded = () => pedido.result.createObjectStore("uso");
+      pedido.onsuccess = () => {
+        const db = pedido.result;
+        const leitura = db.transaction("uso").objectStore("uso").openCursor();
+        leitura.onsuccess = () => {
+          const cursor = leitura.result;
+          if (!cursor) return resolve(db);
+          if (typeof cursor.value === "number") espelho.set(String(cursor.key), cursor.value);
+          cursor.continue();
+        };
+        leitura.onerror = () => resolve(db);
+      };
+      pedido.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+  return banco;
+}
+if (typeof window !== "undefined") void abrirBanco();
+
+function lerLocal(chave: string): number {
+  try {
+    const bruto = localStorage.getItem(chave);
+    if (!bruto) return 0;
+    const [numero, marca] = bruto.split(":");
+    const valor = Number(numero) || 0;
+    // Valor mexido à mão (sem a conferência certa) não vale menos que o espelho; e um
+    // valor antigo sem marca, de antes desta versão, continua contando.
+    if (marca !== undefined && marca !== conferencia(chave, valor)) return Math.max(valor, espelho.get(chave) ?? 0, 1_000_000);
+    return valor;
   } catch {
     return 0;
   }
 }
 
-export function registrarUso(contador: Contador, quantidade = 1): void {
+export function usoDeHoje(contador: Contador): number {
+  const chave = chaveDeHoje(contador);
+  return Math.max(lerLocal(chave), espelho.get(chave) ?? 0);
+}
+
+function gravar(chave: string, valor: number): void {
   try {
-    localStorage.setItem(chaveDeHoje(contador), String(usoDeHoje(contador) + quantidade));
+    localStorage.setItem(chave, `${valor}:${conferencia(chave, valor)}`);
+  } catch {
+    // Sem localStorage: fica o IndexedDB.
+  }
+  espelho.set(chave, valor);
+  void abrirBanco().then((db) => {
+    try {
+      db?.transaction("uso", "readwrite").objectStore("uso").put(valor, chave);
+    } catch {
+      // Sem IndexedDB: fica o localStorage.
+    }
+  });
+}
+
+function dispositivo(): string {
+  try {
+    let id = localStorage.getItem(DISPOSITIVO);
+    if (!id) {
+      id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+      localStorage.setItem(DISPOSITIVO, id);
+    }
+    return id;
+  } catch {
+    return "";
+  }
+}
+
+/** Camada 2 em observação (M1): o servidor conta, sem bloquear nada. Falha de rede é silêncio. */
+function observarNoServidor(contador: Contador, quantidade: number): void {
+  if (typeof fetch === "undefined" || typeof window === "undefined") return;
+  void fetch("/api/cota/orcamento", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ recurso: contador, quantidade, dispositivo: dispositivo() }),
+    keepalive: true,
+  }).catch(() => undefined);
+}
+
+export function registrarUso(contador: Contador, quantidade = 1): void {
+  if (!(quantidade > 0)) return;
+  const chave = chaveDeHoje(contador);
+  gravar(chave, usoDeHoje(contador) + quantidade);
+  observarNoServidor(contador, quantidade);
+  try {
     // Contadores de dias passados não servem para nada.
     for (let indice = localStorage.length - 1; indice >= 0; indice -= 1) {
-      const chave = localStorage.key(indice);
-      if (chave?.startsWith(PREFIXO) && !chave.endsWith(chaveDeHoje(contador).slice(-10)) && chave.includes(`${contador}.`)) {
-        localStorage.removeItem(chave);
-      }
+      const outra = localStorage.key(indice);
+      if (outra?.startsWith(`${PREFIXO}${contador}.`) && outra !== chave) localStorage.removeItem(outra);
     }
   } catch {
-    // Sem armazenamento, sem contador: a conversão continua.
+    // Sem armazenamento, sem limpeza.
   }
 }
 
@@ -48,4 +178,15 @@ export function restanteHoje(plano: "gratis" | "pro", contador: Contador): numbe
   const teto = limiteDoPlano(plano, contador);
   if (teto === null) return null;
   return Math.max(0, teto - usoDeHoje(contador));
+}
+
+/**
+ * A porta única da cota (QUO-01, camada 1): confere e soma de uma vez. "limite" quando não
+ * cabe; o grátis nunca é bloqueado por falta de rede.
+ */
+export function consumirCota(plano: "gratis" | "pro", contador: Contador, quantidade: number): "ok" | "limite" {
+  const restante = restanteHoje(plano, contador);
+  if (restante !== null && quantidade > restante) return "limite";
+  if (plano !== "pro") registrarUso(contador, quantidade);
+  return "ok";
 }

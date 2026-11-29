@@ -5,6 +5,7 @@ import { DIAS_DE_TESTE_DO_APP, MAQUINAS_POR_LICENCA } from "@/packages/converter
 import { SiteFooter, SiteHeader } from "../SiteChrome";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/termos" },
   title: "Termos de uso — Smells Like Tech Converter",
   description: "Termos do site, plugin e aplicativo Windows, com acesso aos Termos de Serviço do app Android.",
 };

@@ -44,8 +44,9 @@ export function metadadosDoArtigo(slug: string): Metadata {
   const artigo = buscarArtigo(slug);
   if (!artigo) return {};
   return {
-    title: `${artigo.titulo} — Smells Like Tech Converter`,
-    description: artigo.resumo,
+    // Auditoria SEO-01: título de até 60 caracteres e descrição de até 160.
+    title: tituloCurto(`${artigo.titulo} — Smells Like Tech Converter`, artigo.titulo),
+    description: descricaoCurta(artigo.resumo),
     alternates: { canonical: `/${slug}` },
     openGraph: {
       title: artigo.titulo,
@@ -178,4 +179,14 @@ export default function Artigo({
 /** "Juntar PDF sem enviar arquivo" → "Juntar PDF", para caber num botão. */
 function semOFinal(h1: string): string {
   return h1.replace(/ sem enviar (o )?(arquivo|áudio)$/, "");
+}
+
+/** O título com a marca quando cabe em 60 caracteres; senão, só o do artigo. */
+export function tituloCurto(completo: string, curto: string): string {
+  return completo.length <= 60 ? completo : curto.length <= 60 ? curto : `${curto.slice(0, 59).replace(/\s+\S*$/, "")}…`;
+}
+
+/** Descrição de até 160 caracteres, cortada no fim de uma palavra. */
+export function descricaoCurta(texto: string): string {
+  return texto.length <= 160 ? texto : `${texto.slice(0, 159).replace(/\s+\S*$/, "")}…`;
 }

@@ -40,6 +40,15 @@ https://imagemagick.org/script/license.php
 https://github.com/dlemstra/Magick.NET
 
 --------------------------------------------------------------------------
+libjxl (cjxl, djxl, jxlinfo) v0.13.0
+--------------------------------------------------------------------------
+Ferramentas oficiais do JPEG XL, redistribuídas sem alteração em ferramentas\libjxl:
+JPEG reversível (o mesmo JPEG de volta, byte a byte) e JPEG XL animado.
+Licença BSD-3-Clause — https://github.com/libjxl/libjxl
+As licenças da libjxl e das bibliotecas que ela embute (brotli, giflib, highway,
+libjpeg-turbo, libpng, libwebp, sjpeg, skcms, zlib) estão em ferramentas\libjxl\licencas.
+
+--------------------------------------------------------------------------
 Windows App SDK / WinUI 3
 --------------------------------------------------------------------------
 Interface gráfica, redistribuída com o aplicativo em modo self-contained.

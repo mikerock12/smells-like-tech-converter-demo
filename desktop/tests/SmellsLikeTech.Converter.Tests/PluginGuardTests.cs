@@ -170,6 +170,50 @@ public sealed class PluginGuardTests
         Assert.All(padrao, origem => Assert.DoesNotContain("/", origem.AsSpan(8).ToString(), StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("/v1/ola")]
+    [InlineData("/v1/trabalhos")]
+    [InlineData("/v1/trabalhos/3f2504e0-4f89-11d3-9a0c-0305e82c3301")]
+    [InlineData("/v1/trabalhos/3f2504e0-4f89-11d3-9a0c-0305e82c3301/eventos")]
+    public async Task LeituraSemOrigemERecusada(string caminho)
+    {
+        var contexto = Pedido("GET", caminho, origem: "", comCabecalho: false);
+        var passou = await ExecutarAsync(contexto);
+
+        Assert.False(passou);
+        Assert.Equal(StatusCodes.Status403Forbidden, contexto.Response.StatusCode);
+        Assert.Equal("origem_ausente", await CodigoDoErroAsync(contexto));
+    }
+
+    [Fact]
+    public async Task DownloadSemOrigemChegaAoServidorSemMarcaDeOrigem()
+    {
+        // O link <a download> nao manda Origin; quem confere a chave e o proprio download.
+        var contexto = Pedido("GET", "/v1/trabalhos/3f2504e0-4f89-11d3-9a0c-0305e82c3301/arquivo/0", origem: "", comCabecalho: false);
+        Assert.True(await ExecutarAsync(contexto));
+        Assert.False(LocalGuard.OrigemAutorizada(contexto));
+    }
+
+    [Fact]
+    public async Task PostSemOrigemERecusado()
+    {
+        var contexto = Pedido("POST", "/v1/trabalhos/caminho", origem: "");
+        Assert.False(await ExecutarAsync(contexto));
+        Assert.Equal(StatusCodes.Status403Forbidden, contexto.Response.StatusCode);
+    }
+
+#if !DEBUG
+    [Fact]
+    public void ReleaseNaoAceitaPortasDeDesenvolvimentoNemALoja()
+    {
+        var padrao = BridgeOptions.FromEnvironment().AllowedOrigins;
+        Assert.DoesNotContain("http://localhost:3000", padrao);
+        Assert.DoesNotContain("http://127.0.0.1:3000", padrao);
+        Assert.DoesNotContain("https://www.smellsliketech.com.br", padrao);
+        Assert.DoesNotContain("https://smellsliketech.com.br", padrao);
+    }
+#endif
+
     // ==================== ajudantes ====================
 
     private static DefaultHttpContext Pedido(
@@ -182,7 +226,10 @@ public sealed class PluginGuardTests
         contexto.Request.Method = metodo;
         contexto.Request.Path = caminho;
         contexto.Request.Host = new HostString("127.0.0.1", 5199);
-        contexto.Request.Headers.Origin = origem;
+        if (!string.IsNullOrEmpty(origem))
+        {
+            contexto.Request.Headers.Origin = origem;
+        }
         contexto.Connection.RemoteIpAddress = IPAddress.Loopback;
         contexto.Response.Body = new MemoryStream();
 

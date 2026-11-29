@@ -11,6 +11,7 @@ import { SiteFooter, SiteHeader } from "../SiteChrome";
  */
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/indicar" },
   title: "Indicar o conversor — Smells Like Tech Converter",
   description: "Mensagens prontas para o WhatsApp e QR code para imprimir.",
   robots: { index: false, follow: false },

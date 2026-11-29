@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import {
-  ETAPAS_DO_RESTAURADOR, FORMATOS_DO_RESTAURADOR, PERFIS_DO_RESTAURADOR, lerOpcoesDoRestaurador, resumoDoDiagnostico, textoDoAviso,
+  ETAPAS_DO_RESTAURADOR, FORMATOS_DO_RESTAURADOR, PERFIS_DO_RESTAURADOR, lerOpcoesDoRestaurador, resumoDoDiagnostico, rotuloDaEtapa, textoDoAviso,
   type OpcoesDoRestaurador as Opcoes, type PlanoDaRestauracao,
 } from "@/packages/converter-core/restaurador.mjs";
 import { FORMATOS_DE_EXPORTACAO } from "@/packages/converter-core/musica-master.mjs";
@@ -59,8 +59,8 @@ export default function OpcoesDoRestaurador({ opcoes, onChange, disabled, arquiv
     try {
       const [{ decodificarAudio }, { diagnosticarAudio }] = await Promise.all([import("@/lib/converter/pagina/audio"), import("@/lib/musica/restaurador")]);
       const pcm = await decodificarAudio(arquivo, null);
-      const { diagnostico, plano } = await diagnosticarAudio(pcm.canais, pcm.sampleRate, atual);
-      setAnalise({ texto: resumoDoDiagnostico(diagnostico), plano });
+      const { diagnostico, plano, medida } = await diagnosticarAudio(pcm.canais, pcm.sampleRate, atual);
+      setAnalise({ texto: resumoDoDiagnostico(diagnostico, medida), plano });
     } catch (e) {
       setErro(e instanceof Error ? e.message : String(e));
     } finally {
@@ -100,7 +100,7 @@ export default function OpcoesDoRestaurador({ opcoes, onChange, disabled, arquiv
       {atual.perfil !== "manual" && (
         <label className="field field--check">
           <input type="checkbox" checked={atual.ia} disabled={disabled} onChange={(e) => gravar({ ...atual, ia: e.target.checked })} />
-          <span><strong>Reparo de compressão por IA (Apollo, experimental)</strong> — recria os agudos que o MP3/AAC cortou, mantendo os graves do original. Lento: no PC, cerca de 7 vezes a duração do áudio.</span>
+          <span><strong>Reparo de compressão por IA (Apollo, experimental)</strong> — recria os agudos que o MP3/AAC cortou, mantendo os graves do original. Lento: no PC, de 7 a 15 vezes a duração do áudio (medido; o tempo que falta aparece durante o reparo, pelo ritmo deste aparelho). Fora do perfil MP3, só roda quando os agudos param de repente, como na compressão: em microfone ou fita ele não ajuda.</span>
         </label>
       )}
       {(atual.ia || (atual.perfil === "manual" && (atual.etapas.compressao ?? 0) > 0)) && (
@@ -124,7 +124,7 @@ export default function OpcoesDoRestaurador({ opcoes, onChange, disabled, arquiv
       <p className="estudio__dica">Salvar em WAV ou FLAC não melhora a qualidade por si: só evita perder mais na hora de gravar.</p>
       <label className="field field--check">
         <input type="checkbox" checked={atual.manterVolume} disabled={disabled} onChange={(e) => gravar({ ...atual, manterVolume: e.target.checked })} />
-        <span><strong>Manter o volume original</strong> — o restaurado sai no mesmo volume da entrada (sem passar de −1 dBFS de pico), para a comparação ser justa: mais alto parece melhor sem ser. Desligado, o volume sobe até o pico de −1 dBFS.</span>
+        <span><strong>Manter o volume da entrada</strong> — o restaurado sai no mesmo loudness (LUFS) do original, para a comparação ser justa: mais alto parece melhor sem ser. Desligado, sai em −14 LUFS, o volume das plataformas de música. Nos dois casos o pico fica abaixo de −1 dBTP.</span>
       </label>
       <label className="field field--check">
         <input type="checkbox" checked={atual.relatorio} disabled={disabled} onChange={(e) => gravar({ ...atual, relatorio: e.target.checked })} />
@@ -139,7 +139,8 @@ export default function OpcoesDoRestaurador({ opcoes, onChange, disabled, arquiv
       {analise && (
         <div className="notice" role="status">
           <p><strong>Diagnóstico:</strong> {analise.texto}</p>
-          <p><strong>O que será feito:</strong> {analise.plano.semMudanca ? "nada (o áudio sai como entrou)" : analise.plano.etapas.map((e) => ETAPAS_DO_RESTAURADOR.find((x) => x.id === e.id)?.rotulo ?? e.id).join(", ")}</p>
+          <p><strong>O que será feito:</strong> {analise.plano.semMudanca ? "nada (o áudio sai como entrou)" : analise.plano.etapas.map((e) => rotuloDaEtapa(e.id)).join(", ")}</p>
+          {analise.plano.perfil === "auto" && !analise.plano.semMudanca && <p><strong>Perfil escolhido:</strong> {PERFIS_DO_RESTAURADOR.find((p) => p.id === analise.plano.perfilAplicado)?.rotulo ?? "só timbre e volume"}</p>}
           <ul>{analise.plano.avisos.map((a) => <li key={a}>{textoDoAviso(a)}</li>)}</ul>
         </div>
       )}

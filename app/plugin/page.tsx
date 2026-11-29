@@ -8,9 +8,10 @@ import { SiteFooter, SiteHeader } from "../SiteChrome";
 import EstadoDaInstalacao from "./EstadoDaInstalacao";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/plugin" },
   title: "Baixar o plugin — Smells Like Tech Converter",
   description:
-    "O programinha gratuito que liga o seu computador ao site: vídeo de gigabytes, transcrição, narração, OCR e PDF para Word rodando na sua máquina, sem enviar arquivo para servidor nenhum.",
+    "O programa gratuito que liga o computador ao site: vídeo grande, transcrição, narração, OCR e PDF para Word na sua máquina, sem enviar arquivo.",
 };
 
 const passos = [

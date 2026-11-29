@@ -9,10 +9,11 @@
  */
 
 import { MODELO_DE_SEPARACAO, modoDeSeparacao } from "./musica-separacao.mjs";
+import { CAMPOS_DA_MEDIDA, PARAMETROS_DA_CADEIA_POS, PARAMETROS_DA_CADEIA_PRE, RELATORIO_DA_CADEIA_POS, RELATORIO_DA_CADEIA_PRE } from "./restaurador.mjs";
 
 export const VERSAO_MAIOR_DA_ABI = 1;
 export const CAPACIDADES = { motor: 1, separador: 2, mascaraRefinada: 4, restaurador: 8, consistencia: 16, stftComplexa: 256, refinoDeAgudos: 512, diagnostico: 1024, reparo: 2048,
-  delimitar: 4096, chiado: 8192 };
+  delimitar: 4096, chiado: 8192, cadeia: 16384, preenchimento: 32768 };
 
 /** Ordem dos valores do diagnóstico (SLT_DIAG_* em slt_media_api.h). */
 export const CAMPOS_DO_DIAGNOSTICO = ["duracao", "picoDb", "rmsDb", "cristaDb", "dc", "recorte", "pisoDeRuidoDb", "zumbidoHz", "zumbidoDb", "bandaHz", "estalosPorMinuto", "correlacao", "silencio", "agudosDb", "dinamicaDb", "taxa", "planuraDoRuido",
@@ -310,6 +311,79 @@ export class NucleoNativo {
       if (reparo) this.x.slt_audio_repair_destroy(reparo);
       this.liberar(buffer);
     }
+  }
+
+  /**
+   * Restaurador v4 (ABI 1.5): copia o arquivo inteiro para dentro do módulo, chama `uso`
+   * com os ponteiros e devolve o que ele produziu. Arquivo longo pede muita memória: sem
+   * ela, o erro diz para usar o plugin ou o aplicativo.
+   */
+  comArquivo(canais, uso) {
+    if (!this.tem("cadeia")) throw new Error("A cadeia do restaurador v4 não existe neste núcleo.");
+    const quadros = canais[0].length;
+    const estereo = canais.length > 1;
+    let buffer = 0;
+    try {
+      buffer = this.x.slt_alloc(quadros * 4 * (estereo ? 2 : 1) + 4096) >>> 0;
+    } catch { buffer = 0; }
+    if (!buffer) throw new Error("O áudio é longo demais para restaurar neste navegador. Use o plugin ou o aplicativo.");
+    try {
+      const esquerdo = buffer;
+      const direito = estereo ? buffer + quadros * 4 : 0;
+      const extra = buffer + quadros * 4 * (estereo ? 2 : 1);
+      this.f32(esquerdo, quadros).set(canais[0]);
+      if (estereo) this.f32(direito, quadros).set(canais[1]);
+      return uso({ esquerdo, direito, extra, quadros, ler: () => [this.f32(esquerdo, quadros).slice(), ...(estereo ? [this.f32(direito, quadros).slice()] : [])] });
+    } finally {
+      this.liberar(buffer);
+    }
+  }
+
+  /**
+   * slt_image_inpaint (ABI 1.6): preenche, numa cópia, os pixels de `rgba` (RGBA8 sem
+   * pré-multiplicar) onde `mascara` (um byte por pixel) não é zero. Método de Telea.
+   */
+  preencher(rgba, largura, altura, mascara, raio = 5) {
+    if (!this.tem("preenchimento")) throw new Error("Preenchimento nativo indisponível: atualize o núcleo.");
+    const n = largura * altura;
+    if (!Number.isInteger(largura) || !Number.isInteger(altura) || largura < 1 || altura < 1 || rgba.length !== n * 4 || mascara.length !== n) {
+      throw new Error("Preenchimento: tamanhos incompatíveis.");
+    }
+    const pixels = this.alocar(n * 4);
+    const marcas = this.alocar(n);
+    try {
+      new Uint8Array(this.x.memory.buffer, pixels, n * 4).set(rgba);
+      new Uint8Array(this.x.memory.buffer, marcas, n).set(mascara);
+      conferir(this.x.slt_image_inpaint(pixels, largura, altura, marcas, raio), "slt_image_inpaint");
+      return new Uint8ClampedArray(this.x.memory.buffer.slice(pixels, pixels + n * 4));
+    } finally {
+      this.liberar(marcas);
+      this.liberar(pixels);
+    }
+  }
+
+  /** slt_audio_measure: loudness, pico verdadeiro, banda, parede, zumbido, plateia e terços (CAMPOS_DA_MEDIDA). */
+  medirArquivo({ canais, taxa }) {
+    return this.comArquivo(canais, ({ esquerdo, direito, extra, quadros }) => {
+      conferir(this.x.slt_audio_measure(taxa, esquerdo, direito, quadros, extra, CAMPOS_DA_MEDIDA.length), "slt_audio_measure");
+      const v = this.f32(extra, CAMPOS_DA_MEDIDA.length);
+      return Object.fromEntries(CAMPOS_DA_MEDIDA.map((nome, i) => [nome, v[i]]));
+    });
+  }
+
+  /** Uma metade da cadeia, "pre" ou "pos" (cópia: a entrada não muda). Devolve { canais, relatorio }. */
+  cadeia(qual, { canais, taxa, parametros }) {
+    const [nomes, campos, funcao] = qual === "pre"
+      ? [PARAMETROS_DA_CADEIA_PRE, RELATORIO_DA_CADEIA_PRE, "slt_audio_chain_pre"]
+      : [PARAMETROS_DA_CADEIA_POS, RELATORIO_DA_CADEIA_POS, "slt_audio_chain_post"];
+    return this.comArquivo(canais, ({ esquerdo, direito, extra, quadros, ler }) => {
+      const lista = nomes.map((nome) => Number(parametros?.[nome] ?? 0) || 0);
+      this.f32(extra, lista.length).set(lista);
+      const relatorio = extra + 256;
+      conferir(this.x[funcao](taxa, esquerdo, direito, quadros, extra, lista.length, relatorio, campos.length), funcao);
+      const r = this.f32(relatorio, campos.length);
+      return { relatorio: Object.fromEntries(campos.map((nome, i) => [nome, r[i]])), canais: ler() };
+    });
   }
 
   /**

@@ -1,4 +1,5 @@
 import { REPETICOES } from "@/packages/converter-core/repeticoes.mjs";
+import { PERFIS_JXL, PROFUNDIDADES_JXL } from "@/packages/converter-core/jxl.mjs";
 import type { FormatId } from "@/packages/converter-core/index.mjs";
 import { getFormat } from "@/packages/converter-core/index.mjs";
 import { AUDIO_BITRATES } from "@/packages/converter-core/index.mjs";
@@ -132,10 +133,31 @@ const VIDEO_QUALIDADE: Campo = {
   padrao: "media",
 };
 
+/**
+ * JPEG XL: perfil (seção 4.3 do plano JXL), esforço e profundidade. O JPEG reversível e os 16
+ * bits só existem no plugin e no aplicativo: no navegador, o motor recusa com a explicação.
+ */
+const CAMPOS_JXL: readonly Campo[] = [
+  {
+    id: "perfilJxl", tipo: "select", rotulo: "Perfil do JPEG XL", largo: true, padrao: "qualidade",
+    opcoes: [...PERFIS_JXL.map((p) => ({ valor: p.id, rotulo: p.distancia === null ? p.rotulo : `${p.rotulo} (distância ${String(p.distancia).replace(".", ",")})` })),
+      { valor: "jpeg-reversivel", rotulo: "JPEG reversível: o mesmo JPEG de volta, byte a byte (plugin ou aplicativo)" }],
+    quando: (o) => o.formato === "jxl",
+  },
+  { id: "esforcoJxl", tipo: "faixa", rotulo: "Esforço (mais lento, menor)", padrao: 7, min: 1, max: 9, quando: (o) => o.formato === "jxl" && o.perfilJxl !== "jpeg-reversivel" },
+  {
+    id: "profundidadeJxl", tipo: "select", rotulo: "Profundidade de cor", padrao: "8",
+    opcoes: PROFUNDIDADES_JXL.map((p) => ({ valor: p.id, rotulo: p.bits === 16 ? `${p.rotulo} (plugin ou aplicativo)` : p.rotulo })),
+    quando: (o) => o.formato === "jxl" && o.perfilJxl !== "jpeg-reversivel",
+  },
+];
+/** JXL → JPEG: devolver o JPEG original quando o JXL foi feito de um JPEG (plugin e aplicativo). */
+const RECONSTRUIR_JPEG: Campo = { id: "reconstruirJpeg", tipo: "marcar", rotulo: "Se a entrada for um JPEG XL feito de JPEG, devolver o JPEG original (plugin ou aplicativo)", padrao: true, quando: (o) => o.formato === "jpg" };
+
 /** Os campos de cada ferramenta. Ferramentas do plugin não têm campos aqui: o painel do plugin cuida. */
 export const CAMPOS: Readonly<Record<string, readonly Campo[]>> = {
-  "imagem.converter": [formatos(["webp", "jpg", "png", "bmp", "ico", "jxl"], "webp"), QUALIDADE, ...REDIMENSIONAR, ...FUNDO],
-  "imagem.comprimir": [formatos(["webp", "jpg", "png", "jxl"], "webp"), { ...QUALIDADE, padrao: 70 } as Campo, ...FUNDO],
+  "imagem.converter": [formatos(["webp", "jpg", "png", "bmp", "ico", "jxl"], "webp"), QUALIDADE, ...CAMPOS_JXL, RECONSTRUIR_JPEG, ...REDIMENSIONAR, ...FUNDO],
+  "imagem.comprimir": [formatos(["webp", "jpg", "png", "jxl"], "webp"), { ...QUALIDADE, padrao: 70 } as Campo, ...CAMPOS_JXL, ...FUNDO],
   "imagem.redimensionar": [
     formatos(["webp", "jpg", "png", "jxl"], "webp"),
     QUALIDADE,

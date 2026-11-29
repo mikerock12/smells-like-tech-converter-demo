@@ -1148,7 +1148,7 @@ public sealed partial class MusicPage : Page
                 if (result.Plan.NoChange)
                 {
                     File.Delete(Library.MediaPath(project.Id, mediaId));
-                    Status($"{AudioRestoration.Summary(result.Diagnosis)}. {AudioRestoration.WarningText(result.Plan.Warnings[^1])}", InfoBarSeverity.Informational);
+                    Status($"{AudioRestoration.Summary(result.Diagnosis, result.Measure)}. {AudioRestoration.WarningText(result.Plan.Warnings[^1])}", InfoBarSeverity.Informational);
                     return;
                 }
                 using var wav = new MappedWavSource(Library.MediaPath(project.Id, mediaId));
@@ -1165,7 +1165,7 @@ public sealed partial class MusicPage : Page
                 });
                 LoadMedia(media);
                 var steps = string.Join(", ", result.Plan.Steps.Select(st => AudioRestoration.StepLabel(st.Id)));
-                Status($"Restaurado ({steps}). {AudioRestoration.Summary(result.Diagnosis)}. Volume igualado ao original; o menu da faixa alterna original/restaurada e Desfazer volta.", InfoBarSeverity.Success);
+                Status($"Restaurado ({steps}). {AudioRestoration.WhatWasDone(result.Plan, result.PreReport, result.PostReport, result.Stats?.Clicks ?? 0)}. Volume igualado ao do clipe; o menu da faixa alterna original/restaurada e Desfazer volta.", InfoBarSeverity.Success);
             }
             catch (Exception e) when (e is IOException or Core.ConversionException or PlatformNotSupportedException)
             {

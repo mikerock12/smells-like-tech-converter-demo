@@ -11,9 +11,12 @@ class PacotesTest {
         figurinhas = (1..quantas).map { Figurinha("%02d.webp".format(it), listOf("😀")) },
     )
 
-    @Test fun whatsAppSoAceitaDeTresATrinta() {
-        assertFalse(pacote(2).prontoParaWhatsApp)
-        assertEquals(1, pacote(2).faltam)
+    @Test fun whatsAppAceitaDeUmaATrinta() {
+        // Desde a 1.0.31, 1 ou 2 figurinhas bastam: o pacote é completado com cópias na hora de enviar.
+        assertFalse(pacote(0).prontoParaWhatsApp)
+        assertEquals(1, pacote(0).faltam)
+        assertTrue(pacote(1).prontoParaWhatsApp)
+        assertEquals(0, pacote(2).faltam)
         assertTrue(pacote(3).prontoParaWhatsApp)
         assertTrue(pacote(30).prontoParaWhatsApp)
         assertTrue(pacote(30).cheio)

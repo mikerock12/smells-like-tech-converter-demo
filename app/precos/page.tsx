@@ -10,9 +10,10 @@ import { SiteFooter, SiteHeader } from "../SiteChrome";
 import BotaoDeCompra from "./BotaoDeCompra";
 
 export const metadata: Metadata = {
-  title: "Preços — grátis de verdade, Pro, aplicativos para Windows e Android — Smells Like Tech Converter",
+  alternates: { canonical: "/precos" },
+  title: "Preços: grátis de verdade, Pro, Windows e Android",
   description:
-    "Plano grátis sem marca d'água e sem cadastro. Pro por R$ 19,90/mês ou R$ 149/ano. Aplicativo para Windows e app para Android com 7 dias grátis, mensal ou vitalício. Ou tudo junto, para sempre, por R$ 349.",
+    "Grátis sem marca d'água e sem cadastro. Pro por R$ 19,90/mês ou R$ 149/ano. Windows e Android com 7 dias grátis. Ou tudo, para sempre, por R$ 349.",
 };
 
 const perguntas = [
@@ -309,7 +310,7 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
           <table>
             <thead>
               <tr>
-                <th scope="col">&nbsp;</th>
+                <th scope="col"><span className="sr-only">Recurso</span></th>
                 <th scope="col">Grátis</th>
                 <th scope="col">Pro</th>
               </tr>

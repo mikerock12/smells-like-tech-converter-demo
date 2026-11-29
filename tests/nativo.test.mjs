@@ -158,3 +158,25 @@ test("medição e uso repetido não vazam memória do módulo", () => {
   for (let i = 0; i < 200; i += 1) nucleo.restaurar({ canais: base, taxa: 48000, perfil: PERFIS_DE_RESTAURACAO[i % 4].id, intensidade: 60 });
   assert.equal(nucleo.x.memory.buffer.byteLength, paginas, "a memória cresceu com o uso repetido");
 });
+
+test("o preenchimento de áreas (ABI 1.6) reconstrói uma rampa e não mexe fora da máscara", () => {
+  assert.ok(nucleo.tem("preenchimento"));
+  const [w, h] = [64, 48];
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) rgba.set([40 + 2 * x, 30 + 3 * y, 200, 255], (y * w + x) * 4);
+  const mascara = new Uint8Array(w * h);
+  for (let y = 16; y < 28; y += 1) for (let x = 24; x < 36; x += 1) mascara[y * w + x] = 1;
+  const sujo = rgba.slice();
+  for (let i = 0; i < mascara.length; i += 1) if (mascara[i]) sujo.set([0, 0, 0], i * 4);
+  const saida = nucleo.preencher(sujo, w, h, mascara, 5);
+  let erro = 0;
+  for (let i = 0; i < mascara.length; i += 1) {
+    for (let c = 0; c < 4; c += 1) {
+      const d = Math.abs(saida[i * 4 + c] - rgba[i * 4 + c]);
+      if (mascara[i]) erro += d;
+      else assert.equal(d, 0, `fora da máscara, pixel ${i}`);
+    }
+  }
+  assert.ok(erro / (144 * 4) < 3, `erro médio ${erro / 576}`);
+  assert.throws(() => nucleo.preencher(sujo, w, h, new Uint8Array(3), 5), /tamanhos/);
+});
