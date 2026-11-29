@@ -1,5 +1,5 @@
 {
-  "commit": "e6c70b1d5213f479039c7459e29f95682931d713",
+  "commit": "2a8ee1f7164d29a767941681a4f4f90fa515e769",
   "repository": "https://github.com/mikerock12/smells-like-tech-converter-demo",
   "originals": [
     {
@@ -3689,8 +3689,8 @@
     },
     {
       "path": "desktop/tests/SmellsLikeTech.Converter.Tests/ImageAdjustmentsTests.cs",
-      "sha256": "a04926d8e9e519338c6b45e5a3f12c336f9783a2542fdbf8e573d47830429a29",
-      "bytes": 8643
+      "sha256": "0fca91f88633ca06813ac7504f40a9fdd3a27c0f4f094a69db1242ce2e924d87",
+      "bytes": 8817
     },
     {
       "path": "desktop/tests/SmellsLikeTech.Converter.Tests/ImageProjectBridgeTests.cs",
