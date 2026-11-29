@@ -183,18 +183,23 @@ internal object AjustesDaImagem {
     }
 
     fun ajustarCor(r: Double, g: Double, b: Double, a: Ajustes, tabelas: Array<DoubleArray> = tabelasTonais(a)): DoubleArray {
-        var lr = linear(r)
-        var lg = linear(g)
-        var lb = linear(b)
-        if (a.exposicao != 0.0) { val k = 2.0.pow(a.exposicao); lr *= k; lg *= k; lb *= k }
-        if (a.temperatura != 0.0 || a.matiz != 0.0) {
-            lr *= 1 + 0.2 * a.temperatura
-            lb *= 1 - 0.2 * a.temperatura
-            lg *= 1 - 0.2 * a.matiz
-        }
-        var sr = amostra(tabelas[0], srgb(lim(lr, 0.0, 1.0)))
-        var sg = amostra(tabelas[1], srgb(lim(lg, 0.0, 1.0)))
-        var sb = amostra(tabelas[2], srgb(lim(lb, 0.0, 1.0)))
+        val exposicao = 2.0.pow(a.exposicao)
+        val fatores = fatoresDeCor(a)
+        val rgb = doubleArrayOf(r, g, b)
+        for (canal in 0..2) rgb[canal] = tom(rgb[canal], exposicao, fatores[canal], tabelas[canal])
+        ajustarCoresJuntas(rgb, a)
+        return rgb
+    }
+
+    private fun fatoresDeCor(a: Ajustes) = doubleArrayOf(1 + 0.2 * a.temperatura, 1 - 0.2 * a.matiz, 1 - 0.2 * a.temperatura)
+
+    private fun tom(v: Double, exposicao: Double, fator: Double, tabela: DoubleArray) =
+        amostra(tabela, srgb(lim(linear(v) * exposicao * fator, 0.0, 1.0)))
+
+    private fun ajustarCoresJuntas(rgb: DoubleArray, a: Ajustes) {
+        var sr = rgb[0]
+        var sg = rgb[1]
+        var sb = rgb[2]
         if (a.saturacao != 1.0 || a.vibrance != 0.0) {
             val lum = 0.2126 * sr + 0.7152 * sg + 0.0722 * sb
             val atual = max(sr, max(sg, sb)) - min(sr, min(sg, sb))
@@ -224,7 +229,7 @@ internal object AjustesDaImagem {
                 sr = c[0]; sg = c[1]; sb = c[2]
             }
         }
-        return doubleArrayOf(sr, sg, sb)
+        rgb[0] = sr; rgb[1] = sg; rgb[2] = sb
     }
 
     /** Ruído determinístico em [−1, 1] (hash de 32 bits, igual ao Math.imul do JS). */
@@ -265,45 +270,90 @@ internal object AjustesDaImagem {
         return saida
     }
 
+    /** Três caixas separáveis aproximam a gaussiana da prévia em tempo linear no número de pixels. */
+    private fun desfoqueDaPrevia(canal: DoubleArray, w: Int, h: Int, sigma: Double): DoubleArray {
+        val ideal = sqrt(4 * sigma * sigma + 1)
+        val menor = max(1, floor(ideal).toInt() or 1).let { if (it > ideal) it - 2 else it }
+        val maiores = ((3 * (4 * sigma * sigma + 1 - menor * menor)) / (4 * menor + 4) + 0.5).toInt().coerceIn(0, 3)
+        val temporario = DoubleArray(canal.size)
+        fun caixa(origem: DoubleArray, destino: DoubleArray, linhas: Int, tamanho: Int, passo: Int, distancia: Int, raio: Int) {
+            val divisor = (2 * raio + 1).toDouble()
+            repeat(linhas) { linha ->
+                val base = linha * distancia
+                val ultimo = tamanho - 1
+                var soma = 0.0
+                for (i in -raio..raio) soma += origem[base + i.coerceIn(0, ultimo) * passo]
+                for (i in 0..ultimo) {
+                    destino[base + i * passo] = soma / divisor
+                    soma += origem[base + (i + raio + 1).coerceAtMost(ultimo) * passo] -
+                        origem[base + (i - raio).coerceAtLeast(0) * passo]
+                }
+            }
+        }
+        repeat(3) { i ->
+            val raio = (menor - 1) / 2 + if (i < maiores) 1 else 0
+            caixa(canal, temporario, h, w, 1, w, raio)
+            caixa(temporario, canal, w, h, w, 1, raio)
+        }
+        return canal
+    }
+
     /** A camada inteira (RGBA8 sem pré-multiplicar) pelos ajustes, no lugar. */
-    fun aplicar(pixels: ByteArray, w: Int, h: Int, a: Ajustes, semente: Int) {
+    fun aplicar(pixels: ByteArray, w: Int, h: Int, a: Ajustes, semente: Int, previa: Boolean = false) {
         if (a.neutro) return
         val tabelas = tabelasTonais(a)
+        val exposicao = 2.0.pow(a.exposicao)
+        val fatores = fatoresDeCor(a)
+        val tons = Array(3) { k -> DoubleArray(256) { tom(it / 255.0, exposicao, fatores[k], tabelas[k]) } }
+        val rgb = DoubleArray(3)
+        val conjuntas = a.saturacao != 1.0 || a.vibrance != 0.0 || a.hsl != null
         val n = w * h
-        val c = Array(3) { DoubleArray(n) }
+        fun lerCor(i: Int) {
+            for (k in 0..2) rgb[k] = tons[k][pixels[4 * i + k].toInt() and 255]
+            if (conjuntas) ajustarCoresJuntas(rgb, a)
+        }
+        fun escreverCor(i: Int) {
+            for (k in 0..2) pixels[i * 4 + k] = floor(lim(rgb[k], 0.0, 1.0) * 255 + 0.5).toInt().toByte()
+        }
+        val vizinhos = a.desfoque > 0 || a.nitidez > 0
+        val canais = if (vizinhos) Array(3) { DoubleArray(n) } else null
+        if (canais != null) {
+            for (i in 0 until n) {
+                lerCor(i)
+                for (k in 0..2) canais[k][i] = rgb[k]
+            }
+            val sigma = a.desfoque / 2
+            if (sigma > 0) for (k in 0..2) canais[k] = if (previa && sigma > 2) desfoqueDaPrevia(canais[k], w, h, sigma)
+                else gauss(canais[k], w, h, sigma)
+            if (a.nitidez > 0) for (k in 0..2) {
+                val suave = gauss(canais[k], w, h, 1.0)
+                for (i in 0 until n) canais[k][i] += a.nitidez * (canais[k][i] - suave[i])
+            }
+        }
         val cx = (w - 1) / 2.0
         val cy = (h - 1) / 2.0
-        var metade = sqrt(cx * cx + cy * cy)
-        if (metade == 0.0) metade = 1.0
+        val metade = sqrt(cx * cx + cy * cy).takeIf { it > 0 } ?: 1.0
         for (i in 0 until n) {
-            val o = ajustarCor((pixels[i * 4].toInt() and 255) / 255.0, (pixels[i * 4 + 1].toInt() and 255) / 255.0,
-                (pixels[i * 4 + 2].toInt() and 255) / 255.0, a, tabelas)
-            c[0][i] = o[0]; c[1][i] = o[1]; c[2][i] = o[2]
-        }
-        if (a.desfoque > 0) for (k in 0 until 3) c[k] = gauss(c[k], w, h, a.desfoque / 2)
-        if (a.nitidez > 0) for (k in 0 until 3) {
-            val suave = gauss(c[k], w, h, 1.0)
-            for (i in 0 until n) c[k][i] += a.nitidez * (c[k][i] - suave[i])
-        }
-        for (y in 0 until h) for (x in 0 until w) {
-            val i = y * w + x
-            var r = c[0][i]
-            var g = c[1][i]
-            var b = c[2][i]
+            if (canais == null) lerCor(i) else for (k in 0..2) rgb[k] = canais[k][i]
             if (a.vinheta != 0.0) {
-                val d = sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) / metade
+                val dx = i % w - cx
+                val dy = i / w - cy
+                val d = sqrt(dx * dx + dy * dy) / metade
                 val t = lim((d - 0.4) / 0.6, 0.0, 1.0)
                 val m = t * t * (3 - 2 * t)
-                if (a.vinheta > 0) { val k = 1 - 0.8 * a.vinheta * m; r *= k; g *= k; b *= k }
-                else { val k = -0.8 * a.vinheta * m; r += (1 - r) * k; g += (1 - g) * k; b += (1 - b) * k }
+                if (a.vinheta > 0) {
+                    val k = 1 - 0.8 * a.vinheta * m
+                    for (c in 0..2) rgb[c] *= k
+                } else {
+                    val k = -0.8 * a.vinheta * m
+                    for (c in 0..2) rgb[c] += (1 - rgb[c]) * k
+                }
             }
             if (a.granulacao > 0) {
-                val v = a.granulacao * 0.15 * ruido(x, y, semente)
-                r += v; g += v; b += v
+                val v = a.granulacao * 0.15 * ruido(i % w, i / w, semente)
+                for (k in 0..2) rgb[k] += v
             }
-            pixels[i * 4] = floor(lim(r, 0.0, 1.0) * 255 + 0.5).toInt().toByte()
-            pixels[i * 4 + 1] = floor(lim(g, 0.0, 1.0) * 255 + 0.5).toInt().toByte()
-            pixels[i * 4 + 2] = floor(lim(b, 0.0, 1.0) * 255 + 0.5).toInt().toByte()
+            escreverCor(i)
         }
     }
 

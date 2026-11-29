@@ -1,5 +1,5 @@
 {
-  "commit": "418147c1a4f8a9b21698391e618c9d3af25e8e98",
+  "commit": "a9df8368679982f2632d4d9467179e0c420cbfe2",
   "repository": "https://github.com/mikerock12/smells-like-tech-converter-demo",
   "originals": [
     {
@@ -39,7 +39,7 @@
     },
     {
       "path": "android/app/build.gradle.kts",
-      "sha256": "9b0bd3c5925bf6d806a498c81dac62ff0df3b78e40bedd9ea0d56367f7f2f34d",
+      "sha256": "3a7c0af2cc1d5750ee1b6d01ac27025f9ee46ab25e3b443bdb8da698650ed959",
       "bytes": 10175
     },
     {
@@ -234,8 +234,8 @@
     },
     {
       "path": "android/app/src/androidTest/java/br/com/smellsliketech/converter/imagem/ProjetoImagemNoAparelhoTest.kt",
-      "sha256": "25286143d3f1d3581d7ac823d45dc57e14c24e7c1f3758618db2301ac9b0fae5",
-      "bytes": 9949
+      "sha256": "9d9e39054f8cdccc4f33f8517719db3528e14ced799a191903f6ad54beac2355",
+      "bytes": 12090
     },
     {
       "path": "android/app/src/androidTest/java/br/com/smellsliketech/converter/musica/CapturasDaMusicaTest.kt",
@@ -914,8 +914,8 @@
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/imagem/AjustesDaImagem.kt",
-      "sha256": "185f52ba1505e8db226daab69dbe65052947c04413d4396221a770aff68c3ea5",
-      "bytes": 16661
+      "sha256": "250c683deee7d64ff76c98a6924b7a4cc288e735e5dbcc90be8b4756e2e18fe2",
+      "bytes": 18953
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/imagem/AmpliadorSlti.kt",
@@ -923,9 +923,14 @@
       "bytes": 4864
     },
     {
+      "path": "android/app/src/main/java/br/com/smellsliketech/converter/imagem/ColagemDeFotos.kt",
+      "sha256": "55705c7c4efdd0c46630b1bb3512f7f384d811d078d94ebb0947720396892615",
+      "bytes": 2704
+    },
+    {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/imagem/CompositorDeImagem.kt",
-      "sha256": "8ec57d1b1ff73c90e093f6760d8a689a098c374597321fc190f142201e76093f",
-      "bytes": 21399
+      "sha256": "ff70cc35ef3a67d63e89f50592b6fd1a757eb9852b719b16b7bd6b3ad1c04a4e",
+      "bytes": 21792
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/imagem/DocumentoDeImagem.kt",
@@ -934,8 +939,8 @@
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/imagem/ProjetoImagem.kt",
-      "sha256": "3673d8c8a56c49971d11607fbf880a8abaf89ab9bd2b2f3d5d6c21e99cf9e325",
-      "bytes": 6061
+      "sha256": "5efd56a52df05469fd295e66e4dd854496cc0bcb48252b8cf9d5871e48b81a03",
+      "bytes": 8001
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/imagem/RemoverObjeto.kt",
@@ -1134,13 +1139,18 @@
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/EditorDeImagem.kt",
-      "sha256": "8859dfc3ea00cfac78e03dcaf6b8770f70a00df14a7fdd1fd43e5f6299175185",
-      "bytes": 49605
+      "sha256": "1cecb3b371de1344c12fbf488a8c4eee82d9121d0d8532ab39d86bb1cba7f4f8",
+      "bytes": 64148
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/EditorDeRecorte.kt",
       "sha256": "9d82877a1cd5c9e8b01bd604d124f9b5d4969344ac8931d4cf8f199100df2351",
       "bytes": 9525
+    },
+    {
+      "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/EditorImagemModelo.kt",
+      "sha256": "183f2b0dfad35891a6d8cabdd47eda3fb1f1fc45b4f3fcd98196d048a7a0b132",
+      "bytes": 14591
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/FaixasDoConversor.kt",
@@ -1184,8 +1194,8 @@
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/TelaInicial.kt",
-      "sha256": "54a2dc0695bf4160b9c3d031953480619ef86ecda3ec3dc6d51079c4fa4062ef",
-      "bytes": 7205
+      "sha256": "700f21ce3d1db983e68bd1d3dd66b2533f9ee77e8f75d0ec9e99014617970440",
+      "bytes": 7261
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/Telas.kt",
@@ -1434,8 +1444,8 @@
     },
     {
       "path": "android/app/src/test/java/br/com/smellsliketech/converter/imagem/AjustesDaImagemTest.kt",
-      "sha256": "c9fe5ffc3aa28ca8fe73e507f956143b7c026d0b02c4edfc68cde4654a179f42",
-      "bytes": 8356
+      "sha256": "2618b94d5ad44dd5754a1daf725fb00e8256104bc4d369db52597eb246eb2802",
+      "bytes": 9272
     },
     {
       "path": "android/app/src/test/java/br/com/smellsliketech/converter/imagem/RetoquesDaImagemTest.kt",
@@ -1871,6 +1881,11 @@
       "path": "android/play/ficha-1.0.33.md",
       "sha256": "56420bcaf7bfc25add6d161691d7f4d95c9fbeeb6c82dea38b1b6d85bf48fbe1",
       "bytes": 572
+    },
+    {
+      "path": "android/play/ficha-1.0.34.md",
+      "sha256": "95704262251bf7fea7cc22b1216a693f984f57cf0761d7440045ca932edd0617",
+      "bytes": 503
     },
     {
       "path": "android/play/ficha-1.0.6.md",
