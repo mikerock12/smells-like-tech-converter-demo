@@ -2,17 +2,21 @@ package br.com.smellsliketech.converter.imagem
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ColorSpace
+import android.graphics.ImageDecoder
 import com.awxkee.jxlcoder.JxlCoder
 import com.awxkee.jxlcoder.PreferredColorConfig
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import kotlin.math.roundToInt
 
 internal data class FonteImagem(val id: String, val bytes: ByteArray, val bitmap: Bitmap)
 
@@ -35,7 +39,6 @@ internal object ProjetoImagem {
     }
 
     fun fonte(dados: ByteArray): FonteImagem {
-        val id = MessageDigest.getInstance("SHA-256").digest(dados).joinToString("") { "%02x".format(it) }
         val tamanho = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(dados, 0, dados.size, tamanho)
         val bitmap = if (tamanho.outWidth > 0) {
@@ -46,7 +49,38 @@ internal object ProjetoImagem {
             dimensoes(info.width, info.height)
             JxlCoder.decode(dados, PreferredColorConfig.RGBA_8888)
         }
-        return FonteImagem(id, dados, bitmap ?: error("Não foi possível abrir a imagem."))
+        return FonteImagem(id(dados), dados, bitmap ?: error("Não foi possível abrir a imagem."))
+    }
+
+    private fun id(dados: ByteArray) = MessageDigest.getInstance("SHA-256").digest(dados).joinToString("") { "%02x".format(it) }
+
+    /** Uma colagem tem várias fotos e tela de até 1920 px. Reduz durante a leitura e conserva o alfa. */
+    fun fonteDeColagem(dados: ByteArray): FonteImagem {
+        val limite = 2048
+        val bitmap = try {
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(dados))) { decoder, info, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
+                val (w, h) = info.size.width to info.size.height
+                val s = limite.toDouble() / maxOf(w, h)
+                if (s < 1) decoder.setTargetSize((w * s).roundToInt().coerceAtLeast(1), (h * s).roundToInt().coerceAtLeast(1))
+            }
+        } catch (erro: ImageDecoder.DecodeException) {
+            val tamanho = JxlCoder.getSize(dados) ?: throw erro
+            dimensoes(tamanho.width, tamanho.height)
+            val jxl = JxlCoder.decode(dados, PreferredColorConfig.RGBA_8888)
+            val s = limite.toDouble() / maxOf(jxl.width, jxl.height)
+            if (s >= 1) jxl else try {
+                Bitmap.createScaledBitmap(jxl, (jxl.width * s).roundToInt().coerceAtLeast(1), (jxl.height * s).roundToInt().coerceAtLeast(1), true)
+            } finally { jxl.recycle() }
+        }
+        try {
+            val comprimido = ByteArrayOutputStream()
+            val formato = if (bitmap.hasAlpha()) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
+            check(bitmap.compress(formato, 95, comprimido)) { "Não foi possível preparar a foto da colagem." }
+            // A prévia e a reabertura devem ler a mesma fonte, inclusive quando gravada como JPEG.
+            return fonte(comprimido.toByteArray())
+        } finally { bitmap.recycle() }
     }
 
     private fun dimensoes(w: Int, h: Int) {
