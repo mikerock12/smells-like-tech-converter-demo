@@ -107,7 +107,9 @@ public sealed class ImageAdjustmentsTests
     [Fact]
     public void RemoverObjetoPreencheAAreaPintadaNaFotoPeloNucleo()
     {
-        Assert.True(SmellsLikeTech.Converter.Core.Music.MusicNative.HasInpaint, "núcleo nativo 1.6 ausente (passe -p:SltNativeDll=...)");
+        // Como os outros testes nativos: só exige o núcleo quando a DLL foi copiada (-p:SltNativeDll=...).
+        if (!File.Exists(Path.Combine(AppContext.BaseDirectory, "slt_native.dll"))) return;
+        Assert.True(SmellsLikeTech.Converter.Core.Music.MusicNative.HasInpaint, "núcleo nativo 1.6 ausente");
         using var png = new ImageMagick.MagickImage(ImageMagick.MagickColor.FromRgba(30, 120, 200, 255), 64, 48);
         png.Draw(new ImageMagick.Drawing.Drawables().FillColor(ImageMagick.MagickColor.FromRgba(230, 20, 20, 255)).Rectangle(26, 18, 37, 29));
         var projeto = ImageProject.FromPhoto("Foto", png.ToByteArray(ImageMagick.MagickFormat.Png));
