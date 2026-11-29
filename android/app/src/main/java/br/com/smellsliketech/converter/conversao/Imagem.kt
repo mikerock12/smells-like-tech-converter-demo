@@ -29,8 +29,8 @@ object Imagem {
     /** Maior lado aceito na memória: 8192 px (uma foto de 48 MP chega reduzida a isto). */
     private const val LADO_MAXIMO = 8192
 
-    suspend fun carregar(context: Context, entrada: Entrada, larguraMaxima: Int = 0): Bitmap = withContext(Dispatchers.IO) {
-        JpegXl.abrir(context, entrada)?.let { return@withContext reduzir(it, larguraMaxima) }
+    suspend fun carregar(context: Context, entrada: Entrada, larguraMaxima: Int = 0, dezesseisBits: Boolean = false): Bitmap = withContext(Dispatchers.IO) {
+        JpegXl.abrir(context, entrada, dezesseisBits)?.let { return@withContext reduzir(it, larguraMaxima) }
         try {
             decodificar(context, entrada, larguraMaxima)
         } catch (erro: Exception) {
@@ -98,7 +98,9 @@ object Imagem {
             Encaixe.AJUSTAR, Encaixe.DESFOCAR -> if (atual > razao) largura to (largura / razao).roundToInt() else (altura * razao).roundToInt() to altura
             Encaixe.ESTICAR -> largura to (largura / razao).roundToInt()
         }
-        val saida = Bitmap.createBitmap(alvoL.coerceAtLeast(1), alvoA.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        // A mesma configuração da imagem: RGBA_F16 (16 bits/HDR) não cai para 8 bits no encaixe.
+        val config = if (imagem.config == Bitmap.Config.RGBA_F16) Bitmap.Config.RGBA_F16 else Bitmap.Config.ARGB_8888
+        val saida = Bitmap.createBitmap(alvoL.coerceAtLeast(1), alvoA.coerceAtLeast(1), config)
         val canvas = Canvas(saida)
         val pincel = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
         when (encaixe) {
@@ -159,13 +161,30 @@ object Imagem {
     suspend fun converter(context: Context, entrada: Entrada, opcoes: Opcoes, sufixo: String, aoAvancar: (Int) -> Unit = {}): Resultado {
         val formato = opcoes.formato
         aoAvancar(5)
-        val original = carregar(context, entrada, opcoes.larguraMaxima)
+        val nome = Saida.nomeDeSaida(entrada.nome, sufixo.ifBlank { if (entrada.extensao == formato || (entrada.extensao == "jpeg" && formato == "jpg")) "convertido" else "" }, formato)
+        // JPEG XL sem passar pelos pixels: JPEG reversível, JPEG original de volta e GIF → JXL.
+        withContext(Dispatchers.IO) { JpegXl.semPixels(context, entrada, opcoes) }?.let { bytes ->
+            aoAvancar(90)
+            return Saida.gravar(context, nome, Mimes.de(formato)) { it.write(bytes) }
+        }
+        if (formato == "gif" && opcoes.graus == 0 && opcoes.proporcao == Proporcao.ORIGINAL && opcoes.larguraMaxima == 0) {
+            val gif = Saida.temporario(context, "gif")
+            try {
+                if (JpegXl.animadoParaGif(context, entrada, gif)) return Saida.gravarArquivo(context, nome, Mimes.de("gif"), gif)
+            } finally {
+                gif.delete()
+            }
+        }
+        val dezesseis = formato == "jxl" && opcoes.profundidadeJxl == 16
+        val original = carregar(context, entrada, opcoes.larguraMaxima, dezesseis)
         aoAvancar(40)
         val imagem = transformar(original, opcoes, aceitaTransparencia(formato))
         aoAvancar(60)
-        val nome = Saida.nomeDeSaida(entrada.nome, sufixo.ifBlank { if (entrada.extensao == formato || (entrada.extensao == "jpeg" && formato == "jpg")) "convertido" else "" }, formato)
         return when (formato) {
-            "jpg", "png", "webp", "jxl" -> Saida.gravar(context, nome, Mimes.de(formato)) { comprimir(imagem, formato, opcoes.qualidade, it) }
+            "jxl" -> Saida.gravar(context, nome, Mimes.de(formato)) {
+                JpegXl.gravar(imagem, PerfisJxl.parametros(opcoes.perfilJxl, opcoes.qualidade.toDouble(), opcoes.esforcoJxl, opcoes.profundidadeJxl), it)
+            }
+            "jpg", "png", "webp" -> Saida.gravar(context, nome, Mimes.de(formato)) { comprimir(imagem, formato, opcoes.qualidade, it) }
             "ico" -> Saida.gravar(context, nome, Mimes.de("ico")) { it.write(icone(imagem)) }
             else -> pelaFfmpeg(context, imagem, nome, formato, opcoes.qualidade)
         }

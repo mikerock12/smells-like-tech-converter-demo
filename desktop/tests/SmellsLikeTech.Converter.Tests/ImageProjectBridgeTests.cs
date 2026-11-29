@@ -50,7 +50,7 @@ public sealed class ImageProjectBridgeTests
         await bridge.IniciarAsync(token);
         using var client = new HttpClient { BaseAddress = bridge.Endereco };
         client.DefaultRequestHeaders.Add(BridgeOptions.RequiredHeader, "1");
-        client.DefaultRequestHeaders.Add("Origin", "http://localhost:3000");
+        client.DefaultRequestHeaders.Add("Origin", "https://converter.smellsliketech.com.br");
         var hello = await client.GetFromJsonAsync<JsonElement>("/v1/ola", token);
         Assert.Contains(hello.GetProperty("operacoes").EnumerateArray(), op =>
             op.GetProperty("id").GetString() == "image.renderProject" && op.GetProperty("disponivel").GetBoolean());
@@ -84,7 +84,7 @@ public sealed class ImageProjectBridgeTests
         Assert.Equal(recortar ? 12u : 32u, image.Width);
         Assert.Equal(recortar ? 10u : 24u, image.Height);
         using var pixels = image.GetPixels();
-        Assert.Equal(new byte[] { 36, 156, 214, 255 }, pixels.GetPixel(0, 0).ToArray());
-        Assert.Equal(new byte[4], pixels.GetPixel((int)image.Width - 1, (int)image.Height - 1).ToArray());
+        Assert.Equal(new byte[] { 36, 156, 214, 255 }, pixels.ToByteArray(0, 0, 1, 1, "RGBA"));
+        Assert.Equal(new byte[4], pixels.ToByteArray((int)image.Width - 1, (int)image.Height - 1, 1, 1, "RGBA"));
     }
 }

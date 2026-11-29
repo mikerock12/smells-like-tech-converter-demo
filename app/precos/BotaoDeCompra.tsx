@@ -9,6 +9,12 @@ import { emailValido } from "@/packages/loja/index.mjs";
 export const CHAVE_DA_VOLTA = "slt:voltar-para";
 
 /**
+ * Onde fica o segredo de leitura do pedido neste navegador. A página de obrigado o manda
+ * ao consultar o pedido; sem ele, a chave só sai pelo e-mail ou pela conta (PAY-02).
+ */
+export const chaveDoSegredo = (ref: string) => `slt:pedido:${ref}`;
+
+/**
  * O botão de comprar. Pede só o e-mail (é para onde vai a chave), cria o pedido e
  * leva a pessoa ao checkout do Mercado Pago. O pagamento acontece lá, nunca aqui.
  *
@@ -49,10 +55,17 @@ export default function BotaoDeCompra({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ produto, email: email.trim(), origem }),
       });
-      const corpo = (await resposta.json()) as { url?: string; erro?: string };
+      const corpo = (await resposta.json()) as { url?: string; erro?: string; ref?: string; segredo?: string };
       if (!resposta.ok || !corpo.url) {
         setErro(corpo.erro ?? "Não foi possível abrir o pagamento agora.");
         return;
+      }
+      if (corpo.ref && corpo.segredo) {
+        try {
+          window.localStorage.setItem(chaveDoSegredo(corpo.ref), corpo.segredo);
+        } catch {
+          // Sem armazenamento: a chave chega pelo e-mail e fica na conta.
+        }
       }
       if (voltarDepois) {
         try {

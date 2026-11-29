@@ -41,6 +41,11 @@ export function opcoesDoPlugin(ferramenta: Ferramenta, opcoes: Opcoes): Record<s
         OutputFormat: formato === "ico" ? "ico" : formato,
         Quality: Number(opcoes.qualidade ?? 82) || 82,
         KeepTransparency: opcoes.manterTransparencia !== false,
+        // JPEG XL: perfil, esforço e profundidade; JXL → JPEG: reconstruir o JPEG original.
+        JxlProfile: formato === "jxl" ? String(opcoes.perfilJxl ?? "qualidade") : undefined,
+        JxlEffort: formato === "jxl" ? Number(opcoes.esforcoJxl ?? 7) || 7 : undefined,
+        BitDepth: formato === "jxl" && Number(opcoes.profundidadeJxl) === 16 ? 16 : undefined,
+        ReconstructJpeg: formato === "jpg" ? opcoes.reconstruirJpeg !== false : undefined,
       };
     case "audio.convert":
       return {

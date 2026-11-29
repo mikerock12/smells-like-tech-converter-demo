@@ -6,7 +6,8 @@ import { SiteFooter, SiteHeader } from "../SiteChrome";
 import InstalarApp from "./InstalarApp";
 
 export const metadata: Metadata = {
-  title: "Conversor de arquivos no celular, como app e sem internet — Smells Like Tech Converter",
+  alternates: { canonical: "/instalar" },
+  title: "Conversor de arquivos no celular, como app e offline",
   description:
     "Instale o conversor na tela inicial do Android ou do iPhone. Converte imagem, áudio, vídeo e PDF no próprio aparelho, sem enviar arquivo e até sem internet.",
 };

@@ -32,11 +32,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!pagina) return {};
 
   return {
-    title: pagina.titulo,
+    // SEO-01: até 60 caracteres; o marcador (experimental) sai do título quando não cabe.
+    title: pagina.titulo.length <= 60 ? pagina.titulo : pagina.titulo.replace(/\s*\(experimental\)/, ""),
     description: pagina.descricao,
     alternates: { canonical: `/converter/${slug}` },
     openGraph: {
-      title: pagina.titulo,
+      // SEO-01: até 60 caracteres; o marcador (experimental) sai do título quando não cabe.
+    title: pagina.titulo.length <= 60 ? pagina.titulo : pagina.titulo.replace(/\s*\(experimental\)/, ""),
       description: pagina.descricao,
       type: "website",
       locale: "pt_BR",

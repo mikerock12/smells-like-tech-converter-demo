@@ -25,7 +25,7 @@ public sealed class StudioOptimizationEngineTests : IDisposable
         if(!Available) return;
         var source=Path.Combine(root,"origem.png");
         using(var image=new MagickImage(MagickColors.Transparent,64,64)) {
-            using var pixels=image.GetPixels();pixels.SetPixel(32,32,[255,0,0,255]);image.Write(source,MagickFormat.Png32);
+            using var pixels=image.GetPixels();pixels.SetPixel(32,32,[Quantum.Max,0,0,Quantum.Max]);image.Write(source,MagickFormat.Png32);
         }
         var project=StudioRules.NewProject("personalizado","imagem",64,64) with {Fps=10,Background=new StudioBackground {Color="#01020380"},
             Clips=[new StudioClip {Id="c",File=source,Kind="imagem",Duration=1,Fit="caber"}]};
@@ -41,7 +41,7 @@ public sealed class StudioOptimizationEngineTests : IDisposable
     {
         if(!Available) return;
         var source=Path.Combine(root,"origem.png");
-        using(var image=new MagickImage(new MagickColor(255,0,0,255),64,64)) image.Write(source,MagickFormat.Png32);
+        using(var image=new MagickImage(MagickColor.FromRgba(255,0,0,255),64,64)) image.Write(source,MagickFormat.Png32);
         var project=StudioRules.NewProject("personalizado","video",64,64) with {Fps=10,Background=new StudioBackground {Color="#204060"},
             Clips=[new StudioClip {Id="c",File=source,Kind="imagem",Duration=1,Fit="caber",Transform=StudioAnimation.KenBurns(null,1)}]};
         var inputs=new StudioInputs([new StudioClipInput(source,false)],[],[]);

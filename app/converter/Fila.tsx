@@ -219,7 +219,7 @@ function PluginRow({ item, cliente, onCancel, onRemove }: { item: TrabalhoDoPlug
 
       <div className="job__actions">
         {trabalho?.arquivos.map((produzido) => (
-          <a key={produzido.indice} className="button button--primary" href={cliente.enderecoDoArquivo(trabalho.id, produzido.indice)} download={produzido.nome}>
+          <a key={produzido.indice} className="button button--primary" href={cliente.enderecoDoArquivo(trabalho.id, produzido.indice, trabalho.chaveDoArquivo)} download={produzido.nome}>
             Baixar {trabalho.arquivos.length > 1 ? produzido.nome.split(".").pop()?.toUpperCase() : ""}
           </a>
         ))}

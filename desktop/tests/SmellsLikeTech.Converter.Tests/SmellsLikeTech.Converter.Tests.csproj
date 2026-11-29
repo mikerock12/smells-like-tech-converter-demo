@@ -29,6 +29,10 @@
     <Content Include="..\..\..\packages\converter-core\recorte-casos.json" Link="recorte-casos.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\packages\converter-core\musica-pacote-casos.json" Link="musica-pacote-casos.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\packages\converter-core\restaurador-casos.json" Link="restaurador-casos.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\packages\converter-core\restaurador-curva.json" Link="restaurador-curva.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\packages\converter-core\jxl-casos.json" Link="jxl-casos.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\packages\converter-core\imagem-casos.json" Link="imagem-casos.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\packages\converter-core\imagem-retoques-casos.json" Link="imagem-retoques-casos.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\packages\converter-core\musica-casos\*.json">
       <Link>musica-casos\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

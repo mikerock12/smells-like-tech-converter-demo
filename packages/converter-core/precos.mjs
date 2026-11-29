@@ -95,7 +95,7 @@ export const PRODUTOS = deepFreeze([
     centavos: 1990,
     dias: 31,
     periodo: "por mês",
-    nota: "Cancele quando quiser: é um pagamento por vez, sem renovação automática.",
+    nota: "Um pagamento por vez, sem renovação automática: não há assinatura para cancelar.",
   },
   {
     id: "pro-anual",
@@ -104,7 +104,7 @@ export const PRODUTOS = deepFreeze([
     centavos: 14900,
     dias: 366,
     periodo: "por ano",
-    nota: "Equivale a R$ 12,42 por mês. Dois meses e meio de graça em relação ao mensal.",
+    nota: "Equivale a R$ 12,42 por mês: cerca de quatro meses e meio de graça em relação a 12 mensais.",
   },
   {
     id: "app-vitalicio",
@@ -132,7 +132,7 @@ export const PRODUTOS = deepFreeze([
     centavos: 1999,
     dias: 31,
     periodo: "por mês",
-    nota: "31 dias por pagamento, sem renovação automática. Na Google Play, é uma assinatura que você cancela na própria Play.",
+    nota: "Pelo site, 31 dias por pagamento, sem renovação automática. Pela Google Play, é uma assinatura que renova sozinha e você cancela na própria Play.",
   },
   {
     id: "android-vitalicio",
@@ -187,6 +187,11 @@ export const LIMITES = deepFreeze({
     estudioDuracao: 60,
     /** Criação musical: projetos novos por semana (seg–dom, horário de Brasília). Reabrir não conta. */
     musica: 1,
+    /** Separação de faixas (ferramenta avulsa e dentro do projeto musical): por dia e segundos por música. */
+    separacao: 2,
+    separacaoDuracao: 60,
+    /** Estúdio de imagem: exportações por dia, contador próprio (antes dividia com o estúdio de vídeo). */
+    editor: 3,
   },
   pro: {
     lote: null,
@@ -199,6 +204,9 @@ export const LIMITES = deepFreeze({
     estudio: null,
     estudioDuracao: null,
     musica: null,
+    separacao: null,
+    separacaoDuracao: null,
+    editor: null,
   },
 });
 
@@ -214,6 +222,9 @@ export const ROTULOS_DOS_LIMITES = deepFreeze({
   estudio: { titulo: "Exportações do estúdio", unidade: "por dia", periodo: "dia" },
   estudioDuracao: { titulo: "Duração do projeto no estúdio", unidade: "segundos por projeto", periodo: null },
   musica: { titulo: "Criação musical", unidade: "projeto novo por semana", periodo: "semana" },
+  separacao: { titulo: "Separação de faixas", unidade: "por dia", periodo: "dia" },
+  separacaoDuracao: { titulo: "Duração da música na separação", unidade: "segundos por música", periodo: null },
+  editor: { titulo: "Exportações do estúdio de imagem", unidade: "por dia", periodo: "dia" },
 });
 
 /** Quadro comparativo da página de preços, na ordem em que aparece. */
@@ -231,7 +242,8 @@ export const COMPARATIVO = deepFreeze([
   { item: "Estúdio: exportações de vídeo, GIF, imagem e áudio", gratis: "3 por dia", pro: "Sem limite" },
   { item: "Estúdio: duração do projeto", gratis: "Até 1 min (Stories, Status, Reels curtos)", pro: "Sem limite" },
   { item: "Estúdio: remoção de fundo", gratis: "Fotos, stickers e GIFs", pro: "Também em vídeo, quadro a quadro" },
-  { item: "Criação musical: gravação multipista, mixer e separação de faixas por IA", gratis: "1 projeto novo por semana (reabrir e exportar à vontade)", pro: "Sem limite" },
+  { item: "Criação musical: gravação multipista e mixer", gratis: "1 projeto novo por semana (reabrir e exportar à vontade)", pro: "Sem limite" },
+  { item: "Separação de faixas por IA (ferramenta e projeto musical)", gratis: "2 por dia, músicas de até 60 s", pro: "Sem limite" },
   { item: "PDF → Word editável", gratis: "—", pro: "Incluído" },
   { item: "Presets salvos e fila prioritária", gratis: "—", pro: "Incluído" },
   { item: "Suporte", gratis: "Comunidade", pro: "E-mail em até 1 dia útil" },

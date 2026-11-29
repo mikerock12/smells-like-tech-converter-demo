@@ -24,6 +24,8 @@ data class ProjetoSalvo(
     val camadas: List<CamadaSalva>,
     val duracao: Double? = null,
     val repeticoes: Int = 0,
+    /** O som da figurinha (versão 6), guardado para quando o WhatsApp abrir a API de som. */
+    val som: SomDaFigurinha? = null,
 )
 
 /** `arquivo` e `mascara` são nomes dentro da pasta do projeto; texto não tem arquivo. */
@@ -43,8 +45,8 @@ data class CamadaSalva(
 
 object Projetos {
     const val ARQUIVO = "projeto.json"
-    /** 4: texto como objeto (textura justa), disposição do texto e recorte. 5: efeitos animados. */
-    private const val VERSAO = 5
+    /** 4: texto como objeto (textura justa), disposição do texto e recorte. 5: efeitos animados. 6: som. */
+    private const val VERSAO = 6
 
     fun gravar(pasta: File, projeto: ProjetoSalvo) {
         val objeto = JSONObject()
@@ -60,6 +62,7 @@ object Projetos {
             .put("emojis", JSONArray(projeto.emojis))
             .put("principal", camadaParaJson(projeto.principal))
             .put("camadas", JSONArray(projeto.camadas.map(::camadaParaJson)))
+            .put("som", projeto.som?.let(::somParaJson) ?: JSONObject.NULL)
         File(pasta, ARQUIVO).writeText(objeto.toString())
     }
 
@@ -84,6 +87,7 @@ object Projetos {
                 principal = camadaDeJson(o.getJSONObject("principal")),
                 camadas = (0 until camadas.length()).map { camadaDeJson(camadas.getJSONObject(it)) }
                     .map { if (versao < 4 && it.texto) it.copy(edicao = textoAntigoComoObjeto(it.edicao)) else it },
+                som = o.optJSONObject("som")?.let(::somDeJson)?.takeIf { s -> nomeDoSomValido(s.arquivoOriginal) && File(pasta, s.arquivoOriginal).isFile },
             ).takeIf { projeto -> (listOf(projeto.principal) + projeto.camadas).all { camada -> arquivosExistem(pasta, camada) } }
         }.getOrNull()
     }
@@ -91,6 +95,37 @@ object Projetos {
     private fun arquivosExistem(pasta: File, camada: CamadaSalva): Boolean =
         listOfNotNull(camada.arquivo, camada.mascara).all { nome -> nomeValido(nome) && File(pasta, nome).isFile } &&
             (camada.texto || camada.arquivo != null)
+
+    /** O áudio bruto do som da figurinha: nome simples, formatos que o FFmpeg do app lê. */
+    fun nomeDoSomValido(nome: String) = Regex("som-[a-z0-9-]{1,36}\\.(m4a|ogg|oga|opus|mp3|wav|aac|flac)").matches(nome)
+
+    private fun somParaJson(s: SomDaFigurinha): JSONObject = JSONObject()
+        .put("origem", s.origem.name)
+        .put("arquivo", s.arquivoOriginal)
+        .put("inicio", s.inicio)
+        .put("duracao", s.duracao)
+        .put("credito", s.credito ?: JSONObject.NULL)
+        .put("efeitos", JSONObject()
+            .put("reduzirRuido", s.efeitos.reduzirRuido).put("tom", s.efeitos.tom).put("velocidade", s.efeitos.velocidade)
+            .put("timbre", s.efeitos.timbre.name).put("reverb", s.efeitos.reverb).put("eco", s.efeitos.eco)
+            .put("tremolo", s.efeitos.tremolo).put("robotico", s.efeitos.robotico).put("volume", s.efeitos.volume))
+
+    private fun somDeJson(o: JSONObject): SomDaFigurinha? = runCatching {
+        val e = o.optJSONObject("efeitos") ?: JSONObject()
+        SomDaFigurinha(
+            origem = SomDaFigurinha.Origem.valueOf(o.getString("origem")),
+            arquivoOriginal = o.getString("arquivo"),
+            inicio = o.optDouble("inicio", 0.0),
+            duracao = o.optDouble("duracao", SomDaFigurinha.DURACAO_PADRAO),
+            credito = if (o.isNull("credito")) null else o.optString("credito"),
+            efeitos = EfeitosDoSom(
+                reduzirRuido = e.optBoolean("reduzirRuido"), tom = e.optDouble("tom", 0.0), velocidade = e.optDouble("velocidade", 1.0),
+                timbre = runCatching { Timbre.valueOf(e.optString("timbre", "NORMAL")) }.getOrDefault(Timbre.NORMAL),
+                reverb = e.optDouble("reverb", 0.0), eco = e.optDouble("eco", 0.0), tremolo = e.optDouble("tremolo", 0.0),
+                robotico = e.optBoolean("robotico"), volume = e.optDouble("volume", 1.0),
+            ).normalizado(),
+        )
+    }.getOrNull()
 
     /** Só nomes simples dentro da pasta do projeto: nada de `..` nem caminhos. */
     fun nomeValido(nome: String) = Regex("[a-z0-9-]{1,40}\\.(png|gif|mp4)").matches(nome)

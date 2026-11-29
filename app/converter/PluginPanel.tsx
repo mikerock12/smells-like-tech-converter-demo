@@ -20,7 +20,7 @@ export default function PluginPanel({
 }: {
   cliente: PluginClient;
   estado: EstadoDoPlugin;
-  onArquivoDoDisco: (escolhido: { caminho: string; nome: string; bytes: number }) => void;
+  onArquivoDoDisco: (escolhido: { caminho: string; escolha?: string; nome: string; bytes: number }) => void;
 }) {
   const [aviso, setAviso] = useState<string | null>(null);
   const [abrindo, setAbrindo] = useState(false);

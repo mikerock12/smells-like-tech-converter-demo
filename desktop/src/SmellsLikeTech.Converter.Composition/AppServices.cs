@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using SmellsLikeTech.Converter.Core.Abstractions;
 using SmellsLikeTech.Converter.Core.Licensing;
 using SmellsLikeTech.Converter.Core.Options;
@@ -211,15 +212,81 @@ public sealed class AppServices : IAsyncDisposable
     /// </summary>
     public DesktopAccessState EvaluateDesktopAccess()
     {
-        var firstRun = DateTimeOffset.TryParse(
-            Settings.FirstRunAt,
-            null,
-            System.Globalization.DateTimeStyles.AssumeUniversal,
-            out var parsed)
-            ? parsed
-            : DateTimeOffset.UtcNow;
+        var agora = DateTimeOffset.UtcNow;
+        // A primeira abertura mais antiga entre o banco, o registro e ProgramData (DESK-01).
+        primeiraAbertura ??= TrialAnchor.Reconcile(Settings.FirstRunAt, agora);
+        var contexto = new LicenseContext
+        {
+            RevokedIds = SignedDocuments.RevokedIds(Settings.LicenseRevocationList),
+            DeviceId = Settings.LicenseDeviceId,
+            ActivationReceipt = Settings.LicenseActivation,
+            RefusedForDeviceLimit = Settings.LicenseRefusedForDeviceLimit,
+            KeyStoredAt = Data(Settings.LicenseKeyStoredAt),
+            LastSeenAt = Data(Settings.LastSeenAt),
+        };
+        return TrialPolicy.Evaluate(Settings.LicenseKey, primeiraAbertura.Value, agora, contexto);
+    }
 
-        return TrialPolicy.Evaluate(Settings.LicenseKey, firstRun, DateTimeOffset.UtcNow);
+    private DateTimeOffset? primeiraAbertura;
+
+    private static DateTimeOffset? Data(string? texto) =>
+        DateTimeOffset.TryParse(texto, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var data) ? data : null;
+
+    private const string SiteDaLicenca = "https://converter.smellsliketech.com.br";
+
+    /// <summary>
+    /// Com rede, uma vez por abertura: baixa a lista assinada de revogadas (no maximo uma vez
+    /// por dia) e registra este aparelho para a chave (LIC-01). Sem rede, nada muda: a chave
+    /// continua valendo, e a ativacao tem sete dias de tolerancia. Nunca derruba o app.
+    /// </summary>
+    public async Task SyncLicenseAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var agora = DateTimeOffset.UtcNow;
+            var atual = Settings;
+            if (Data(atual.LastSeenAt) is not { } visto || visto < agora) atual = atual with { LastSeenAt = agora.ToString("O") };
+            if (string.IsNullOrEmpty(atual.LicenseDeviceId))
+                atual = atual with { LicenseDeviceId = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16)).ToLowerInvariant() };
+
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+            if (Data(atual.LicenseRevocationCheckedAt) is not { } checada || agora - checada > TimeSpan.FromDays(1))
+            {
+                var texto = await http.GetStringAsync($"{SiteDaLicenca}/api/licenca/revogadas", cancellationToken);
+                if (SignedDocuments.RevokedIds(texto) is not null)
+                    atual = atual with { LicenseRevocationList = texto.Trim(), LicenseRevocationCheckedAt = agora.ToString("O") };
+            }
+
+            var verificacao = LicenseVerifier.Verify(atual.LicenseKey);
+            if (verificacao is { Status: LicenseStatus.Valid, Claims: { UnlocksDesktop: true } claims }
+                && !SignedDocuments.ActivationMatches(atual.LicenseActivation, claims.Id, atual.LicenseDeviceId))
+            {
+                using var resposta = await http.PostAsJsonAsync($"{SiteDaLicenca}/api/licenca/ativar",
+                    new { chave = atual.LicenseKey, dispositivo = atual.LicenseDeviceId, plataforma = "windows" }, cancellationToken);
+                if (resposta.IsSuccessStatusCode)
+                {
+                    var corpo = await resposta.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(cancellationToken);
+                    var ativacao = corpo.GetProperty("ativacao").GetString() ?? string.Empty;
+                    if (SignedDocuments.ActivationMatches(ativacao, claims.Id, atual.LicenseDeviceId))
+                        atual = atual with { LicenseActivation = ativacao, LicenseRefusedForDeviceLimit = string.Empty };
+                }
+                else if (resposta.StatusCode == System.Net.HttpStatusCode.Conflict)
+                {
+                    atual = atual with { LicenseRefusedForDeviceLimit = claims.Id };
+                    Log.Write(LogChannel.App, $"Licença {claims.Id} no limite de aparelhos.");
+                }
+            }
+
+            if (atual != Settings)
+            {
+                Settings = atual;
+                await SettingsStore.SaveAsync(atual, cancellationToken);
+            }
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            Log.Write(LogChannel.App, "Licença: sem conexão para sincronizar agora.");
+        }
     }
 
     /// <summary>Guarda a chave colada em Configuracoes, depois de verificada.</summary>
@@ -228,9 +295,16 @@ public sealed class AppServices : IAsyncDisposable
         var verification = LicenseVerifier.Verify(key);
         if (verification.Status == LicenseStatus.Valid && verification.Claims is { UnlocksDesktop: true })
         {
-            Settings = Settings with { LicenseKey = key.Trim() };
+            Settings = Settings with
+            {
+                LicenseKey = key.Trim(),
+                LicenseKeyStoredAt = DateTimeOffset.UtcNow.ToString("O"),
+                LicenseActivation = string.Empty,
+                LicenseRefusedForDeviceLimit = string.Empty,
+            };
             await SettingsStore.SaveAsync(Settings, cancellationToken);
             Log.Write(LogChannel.App, $"Licença ativada · pedido {verification.Claims.Id} · plano {verification.Claims.Plan}");
+            await SyncLicenseAsync(cancellationToken);
         }
 
         return verification;

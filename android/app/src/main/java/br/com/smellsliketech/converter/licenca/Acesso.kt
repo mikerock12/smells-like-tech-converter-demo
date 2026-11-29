@@ -28,11 +28,16 @@ class Acesso(
         data object TesteAcabou : Situacao { override val podeConverter = false }
     }
 
-    fun situacao(agora: Instant = Instant.now()): Situacao {
+    fun situacao(agoraDoRelogio: Instant = Instant.now()): Situacao {
+        // Relógio voltado não devolve dias (AND-01): vale o maior instante já visto.
+        val visto = preferencias.getLong(ULTIMO_VISTO, 0L)
+        val agora = if (visto > agoraDoRelogio.toEpochMilli()) Instant.ofEpochMilli(visto)
+        else agoraDoRelogio.also { preferencias.edit().putLong(ULTIMO_VISTO, it.toEpochMilli()).apply() }
         val guardada = preferencias.getString(CHAVE, null)
         if (guardada != null) {
             val resultado = Licenca.verificar(guardada)
-            if (resultado is Licenca.Resultado.Valida && resultado.carga.liberaAndroid && !resultado.carga.vencida(agora)) {
+            if (resultado is Licenca.Resultado.Valida && resultado.carga.liberaAndroid && !resultado.carga.vencida(agora)
+                && recusa(resultado.carga, agora) == null) {
                 return Situacao.Ativa(resultado.carga)
             }
         }
@@ -40,10 +45,60 @@ class Acesso(
         assinaturaGuardada(agora)?.let { return it }
         val inicio = preferencias.getLong(PRIMEIRA_ABERTURA, 0L).takeIf { it > 0 }
             ?: agora.toEpochMilli().also { preferencias.edit().putLong(PRIMEIRA_ABERTURA, it).apply() }
-        val usados = Duration.between(Instant.ofEpochMilli(inicio), agora).toDays().toInt()
-        val restantes = DIAS_DE_TESTE - usados
+        val restantes = diasDeTeste(Instant.ofEpochMilli(inicio), agora)
         return if (restantes > 0) Situacao.Teste(restantes) else Situacao.TesteAcabou
     }
+
+    /**
+     * Por que uma chave válida não liberou o app, ou nulo (PAY-01, LIC-01): revogada por
+     * estorno, no limite de aparelhos, ou sem registrar este celular há mais de sete dias.
+     */
+    fun recusa(carga: Licenca.Carga, agora: Instant = Instant.now()): String? {
+        val revogadas = DocumentosAssinados.idsRevogados(preferencias.getString(LISTA_DE_REVOGADAS, null))
+        if (revogadas?.contains(carga.id) == true) return "Esta chave foi revogada porque o pagamento foi estornado ou contestado."
+        if (DocumentosAssinados.ativacaoConfere(preferencias.getString(ATIVACAO, null), carga.id, dispositivo())) return null
+        if (preferencias.getString(RECUSADA_POR_LIMITE, null) == carga.id) {
+            return "Esta chave já está ativa no número máximo de celulares. Libere um deles em converter.smellsliketech.com.br/conta."
+        }
+        // Chave guardada antes desta versão: a tolerância começa a contar agora.
+        if (!preferencias.contains(CHAVE_GUARDADA_EM)) preferencias.edit().putLong(CHAVE_GUARDADA_EM, agora.toEpochMilli()).apply()
+        val guardadaEm = Instant.ofEpochMilli(preferencias.getLong(CHAVE_GUARDADA_EM, agora.toEpochMilli()))
+        return if (Duration.between(guardadaEm, agora).toDays() > TOLERANCIA_DA_ATIVACAO) "Conecte o celular à internet uma vez para registrar a licença neste aparelho." else null
+    }
+
+    /** A recusa da chave guardada, para a tela de licença. */
+    fun recusaDaChaveGuardada(): String? {
+        val guardada = preferencias.getString(CHAVE, null) ?: return null
+        val resultado = Licenca.verificar(guardada) as? Licenca.Resultado.Valida ?: return null
+        return recusa(resultado.carga)
+    }
+
+    /** Identificador aleatório deste celular, só para contar ativações. Nunca o IMEI nem o ANDROID_ID. */
+    fun dispositivo(): String = preferencias.getString(DISPOSITIVO, null) ?: java.util.UUID.randomUUID().toString().replace("-", "")
+        .also { preferencias.edit().putString(DISPOSITIVO, it).apply() }
+
+    fun chaveGuardada(): String? = preferencias.getString(CHAVE, null)
+
+    fun listaDeRevogadasBaixadaEm(): Instant = Instant.ofEpochMilli(preferencias.getLong(REVOGADAS_EM, 0L))
+
+    fun guardarListaDeRevogadas(texto: String) {
+        if (DocumentosAssinados.idsRevogados(texto) != null) {
+            preferencias.edit().putString(LISTA_DE_REVOGADAS, texto.trim()).putLong(REVOGADAS_EM, System.currentTimeMillis()).apply()
+        }
+    }
+
+    fun guardarAtivacao(texto: String, licenca: String): Boolean {
+        if (!DocumentosAssinados.ativacaoConfere(texto, licenca, dispositivo())) return false
+        preferencias.edit().putString(ATIVACAO, texto.trim()).remove(RECUSADA_POR_LIMITE).apply()
+        return true
+    }
+
+    fun marcarLimiteDeAparelhos(licenca: String) {
+        preferencias.edit().putString(RECUSADA_POR_LIMITE, licenca).apply()
+    }
+
+    fun ativacaoConfere(licenca: String): Boolean =
+        DocumentosAssinados.ativacaoConfere(preferencias.getString(ATIVACAO, null), licenca, dispositivo())
 
     sealed interface Ativacao {
         data class Ativada(val carga: Licenca.Carga) : Ativacao
@@ -62,7 +117,8 @@ class Acesso(
                 )
                 resultado.carga.vencida() -> Ativacao.Recusada("Esta chave venceu.")
                 else -> {
-                    preferencias.edit().putString(CHAVE, texto.trim().replace(Regex("\\s+"), "")).apply()
+                    preferencias.edit().putString(CHAVE, texto.trim().replace(Regex("\\s+"), ""))
+                        .putLong(CHAVE_GUARDADA_EM, System.currentTimeMillis()).remove(ATIVACAO).remove(RECUSADA_POR_LIMITE).apply()
                     Ativacao.Ativada(resultado.carga)
                 }
             }
@@ -122,6 +178,16 @@ class Acesso(
 
     companion object {
         const val DIAS_DE_TESTE = 7
+
+        /** Dias de teste que restam; nunca mais que [DIAS_DE_TESTE], mesmo com relógio voltado (AND-01). */
+        fun diasDeTeste(inicio: Instant, agora: Instant): Int {
+            val usados = Duration.between(inicio, agora).toDays().toInt().coerceAtLeast(0)
+            return minOf(DIAS_DE_TESTE, DIAS_DE_TESTE - usados)
+        }
+
+        /** O instante que vale: o relógio, ou o maior já visto quando o relógio voltou. */
+        fun instanteQueVale(relogio: Instant, maiorVisto: Instant?): Instant =
+            if (maiorVisto != null && maiorVisto.isAfter(relogio)) maiorVisto else relogio
         const val DIAS_SEM_CONFIRMAR = 35L
         private const val RECIBO_MENSAL = "recibo_mensal_da_play"
         private const val ASSINATURA_DO_MENSAL = "assinatura_do_recibo_mensal_da_play"
@@ -130,5 +196,13 @@ class Acesso(
         private const val RECIBO = "recibo_da_play"
         private const val ASSINATURA_DO_RECIBO = "assinatura_do_recibo_da_play"
         private const val PRIMEIRA_ABERTURA = "primeira_abertura"
+        private const val ULTIMO_VISTO = "ultimo_instante_visto"
+        private const val LISTA_DE_REVOGADAS = "lista_de_revogadas"
+        private const val REVOGADAS_EM = "revogadas_baixadas_em"
+        private const val ATIVACAO = "ativacao_do_aparelho"
+        private const val RECUSADA_POR_LIMITE = "recusada_por_limite"
+        private const val CHAVE_GUARDADA_EM = "chave_guardada_em"
+        private const val DISPOSITIVO = "dispositivo"
+        const val TOLERANCIA_DA_ATIVACAO = 7L
     }
 }

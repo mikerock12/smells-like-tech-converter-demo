@@ -149,3 +149,40 @@ export async function verificarLicenca(chave, publica) {
 export function vencida(carga, agora = Date.now()) {
   return carga.expira !== null && Date.parse(carga.expira) < agora;
 }
+
+/**
+ * Documentos assinados do servidor além da chave: a lista de revogação (`SLR1`) e o
+ * comprovante de ativação de um aparelho (`SLA1`). Auditoria PAY-01 e LIC-01.
+ *
+ * A assinatura cobre o texto `PREFIXO.<carga>`, e não só a carga: uma assinatura de um
+ * tipo nunca serve para o outro, nem para uma chave SLT1.
+ */
+export const PREFIXO_DA_REVOGACAO = "SLR1";
+export const PREFIXO_DA_ATIVACAO = "SLA1";
+
+export async function assinarDocumento(prefixo, carga, privada) {
+  const corpo = `${prefixo}.${paraBase64Url(new TextEncoder().encode(JSON.stringify(carga)))}`;
+  const assinatura = new Uint8Array(await crypto.subtle.sign(ASSINATURA, privada, new TextEncoder().encode(corpo)));
+  return `${corpo}.${paraBase64Url(assinatura)}`;
+}
+
+/** Devolve a carga quando o prefixo e a assinatura conferem; senão, nulo. */
+export async function verificarDocumento(prefixo, texto, publica) {
+  const partes = String(texto ?? "").trim().split(".");
+  if (partes.length !== 3 || partes[0] !== prefixo) return null;
+  try {
+    const assinatura = deBase64Url(partes[2]);
+    if (assinatura.length !== 64) return null;
+    const corpo = new TextEncoder().encode(`${partes[0]}.${partes[1]}`);
+    if (!(await crypto.subtle.verify(ASSINATURA, publica, assinatura, corpo))) return null;
+    return JSON.parse(new TextDecoder().decode(deBase64Url(partes[1])));
+  } catch {
+    return null;
+  }
+}
+
+/** A lista de revogação: ids das chaves (referência do pedido) que não valem mais. */
+export function listaDeRevogacaoValida(carga) {
+  return carga !== null && typeof carga === "object" && carga.v === 1 && typeof carga.geradaEm === "string" &&
+    Array.isArray(carga.ids) && carga.ids.every((id) => typeof id === "string");
+}

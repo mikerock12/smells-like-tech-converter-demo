@@ -83,6 +83,64 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
     var repeticoes by mutableStateOf(0)
         private set
 
+
+    // ---- Som da figurinha (preparado para a API de som do WhatsApp) ----
+
+    private val editorDeSom = SomDoEditor(aplicacao)
+    var som by mutableStateOf<SomDaFigurinha?>(null)
+    var brutoDoSom by mutableStateOf<SomDoEditor.Bruto?>(null)
+    var gravandoSom by mutableStateOf(false)
+    var trabalhandoNoSom by mutableStateOf<String?>(null)
+
+    private fun novoSom(bruto: SomDoEditor.Bruto, origem: SomDaFigurinha.Origem, credito: String? = null) {
+        brutoDoSom = bruto
+        som = SomDaFigurinha(origem, bruto.arquivo.name, 0.0, minOf(SomDaFigurinha.duracaoMaxima(saiAnimada), bruto.segundos), credito = credito)
+            .normalizado(saiAnimada, bruto.segundos)
+    }
+
+    private fun comSom(rotulo: String, acao: suspend () -> Unit) {
+        viewModelScope.launch {
+            trabalhandoNoSom = rotulo
+            try { acao() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { aviso = e.message ?: "Não deu para preparar o som." }
+            finally { trabalhandoNoSom = null }
+        }
+    }
+
+    fun somDaGaleria(uri: Uri) = comSom("Abrindo o áudio…") { novoSom(editorDeSom.daGaleria(uri), SomDaFigurinha.Origem.GALERIA) }
+
+    fun somAleatorio() = comSom("Sorteando um som livre…") {
+        val (bruto, credito) = editorDeSom.aleatorio()
+        novoSom(bruto, SomDaFigurinha.Origem.CATALOGO_LIVRE, credito)
+    }
+
+    fun alternarGravacaoDoSom() {
+        if (editorDeSom.gravando) {
+            gravandoSom = false
+            editorDeSom.pararGravacao()?.let { novoSom(it, SomDaFigurinha.Origem.GRAVACAO) } ?: run { aviso = "A gravação não saiu. Tente de novo." }
+        } else {
+            runCatching { editorDeSom.comecarGravacao(); gravandoSom = true }.onFailure { aviso = "Não deu para usar o microfone: ${it.message}" }
+        }
+    }
+
+    fun mudarSom(mudanca: (SomDaFigurinha) -> SomDaFigurinha) {
+        val atual = som ?: return
+        som = mudanca(atual).normalizado(saiAnimada, brutoDoSom?.segundos ?: atual.duracao)
+    }
+
+    fun ouvirSom() {
+        val atual = som ?: return
+        val bruto = brutoDoSom?.arquivo ?: return
+        comSom("Aplicando os efeitos…") { editorDeSom.ouvir(bruto, atual, saiAnimada) }
+    }
+
+    fun removerSom() {
+        editorDeSom.pararTudo()
+        gravandoSom = false
+        som = null
+        brutoDoSom = null
+    }
+
+
     fun mudarRepeticoes(valor: Int) {
         if (valor !in Repeticoes.TODAS || valor == repeticoes) return
         registrar()
@@ -1030,6 +1088,7 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
     }
 
     fun fecharEditor() {
+        removerSom()
         limparEditor()
         origem?.copia?.delete()
         origem = null
@@ -1237,6 +1296,11 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
                 mascaraPrincipal = projeto.principal.mascara?.let { imagem(it) }
                 mascaraManualPrincipal = projeto.principal.mascara != null
                 camadas = restauradas
+                projeto.som?.let { salvo ->
+                    val copia = copiaDeTrabalho(salvo.arquivoOriginal)
+                    brutoDoSom = SomDoEditor.Bruto(copia, maxOf(salvo.inicio + salvo.duracao, salvo.duracao))
+                    som = salvo
+                }
                 editando = pacote.id to figurinha.arquivo
                 copias.clear() // agora pertencem ao editor, que as apaga ao fechar
                 if (edicaoPrincipal.removerFundo && mascaraPrincipal == null) calcularMascara(null)
@@ -1308,6 +1372,15 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
             camadas = salvas,
             duracao = duracaoEscolhida,
             repeticoes = repeticoes,
+            som = som?.let { atual ->
+                val bruto = brutoDoSom?.arquivo ?: return@let null
+                // O bruto vai inteiro (para editar de novo) e o Opus pronto ao lado, já no
+                // formato da figurinha com som do WhatsApp, para quando a API abrir.
+                val nome = "som-original.${bruto.extension.lowercase().ifBlank { "m4a" }}"
+                withContext(Dispatchers.IO) { bruto.copyTo(File(temporaria, nome), overwrite = true) }
+                runCatching { editorDeSom.processar(bruto, atual, animadaAgora, File(temporaria, "som.ogg")) }
+                atual.copy(arquivoOriginal = nome)
+            },
         )
         withContext(Dispatchers.IO) {
             Projetos.gravar(temporaria, projeto)
@@ -1330,6 +1403,31 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
                 abrir(WhatsApp.intencaoDeAdicionar(contexto, whatsapp, atualizado))
             } catch (erro: Exception) {
                 aviso = "Não deu para adicionar o pacote: ${erro.message}"
+            } finally {
+                ocupado = null
+            }
+        }
+    }
+
+    /**
+     * Uma figurinha avulsa: tenta o SEND_STICKER do WhatsApp (não documentado). Se o
+     * WhatsApp instalado não o tiver, adiciona o pacote completado com cópias.
+     */
+    fun enviarUmaAoWhatsApp(pacote: PacoteDeFigurinhas, figurinha: Figurinha, whatsapp: String, abrir: (android.content.Intent) -> Unit) {
+        trabalho = viewModelScope.launch {
+            ocupado = "Preparando a figurinha para o WhatsApp…"
+            try {
+                val atualizado = withContext(Dispatchers.IO) {
+                    pacotes.prepararParaWhatsApp(pacotes.ler(pacote.id) ?: throw ErroDeConversao("O pacote não existe mais."))
+                }
+                WhatsApp.avisarMudanca(contexto)
+                recarregar()
+                val avulsa = WhatsApp.intencaoDeEnviarUma(contexto, whatsapp, atualizado, figurinha)
+                abrir(if (WhatsApp.aceitaUma(contexto, whatsapp)) avulsa else WhatsApp.intencaoDeAdicionar(contexto, whatsapp, atualizado))
+            } catch (erro: android.content.ActivityNotFoundException) {
+                adicionarAoWhatsApp(pacote, whatsapp, abrir)
+            } catch (erro: Exception) {
+                aviso = "Não deu para mandar a figurinha: ${erro.message}"
             } finally {
                 ocupado = null
             }

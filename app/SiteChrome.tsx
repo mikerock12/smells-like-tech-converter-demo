@@ -24,7 +24,7 @@ export function SiteHeader({ page }: { page: Page }) {
     <header className="site-header">
       {/* O lint pede <Link>. Não dá: este é um componente de servidor, e o Link usa hooks. */}
       {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-      <a href="/" className="brand" aria-label="Smells Like Tech Converter — início">
+      <a href="/" className="brand" title="Smells Like Tech Converter — início">
         <img className="brand-mark" src="/marca/icone-256.webp" alt="" width={46} height={46} />
         <span className="brand-copy">
           <strong>Smells Like Tech</strong>

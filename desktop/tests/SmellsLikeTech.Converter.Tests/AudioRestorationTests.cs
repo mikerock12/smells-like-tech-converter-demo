@@ -23,12 +23,15 @@ public sealed class AudioRestorationTests
         foreach (var caso in document.RootElement.EnumerateArray())
         {
             var nome = caso.GetProperty("nome").GetString();
-            var plan = AudioRestoration.Build(Numbers(caso.GetProperty("diagnostico")), AudioRestoration.ReadOptions(caso.GetProperty("opcoes").GetRawText()));
+            var medida = caso.GetProperty("medida").ValueKind == JsonValueKind.Null ? null : Numbers(caso.GetProperty("medida"));
+            var plan = AudioRestoration.Build(Numbers(caso.GetProperty("diagnostico")), AudioRestoration.ReadOptions(caso.GetProperty("opcoes").GetRawText()), medida);
             var esperado = caso.GetProperty("esperado");
             Assert.Equal(esperado.GetProperty("perfil").GetString(), plan.Profile);
+            Assert.Equal(esperado.GetProperty("perfilAplicado").GetString(), plan.AppliedProfile);
             Assert.Equal(esperado.GetProperty("etapas").EnumerateArray().Select(x => x.GetString()), plan.Steps.Select(s => s.Id));
             Assert.Equal(esperado.GetProperty("avisos").EnumerateArray().Select(x => x.GetString()), plan.Warnings);
             Assert.Equal(esperado.GetProperty("semMudanca").GetBoolean(), plan.NoChange);
+            Assert.Equal(esperado.GetProperty("reparo").GetBoolean(), plan.Repair);
             Assert.Equal(esperado.GetProperty("recomendacoes").EnumerateArray().Select(x => x.GetString()), plan.Evaluation.Recommendations);
             if (esperado.GetProperty("ia").ValueKind == JsonValueKind.Null) Assert.Null(plan.Ai);
             else
@@ -36,11 +39,28 @@ public sealed class AudioRestorationTests
                 Assert.Equal(esperado.GetProperty("ia").GetProperty("mistura").GetDouble(), plan.Ai!.Mix, 4);
                 Assert.Equal(esperado.GetProperty("ia").GetProperty("corteHz").GetDouble(), plan.Ai.CutoffHz, 4);
             }
-            foreach (var (chave, valor) in Numbers(esperado.GetProperty("parametros")))
-                Assert.True(Math.Abs(plan.Parameters[chave] - valor) < 1e-4, $"{nome}: {chave} = {plan.Parameters[chave]}, esperado {valor}");
+            void Conferir(JsonElement e, IReadOnlyDictionary<string, double> obtido, string onde)
+            {
+                foreach (var (chave, valor) in Numbers(e))
+                    Assert.True(Math.Abs(obtido[chave] - valor) < 1e-4, $"{nome}: {onde}.{chave} = {obtido[chave]}, esperado {valor}");
+            }
+            Conferir(esperado.GetProperty("parametros"), plan.Parameters, "parametros");
+            Conferir(esperado.GetProperty("cadeia").GetProperty("pre"), plan.Chain.Pre, "pre");
+            Conferir(esperado.GetProperty("cadeia").GetProperty("pos"), plan.Chain.Post, "pos");
         }
     }
 
+    [Fact]
+    public void CurvaAlvoIgualAoJson()
+    {
+        var caminho = Path.Combine(AppContext.BaseDirectory, "restaurador-curva.json");
+        using var document = JsonDocument.Parse(File.ReadAllText(caminho));
+        var alvo = document.RootElement.GetProperty("alvoDb").EnumerateArray().Select(x => x.GetDouble()).ToArray();
+        Assert.Equal(AudioRestoration.TargetCurve.Length, alvo.Length);
+        for (var i = 0; i < alvo.Length; i++) Assert.True(Math.Abs(alvo[i] - AudioRestoration.TargetCurve[i]) < 0.06);
+        Assert.True(AudioRestoration.NearlySilent(-18, -40));
+        Assert.False(AudioRestoration.NearlySilent(-18, -30));
+    }
     [Fact]
     public void TratamentoDoPacoteBateComOJs()
     {
@@ -67,7 +87,7 @@ public sealed class AudioRestorationTests
     public async Task RestauraWavComZumbidoChiadoEEstalosPelaDll()
     {
         if (!File.Exists(Path.Combine(AppContext.BaseDirectory, "slt_native.dll"))) return;
-        Assert.True(MusicNative.HasAudioRestoration && MusicNative.HasStemRefine);
+        Assert.True(MusicNative.HasAudioRestoration && MusicNative.HasStemRefine && MusicNative.HasAudioChain);
         var pasta = Path.Combine(Path.GetTempPath(), $"slt-restaurador-{Guid.NewGuid():N}");
         Directory.CreateDirectory(pasta);
         try
@@ -107,8 +127,14 @@ public sealed class AudioRestorationTests
                 s.Copy(0, (long)(de * taxa), n, b);
                 return 20 * Math.Log10(Math.Sqrt(b.Sum(x => (double)x * x) / n));
             }
-            Assert.True(Rms(depois, 6.5, 7.5) - Rms(antes, 6.5, 7.5) < -10, "ruído e zumbido caem mais de 10 dB");
-            Assert.True(Math.Abs(Rms(depois, 3, 5) - Rms(antes, 3, 5)) < 1.5, "a música fica");
+            // No mesmo volume (o resultado sai em −14 LUFS): o ruído e o zumbido caem, a música fica.
+            var g = r.FinalGainDb;
+            Assert.True(Rms(depois, 6.5, 7.5) - g - Rms(antes, 6.5, 7.5) < -10, "ruído e zumbido caem mais de 10 dB");
+            Assert.True(Math.Abs(Rms(depois, 3, 5) - g - Rms(antes, 3, 5)) < 3, $"a música fica: {Rms(antes, 3, 5):0.00} → {Rms(depois, 3, 5):0.00} dB, ganho {g:0.00}");
+            Assert.True(r.PreReport!["filtrosDeZumbido"] >= 1);
+            Assert.True(Math.Abs(r.MeasureAfter!["lufs"] + 14) < 1.5, $"loudness {r.MeasureAfter["lufs"]}");
+            Assert.True(r.MeasureAfter["picoVerdadeiroDb"] <= -0.9);
+            Assert.Contains("LUFS", MusicEngine.RestorationNote(r));
         }
         finally
         {
@@ -181,7 +207,7 @@ public sealed class AudioRestorationTests
             var res = await tools.RestoreAudioAsync(mp3, saida, opcoes, new Imediato<(string Stage, double Fraction)>(p => { lock (etapas) if (!etapas.Contains(p.Stage)) etapas.Add(p.Stage); }), CancellationToken.None);
             Assert.NotNull(res.Plan.Ai);
             Assert.Equal("compressao", res.Plan.Steps[0].Id);
-            Assert.Contains("Reparando a compressão (Apollo)", etapas);
+            Assert.Contains(etapas, e => e.StartsWith("Reparando a compressão (Apollo)", StringComparison.Ordinal));
             var decodificado = Path.Combine(pasta, "mp3.wav");
             await Ffmpeg("-v", "error", "-y", "-i", mp3, "-c:a", "pcm_f32le", decodificado);
             using var antes = new MappedWavSource(decodificado);

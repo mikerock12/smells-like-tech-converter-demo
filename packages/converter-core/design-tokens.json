@@ -1,0 +1,44 @@
+{
+ "descricao": "Tokens visuais do SLT Workspace (plano de redesign, fase UX-01). As cores já eram iguais nos três clientes por convenção; tests/design-tokens.test.mjs confere app/globals.css, App.xaml (Windows) e Tema.kt (Android) contra este arquivo.",
+ "cores": {
+  "fundo": "#050507",
+  "superficie": "#0e0e12",
+  "superficieAlternativa": "#15151b",
+  "borda": "#26262f",
+  "bordaForte": "#3a3a46",
+  "laranja": "#ff7a18",
+  "laranjaClaro": "#ffa23a",
+  "laranjaProfundo": "#ff6a00",
+  "ambar": "#ffc107",
+  "amarelo": "#ffd54a",
+  "texto": "#f3f3f5",
+  "textoApagado": "#a6a6b0",
+  "sobreAcao": "#0b0b0d"
+ },
+ "onde": {
+  "fundo": { "css": "--black", "xaml": "BrandBackgroundBrush" },
+  "superficie": { "css": "--surface", "xaml": "BrandSurfaceBrush", "kotlin": "fundo" },
+  "superficieAlternativa": { "css": "--surface-alt", "xaml": "BrandSurfaceAltBrush", "kotlin": "superficie" },
+  "borda": { "css": "--stroke", "xaml": "BrandStrokeBrush", "kotlin": "borda" },
+  "bordaForte": { "css": "--stroke-strong" },
+  "laranja": { "css": "--orange", "xaml": "BrandOrangeBrush", "kotlin": "laranja" },
+  "laranjaClaro": { "css": "--orange-light", "xaml": "BrandOrangeLightColor" },
+  "laranjaProfundo": { "css": "--orange-deep" },
+  "ambar": { "css": "--amber", "xaml": "BrandAmberBrush", "kotlin": "ambar" },
+  "amarelo": { "css": "--yellow", "xaml": "BrandYellowBrush", "kotlin": "amarelo" },
+  "texto": { "css": "--text", "xaml": "BrandTextBrush", "kotlin": "texto" },
+  "textoApagado": { "css": "--text-muted", "xaml": "BrandTextMutedBrush", "kotlin": "textoApagado" },
+  "sobreAcao": { "css": "--on-action" }
+ },
+ "espacos": [4, 8, 12, 16, 24, 32],
+ "raios": { "controle": 8, "painel": 12, "cartao": 16 },
+ "tipografia": { "corpo": 14, "rotulo": 12, "titulo": 18, "tituloDaArea": 22, "minimoLegivel": 12 },
+ "alvos": { "ponteiroMinimo": 32, "toqueMinimoDp": 48, "toqueMinimoCss": 44 },
+ "foco": { "cor": "ambar", "largura": 2, "afastamento": 3 },
+ "movimento": { "rapido": 120, "padrao": 200, "respeitarReducao": true },
+ "areas": {
+  "largo": "≥ 1280 px: barra de áreas, biblioteca, palco, inspetor e linha do tempo ou fila juntos",
+  "medio": "768–1279 px: biblioteca e inspetor viram gavetas; palco e linha do tempo continuam",
+  "estreito": "< 768 px (celular): palco no alto, ferramentas em abas embaixo, propriedades em folha inferior"
+ }
+}

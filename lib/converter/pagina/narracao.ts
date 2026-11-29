@@ -5,6 +5,7 @@ import { dividirTexto, locutor, velocidade, normalizarTexto } from "@/packages/k
 import { ConversionError, type ContextoDoMotor, type Saida } from "../protocol";
 import { arquivosKokoro } from "./kokoro";
 import { ProgressoNarracao } from "@/packages/kokoro/progresso.mjs";
+import { registrarUso } from "@/lib/plano/contadores";
 
 export async function lerTexto(contexto: ContextoDoMotor): Promise<string> {
   const entrada = contexto.entradas[0];
@@ -69,6 +70,13 @@ export async function narrar(contexto: ContextoDoMotor): Promise<{ saidas: Saida
     if (!texto) throw new Error("Não há texto legível para narrar.");
     // Evita esgotar a memória do navegador; o aplicativo grava em fluxo sem este limite.
     if (texto.length > 50_000) throw new Error("Este texto excede 50 mil caracteres. Narre pelo aplicativo Windows ou Android.");
+    // Cota do grátis contada no texto extraído, não no arquivo (QUO-02): PDF, DOCX e
+    // imagem com OCR passam pela mesma conta do texto digitado. A oficina só manda o
+    // restante quando o plano é o grátis.
+    const restante = typeof contexto.opcoes.restanteDaNarracao === "number" ? contexto.opcoes.restanteDaNarracao : null;
+    if (restante !== null && texto.length > restante) {
+      throw new ConversionError("limite", `Este texto tem ${texto.length.toLocaleString("pt-BR")} caracteres, e no grátis cabem ${restante.toLocaleString("pt-BR")} por dia. No Pro não há limite.`);
+    }
     contexto.progresso("preparando Kokoro-82M", 0.16);
     const arquivos = await arquivosKokoro();
     if (contexto.cancelado()) throw new Error("Narração cancelada.");
@@ -135,6 +143,7 @@ export async function narrar(contexto: ContextoDoMotor): Promise<{ saidas: Saida
       };
       codificador.postMessage({ type: "codificarAudio", jobId: contexto.jobId, nome, canais: [pcm], sampleRate: 24000, formato, bitrate: 128 }, [pcm.buffer]);
     });
+    if (restante !== null) registrarUso("narracao", texto.length);
     return { saidas, nota: "Kokoro-82M · português · processamento local" };
   } finally { clearInterval(pulso); worker?.terminate(); liberar(); }
 }

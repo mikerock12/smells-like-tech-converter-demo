@@ -1,13 +1,14 @@
 "use client";
 
-import { lerOpcoesDoRestaurador, type DiagnosticoDoAudio, type PlanoDaRestauracao } from "@/packages/converter-core/restaurador.mjs";
+import { lerOpcoesDoRestaurador, saidaQuaseSilenciosa, type DiagnosticoDoAudio, type MedidaDoAudio, type PlanoDaRestauracao } from "@/packages/converter-core/restaurador.mjs";
 import { APOLLO } from "@/packages/converter-core/apollo.mjs";
 
 /**
- * Restaurar áudio com IA (experimental), no navegador: diagnóstico, plano e reparo rodam no
- * núcleo nativo em WebAssembly, num worker, sem enviar nada. A entrada não muda (é copiada).
- * Com o reparo de compressão por IA ligado, o Apollo (ONNX, 74 MB, baixado uma vez e conferido
- * pelo SHA-256) roda antes do reparo, a 44,1 kHz; o áudio volta à taxa original no fim.
+ * Restaurar áudio com IA (experimental), no navegador: diagnóstico, medição, plano e a cadeia
+ * do v4 rodam no núcleo nativo em WebAssembly, num worker, sem enviar nada. A entrada não muda
+ * (é copiada). Com o reparo de compressão por IA ligado, o Apollo (ONNX, 74 MB, baixado uma
+ * vez e conferido pelo SHA-256) roda entre as duas metades da cadeia, a 44,1 kHz; o áudio
+ * volta à taxa original no fim.
  */
 
 /** O plano pode chamar o Apollo? (a opção ligada ou a etapa dosada no Avançado). */
@@ -21,10 +22,17 @@ export type Restaurado = {
   diagnostico: DiagnosticoDoAudio;
   /** As medidas do resultado, já no volume final. */
   depois: DiagnosticoDoAudio;
-  /** O ganho aplicado no fim (dB): igualar ao original ou subir até −1 dBFS de pico. */
+  /** A medição da cadeia (BS.1770, banda, zumbido…) antes e depois; nula num núcleo antigo. */
+  medida: MedidaDoAudio | null;
+  medidaDepois: MedidaDoAudio | null;
+  /** O ganho do volume final (dB), do relatório da cadeia. */
   ganhoFinalDb: number;
   plano: PlanoDaRestauracao;
   estatisticas: { estalos: number; recortes: number; reducaoDb: number; limitadorDb: number } | null;
+  relatorioPre: Record<string, number> | null;
+  relatorioPos: Record<string, number> | null;
+  /** Quanto o Apollo levou neste aparelho (item 1: o tempo medido, não prometido). */
+  tempoDoApollo: { segundos: number; rtf: number } | null;
 };
 
 export async function restaurarAudio(canais: Float32Array[], taxa: number, opcoes: unknown,
@@ -48,7 +56,8 @@ export async function restaurarAudio(canais: Float32Array[], taxa: number, opcoe
         const m = evento.data;
         if (m.tipo === "progresso") progresso(m.etapa ?? etapa, m.fracao ?? 0);
         else if (m.tipo === "diagnostico") etapa = m.plano?.semMudanca ? "Sem defeitos para tratar" : "Restaurando";
-        else if (m.tipo === "restauradoAudio") resolver({ canais: m.canais, diagnostico: m.diagnostico, depois: m.depois, ganhoFinalDb: 0, plano: m.plano, estatisticas: m.estatisticas });
+        else if (m.tipo === "restauradoAudio") resolver({ canais: m.canais, diagnostico: m.diagnostico, depois: m.depois, medida: m.medida, medidaDepois: m.medidaDepois, ganhoFinalDb: m.relatorioPos?.ganhoDb ?? 0,
+          plano: m.plano, estatisticas: m.estatisticas, relatorioPre: m.relatorioPre, relatorioPos: m.relatorioPos, tempoDoApollo: m.tempoDoApollo });
         else if (m.tipo === "erro") rejeitar(new Error(m.mensagem));
       };
       worker.onerror = (e) => rejeitar(new Error(e.message || "A restauração parou com um erro."));
@@ -60,20 +69,9 @@ export async function restaurarAudio(canais: Float32Array[], taxa: number, opcoe
       // A conta da taxa arredonda para cima: corta na duração original.
       pronto.canais = voltou.map((c) => c.length > canais[0].length ? c.slice(0, canais[0].length) : c);
     }
-    if (!pronto.plano.semMudanca) {
-      // Manter o volume (padrão): o RMS do original, sem passar de −1 dBFS de pico. Senão: até o pico.
-      let ganho = 1;
-      if (lerOpcoesDoRestaurador(typeof opcoes === "string" ? opcoes : JSON.stringify(opcoes ?? {})).manterVolume) {
-        ganho = ganhoDeNivelamento(canais, pronto.canais);
-        if (ganho !== 1) for (const c of pronto.canais) for (let i = 0; i < c.length; i += 1) c[i] *= ganho;
-      } else if ((pronto.plano.parametros.entradaDb ?? 0) < 0) {
-        ganho = normalizarPico(pronto.canais);
-      }
-      pronto.ganhoFinalDb = 20 * Math.log10(ganho);
-      const deslocar = ["picoDb", "rmsDb", "pisoDeRuidoDb", "limiteDb"] as const;
-      pronto.depois = { ...pronto.depois };
-      for (const k of deslocar) if (Number.isFinite(pronto.depois[k])) (pronto.depois as Record<string, number>)[k] += pronto.ganhoFinalDb;
-    }
+    // O volume final já saiu da cadeia (−14 LUFS ou o da entrada, teto de −1 dBTP). Item 12:
+    // nada de devolver um arquivo quase mudo no lugar do áudio.
+    if (!pronto.plano.semMudanca && saidaQuaseSilenciosa(pronto.diagnostico.rmsDb, pronto.depois.rmsDb)) throw new Error("saida_quase_silenciosa");
     return pronto;
   } finally {
     worker.terminate();
@@ -81,7 +79,7 @@ export async function restaurarAudio(canais: Float32Array[], taxa: number, opcoe
 }
 
 /** Só o diagnóstico e o plano (o botão "Analisar qualidade"), sem baixar nem processar. */
-export async function diagnosticarAudio(canais: Float32Array[], taxa: number, opcoes: unknown): Promise<Pick<Restaurado, "diagnostico" | "plano">> {
+export async function diagnosticarAudio(canais: Float32Array[], taxa: number, opcoes: unknown): Promise<Pick<Restaurado, "diagnostico" | "plano" | "medida">> {
   const { default: Fabrica } = await import("./separacao.worker?worker");
   const worker = new Fabrica({ name: "diagnostico-de-audio" });
   const entrada = canais.map((c) => c.slice());
@@ -89,7 +87,7 @@ export async function diagnosticarAudio(canais: Float32Array[], taxa: number, op
     return await new Promise((resolver, rejeitar) => {
       worker.onmessage = (evento) => {
         const m = evento.data;
-        if (m.tipo === "diagnostico") resolver({ diagnostico: m.diagnostico, plano: m.plano });
+        if (m.tipo === "diagnostico") resolver({ diagnostico: m.diagnostico, plano: m.plano, medida: m.medida ?? null });
         else if (m.tipo === "erro") rejeitar(new Error(m.mensagem));
       };
       worker.onerror = (e) => rejeitar(new Error(e.message || "O diagnóstico parou com um erro."));
@@ -106,25 +104,12 @@ function picoDe(canais: Float32Array[]): number {
   return pico;
 }
 
-/** O pico máximo da saída (−1 dBFS): o volume volta até ele sem limitar de novo. */
+/** O pico máximo da saída (−1 dBFS). */
 const TETO_DA_SAIDA = 10 ** (-1 / 20);
 
 /**
- * Quando o plano baixou a entrada (margem para os picos que voltam), o resultado sobe até o
- * pico de −1 dBFS (no máximo +12 dB): mais baixo que o original esmagado, com a dinâmica de volta.
- */
-export function normalizarPico(canais: Float32Array[]): number {
-  const pico = picoDe(canais);
-  if (!(pico > 0)) return 1;
-  const ganho = Math.min(4, TETO_DA_SAIDA / pico);
-  if (ganho > 1.0001) for (const c of canais) for (let i = 0; i < c.length; i += 1) c[i] *= ganho;
-  return ganho > 1.0001 ? ganho : 1;
-}
-
-/**
- * Ganho que iguala o RMS do restaurado ao do original (de −6 a +12 dB) sem passar de −1 dBFS
- * de pico: o A/B fica nivelado e o restaurado não clipa. Com a dinâmica de volta, ele pode
- * ficar um pouco mais baixo que o original esmagado.
+ * Ganho que iguala o RMS do clipe restaurado ao do original (de −6 a +12 dB) sem passar de
+ * −1 dBFS de pico: no Estúdio de Música o clipe restaurado fica no nível da faixa.
  */
 export function ganhoDeNivelamento(original: Float32Array[], restaurado: Float32Array[]): number {
   const energia = (cs: Float32Array[]) => {

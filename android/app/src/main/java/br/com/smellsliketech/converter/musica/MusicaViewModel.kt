@@ -636,7 +636,7 @@ class MusicaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
                 }
                 if (r.plano.semMudanca) {
                     biblioteca.midia(p.id, midiaId).delete()
-                    mensagem = "${RestauradorDeAudio.resumo(r.diagnostico)}. ${RestauradorDeAudio.textoDoAviso(r.plano.avisos.last())}"
+                    mensagem = "${RestauradorDeAudio.resumo(r.diagnostico, r.medida)}. ${RestauradorDeAudio.textoDoAviso(r.plano.avisos.last())}"
                     return@launch
                 }
                 val (quadros, canais) = FonteWav(biblioteca.midia(p.id, midiaId)).use { it.quadros to it.canais }
@@ -647,7 +647,7 @@ class MusicaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
                 mudar { q -> q.copy(midias = q.midias + midia) }
                 carregarMidia(projeto!!, midia)
                 val etapas = r.plano.etapas.joinToString(", ") { RestauradorDeAudio.rotuloDaEtapa(it.first) }
-                mensagem = "Restaurado ($etapas). ${RestauradorDeAudio.resumo(r.diagnostico)}. Volume igualado ao original; o menu da faixa alterna original/restaurada e Desfazer volta."
+                mensagem = "Restaurado ($etapas). ${RestauradorDeAudio.oQueFoiFeito(r.plano, r.relatorioPre, r.relatorioPos, r.estatisticas?.getOrNull(0)?.toDouble() ?: 0.0)}. Volume igualado ao do clipe; o menu da faixa alterna original/restaurada e Desfazer volta."
             } catch (e: kotlinx.coroutines.CancellationException) {
                 mensagem = "Restauração cancelada."
             } catch (e: Exception) {

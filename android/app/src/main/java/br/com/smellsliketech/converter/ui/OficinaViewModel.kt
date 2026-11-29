@@ -26,6 +26,7 @@ import br.com.smellsliketech.converter.conversao.Resultado
 import br.com.smellsliketech.converter.conversao.Tipo
 import br.com.smellsliketech.converter.conversao.Transcricao
 import br.com.smellsliketech.converter.licenca.Acesso
+import br.com.smellsliketech.converter.licenca.SincronizacaoDaLicenca
 import br.com.smellsliketech.converter.loja.Loja
 import br.com.smellsliketech.converter.loja.novaLoja
 import kotlinx.coroutines.Dispatchers
@@ -135,7 +136,15 @@ class OficinaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
     // Depois do mapa acima: um download que terminou com o app fechado é conferido ao abrir.
     init {
         viewModelScope.launch { atualizarModelos() }
+        // Revogação e registro do celular com rede, sem atrasar nada (PAY-01, LIC-01).
+        viewModelScope.launch(Dispatchers.IO) {
+            SincronizacaoDaLicenca(acesso).sincronizar()
+            launch(Dispatchers.Main) { atualizarSituacao() }
+        }
     }
+
+    /** Por que a chave guardada não liberou o app (revogada, limite de aparelhos), para a tela de licença. */
+    val recusaDaChave: String? get() = acesso.recusaDaChaveGuardada()
 
     fun atualizarSituacao() {
         situacao = acesso.situacao()

@@ -10,8 +10,10 @@ import java.util.Base64
  *
  * A Play Store entrega ao app o JSON da compra e uma assinatura RSA (SHA1withRSA) feita com
  * a chave de licenciamento do app, cuja parte pública fica no Play Console (Monetização →
- * Licenciamento). Conferir aqui, sem servidor, mantém o app sem permissão de internet: um
- * recibo inventado ou alterado não passa, e o recibo guardado vale sem rede.
+ * Licenciamento). Conferir aqui, sem servidor, faz o recibo guardado valer sem rede: um
+ * recibo inventado ou alterado não passa. O app tem permissão de internet por outros
+ * recursos (catálogos, modelos, licença); a verificação pela Google Play Developer API no
+ * servidor (auditoria AND-02) depende da credencial da conta de serviço do titular.
  *
  * Kotlin puro (java.security), sem nada do Android: os testes rodam no computador.
  */

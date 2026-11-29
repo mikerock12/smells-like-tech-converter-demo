@@ -7,9 +7,10 @@ import BotaoGooglePlay from "../BotaoGooglePlay";
 import { SiteFooter, SiteHeader } from "../SiteChrome";
 
 export const metadata: Metadata = {
-  title: "App para Android: converta tudo no celular, sem enviar arquivo — Smells Like Tech Converter",
+  alternates: { canonical: "/android" },
+  title: "App para Android: converta tudo no celular, sem upload",
   description:
-    "O conversor completo no celular: imagem, vídeo, áudio, PDF, documentos, transcrição com Whisper, OCR e narração, sem enviar arquivo. Na Google Play, com 7 dias de teste completo e uma compra única.",
+    "O conversor completo no celular: imagem, vídeo, áudio, PDF, transcrição, OCR e narração, sem enviar arquivo. Na Google Play, com 7 dias de teste.",
 };
 
 const passos = [

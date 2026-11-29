@@ -5,8 +5,8 @@ import java.nio.ByteOrder
 
 /** Acesso ao núcleo por JNI. O callback de áudio permanece no C++. */
 internal object NucleoNativo {
-    const val ABI = (1 shl 16) or 2
-    const val CAPACIDADES = 0x3f7f
+    const val ABI = (1 shl 16) or 6
+    const val CAPACIDADES = 0xff7f
     /** Valores do diagnóstico, na ordem SLT_DIAG_* (slt_media_api.h); o mesmo nome do site e do Windows. */
     val CAMPOS_DO_DIAGNOSTICO = listOf("duracao", "picoDb", "rmsDb", "cristaDb", "dc", "recorte", "pisoDeRuidoDb", "zumbidoHz", "zumbidoDb",
         "bandaHz", "estalosPorMinuto", "correlacao", "silencio", "agudosDb", "dinamicaDb", "taxa", "planuraDoRuido",
@@ -35,6 +35,46 @@ internal object NucleoNativo {
     val temStftComplexa: Boolean get() = disponivel && (capacidades() and (1 shl 8)) != 0
     val temRefinoDeAgudos: Boolean get() = disponivel && (capacidades() and (1 shl 9)) != 0
     val temRestaurador: Boolean get() = disponivel && (capacidades() and (3 shl 10)) == (3 shl 10)
+    /** Restaurador v4 (ABI 1.5): medição e as duas metades da cadeia sobre o arquivo inteiro. */
+    val temCadeia: Boolean get() = disponivel && (capacidades() and (1 shl 14)) != 0
+    /** Preenchimento de áreas da imagem (ABI 1.6, Telea): o editor de imagem remove objetos e manchas. */
+    val temPreenchimento: Boolean get() = disponivel && (capacidades() and (1 shl 15)) != 0
+
+    /** Preenche no lugar os pixels de [rgba] (RGBA8 sem pré-multiplicar) onde [mascara] não é zero. */
+    fun preencherImagem(rgba: ByteArray, largura: Int, altura: Int, mascara: ByteArray, raio: Int = 5) {
+        require(largura > 0 && altura > 0 && rgba.size.toLong() == largura.toLong() * altura * 4 && mascara.size.toLong() == largura.toLong() * altura) {
+            "Preenchimento: tamanhos incompatíveis."
+        }
+        check(temPreenchimento) { "O preenchimento precisa do núcleo nativo 1.6." }
+        val r = NucleoJni.preencherImagem(rgba, largura, altura, mascara, raio)
+        check(r == 0) { if (r == 1) "Não há pixels conhecidos para preencher a área marcada." else "O núcleo recusou o preenchimento ($r)." }
+    }
+
+    /** Terços da medição e os nomes da ABI 1.5 (os mesmos do site e do Windows). */
+    val TERCOS = listOf(63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000)
+    val CAMPOS_DA_MEDIDA = listOf("lufs", "picoVerdadeiroDb", "overs", "bandaHz", "quedaNaBordaDb", "zumbidoHz", "zumbidoDb", "plateia") + TERCOS.map { "terco$it" }
+    val PARAMETROS_DA_CADEIA_PRE = listOf("hpfHz", "dehum", "humHz", "declip", "ruido", "pisoDb")
+    val RELATORIO_DA_CADEIA_PRE = listOf("zumbidoHz", "zumbidoAntesDb", "zumbidoDepoisDb", "filtrosDeZumbido", "recortes", "ruidoDb")
+    val PARAMETROS_DA_CADEIA_POS = listOf("eq", "bandaHz", "exciter", "alvoLufs", "tetoDbtp")
+    val RELATORIO_DA_CADEIA_POS = listOf("eqMaximoDb", "bandaHz", "exciter", "lufsAntes", "ganhoDb", "limitadorDb", "picoVerdadeiroDb", "lufsDepois")
+
+    /** A medição do arquivo inteiro ([direita] nula no mono). */
+    fun medirAudio(taxa: Int, esquerda: ByteBuffer, direita: ByteBuffer?, quadros: Int): Map<String, Double> {
+        check(temCadeia) { "A cadeia do restaurador v4 precisa do núcleo nativo 1.5." }
+        val v = checkNotNull(NucleoJni.medirAudio(taxa, amostras(esquerda, quadros), direita?.let { amostras(it, quadros) }, quadros)) { "Medição recusada." }
+        return CAMPOS_DA_MEDIDA.withIndex().associate { (i, nome) -> nome to v[i].toDouble() }
+    }
+
+    /** Uma metade da cadeia ("pre" ou "pos"), no lugar. Devolve o relatório por nome. */
+    fun cadeia(etapa: String, taxa: Int, esquerda: ByteBuffer, direita: ByteBuffer?, quadros: Int, parametros: Map<String, Double>): Map<String, Double> {
+        check(temCadeia) { "A cadeia do restaurador v4 precisa do núcleo nativo 1.5." }
+        val depois = etapa != "pre"
+        val nomes = if (depois) PARAMETROS_DA_CADEIA_POS else PARAMETROS_DA_CADEIA_PRE
+        val campos = if (depois) RELATORIO_DA_CADEIA_POS else RELATORIO_DA_CADEIA_PRE
+        val lista = FloatArray(nomes.size) { i -> (parametros[nomes[i]] ?: 0.0).toFloat() }
+        val r = checkNotNull(NucleoJni.cadeia(depois, taxa, amostras(esquerda, quadros, true), direita?.let { amostras(it, quadros, true) }, quadros, lista)) { "Cadeia recusada." }
+        return campos.withIndex().associate { (i, nome) -> nome to r[i].toDouble() }
+    }
 
     fun plano(quadros: Int): ByteBuffer =
         ByteBuffer.allocateDirect(Math.multiplyExact(quadros, Float.SIZE_BYTES)).order(ByteOrder.nativeOrder())
@@ -299,6 +339,7 @@ private object NucleoJni {
 
     external fun versao(): Int
     external fun capacidades(): Int
+    external fun preencherImagem(rgba: ByteArray, largura: Int, altura: Int, mascara: ByteArray, raio: Int): Int
     external fun backends(): Int
     external fun criarStftComplexa(janela: Int, passo: Int, n: Int): Long
     external fun destruirStftComplexa(stft: Long)
@@ -356,4 +397,6 @@ private object NucleoJni {
     external fun reparar(reparo: Long, esquerda: ByteBuffer, direita: ByteBuffer?, n: Int): Int
     external fun estatisticasDoReparo(reparo: Long): FloatArray?
     external fun destruirReparo(reparo: Long)
+    external fun medirAudio(taxa: Int, esquerda: ByteBuffer, direita: ByteBuffer?, n: Int): FloatArray?
+    external fun cadeia(depois: Boolean, taxa: Int, esquerda: ByteBuffer, direita: ByteBuffer?, n: Int, parametros: FloatArray): FloatArray?
 }

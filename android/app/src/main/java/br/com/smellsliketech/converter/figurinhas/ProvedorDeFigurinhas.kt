@@ -68,7 +68,7 @@ class ProvedorDeFigurinhas : ContentProvider() {
 
     private fun cursorDeFigurinhas(uri: Uri): Cursor {
         val cursor = MatrixCursor(arrayOf("sticker_file_name", "sticker_emoji", "sticker_accessibility_text"))
-        pacotes.ler(uri.lastPathSegment.orEmpty())?.figurinhas?.forEach { figurinha ->
+        pacotes.ler(uri.lastPathSegment.orEmpty())?.figurinhasParaOWhatsApp?.forEach { figurinha ->
             cursor.addRow(arrayOf<Any>(figurinha.arquivo, figurinha.emojis.joinToString(","), ""))
         }
         cursor.setNotificationUri(context!!.contentResolver, uri)
@@ -82,9 +82,14 @@ class ProvedorDeFigurinhas : ContentProvider() {
         val nome = partes.lastOrNull().orEmpty()
         val pacote = pacotes.ler(id) ?: throw FileNotFoundException("Pacote não existe: $id")
         // Só arquivos do próprio pacote: nada de "../" nem de outro caminho.
-        val permitido = nome == Pacotes.BANDEJA || pacote.figurinhas.any { it.arquivo == nome }
-        val arquivo = File(pacotes.pasta(id), nome)
-        if (!permitido || !arquivo.isFile) throw FileNotFoundException("Arquivo não existe: $nome")
+        // As cópias que completam o pacote (1 ou 2 figurinhas) apontam para o arquivo original.
+        val real = PacoteDeFigurinhas.original(nome)
+        val permitido = nome == Pacotes.BANDEJA || (pacote.figurinhasParaOWhatsApp.any { it.arquivo == nome } && pacote.figurinhas.any { it.arquivo == real })
+        val arquivo = File(pacotes.pasta(id), if (nome == Pacotes.BANDEJA) nome else real)
+        // Defesa em profundidade (auditoria AND-03): o arquivo resolvido precisa estar
+        // exatamente dentro da pasta do pacote, mesmo com link simbólico no meio.
+        val dentroDaPasta = arquivo.canonicalFile.parentFile == pacotes.pasta(id).canonicalFile
+        if (!permitido || !dentroDaPasta || !arquivo.isFile) throw FileNotFoundException("Arquivo não existe: $nome")
         return AssetFileDescriptor(ParcelFileDescriptor.open(arquivo, ParcelFileDescriptor.MODE_READ_ONLY), 0, AssetFileDescriptor.UNKNOWN_LENGTH)
     }
 

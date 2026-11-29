@@ -35,6 +35,11 @@ public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiT
     public const int Protocolo = 1;
 
     private readonly JobRegistry registro = new(servicos.Queue);
+    private readonly EscolhasDoUsuario escolhas = new();
+
+    /// <summary>O retrato do job, com a chave que libera o download por link direto.</summary>
+    private TrabalhoResposta Resposta(JobSnapshot retrato) =>
+        TrabalhoResposta.De(retrato) with { ChaveDoArquivo = escolhas.ChaveDoTrabalho(retrato.Id) };
     private WebApplication? aplicacao;
     public Uri Endereco => new(aplicacao!.Urls.Single());
 
@@ -65,10 +70,10 @@ public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiT
         app.MapGet("/v1/ola", Apresentar);
         app.MapGet("/v1/musica/modelos", ModelosMusicais);
         app.MapPost("/v1/musica/modelos/{perfil}/{acao}", (Delegate)AlterarModeloMusical);
-        app.MapGet("/v1/trabalhos", () => Json(registro.Todos().Select(TrabalhoResposta.De)));
-        app.MapGet("/v1/trabalhos/{id:guid}", (Guid id) => EncontrarOuErro(id, TrabalhoResposta.De));
+        app.MapGet("/v1/trabalhos", () => Json(registro.Todos().Select(Resposta)));
+        app.MapGet("/v1/trabalhos/{id:guid}", (Guid id) => EncontrarOuErro(id, Resposta));
         app.MapGet("/v1/trabalhos/{id:guid}/eventos", TransmitirEventos);
-        app.MapGet("/v1/trabalhos/{id:guid}/arquivo/{indice:int}", Baixar);
+        app.MapGet("/v1/trabalhos/{id:guid}/arquivo/{indice:int}", (Delegate)Baixar);
 
         // O cast e necessario: sem ele o compilador liga o metodo como RequestDelegate,
         // que devolve Task e joga o IResult fora — a resposta sairia vazia.
@@ -220,7 +225,7 @@ public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiT
             {
                 registro.RegistrarEnvio(id, extra);
             }
-            return Json(TrabalhoResposta.De(registro.Encontrar(id)!), StatusCodes.Status202Accepted);
+            return Json(Resposta(registro.Encontrar(id)!), StatusCodes.Status202Accepted);
         }
         catch (ConversionException excecao)
         {
@@ -243,13 +248,32 @@ public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiT
             var pedido = await JsonSerializer.DeserializeAsync<TrabalhoPorCaminhoPedido>(
                 contexto.Request.Body, BridgeJson.Options, contexto.RequestAborted);
 
-            if (pedido is null || string.IsNullOrWhiteSpace(pedido.Caminho))
+            if (pedido is null || (string.IsNullOrWhiteSpace(pedido.Escolha) && string.IsNullOrWhiteSpace(pedido.Caminho)))
             {
-                return Erro("caminho_ausente", "Informe o caminho do arquivo.", StatusCodes.Status400BadRequest);
+                return Erro("caminho_ausente", "Escolha o arquivo pelo seletor do plugin.", StatusCodes.Status400BadRequest);
             }
 
-            var extras = pedido.Caminhos ?? [];
-            foreach (var caminho in extras.Prepend(pedido.Caminho))
+            // Só arquivos que o usuário escolheu no seletor do Windows: pela ficha, ou pelo
+            // caminho exato que o seletor devolveu (site anterior à ficha).
+            var principal = escolhas.PorFicha(pedido.Escolha) ?? escolhas.PorCaminho(pedido.Caminho);
+            var quantosExtras = Math.Max(pedido.Escolhas?.Count ?? 0, pedido.Caminhos?.Count ?? 0);
+            var extras = new List<string>();
+            for (var i = 0; i < quantosExtras; i++)
+            {
+                var resolvido = escolhas.PorFicha(pedido.Escolhas is { } f && i < f.Count ? f[i] : null)
+                    ?? escolhas.PorCaminho(pedido.Caminhos is { } c && i < c.Count ? c[i] : null);
+                if (resolvido is null) { principal = null; break; }
+                extras.Add(resolvido);
+            }
+
+            if (principal is null)
+            {
+                return Erro("arquivo_nao_escolhido",
+                    "Este arquivo não foi escolhido no seletor do plugin, ou a escolha venceu. Escolha de novo.",
+                    StatusCodes.Status403Forbidden);
+            }
+
+            foreach (var caminho in extras.Prepend(principal))
             {
                 if (!File.Exists(caminho))
                 {
@@ -259,13 +283,13 @@ public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiT
             }
 
             var id = await EnfileirarAsync(
-                pedido.Caminho,
+                principal,
                 pedido.Opcoes.GetRawText(),
-                pedido.NomeDeSaida ?? SafeFileName.FromPath(pedido.Caminho),
+                pedido.NomeDeSaida ?? SafeFileName.FromPath(principal),
                 contexto.RequestAborted,
                 extras);
 
-            return Json(TrabalhoResposta.De(registro.Encontrar(id)!), StatusCodes.Status202Accepted);
+            return Json(Resposta(registro.Encontrar(id)!), StatusCodes.Status202Accepted);
         }
         catch (JsonException)
         {
@@ -424,9 +448,9 @@ public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiT
         }
     }
 
-    private static async Task EscreverEventoAsync(HttpContext contexto, JobSnapshot retrato)
+    private async Task EscreverEventoAsync(HttpContext contexto, JobSnapshot retrato)
     {
-        var corpo = JsonSerializer.Serialize(TrabalhoResposta.De(retrato), BridgeJson.Options);
+        var corpo = JsonSerializer.Serialize(Resposta(retrato), BridgeJson.Options);
         await contexto.Response.WriteAsync($"data: {corpo}\n\n", contexto.RequestAborted);
         await contexto.Response.Body.FlushAsync(contexto.RequestAborted);
     }
@@ -436,8 +460,14 @@ public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiT
             ? Results.NoContent()
             : Erro("trabalho_nao_encontrado", "Este trabalho não está mais na fila.", StatusCodes.Status404NotFound);
 
-    private IResult Baixar(Guid id, int indice)
+    private IResult Baixar(HttpContext contexto, Guid id, int indice)
     {
+        // Pelo fetch do site a origem ja foi conferida; por link direto, so com a chave do trabalho.
+        if (!LocalGuard.OrigemAutorizada(contexto) && !escolhas.ChaveConfere(id, contexto.Request.Query["chave"]))
+        {
+            return Erro("chave_ausente", "Este download precisa da chave do trabalho.", StatusCodes.Status403Forbidden);
+        }
+
         var retrato = registro.Encontrar(id);
         if (retrato is null)
         {
@@ -521,6 +551,7 @@ public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiT
         return Json(new ArquivoEscolhido
         {
             Caminho = escolhido,
+            Escolha = escolhas.Registrar(escolhido),
             Nome = informacao.Name,
             Bytes = informacao.Length
         });

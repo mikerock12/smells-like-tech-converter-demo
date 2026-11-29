@@ -13,14 +13,14 @@ import {
   type TipoDeMidia,
 } from "@/packages/converter-core/catalogo.mjs";
 
-import { limite as limiteDoPlano } from "@/packages/converter-core/precos.mjs";
 
 import { opcoesPadrao, type Opcoes } from "@/lib/converter/ferramentas";
-import { conferirLimites } from "@/lib/converter/limites";
+import { linhaDoLimiteGratis } from "@/packages/converter-core/paginas.mjs";
+import { conferirLimites, minutosDaTranscricao } from "@/lib/converter/limites";
 import { Oficina as FilaLocal, identificar, type Job } from "@/lib/converter/queue";
 import { anotarUso } from "@/lib/conta/uso";
 import { receberCompartilhados } from "@/lib/pwa/compartilhados";
-import { registrarUso } from "@/lib/plano/contadores";
+import { registrarUso, restanteHoje } from "@/lib/plano/contadores";
 import { usePlano } from "@/lib/plano/usePlano";
 import { usePlugin } from "@/lib/plugin/usePlugin";
 import { opcoesDoPlugin } from "@/lib/plugin/trabalhos";
@@ -192,7 +192,7 @@ export default function Oficina({
   );
 
   const doDisco = useCallback(
-    (escolhido: { caminho: string; nome: string; bytes: number }) => {
+    (escolhido: { caminho: string; escolha?: string; nome: string; bytes: number }) => {
       const extensao = escolhido.nome.split(".").pop()?.toLowerCase() ?? "";
       const formato = (getFormat(extensao) ? extensao : ({ jpeg: "jpg", m4v: "mp4", tif: "tiff", heif: "heic", oga: "ogg", opus: "ogg", wave: "wav", markdown: "md", htm: "html" } as Record<string, string>)[extensao]) as FormatId | undefined;
       const tipo = formato ? kindOf(formato) : null;
@@ -200,7 +200,7 @@ export default function Oficina({
         setAviso(`“${escolhido.nome}” não é de um tipo que a oficina converte.`);
         return;
       }
-      adicionarItens([{ item: { id: crypto.randomUUID(), nome: escolhido.nome, bytes: escolhido.bytes, caminho: escolhido.caminho, formato: formato ?? null }, tipo }]);
+      adicionarItens([{ item: { id: crypto.randomUUID(), nome: escolhido.nome, bytes: escolhido.bytes, caminho: escolhido.caminho, escolha: escolhido.escolha, formato: formato ?? null }, tipo }]);
     },
     [adicionarItens],
   );
@@ -276,7 +276,19 @@ export default function Oficina({
       mudarGrupo(grupo.id, { convertendo: true, aviso: null, bloqueio: null });
 
       try {
-        const caracteres = grupo.tipo === "texto" ? grupo.itens.reduce((soma, item) => soma + item.bytes, 0) : 0;
+        let caracteres = grupo.tipo === "texto" ? grupo.itens.reduce((soma, item) => soma + item.bytes, 0) : 0;
+        // Narração de PDF, DOCX ou imagem pelo plugin: a cota conta o texto extraído aqui,
+        // não o tamanho do arquivo (QUO-02). Pelo navegador, quem conta é o próprio motor.
+        if (!pro && ferramenta.limite === "narracao" && grupo.tipo !== "texto") {
+          const { lerTexto } = await import("@/lib/converter/pagina/narracao");
+          caracteres = 0;
+          for (const item of grupo.itens) {
+            if (!item.arquivo) { caracteres += item.bytes; continue; }
+            const texto = await lerTexto({ jobId: "cota", ferramenta: ferramenta.id, opcoes: {}, progresso: () => {}, cancelado: () => false,
+              entradas: [{ nome: item.nome, formato: item.formato ?? undefined, arquivo: item.arquivo }] } as Parameters<typeof lerTexto>[0]);
+            caracteres += texto.trim().length;
+          }
+        }
         const bloqueio = await conferirLimites(plano, ferramenta, grupo.itens, { caracteres });
         if (bloqueio) {
           mudarGrupo(grupo.id, { convertendo: false, bloqueio });
@@ -288,8 +300,10 @@ export default function Oficina({
 
         if (!viaPlugin) {
           const arquivos = grupo.itens.map((item) => item.arquivo).filter((arquivo): arquivo is File => Boolean(arquivo));
-          await fila.add(ferramenta.id, arquivos, grupo.opcoes);
+          const restanteDaNarracao = !pro && ferramenta.limite === "narracao" ? restanteHoje(plano, "narracao") : null;
+          await fila.add(ferramenta.id, arquivos, restanteDaNarracao === null ? grupo.opcoes : { ...grupo.opcoes, restanteDaNarracao });
           if (!pro && ferramenta.limite === "ocr") registrarUso("ocr", arquivos.length);
+          if (!pro && ferramenta.limite === "separacao") registrarUso("separacao", arquivos.length);
         } else {
           if (!ligado || !apresentacao) {
             mudarGrupo(grupo.id, { convertendo: false, aviso: "O plugin não está ligado neste computador." });
@@ -315,7 +329,7 @@ export default function Oficina({
             try {
               const nomeDeSaida = item.nome.replace(/\.[^.]+$/, "");
               const criado = item.caminho
-                ? await cliente.converterCaminho(item.caminho, opcoes, nomeDeSaida)
+                ? await cliente.converterCaminho(item.caminho, opcoes, nomeDeSaida, item.escolha)
                 : await cliente.converterArquivo(item.arquivo!, opcoes, nomeDeSaida);
               setTrabalhosDoPlugin((atuais) => atuais.map((registro) => (registro.id === id ? { ...registro, trabalho: criado } : registro)));
               acompanhar(id, criado);
@@ -326,7 +340,8 @@ export default function Oficina({
             }
           }
           if (!pro) {
-            if (ferramenta.limite === "transcricao") registrarUso("transcricao", Math.ceil(grupo.itens.length));
+            if (ferramenta.limite === "transcricao") registrarUso("transcricao", await minutosDaTranscricao(grupo.itens));
+            else if (ferramenta.limite === "separacao") registrarUso("separacao", grupo.itens.length);
             else if (ferramenta.limite === "narracao") registrarUso("narracao", caracteres);
             else if (ferramenta.limite === "ocr") registrarUso("ocr", grupo.itens.length);
             else registrarUso("pesado", grupo.itens.length);
@@ -401,8 +416,7 @@ export default function Oficina({
 
       {!pro && !soAudio && (
         <p className="converter__limites">
-          Grátis: {limiteDoPlano("gratis", "lote")} arquivos por vez · vídeo até {limiteDoPlano("gratis", "video")} min · PDF até{" "}
-          {limiteDoPlano("gratis", "pdf")} páginas · sem marca d&apos;água.{" "}
+          Grátis: {linhaDoLimiteGratis(inicial)} · sem marca d&apos;água.{" "}
           <a className="converter__link" href="/precos?origem=oficina">
             O Pro tira o teto
           </a>

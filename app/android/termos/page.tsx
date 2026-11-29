@@ -6,7 +6,7 @@ import { DIAS_DE_TESTE_DO_APP } from "@/packages/converter-core/precos.mjs";
 import { SiteFooter, SiteHeader } from "../../SiteChrome";
 
 export const metadata: Metadata = {
-  title: "Termos de Serviço do app Android — Smells Like Tech Converter",
+  title: "Termos de Serviço do app Android | Smells Like Tech",
   description: "Termos do Smells Like Tech Converter para Android: instalação, teste grátis, licenças, assinaturas, cancelamento, reembolso e suporte.",
   alternates: { canonical: "https://converter.smellsliketech.com.br/android/termos" },
 };

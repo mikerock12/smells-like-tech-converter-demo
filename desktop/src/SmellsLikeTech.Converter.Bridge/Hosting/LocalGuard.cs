@@ -41,6 +41,20 @@ public sealed class LocalGuard(BridgeOptions options)
             return;
         }
 
+        // Sem Origin, so passa o download de um arquivo produzido, e o proprio download
+        // confere a chave do trabalho (um link <a download> do site nao manda Origin).
+        // Todo o resto — apresentacao da maquina, lista e estado dos trabalhos — exige a
+        // origem do site: um GET sem Origin vem de fora do navegador ou de navegacao
+        // direta, e nao ha por que responder.
+        if (!temOrigem && !(HttpMethods.IsGet(context.Request.Method) && EhDownload(context.Request.Path)))
+        {
+            await RecusarAsync(context, HttpStatusCode.Forbidden, "origem_ausente",
+                "O plugin só atende o site do conversor.");
+            return;
+        }
+
+        context.Items[ChaveDaOrigemAutorizada] = origemAutorizada;
+
         if (origemAutorizada)
         {
             context.Response.Headers.AccessControlAllowOrigin = origem;
@@ -75,6 +89,16 @@ public sealed class LocalGuard(BridgeOptions options)
     }
 
     private static bool MudaAlgo(string metodo) => !HttpMethods.IsGet(metodo) && !HttpMethods.IsHead(metodo);
+
+    /// <summary>Marca no contexto se o pedido veio de uma origem autorizada.</summary>
+    public const string ChaveDaOrigemAutorizada = "slt.origemAutorizada";
+
+    public static bool OrigemAutorizada(HttpContext context) =>
+        context.Items.TryGetValue(ChaveDaOrigemAutorizada, out var valor) && valor is true;
+
+    private static bool EhDownload(PathString caminho) =>
+        System.Text.RegularExpressions.Regex.IsMatch(caminho.Value ?? "",
+            "^/v1/trabalhos/[0-9a-fA-F-]{36}/arquivo/[0-9]{1,4}$");
 
     /// <summary>
     /// Kestrel ja escuta so em loopback, mas isso confere o endereco real da conexao:
