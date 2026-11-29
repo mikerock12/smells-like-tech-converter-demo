@@ -1,5 +1,6 @@
 "use client";
 
+import { Turnstile } from "@/lib/conta/Turnstile";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { EMAIL_LEMBRADO, arquivoDaChave, chaveParaONavegador } from "@/packages/conta/index.mjs";
@@ -73,7 +74,7 @@ async function buscarConta(): Promise<Etapa> {
  * navegador. Ao entrar, a chave que libera o Pro no site é ativada sozinha — é ela, e não
  * a sessão, que libera o Pro, então tudo continua funcionando sem internet.
  */
-export default function MinhaConta() {
+export default function MinhaConta({ sitekey }: { sitekey?: string }) {
   const [etapa, setEtapa] = useState<Etapa>({ tipo: "carregando" });
   // Cada entrada bem-sucedida pede a conta de novo.
   const [leitura, setLeitura] = useState(0);
@@ -97,11 +98,13 @@ export default function MinhaConta() {
     );
   }
   if (etapa.tipo === "indisponivel") return <p className="notice notice--warning">{etapa.motivo}</p>;
-  if (etapa.tipo === "fora") return <Entrar aoEntrar={carregar} />;
+  if (etapa.tipo === "fora") return <Entrar aoEntrar={carregar} sitekey={sitekey} />;
   return <Dentro conta={etapa.conta} agora={etapa.lidaEm} aoSair={() => setEtapa({ tipo: "fora" })} />;
 }
 
-function Entrar({ aoEntrar }: { aoEntrar: () => void }) {
+function Entrar({ aoEntrar, sitekey }: { aoEntrar: () => void; sitekey?: string }) {
+  const [token, setToken] = useState("");
+  const [desafio, setDesafio] = useState(0);
   const [email, setEmail] = useState(() => {
     try {
       return localStorage.getItem(EMAIL_LEMBRADO) ?? "";
@@ -137,7 +140,10 @@ function Entrar({ aoEntrar }: { aoEntrar: () => void }) {
 
   async function pedir(evento: React.FormEvent) {
     evento.preventDefault();
-    if (await chamar("/api/conta/codigo", { email })) {
+    const enviadoAgora = await chamar("/api/conta/codigo", { email, token });
+    setToken("");
+    setDesafio((n) => n + 1);
+    if (enviadoAgora) {
       setEnviado(true);
       setCodigo("");
     }
@@ -154,6 +160,7 @@ function Entrar({ aoEntrar }: { aoEntrar: () => void }) {
         <h2 className="panel__title">Entrar</h2>
         <p className="panel__descricao">Use o e-mail da compra. Se ainda não comprou, a conta nasce vazia e as compras aparecem nela.</p>
         <form className="grid" onSubmit={pedir}>
+          {sitekey && <Turnstile key={desafio} sitekey={sitekey} acao="conta_codigo" atualizar={setToken} />}
           <label className="field">
             <span className="field__label">E-mail</span>
             <input
@@ -168,7 +175,7 @@ function Entrar({ aoEntrar }: { aoEntrar: () => void }) {
           </label>
           <div className="field field--wide">
             <div className="plugin__acoes">
-              <button type="submit" className="button button--primary" disabled={ocupado}>
+              <button type="submit" className="button button--primary" disabled={ocupado || (!!sitekey && !token)}>
                 {ocupado ? "Enviando…" : "Mandar o código"}
               </button>
             </div>
@@ -234,7 +241,9 @@ function Dentro({ conta, agora, aoSair }: { conta: Conta; agora: number; aoSair:
     if (!melhor?.chave) return;
     void ativar(melhor.chave).then((resultado) => {
       if (resultado.situacao === "valida") {
-        setAviso(`O ${nomeDoPlano(melhor.plano)} foi ativado neste navegador. Ele continua funcionando sem internet.`);
+        setAviso(`O ${nomeDoPlano(melhor.plano)} foi ativado neste navegador.`);
+      } else if (resultado.situacao === "invalida" && resultado.motivo === "limite-aparelhos") {
+        setAviso("O limite da licença foi atingido. Libere um aparelho abaixo para ativar este navegador.");
       }
     });
   }, [pronto, estado, conta.licencas, agora, ativar]);
@@ -302,12 +311,81 @@ function Dentro({ conta, agora, aoSair }: { conta: Conta; agora: number; aoSair:
         )}
       </section>
 
+      <Aparelhos licencas={conta.licencas.filter((licenca) => licenca.chave)} />
+
       <SeuUso conta={conta} />
 
       <ApagarConta />
 
       <SemInternet />
     </>
+  );
+}
+
+function Aparelhos({ licencas }: { licencas: readonly Licenca[] }) {
+  const [ref, setRef] = useState("");
+  const [linhas, setLinhas] = useState<{ dispositivo: string; plataforma: string; ultimoUso: string }[]>([]);
+  const [ocupado, setOcupado] = useState(false);
+  const [aviso, setAviso] = useState("");
+
+  async function listar(licenca: string) {
+    setRef(licenca);
+    setLinhas([]);
+    setAviso("");
+    if (!licenca) return;
+    setOcupado(true);
+    try {
+      const resposta = await fetch(`/api/conta/aparelhos?ref=${encodeURIComponent(licenca)}`, { cache: "no-store" });
+      if (!resposta.ok) throw new Error();
+      const { aparelhos } = await resposta.json() as { aparelhos: typeof linhas };
+      setLinhas(aparelhos);
+    } catch {
+      setAviso("Não foi possível consultar os aparelhos agora.");
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function liberar(dispositivo: string) {
+    setOcupado(true);
+    setAviso("");
+    try {
+      const resposta = await fetch("/api/conta/aparelhos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ref, dispositivo }),
+      });
+      if (!resposta.ok) throw new Error();
+      setLinhas((anteriores) => anteriores.filter((linha) => linha.dispositivo !== dispositivo));
+      setAviso("Aparelho liberado.");
+    } catch {
+      setAviso("Não foi possível liberar o aparelho agora.");
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  if (licencas.length === 0) return null;
+  return (
+    <section className="plugin-page__secao">
+      <h2 className="panel__title">Aparelhos ativados</h2>
+      <label className="field">
+        <span>Licença</span>
+        <select value={ref} disabled={ocupado} onChange={(evento) => void listar(evento.target.value)}>
+          <option value="">Escolha uma licença</option>
+          {licencas.map((licenca) => <option key={licenca.ref} value={licenca.ref}>{nomeDoPlano(licenca.plano)} · {licenca.ref}</option>)}
+        </select>
+      </label>
+      {ref && !ocupado && !aviso && linhas.length === 0 && <p>Nenhum aparelho ativado.</p>}
+      {linhas.length > 0 && <ul>{linhas.map((linha) => (
+        <li key={linha.dispositivo}>
+          {{ site: "Navegador", windows: "Windows", android: "Android" }[linha.plataforma] ?? linha.plataforma}
+          {" · "}{linha.dispositivo.slice(-6)}{" · último uso em "}{new Date(linha.ultimoUso).toLocaleDateString("pt-BR")}
+          {" "}<button className="button button--ghost" type="button" disabled={ocupado} onClick={() => void liberar(linha.dispositivo)}>Liberar</button>
+        </li>
+      ))}</ul>}
+      {aviso && <p role="status">{aviso}</p>}
+    </section>
   );
 }
 

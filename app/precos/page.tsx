@@ -123,7 +123,8 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
               <li>Sem marca d&apos;água, sem cadastro, sem anúncio</li>
               <li>5 arquivos por vez · vídeo até 10 min · PDF até 50 páginas</li>
               <li>Plugin gratuito: 5 conversões pesadas por dia</li>
-              <li>Estúdio: 3 exportações por dia, projetos até 1 min</li>
+              <li>Estúdio de vídeo e áudio: 3 exportações por dia, projetos de até 1 minuto</li>
+              <li>Estúdio de imagem: 3 exportações por dia em um contador próprio</li>
               <li>Transcrição, narração e OCR para experimentar</li>
             </ul>
             <a className="button button--ghost plano__acao" href="/converter">

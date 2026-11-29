@@ -96,7 +96,7 @@ public sealed class LocalGuard(BridgeOptions options)
     public static bool OrigemAutorizada(HttpContext context) =>
         context.Items.TryGetValue(ChaveDaOrigemAutorizada, out var valor) && valor is true;
 
-    private static bool EhDownload(PathString caminho) =>
+    internal static bool EhDownload(PathString caminho) =>
         System.Text.RegularExpressions.Regex.IsMatch(caminho.Value ?? "",
             "^/v1/trabalhos/[0-9a-fA-F-]{36}/arquivo/[0-9]{1,4}$");
 
@@ -135,7 +135,7 @@ public sealed class LocalGuard(BridgeOptions options)
         }
 
         context.Response.Headers.AccessControlAllowMethods = "GET, POST, OPTIONS";
-        context.Response.Headers.AccessControlAllowHeaders = $"Content-Type, {BridgeOptions.RequiredHeader}";
+        context.Response.Headers.AccessControlAllowHeaders = $"Content-Type, {BridgeOptions.RequiredHeader}, {PareamentoLocal.Cabecalho}";
         context.Response.Headers.AccessControlMaxAge = "600";
         context.Response.StatusCode = StatusCodes.Status204NoContent;
     }

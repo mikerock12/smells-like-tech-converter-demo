@@ -1,3 +1,4 @@
+import { ambiente } from "@/lib/nuvem/ambiente";
 import type { Metadata } from "next";
 
 import { SiteFooter, SiteHeader } from "../SiteChrome";
@@ -9,7 +10,8 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-export default function PaginaDaConta() {
+export default async function PaginaDaConta() {
+  const { TURNSTILE_SITE_KEY } = await ambiente();
   return (
     <>
       <SiteHeader page="conta" />
@@ -26,7 +28,7 @@ export default function PaginaDaConta() {
             vai sozinha para este navegador. A conta é só para quem comprou; converter continua sem cadastro.
           </p>
         </header>
-        <MinhaConta />
+        <MinhaConta sitekey={TURNSTILE_SITE_KEY} />
       </main>
       <SiteFooter />
     </>

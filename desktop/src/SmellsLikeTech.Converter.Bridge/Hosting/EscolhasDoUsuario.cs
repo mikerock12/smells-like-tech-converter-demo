@@ -20,31 +20,32 @@ public sealed class EscolhasDoUsuario(TimeProvider? relogio = null)
     private readonly ConcurrentDictionary<string, Escolha> porFicha = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<Guid, string> chaves = new();
 
-    private sealed class Escolha(string caminho, DateTimeOffset vence)
+    private sealed class Escolha(string caminho, string sessao, DateTimeOffset vence)
     {
+        public string Sessao { get; } = sessao;
         public string Caminho { get; } = caminho;
         public DateTimeOffset Vence { get; set; } = vence;
     }
 
     /// <summary>Registra o arquivo que o seletor devolveu e emite a ficha dele.</summary>
-    public string Registrar(string caminho)
+    public string Registrar(string caminho, string sessao = "")
     {
         Limpar();
         var completo = Path.GetFullPath(caminho);
         var ficha = NovoSegredo();
-        porFicha[ficha] = new Escolha(completo, tempo.GetUtcNow() + Validade);
+        porFicha[ficha] = new Escolha(completo, sessao, tempo.GetUtcNow() + Validade);
         return ficha;
     }
 
     /// <summary>Caminho de uma ficha ainda valida, ou nulo.</summary>
-    public string? PorFicha(string? ficha)
+    public string? PorFicha(string? ficha, string sessao = "")
     {
         if (string.IsNullOrEmpty(ficha) || !porFicha.TryGetValue(ficha, out var escolha)) return null;
-        return Renovar(escolha) ? escolha.Caminho : null;
+        return escolha.Sessao == sessao && Renovar(escolha) ? escolha.Caminho : null;
     }
 
     /// <summary>Aceita o caminho cru so se for, exatamente, um que o usuario escolheu e ainda vale.</summary>
-    public string? PorCaminho(string? caminho)
+    public string? PorCaminho(string? caminho, string sessao = "")
     {
         if (string.IsNullOrWhiteSpace(caminho)) return null;
         string completo;
@@ -52,7 +53,7 @@ public sealed class EscolhasDoUsuario(TimeProvider? relogio = null)
         catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
         foreach (var escolha in porFicha.Values)
         {
-            if (string.Equals(escolha.Caminho, completo, StringComparison.OrdinalIgnoreCase) && Renovar(escolha))
+            if (escolha.Sessao == sessao && string.Equals(escolha.Caminho, completo, StringComparison.OrdinalIgnoreCase) && Renovar(escolha))
                 return escolha.Caminho;
         }
         return null;
