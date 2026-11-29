@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -31,8 +32,17 @@ namespace SmellsLikeTech.Converter.Bridge.Hosting;
 public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiThread interfaceDoUsuario)
     : IAsyncDisposable
 {
-    /// <summary>Versao do contrato. O site recusa conversar com um numero que nao conhece.</summary>
-    public const int Protocolo = 1;
+    private readonly PareamentoLocal pareamento = new(opcoes.Port == 0 ? null : Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SmellsLikeTech", "Converter", "plugin-pareamento.bin"));
+    private readonly ConcurrentDictionary<Guid, string> donos = new();
+
+    public string NovoCodigoDePareamento() => pareamento.NovoCodigo();
+
+    private bool Dono(HttpContext contexto, Guid id) =>
+        donos.TryGetValue(id, out var sessao) && sessao == PareamentoLocal.Sessao(contexto);
+
+    /// <summary>Versão do contrato com pareamento por navegador.</summary>
+    public const int Protocolo = 2;
 
     private readonly JobRegistry registro = new(servicos.Queue);
     private readonly EscolhasDoUsuario escolhas = new();
@@ -58,6 +68,17 @@ public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiT
         var guarda = new LocalGuard(opcoes);
         var app = construtor.Build();
         app.Use(guarda.InvokeAsync);
+        app.Use(async (contexto, proximo) =>
+        {
+            if (pareamento.Confere(contexto) || contexto.Request.Path == "/v1/ola" ||
+                contexto.Request.Path == "/v1/parear" || LocalGuard.EhDownload(contexto.Request.Path))
+            {
+                await proximo();
+                return;
+            }
+            await Erro("pareamento_necessario", "Vincule este navegador pela página do plugin.", StatusCodes.Status401Unauthorized)
+                .ExecuteAsync(contexto);
+        });
 
         MapearRotas(app);
 
@@ -67,11 +88,21 @@ public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiT
 
     private void MapearRotas(WebApplication app)
     {
-        app.MapGet("/v1/ola", Apresentar);
+        app.MapGet("/v1/ola", (HttpContext contexto) =>
+            PareamentoLocal.Sessao(contexto).Length > 0
+                ? Apresentar()
+                : Json(new { papel = "plugin", protocolo = Protocolo, pareamentoNecessario = true }));
+        app.MapPost("/v1/parear", (HttpContext contexto, PedidoDePareamento pedido) =>
+        {
+            var sessao = pareamento.Confirmar(contexto.Request.Headers.Origin.ToString(), pedido.Codigo);
+            return sessao is null
+                ? Erro("codigo_invalido", "Código de pareamento inválido ou vencido.", StatusCodes.Status403Forbidden)
+                : Json(new { sessao });
+        });
         app.MapGet("/v1/musica/modelos", ModelosMusicais);
         app.MapPost("/v1/musica/modelos/{perfil}/{acao}", (Delegate)AlterarModeloMusical);
-        app.MapGet("/v1/trabalhos", () => Json(registro.Todos().Select(Resposta)));
-        app.MapGet("/v1/trabalhos/{id:guid}", (Guid id) => EncontrarOuErro(id, Resposta));
+        app.MapGet("/v1/trabalhos", (HttpContext contexto) => Json(registro.Todos().Where(job => Dono(contexto, job.Id)).Select(Resposta)));
+        app.MapGet("/v1/trabalhos/{id:guid}", (HttpContext contexto, Guid id) => Dono(contexto, id) ? EncontrarOuErro(id, Resposta) : Results.NotFound());
         app.MapGet("/v1/trabalhos/{id:guid}/eventos", TransmitirEventos);
         app.MapGet("/v1/trabalhos/{id:guid}/arquivo/{indice:int}", (Delegate)Baixar);
 
@@ -83,6 +114,8 @@ public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiT
         app.MapPost("/v1/escolher", (Delegate)EscolherArquivo);
         app.MapPost("/v1/abrir-pasta", AbrirPasta);
     }
+
+    private sealed record PedidoDePareamento(string? Codigo);
 
     // ==================== apresentacao ====================
 
@@ -220,6 +253,7 @@ public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiT
                 contexto.RequestAborted,
                 envio.CaminhosExtras);
 
+            donos[id] = PareamentoLocal.Sessao(contexto);
             registro.RegistrarEnvio(id, envio.Caminho);
             foreach (var extra in envio.CaminhosExtras)
             {
@@ -255,13 +289,14 @@ public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiT
 
             // Só arquivos que o usuário escolheu no seletor do Windows: pela ficha, ou pelo
             // caminho exato que o seletor devolveu (site anterior à ficha).
-            var principal = escolhas.PorFicha(pedido.Escolha) ?? escolhas.PorCaminho(pedido.Caminho);
+            var sessao = PareamentoLocal.Sessao(contexto);
+            var principal = escolhas.PorFicha(pedido.Escolha, sessao) ?? escolhas.PorCaminho(pedido.Caminho, sessao);
             var quantosExtras = Math.Max(pedido.Escolhas?.Count ?? 0, pedido.Caminhos?.Count ?? 0);
             var extras = new List<string>();
             for (var i = 0; i < quantosExtras; i++)
             {
-                var resolvido = escolhas.PorFicha(pedido.Escolhas is { } f && i < f.Count ? f[i] : null)
-                    ?? escolhas.PorCaminho(pedido.Caminhos is { } c && i < c.Count ? c[i] : null);
+                var resolvido = escolhas.PorFicha(pedido.Escolhas is { } f && i < f.Count ? f[i] : null, sessao)
+                    ?? escolhas.PorCaminho(pedido.Caminhos is { } c && i < c.Count ? c[i] : null, sessao);
                 if (resolvido is null) { principal = null; break; }
                 extras.Add(resolvido);
             }
@@ -289,6 +324,7 @@ public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiT
                 contexto.RequestAborted,
                 extras);
 
+            donos[id] = sessao;
             return Json(Resposta(registro.Encontrar(id)!), StatusCodes.Status202Accepted);
         }
         catch (JsonException)
@@ -378,7 +414,7 @@ public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiT
     /// </summary>
     private async Task TransmitirEventos(HttpContext contexto, Guid id)
     {
-        var retrato = registro.Encontrar(id);
+        var retrato = Dono(contexto, id) ? registro.Encontrar(id) : null;
         if (retrato is null)
         {
             contexto.Response.StatusCode = StatusCodes.Status404NotFound;
@@ -455,7 +491,8 @@ public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiT
         await contexto.Response.Body.FlushAsync(contexto.RequestAborted);
     }
 
-    private IResult Cancelar(Guid id) =>
+    private IResult Cancelar(HttpContext contexto, Guid id) =>
+        !Dono(contexto, id) ? Results.NotFound() :
         servicos.Queue.Cancel(id)
             ? Results.NoContent()
             : Erro("trabalho_nao_encontrado", "Este trabalho não está mais na fila.", StatusCodes.Status404NotFound);
@@ -463,7 +500,7 @@ public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiT
     private IResult Baixar(HttpContext contexto, Guid id, int indice)
     {
         // Pelo fetch do site a origem ja foi conferida; por link direto, so com a chave do trabalho.
-        if (!LocalGuard.OrigemAutorizada(contexto) && !escolhas.ChaveConfere(id, contexto.Request.Query["chave"]))
+        if (!Dono(contexto, id) && !escolhas.ChaveConfere(id, contexto.Request.Query["chave"]))
         {
             return Erro("chave_ausente", "Este download precisa da chave do trabalho.", StatusCodes.Status403Forbidden);
         }
@@ -551,7 +588,7 @@ public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiT
         return Json(new ArquivoEscolhido
         {
             Caminho = escolhido,
-            Escolha = escolhas.Registrar(escolhido),
+            Escolha = escolhas.Registrar(escolhido, PareamentoLocal.Sessao(contexto)),
             Nome = informacao.Name,
             Bytes = informacao.Length
         });

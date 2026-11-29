@@ -14,12 +14,24 @@ public sealed class TrayPresence : IDisposable
     private readonly NotifyIcon icone;
     private readonly string enderecoDoSite;
 
-    public TrayPresence(string enderecoDoSite, int porta, Func<Task> aoSair)
+    public TrayPresence(string enderecoDoSite, int porta, Func<Task> aoSair, Func<string> novoCodigo)
     {
         this.enderecoDoSite = enderecoDoSite;
 
         var menu = new ContextMenuStrip();
         menu.Items.Add("Abrir o conversor no navegador", null, (_, _) => Abrir(enderecoDoSite));
+        menu.Items.Add("Copiar código para vincular navegador", null, (_, _) =>
+        {
+            try
+            {
+                Clipboard.SetText(novoCodigo());
+                Abrir(enderecoDoSite + "/plugin");
+            }
+            catch (System.Runtime.InteropServices.ExternalException)
+            {
+                Avisar("Área de transferência indisponível", "Tente copiar o código de novo.");
+            }
+        });
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add($"Escutando em 127.0.0.1:{porta}").Enabled = false;
         menu.Items.Add("Pasta dos resultados", null, (_, _) => AoAbrirPasta?.Invoke());

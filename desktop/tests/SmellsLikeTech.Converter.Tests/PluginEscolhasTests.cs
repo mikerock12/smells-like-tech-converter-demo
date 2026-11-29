@@ -103,6 +103,12 @@ public sealed class PluginEscolhasTests
         using var client = new HttpClient { BaseAddress = bridge.Endereco };
         client.DefaultRequestHeaders.Add(BridgeOptions.RequiredHeader, "1");
         client.DefaultRequestHeaders.Add("Origin", "https://converter.smellsliketech.com.br");
+        using var dadosPareamento = new StringContent(
+            JsonSerializer.Serialize(new { codigo = bridge.NovoCodigoDePareamento() }), System.Text.Encoding.UTF8, "application/json");
+        using var pareou = await client.PostAsync("/v1/parear", dadosPareamento, timeout.Token);
+        pareou.EnsureSuccessStatusCode();
+        using var sessao = JsonDocument.Parse(await pareou.Content.ReadAsStringAsync(timeout.Token));
+        client.DefaultRequestHeaders.Add(PareamentoLocal.Cabecalho, sessao.RootElement.GetProperty("sessao").GetString());
 
         var winIni = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "win.ini");
         using var pedido = JsonContent.Create(new

@@ -13,6 +13,7 @@ import java.time.Instant
  */
 class SincronizacaoDaLicenca(private val acesso: Acesso, private val site: String = "https://converter.smellsliketech.com.br") {
     fun sincronizar(agora: Instant = Instant.now()) {
+        registrarAvaliacao()
         try {
             if (Duration.between(acesso.listaDeRevogadasBaixadaEm(), agora).toHours() >= 24) {
                 pedir("GET", "$site/api/licenca/revogadas", null)?.let { (codigo, corpo) -> if (codigo == 200) acesso.guardarListaDeRevogadas(corpo) }
@@ -28,6 +29,19 @@ class SincronizacaoDaLicenca(private val acesso: Acesso, private val site: Strin
             }
         } catch (_: Exception) {
             // Sem rede ou servidor fora: a licença segue como estava.
+        }
+    }
+
+    private fun registrarAvaliacao() {
+        try {
+            val id = acesso.idDaAvaliacao() ?: return
+            val corpo = """{"dispositivo":${json(id)}}"""
+            val (codigo, resposta) = pedir("POST", "$site/api/licenca/teste-android", corpo) ?: return
+            if (codigo == 200) (JsonPlano.ler(resposta)?.get("inicio") as? Number)?.let {
+                acesso.guardarInicioDaAvaliacao(it.toLong())
+            }
+        } catch (_: Exception) {
+            // O teste local continua valendo enquanto não houver conexão.
         }
     }
 

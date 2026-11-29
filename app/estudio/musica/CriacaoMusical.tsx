@@ -41,7 +41,7 @@ import {
   temArmazenamento,
   type ResumoDoProjeto,
 } from "@/lib/musica/armazenamento";
-import { podeCriar, registrarCriacao } from "@/lib/musica/cota";
+import { registrarCriacao } from "@/lib/musica/cota";
 import { MotorDaMusica, canaisCompartilhados, type EstadoDoMotor, type ResultadoDaEntrada } from "@/lib/musica/motor";
 import { calcularPicos } from "@/lib/musica/picos";
 import { guardarSalvamentoAutomatico, salvarAutomaticamente } from "@/lib/musica/preferencias";
@@ -254,7 +254,7 @@ export default function CriacaoMusical() {
 
   const criar = useCallback(async (modeloId: string) => {
     const id = novoId("musica");
-    const bloqueado = podeCriar(plano, id);
+    const bloqueado = await registrarCriacao(plano, id);
     if (bloqueado) {
       setBloqueio(bloqueado.mensagem);
       return;
@@ -262,32 +262,36 @@ export default function CriacaoMusical() {
     const modelo = MODELOS_DA_MUSICA.find((m) => m.id === modeloId)!;
     const p = projetoDoModelo(modeloId, id, modelo.id === "vazio" ? "Nova música" : modelo.rotulo, TAXA);
     if (automatico) await salvarProjeto(p);
-    registrarCriacao(id);
     await abrir(p);
     if (!automatico) setSalvo("pendente");
   }, [abrir, automatico, plano]);
 
   const abrirSalvo = useCallback(async (resumo: ResumoDoProjeto) => {
     try {
-      // Pasta só com gravações: vira um projeto (não conta como projeto novo da semana).
-      abrir(resumo.semProjeto ? await recuperarGravacoes(resumo.id, projetoDoModelo("vazio", resumo.id, "Gravações recuperadas", TAXA)) : await lerProjeto(resumo.id));
+      if (resumo.semProjeto) {
+        const bloqueio = await registrarCriacao(plano, resumo.id);
+        if (bloqueio) {
+          setBloqueio(bloqueio.mensagem);
+          return;
+        }
+      }
+      await abrir(resumo.semProjeto ? await recuperarGravacoes(resumo.id, projetoDoModelo("vazio", resumo.id, "Gravações recuperadas", TAXA)) : await lerProjeto(resumo.id));
     } catch (e) {
       setErro(e instanceof Error ? e.message : String(e));
     }
-  }, [abrir]);
+  }, [abrir, plano]);
 
   const importarProjeto = useCallback(async (arquivo: File) => {
     setErro(null);
     try {
       setCarregando("Conferindo o projeto");
       const p = await importarArquivo(arquivo);
-      const bloqueado = podeCriar(plano, p.id);
+      const bloqueado = await registrarCriacao(plano, p.id);
       if (bloqueado) {
         await apagarProjeto(p.id);
         setBloqueio(bloqueado.mensagem);
         return;
       }
-      registrarCriacao(p.id);
       await abrir(p);
     } catch (e) {
       setErro(e instanceof Error ? e.message : String(e));

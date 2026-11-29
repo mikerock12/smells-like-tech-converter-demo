@@ -6,7 +6,7 @@
  */
 
 /** Versão de contrato que este site sabe conversar. */
-export const PROTOCOLO_ESPERADO = 1;
+export const PROTOCOLO_ESPERADO = 2;
 
 /** Onde o plugin escuta. Fixo de propósito: o site precisa saber onde procurar. */
 export const ENDERECO_DO_PLUGIN = "http://127.0.0.1:5199";
@@ -19,6 +19,7 @@ export const ENDERECO_DO_PLUGIN = "http://127.0.0.1:5199";
  * sem isso.
  */
 export const CABECALHO = "X-Smells-Like-Tech";
+export const CABECALHO_DE_PAREAMENTO = "X-SLT-Pareamento";
 
 /** Quanto tempo esperar antes de concluir que não existe plugin nesta máquina. */
 export const TEMPO_DE_BUSCA_MS = 1_200;
@@ -111,6 +112,7 @@ export type PedidoDeSeparacaoMusical = {
 
 /** Como o site enxerga o plugin em cada momento. */
 export type EstadoDoPlugin =
+  | { situacao: "parear" }
   | { situacao: "procurando" }
   | { situacao: "ausente" }
   | { situacao: "desatualizado"; protocolo: number }

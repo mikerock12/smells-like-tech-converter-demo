@@ -1,6 +1,8 @@
+import { agoraQueNaoVolta } from "./contadores";
 import { CHAVE_PUBLICA_DAS_LICENCAS } from "@/packages/licenca/chave-publica.mjs";
 import {
   PREFIXO_DA_REVOGACAO,
+  PREFIXO_DA_ATIVACAO,
   importarPublica,
   listaDeRevogacaoValida,
   verificarDocumento,
@@ -24,7 +26,7 @@ export const CHAVE_PUBLICA = process.env.NEXT_PUBLIC_LICENCA_CHAVE_PUBLICA || CH
 
 export type EstadoDaChave =
   | { situacao: "sem-chave" }
-  | { situacao: "invalida"; motivo: "formato" | "assinatura" | "sem-chave-publica" | "revogada" }
+  | { situacao: "invalida"; motivo: "formato" | "assinatura" | "sem-chave-publica" | "revogada" | "limite-aparelhos" | "ativacao-online" }
   | { situacao: "valida"; carga: CargaDaLicenca; plano: "gratis" | "pro"; vencida: boolean };
 
 export function podeInstalarAmpliador(estado: EstadoDaChave): boolean {
@@ -49,7 +51,10 @@ export function lerChaveGuardada(): string | null {
 export function guardarChave(chave: string | null): void {
   try {
     if (chave) localStorage.setItem(ARMAZENAMENTO, chave.trim());
-    else localStorage.removeItem(ARMAZENAMENTO);
+    else {
+      localStorage.removeItem(ARMAZENAMENTO);
+      localStorage.removeItem(COMPROVANTE);
+    }
   } catch {
     // Navegação privada ou armazenamento bloqueado: a chave vale só nesta visita.
   }
@@ -67,8 +72,8 @@ export async function avaliarChave(chave: string | null): Promise<EstadoDaChave>
   if ((await idsRevogados(verificadora)).has(resultado.carga.id)) return { situacao: "invalida", motivo: "revogada" };
 
   const plano = planoDoSite(resultado.carga);
-  const vencida = resultado.carga.expira !== null && Date.parse(resultado.carga.expira) < Date.now();
-  return { situacao: "valida", carga: resultado.carga, plano, vencida };
+  const vencida = resultado.carga.expira !== null && Date.parse(resultado.carga.expira) <= agoraQueNaoVolta();
+  return { situacao: "valida", carga: resultado.carga, plano: vencida ? "gratis" : plano, vencida };
 }
 
 const REVOGADAS = "slt.revogadas";
@@ -102,4 +107,57 @@ async function idsRevogados(verificadora: CryptoKey): Promise<Set<string>> {
   if (!guardada) return new Set();
   const carga = await verificarDocumento(PREFIXO_DA_REVOGACAO, guardada.texto, verificadora);
   return listaDeRevogacaoValida(carga) ? new Set(carga.ids) : new Set();
+}
+
+const APARELHO = "slt.licenca.aparelho";
+const COMPROVANTE = "slt.licenca.ativacao";
+const FOLGA = 7 * UM_DIA;
+
+export async function ativarNesteNavegador(chave: string | null): Promise<EstadoDaChave> {
+  const estado = await avaliarChave(chave);
+  if (!chave || estado.situacao !== "valida" || estado.plano !== "pro" || estado.vencida) return estado;
+
+  const idDaLicenca = estado.carga.id;
+  const verificador = await chavePublica();
+  if (!verificador) return estado;
+  let dispositivo = crypto.randomUUID().replaceAll("-", "");
+  let comprovante: string | null = null;
+  try {
+    dispositivo = localStorage.getItem(APARELHO) ?? dispositivo;
+    localStorage.setItem(APARELHO, dispositivo);
+    comprovante = localStorage.getItem(COMPROVANTE);
+  } catch {
+    // A ativação pode valer nesta visita sem armazenamento persistente.
+  }
+
+  async function instanteDaAtivacao(token: string | null): Promise<number> {
+    if (!token) return 0;
+    const carga = await verificarDocumento(PREFIXO_DA_ATIVACAO, token, verificador!) as Record<string, unknown> | null;
+    return carga?.v === 1 && carga.id === idDaLicenca && carga.dispositivo === dispositivo && typeof carga.emitida === "string"
+      ? Date.parse(carga.emitida) : 0;
+  }
+
+  const agora = agoraQueNaoVolta();
+  const emitida = await instanteDaAtivacao(comprovante);
+  if (emitida && agora < emitida + UM_DIA) return estado;
+  try {
+    const resposta = await fetch("/api/licenca/ativar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chave, dispositivo, plataforma: "site" }),
+      signal: AbortSignal.timeout(4000),
+    });
+    if (resposta.status === 409) return { situacao: "invalida", motivo: "limite-aparelhos" };
+    if (resposta.status === 403) return { situacao: "invalida", motivo: "revogada" };
+    if (resposta.ok) {
+      const { ativacao } = await resposta.json() as { ativacao?: string };
+      if (ativacao && await instanteDaAtivacao(ativacao)) {
+        try { localStorage.setItem(COMPROVANTE, ativacao); } catch { /* sem armazenamento */ }
+        return estado;
+      }
+    }
+  } catch {
+    // Sem resposta, vale a última ativação assinada dentro da folga.
+  }
+  return emitida && agora < emitida + FOLGA ? estado : { situacao: "invalida", motivo: "ativacao-online" };
 }

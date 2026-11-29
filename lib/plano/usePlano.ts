@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { avaliarChave, guardarChave, lerChaveGuardada, type EstadoDaChave } from "./chave";
+import { ativarNesteNavegador, guardarChave, lerChaveGuardada, type EstadoDaChave } from "./chave";
 
 /**
  * O plano de quem está usando o site, num lugar só.
@@ -16,13 +16,14 @@ type Ouvinte = () => void;
 const ouvintes = new Set<Ouvinte>();
 let estadoAtual: EstadoDaChave = { situacao: "sem-chave" };
 let carregado = false;
+let leitura: Promise<void> | undefined;
 
 function avisar() {
   for (const ouvinte of ouvintes) ouvinte();
 }
 
 async function carregar() {
-  estadoAtual = await avaliarChave(lerChaveGuardada());
+  estadoAtual = await ativarNesteNavegador(lerChaveGuardada());
   carregado = true;
   avisar();
 }
@@ -37,7 +38,7 @@ export function usePlano() {
       setPronto(carregado);
     };
     ouvintes.add(ouvinte);
-    if (!carregado) void carregar();
+    if (!carregado) leitura ??= carregar().finally(() => { leitura = undefined; });
     else ouvinte();
     return () => {
       ouvintes.delete(ouvinte);
@@ -45,7 +46,7 @@ export function usePlano() {
   }, []);
 
   const ativar = useCallback(async (chave: string): Promise<EstadoDaChave> => {
-    const avaliada = await avaliarChave(chave);
+    const avaliada = await ativarNesteNavegador(chave);
     if (avaliada.situacao === "valida") {
       guardarChave(chave);
       estadoAtual = avaliada;

@@ -414,11 +414,11 @@ export default function Oficina({
         <input ref={inputRef} type="file" accept={ligado ? undefined : ACEITOS} multiple hidden onChange={onSelect} aria-label="Escolher arquivos para converter" />
       </div>
 
-      {!pro && !soAudio && (
+      {!pro && (
         <p className="converter__limites">
           Grátis: {linhaDoLimiteGratis(inicial)} · sem marca d&apos;água.{" "}
           <a className="converter__link" href="/precos?origem=oficina">
-            O Pro tira o teto
+            {soAudio ? "Ver os planos" : "O Pro tira o teto"}
           </a>
           .
         </p>

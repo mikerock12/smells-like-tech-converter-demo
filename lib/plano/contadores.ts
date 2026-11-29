@@ -21,13 +21,23 @@ const PREFIXO = "slt.uso.";
 const ULTIMO_INSTANTE = "slt.uso.ultimo-instante";
 const SAL = "slt.uso.sal";
 const DISPOSITIVO = "slt.uso.dispositivo";
+const DOIS_DIAS = 172_800_000;
+let ultimaConsulta = -Infinity;
+let horaDoServidor: { instante: number; inicio: number } | undefined;
 
-function agoraQueNaoVolta(): number {
-  const agora = Date.now();
+export function agoraQueNaoVolta(): number {
+  const agora = horaDoServidor
+    ? horaDoServidor.instante + performance.now() - horaDoServidor.inicio
+    : Date.now();
   try {
     const visto = Number(localStorage.getItem(ULTIMO_INSTANTE) ?? 0) || 0;
-    if (agora > visto) localStorage.setItem(ULTIMO_INSTANTE, String(agora));
-    return Math.max(agora, visto);
+    if (!horaDoServidor && visto > agora + DOIS_DIAS && typeof window !== "undefined" && performance.now() - ultimaConsulta > 60_000) {
+      ultimaConsulta = performance.now();
+      void fetch("/api/cota/orcamento", { cache: "no-store" }).then(lerHoraDoServidor).catch(() => undefined);
+    }
+    const confiavel = horaDoServidor && visto > agora + DOIS_DIAS ? agora : Math.max(agora, visto);
+    if (confiavel !== visto) localStorage.setItem(ULTIMO_INSTANTE, String(confiavel));
+    return confiavel;
   } catch {
     return agora;
   }
@@ -69,7 +79,7 @@ function conferencia(chave: string, valor: number): string {
 const espelho = new Map<string, number>();
 let banco: Promise<IDBDatabase | null> | null = null;
 
-function abrirBanco(): Promise<IDBDatabase | null> {
+export function abrirBanco(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === "undefined") return Promise.resolve(null);
   banco ??= new Promise((resolve) => {
     try {
@@ -81,7 +91,10 @@ function abrirBanco(): Promise<IDBDatabase | null> {
         leitura.onsuccess = () => {
           const cursor = leitura.result;
           if (!cursor) return resolve(db);
-          if (typeof cursor.value === "number") espelho.set(String(cursor.key), cursor.value);
+          if (typeof cursor.value === "number") {
+            const chave = String(cursor.key);
+            espelho.set(chave, Math.max(espelho.get(chave) ?? 0, cursor.value));
+          }
           cursor.continue();
         };
         leitura.onerror = () => resolve(db);
@@ -95,7 +108,7 @@ function abrirBanco(): Promise<IDBDatabase | null> {
 }
 if (typeof window !== "undefined") void abrirBanco();
 
-function lerLocal(chave: string): number {
+export function lerLocal(chave: string): number {
   try {
     const bruto = localStorage.getItem(chave);
     if (!bruto) return 0;
@@ -103,6 +116,11 @@ function lerLocal(chave: string): number {
     const valor = Number(numero) || 0;
     // Valor mexido à mão (sem a conferência certa) não vale menos que o espelho; e um
     // valor antigo sem marca, de antes desta versão, continua contando.
+    if (marca !== undefined && marca !== conferencia(chave, valor) && espelho.has(chave)) {
+      const recuperado = espelho.get(chave)!;
+      gravar(chave, recuperado);
+      return recuperado;
+    }
     if (marca !== undefined && marca !== conferencia(chave, valor)) return Math.max(valor, espelho.get(chave) ?? 0, 1_000_000);
     return valor;
   } catch {
@@ -115,7 +133,7 @@ export function usoDeHoje(contador: Contador): number {
   return Math.max(lerLocal(chave), espelho.get(chave) ?? 0);
 }
 
-function gravar(chave: string, valor: number): void {
+export function gravar(chave: string, valor: number): void {
   try {
     localStorage.setItem(chave, `${valor}:${conferencia(chave, valor)}`);
   } catch {
@@ -145,14 +163,20 @@ function dispositivo(): string {
 }
 
 /** Camada 2 em observação (M1): o servidor conta, sem bloquear nada. Falha de rede é silêncio. */
-function observarNoServidor(contador: Contador, quantidade: number): void {
+export function observarNoServidor(contador: Contador | "musica", quantidade: number): void {
   if (typeof fetch === "undefined" || typeof window === "undefined") return;
   void fetch("/api/cota/orcamento", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ recurso: contador, quantidade, dispositivo: dispositivo() }),
     keepalive: true,
-  }).catch(() => undefined);
+  }).then(lerHoraDoServidor).catch(() => undefined);
+}
+
+function lerHoraDoServidor(resposta: Response): void {
+  if (!resposta.ok) return;
+  const instante = Date.parse(resposta.headers.get("Date") ?? "");
+  if (Number.isFinite(instante)) horaDoServidor = { instante, inicio: performance.now() };
 }
 
 export function registrarUso(contador: Contador, quantidade = 1): void {
@@ -189,4 +213,17 @@ export function consumirCota(plano: "gratis" | "pro", contador: Contador, quanti
   if (restante !== null && quantidade > restante) return "limite";
   if (plano !== "pro") registrarUso(contador, quantidade);
   return "ok";
+}
+
+export function chavesDeUso(prefixo: string): string[] {
+  const chaves = new Set([...espelho.keys()].filter((chave) => chave.startsWith(prefixo)));
+  try {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const chave = localStorage.key(i);
+      if (chave?.startsWith(prefixo) && lerLocal(chave) > 0) chaves.add(chave);
+    }
+  } catch {
+    // O espelho do IndexedDB já está disponível.
+  }
+  return [...chaves];
 }

@@ -145,8 +145,7 @@ export default function PaginaDePrivacidade() {
           </p>
           <p>
             Quando o app é instalado pela Google Play, a compra é feita pelo Google Play, que trata o pagamento conforme a política de
-            privacidade do Google. Não recebemos dados do seu cartão. O app só confere, no próprio celular, o recibo da compra
-            que a Play Store entrega a ele.
+            privacidade do Google. Não recebemos dados do seu cartão. O app confere no celular a assinatura do recibo que a Play Store entrega. Quando disponível, nosso servidor consulta na Google Play o estado da compra pelo token do recibo.
           </p>
           <p>Consulte também os <a href="/android/termos">Termos de Serviço do app Android</a>.</p>
         </section>
