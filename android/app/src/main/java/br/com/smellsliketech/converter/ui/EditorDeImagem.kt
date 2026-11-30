@@ -210,6 +210,9 @@ fun EditorDeImagem(voltar: () -> Unit, podeExportar: Boolean, ampliadorPago: Boo
     var formato by rememberSaveable { mutableStateOf("jxl") }
     var destino by rememberSaveable { mutableStateOf("sltimage") }
     var ampliar by rememberSaveable { mutableStateOf(false) }
+    var resolucao by rememberSaveable { mutableIntStateOf(0) }
+    var confirmarSaida by rememberSaveable { mutableStateOf(false) }
+    var sairDepoisDeSalvar by rememberSaveable { mutableStateOf(false) }
     val doc = modelo.documento
     val livre = !modelo.ocupado
     val lista = doc?.getJSONArray("layers")
@@ -229,12 +232,31 @@ fun EditorDeImagem(voltar: () -> Unit, podeExportar: Boolean, ampliadorPago: Boo
             modelo.criarColagem(it, uris)
         }
     }
+    fun sairDoEstudio() {
+        confirmarSaida = false
+        modelo.fechar()
+        voltar()
+    }
     val salvar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        uri?.let { modelo.salvar(it, destino, ampliar && ampliadorPago && destino != "sltimage") }
+        val fechar = sairDepoisDeSalvar
+        sairDepoisDeSalvar = false
+        if (uri != null) {
+            modelo.salvar(uri, destino, ampliar && ampliadorPago && destino != "sltimage", resolucao,
+                aoSalvar = if (fechar) ::sairDoEstudio else null)
+        }
     }
 
-    fun voltarOuFechar() {
-        if (painel.isNotEmpty()) painel = "" else voltar()
+    fun salvarProjeto(sair: Boolean) {
+        val titulo = doc?.getString("title") ?: return
+        destino = "sltimage"
+        sairDepoisDeSalvar = sair
+        confirmarSaida = false
+        salvar.launch("$titulo.sltimage")
+    }
+
+    fun pedirSaida() {
+        if (!livre) return
+        if (modelo.alterado) confirmarSaida = true else sairDoEstudio()
     }
 
     val status: @Composable () -> Unit = {
@@ -454,7 +476,7 @@ fun EditorDeImagem(voltar: () -> Unit, podeExportar: Boolean, ampliadorPago: Boo
                                     }
                                     "Colagem" -> colagem()
                                     "Salvar e exportar" -> {
-                                        Button(onClick = { destino = "sltimage"; salvar.launch(doc.getString("title") + ".sltimage") }, enabled = livre) { Text("Salvar projeto") }
+                                        Button(onClick = { salvarProjeto(false) }, enabled = livre) { Text("Salvar projeto") }
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Checkbox(checked = ampliar && ampliadorPago, enabled = livre && ampliadorPago, onCheckedChange = { ampliar = it })
                                             Text("Ampliar 2× na exportação · criação da SLTI (licença paga)")
@@ -463,8 +485,16 @@ fun EditorDeImagem(voltar: () -> Unit, podeExportar: Boolean, ampliadorPago: Boo
                                         OpcoesDaImagem("Formato da imagem", listOf("JPEG XL · sem perdas", "PNG · transparência", "WebP · leve", "JPG · compatível"), extensoes.indexOf(formato), livre) {
                                             formato = extensoes[it]
                                         }
+                                        val tamanhos = listOf(0, 4096, 2048, 1280)
+                                        OpcoesDaImagem("Resolução de exportação", listOf("Original", "Até 4.096 px", "Até 2.048 px", "Até 1.280 px"),
+                                            tamanhos.indexOf(resolucao), livre) { resolucao = tamanhos[it] }
+                                        AjudaDaImagem("As opções menores limitam o lado maior da imagem exportada e usam menos memória.")
                                         Button(onClick = {
-                                            if (podeExportar) { destino = formato; salvar.launch(doc.getString("title") + (if (ampliar && ampliadorPago) "-2x." else ".") + formato) } else abrirLicenca()
+                                            if (podeExportar) {
+                                                destino = formato
+                                                sairDepoisDeSalvar = false
+                                                salvar.launch(doc.getString("title") + (if (ampliar && ampliadorPago) "-2x." else ".") + formato)
+                                            } else abrirLicenca()
                                         }, enabled = livre) { Text("Exportar imagem") }
 
                                     }
@@ -739,12 +769,26 @@ fun EditorDeImagem(voltar: () -> Unit, podeExportar: Boolean, ampliadorPago: Boo
         }
     }
 
-    BackHandler(onBack = ::voltarOuFechar)
+    BackHandler(onBack = ::pedirSaida)
+    if (confirmarSaida) {
+        AlertDialog(
+            onDismissRequest = { confirmarSaida = false },
+            title = { Text("Salvar antes de sair?") },
+            text = {
+                Column {
+                    Text("Você tem alterações neste projeto. Salve para poder continuar editando depois.")
+                    TextButton(onClick = { confirmarSaida = false }) { Text("Continuar editando") }
+                }
+            },
+            confirmButton = { TextButton(onClick = { salvarProjeto(true) }) { Text("Salvar e sair") } },
+            dismissButton = { TextButton(onClick = ::sairDoEstudio) { Text("Sair sem salvar") } },
+        )
+    }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = voltar) { Text("‹ Início") }
+                TextButton(onClick = ::pedirSaida, enabled = livre) { Text("‹ Início") }
                 Text("Estúdio de imagem", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 if (doc != null) TextButton(onClick = { menuAberto = true; painel = "Salvar e exportar" }) { Text("Salvar") }
             }

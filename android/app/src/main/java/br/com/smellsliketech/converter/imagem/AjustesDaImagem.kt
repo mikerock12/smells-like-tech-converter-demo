@@ -299,7 +299,7 @@ internal object AjustesDaImagem {
     }
 
     /** A camada inteira (RGBA8 sem pré-multiplicar) pelos ajustes, no lugar. */
-    fun aplicar(pixels: ByteArray, w: Int, h: Int, a: Ajustes, semente: Int, previa: Boolean = false) {
+    fun aplicar(pixels: ByteArray, w: Int, h: Int, a: Ajustes, semente: Int, previa: Boolean = false, inicioY: Int = 0, alturaInteira: Int = h) {
         if (a.neutro) return
         val tabelas = tabelasTonais(a)
         val exposicao = 2.0.pow(a.exposicao)
@@ -331,13 +331,13 @@ internal object AjustesDaImagem {
             }
         }
         val cx = (w - 1) / 2.0
-        val cy = (h - 1) / 2.0
+        val cy = (alturaInteira - 1) / 2.0
         val metade = sqrt(cx * cx + cy * cy).takeIf { it > 0 } ?: 1.0
         for (i in 0 until n) {
             if (canais == null) lerCor(i) else for (k in 0..2) rgb[k] = canais[k][i]
             if (a.vinheta != 0.0) {
                 val dx = i % w - cx
-                val dy = i / w - cy
+                val dy = inicioY + i / w - cy
                 val d = sqrt(dx * dx + dy * dy) / metade
                 val t = lim((d - 0.4) / 0.6, 0.0, 1.0)
                 val m = t * t * (3 - 2 * t)
@@ -350,7 +350,7 @@ internal object AjustesDaImagem {
                 }
             }
             if (a.granulacao > 0) {
-                val v = a.granulacao * 0.15 * ruido(i % w, i / w, semente)
+                val v = a.granulacao * 0.15 * ruido(i % w, inicioY + i / w, semente)
                 for (k in 0..2) rgb[k] += v
             }
             escreverCor(i)

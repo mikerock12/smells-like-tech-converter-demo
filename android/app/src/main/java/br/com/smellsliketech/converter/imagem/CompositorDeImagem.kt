@@ -37,7 +37,7 @@ import kotlin.math.sqrt
 internal object CompositorDeImagem {
     /** O conteúdo da camada: [k] pixels do bitmap por pixel do documento. */
     private class Raster(val bitmap: Bitmap, val origemX: Double, val origemY: Double, val largura: Double, val altura: Double, val k: Double,
-        val dono: Boolean = true)
+        val kY: Double = k)
 
     private fun cor(hex: String): Int {
         // #rrggbbaa (CSS) → ARGB do Android.
@@ -166,46 +166,72 @@ internal object CompositorDeImagem {
         return Raster(bmp, -m, -m, w, h, k)
     }
 
-    private fun fotoRaster(c: JSONObject, fontes: Map<String, FonteImagem>, k: Double): Raster? {
+    private fun fotoRaster(c: JSONObject, fontes: Map<String, FonteImagem>, k: Double, previa: Boolean): Raster? {
         val fonte = fontes[c.optString("asset")] ?: return null
-        val original = fonte.bitmap
-        val w = original.width.toDouble()
-        val h = original.height.toDouble()
-        if (k >= 1) return Raster(original, 0.0, 0.0, w, h, 1.0, dono = false)
-        val bmp = Bitmap.createScaledBitmap(original, max(1, (w * k).roundToInt()), max(1, (h * k).roundToInt()), true)
-        return Raster(bmp, 0.0, 0.0, w, h, bmp.width / w)
+        val w = fonte.largura.toDouble()
+        val h = fonte.altura.toDouble()
+        val escala = if (previa) minOf(k * c.getDouble("escala").coerceAtMost(1.0), 1536 / maxOf(w, h)) else k
+        val bmp = fonte.decodificar(escala)
+        return Raster(bmp, 0.0, 0.0, w, h, bmp.width / w, bmp.height / h)
     }
 
     /** O conteúdo da camada com os ajustes, no tamanho dela (antes da transformação). */
     private fun camadaRaster(c: JSONObject, fontes: Map<String, FonteImagem>, k: Double, previa: Boolean): Raster? {
+        val ajustes = Ajustes.de(c.optJSONObject("ajustes"))
         val bruto = when (c.getString("tipo")) {
-            "foto" -> fotoRaster(c, fontes, if (previa) k * c.getDouble("escala").coerceAtMost(1.0) else k)
+            "foto" -> fotoRaster(c, fontes, k, previa)
             "texto" -> textoRaster(c, k)
             else -> formaRaster(c, k)
         } ?: return null
-        val ajustes = Ajustes.de(c.optJSONObject("ajustes"))
         if (ajustes.neutro) return bruto
-        // A foto original é da fonte e não pode mudar: os ajustes vão numa cópia.
-        val r = if (bruto.dono && bruto.bitmap.isMutable) bruto
-            else Raster(bruto.bitmap.copy(Bitmap.Config.ARGB_8888, true), bruto.origemX, bruto.origemY, bruto.largura, bruto.altura, bruto.k)
-        if (r !== bruto && bruto.dono) bruto.bitmap.recycle()
-        val bmp = r.bitmap
+        val r = if (bruto.bitmap.isMutable) bruto else try {
+            Raster(bruto.bitmap.copy(Bitmap.Config.ARGB_8888, true), bruto.origemX, bruto.origemY, bruto.largura, bruto.altura, bruto.k, bruto.kY)
+        } finally { bruto.bitmap.recycle() }
+        try {
+            aplicarAjustes(r.bitmap, ajustes.copy(desfoque = ajustes.desfoque * min(r.k, r.kY)),
+                AjustesDaImagem.semente(c.getString("id")), previa)
+            return r
+        } catch (erro: Throwable) {
+            r.bitmap.recycle()
+            throw erro
+        }
+    }
+
+    /** As faixas guardam pixels originais nas bordas para o desfoque e a nitidez do próximo bloco. */
+    private fun aplicarAjustes(bmp: Bitmap, ajustes: Ajustes, semente: Int, previa: Boolean) {
         val w = bmp.width
         val h = bmp.height
-        val cores = IntArray(w * h)
-        // getPixels entrega ARGB sem pré-multiplicar, como o ImageData do navegador.
-        bmp.getPixels(cores, 0, w, 0, 0, w, h)
-        val rgba = ByteArray(w * h * 4)
-        for (i in cores.indices) {
-            val v = cores[i]
-            rgba[i * 4] = (v ushr 16).toByte(); rgba[i * 4 + 1] = (v ushr 8).toByte(); rgba[i * 4 + 2] = v.toByte(); rgba[i * 4 + 3] = (v ushr 24).toByte()
+        val linhas = if (previa) h else (131072 / w).coerceIn(1, min(128, h))
+        val raio = if (previa) 0 else ceil(ajustes.desfoque * 1.5).toInt() + if (ajustes.nitidez > 0) 3 else 0
+        val alturaDaFaixa = min(h, linhas + 2 * raio)
+        val espacial = ajustes.desfoque > 0 || ajustes.nitidez > 0
+        conferirMemoriaDaImagem(w, alturaDaFaixa, if (espacial) 64 else 12)
+        val cores = IntArray(w * alturaDaFaixa)
+        val rgba = ByteArray(w * alturaDaFaixa * 4)
+        val borda = IntArray(w * min(h, raio))
+        for (y in 0 until h step linhas) {
+            val topo = (y - raio).coerceAtLeast(0)
+            val fim = min(y + linhas, h)
+            val base = min(fim + raio, h)
+            val inicio = (y - topo) * w
+            borda.copyInto(cores, endIndex = inicio)
+            bmp.getPixels(cores, inicio, w, 0, y, w, base - y)
+            if (fim < h) {
+                val proximoTopo = (fim - raio).coerceAtLeast(0)
+                cores.copyInto(borda, startIndex = (proximoTopo - topo) * w, endIndex = (fim - topo) * w)
+            }
+            for (i in 0 until (base - topo) * w) {
+                val v = cores[i]
+                rgba[i * 4] = (v ushr 16).toByte(); rgba[i * 4 + 1] = (v ushr 8).toByte()
+                rgba[i * 4 + 2] = v.toByte(); rgba[i * 4 + 3] = (v ushr 24).toByte()
+            }
+            AjustesDaImagem.aplicar(rgba, w, base - topo, ajustes, semente, previa, topo, h)
+            for (i in inicio until (fim - topo) * w) {
+                cores[i] = ((rgba[i * 4 + 3].toInt() and 255) shl 24) or ((rgba[i * 4].toInt() and 255) shl 16) or
+                    ((rgba[i * 4 + 1].toInt() and 255) shl 8) or (rgba[i * 4 + 2].toInt() and 255)
+            }
+            bmp.setPixels(cores, inicio, w, 0, y, w, fim - y)
         }
-        AjustesDaImagem.aplicar(rgba, w, h, ajustes.copy(desfoque = ajustes.desfoque * r.k), AjustesDaImagem.semente(c.getString("id")), previa)
-        for (i in cores.indices)
-            cores[i] = ((rgba[i * 4 + 3].toInt() and 255) shl 24) or ((rgba[i * 4].toInt() and 255) shl 16) or
-                ((rgba[i * 4 + 1].toInt() and 255) shl 8) or (rgba[i * 4 + 2].toInt() and 255)
-        bmp.setPixels(cores, 0, w, 0, 0, w, h)
-        return r
     }
 
     private fun multiplicar(a: DoubleArray, b: DoubleArray) = DoubleArray(9) { i ->
@@ -215,14 +241,14 @@ internal object CompositorDeImagem {
     }
 
     /** Pixel do raster → tela: escala da prévia · translação · rotação · escala · perspectiva · origem. */
-    fun matriz(c: JSONObject, largura: Double, altura: Double, origemX: Double, origemY: Double, k: Double, s: Double): Matrix {
+    fun matriz(c: JSONObject, largura: Double, altura: Double, origemX: Double, origemY: Double, k: Double, s: Double, kY: Double = k): Matrix {
         val rad = c.getDouble("angulo") * Math.PI / 180
         val e = c.getDouble("escala")
         val afim = doubleArrayOf(cos(rad) * e, -sin(rad) * e, c.getDouble("x"), sin(rad) * e, cos(rad) * e, c.getDouble("y"), 0.0, 0.0, 1.0)
         val p = c.optJSONArray("perspectiva")?.let { a -> DoubleArray(8) { a.getDouble(it) } }
         val persp = if (p != null) AjustesDaImagem.homografia(largura, altura, AjustesDaImagem.cantosDaPerspectiva(largura, altura, p))
         else doubleArrayOf(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)
-        val origem = doubleArrayOf(1 / k, 0.0, origemX, 0.0, 1 / k, origemY, 0.0, 0.0, 1.0)
+        val origem = doubleArrayOf(1 / k, 0.0, origemX, 0.0, 1 / kY, origemY, 0.0, 0.0, 1.0)
         val previa = doubleArrayOf(s, 0.0, 0.0, 0.0, s, 0.0, 0.0, 0.0, 1.0)
         val m = multiplicar(previa, multiplicar(multiplicar(afim, persp), origem))
         return Matrix().apply { setValues(FloatArray(9) { m[it].toFloat() }) }
@@ -281,16 +307,17 @@ internal object CompositorDeImagem {
     private fun naTela(c: JSONObject, fontes: Map<String, FonteImagem>, w: Int, h: Int, s: Double, previa: Boolean): Bitmap? {
         val r = camadaRaster(c, fontes, s, previa) ?: return null
         try {
+            conferirMemoriaDaImagem(w, h, if (c.isNull("mascara")) 4 else 8)
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
-            canvas.drawBitmap(r.bitmap, matriz(c, r.largura, r.altura, r.origemX, r.origemY, r.k, s), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            canvas.drawBitmap(r.bitmap, matriz(c, r.largura, r.altura, r.origemX, r.origemY, r.k, s, r.kY), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
             c.optJSONObject("mascara")?.let { m ->
                 val mask = mascara(m, w, h, s)
                 canvas.drawBitmap(mask, 0f, 0f, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
                 mask.recycle()
             }
             return bmp
-        } finally { if (r.dono) r.bitmap.recycle() }
+        } finally { r.bitmap.recycle() }
     }
 
     /* ------------------------------------------------------------------ mistura W3C */
@@ -352,6 +379,7 @@ internal object CompositorDeImagem {
     private fun compor(destino: Bitmap, camada: Bitmap, modo: String, opacidade: Double) {
         val w = destino.width
         val h = destino.height
+        conferirMemoriaDaImagem(w, h, 8)
         val fundo = IntArray(w * h)
         val topo = IntArray(w * h)
         destino.getPixels(fundo, 0, w, 0, 0, w, h)
@@ -380,8 +408,22 @@ internal object CompositorDeImagem {
         destino.setPixels(fundo, 0, w, 0, 0, w, h)
     }
 
+    /** Renderizações no tamanho original evitam uma cópia quando a única camada cobre toda a tela. */
+    private fun fotoNoTamanhoOriginal(doc: JSONObject, fontes: Map<String, FonteImagem>, w: Int, h: Int): Bitmap? {
+        if (!doc.getJSONObject("canvas").isNull("fundo")) return null
+        val camadas = doc.getJSONArray("layers")
+        if (camadas.length() != 1) return null
+        val c = camadas.getJSONObject(0)
+        val foto = fontes[c.optString("asset")] ?: return null
+        if (foto.largura != w || foto.altura != h || !c.getBoolean("visivel") || c.getBoolean("recorte") ||
+            c.getString("mistura") != "normal" || c.getDouble("opacidade") != 1.0 || c.getDouble("escala") != 1.0 ||
+            c.getDouble("x") != 0.0 || c.getDouble("y") != 0.0 || c.getDouble("angulo") != 0.0 ||
+            !c.isNull("mascara") || !c.isNull("perspectiva")) return null
+        return camadaRaster(c, fontes, 1.0, previa = false)?.bitmap
+    }
+
     /** A composição inteira; [maxLado] &gt; 0 limita o maior lado (prévia). */
-    fun render(doc: JSONObject, fontes: Map<String, FonteImagem>, maxLado: Int = 0): Bitmap {
+    fun render(doc: JSONObject, fontes: Map<String, FonteImagem>, maxLado: Int, previa: Boolean): Bitmap {
         DocumentoDeImagem.conferir(doc)
         val quadro = doc.getJSONObject("canvas")
         val largura = quadro.getInt("width")
@@ -389,6 +431,8 @@ internal object CompositorDeImagem {
         val s = if (maxLado > 0 && max(largura, altura) > maxLado) maxLado.toDouble() / max(largura, altura) else 1.0
         val w = max(1, (largura * s).roundToInt())
         val h = max(1, (altura * s).roundToInt())
+        if (maxLado == 0) fotoNoTamanhoOriginal(doc, fontes, w, h)?.let { return it }
+        conferirMemoriaDaImagem(w, h, 4)
         val saida = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(saida)
         if (!quadro.isNull("fundo")) canvas.drawColor(cor(quadro.getString("fundo")))
@@ -406,7 +450,7 @@ internal object CompositorDeImagem {
                 }
                 if (!visivel && !serveDeBase) continue
                 if (recorte && base == null) continue
-                val camada = naTela(c, fontes, w, h, s, maxLado > 0) ?: continue
+                val camada = naTela(c, fontes, w, h, s, previa) ?: continue
                 try {
                     if (serveDeBase) base = camada
                     if (!visivel) continue
@@ -422,7 +466,7 @@ internal object CompositorDeImagem {
                     if (camada !== base) camada.recycle()
                 }
             }
-        } catch (erro: Exception) {
+        } catch (erro: Throwable) {
             saida.recycle()
             throw erro
         } finally { base?.recycle() }
