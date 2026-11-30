@@ -18,13 +18,48 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlin.math.roundToInt
 
-internal data class FonteImagem(val id: String, val bytes: ByteArray, val bitmap: Bitmap)
+/** Os projetos guardam as dimensões e o arquivo original. Cada render recebe seu próprio bitmap. */
+internal data class FonteImagem(
+    val id: String,
+    val bytes: ByteArray,
+    val largura: Int,
+    val altura: Int,
+    private val jpegXl: Boolean,
+) {
+    fun decodificar(escala: Double = 1.0): Bitmap {
+        val w = (largura * escala).roundToInt().coerceIn(1, largura)
+        val h = (altura * escala).roundToInt().coerceIn(1, altura)
+        val original = w == largura && h == altura
+        if (jpegXl) {
+            // O codec pode precisar decodificar o quadro antes de reduzir.
+            conferirMemoriaDaImagem(largura, altura, 8)
+            return if (original) JxlCoder.decode(bytes, PreferredColorConfig.RGBA_8888)
+            else JxlCoder.decodeSampled(bytes, w, h, PreferredColorConfig.RGBA_8888)
+        }
+        val amostra = Integer.highestOneBit((maxOf(largura, altura) / maxOf(w, h)).coerceAtLeast(1))
+        conferirMemoriaDaImagem((largura - 1) / amostra + 1, (altura - 1) / amostra + 1, 4)
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply {
+            inSampleSize = amostra
+            inMutable = true
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }) ?: error("Não foi possível ler os pixels da foto.")
+        if (bitmap.width == w && bitmap.height == h) return bitmap
+        return try { Bitmap.createScaledBitmap(bitmap, w, h, true) } finally { bitmap.recycle() }
+    }
+}
+
+/** Protege alocações de uma operação. O tamanho da foto original não limita a abertura do projeto. */
+internal fun conferirMemoriaDaImagem(largura: Int, altura: Int, bytesPorPixel: Int, mensagem: String =
+    "Memória insuficiente para esta operação no tamanho original. Ao exportar, escolha uma resolução menor.") {
+    val runtime = Runtime.getRuntime()
+    val disponivel = runtime.maxMemory() - (runtime.totalMemory() - runtime.freeMemory())
+    require(largura > 0 && altura > 0 && largura.toLong() * altura <= disponivel / bytesPorPixel) { mensagem }
+}
 
 internal object ProjetoImagem {
     const val MIME = "application/vnd.smellsliketech.image-project+zip"
+    const val MAX_FOTO_EM_BYTES = 64 * 1024 * 1024
     private const val MAX = 128 * 1024 * 1024
-    private const val PIXELS = 16L * 1024 * 1024
-    private val idFonte = Regex("[a-f0-9]{64}")
 
     fun ler(fluxo: InputStream, limite: Int): ByteArray {
         val resultado = ByteArrayOutputStream()
@@ -41,15 +76,12 @@ internal object ProjetoImagem {
     fun fonte(dados: ByteArray): FonteImagem {
         val tamanho = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(dados, 0, dados.size, tamanho)
-        val bitmap = if (tamanho.outWidth > 0) {
-            dimensoes(tamanho.outWidth, tamanho.outHeight)
-            BitmapFactory.decodeByteArray(dados, 0, dados.size)
-        } else {
-            val info = JxlCoder.getSize(dados) ?: error("Imagem incompatível.")
-            dimensoes(info.width, info.height)
-            JxlCoder.decode(dados, PreferredColorConfig.RGBA_8888)
+        if (tamanho.outWidth > 0 && tamanho.outHeight > 0) {
+            return FonteImagem(id(dados), dados, tamanho.outWidth, tamanho.outHeight, jpegXl = false)
         }
-        return FonteImagem(id(dados), dados, bitmap ?: error("Não foi possível abrir a imagem."))
+        val info = JxlCoder.getSize(dados) ?: error("Imagem incompatível ou corrompida.")
+        require(info.width > 0 && info.height > 0) { "Imagem JPEG XL inválida." }
+        return FonteImagem(id(dados), dados, info.width, info.height, jpegXl = true)
     }
 
     private fun id(dados: ByteArray) = MessageDigest.getInstance("SHA-256").digest(dados).joinToString("") { "%02x".format(it) }
@@ -67,12 +99,7 @@ internal object ProjetoImagem {
             }
         } catch (erro: ImageDecoder.DecodeException) {
             val tamanho = JxlCoder.getSize(dados) ?: throw erro
-            dimensoes(tamanho.width, tamanho.height)
-            val jxl = JxlCoder.decode(dados, PreferredColorConfig.RGBA_8888)
-            val s = limite.toDouble() / maxOf(jxl.width, jxl.height)
-            if (s >= 1) jxl else try {
-                Bitmap.createScaledBitmap(jxl, (jxl.width * s).roundToInt().coerceAtLeast(1), (jxl.height * s).roundToInt().coerceAtLeast(1), true)
-            } finally { jxl.recycle() }
+            fonte(dados).decodificar(minOf(1.0, limite.toDouble() / maxOf(tamanho.width, tamanho.height)))
         }
         try {
             val comprimido = ByteArrayOutputStream()
@@ -83,13 +110,9 @@ internal object ProjetoImagem {
         } finally { bitmap.recycle() }
     }
 
-    private fun dimensoes(w: Int, h: Int) {
-        require(w in 1..16384 && h in 1..16384 && w.toLong() * h <= PIXELS) { "O limite por imagem é de 16 megapixels." }
-    }
-
     fun camada(tipo: String, nome: String) = DocumentoDeImagem.camadaNova(tipo, nome)
 
-    fun novo(nome: String, fonte: FonteImagem) = DocumentoDeImagem.novo(nome, fonte.bitmap.width, fonte.bitmap.height)
+    fun novo(nome: String, fonte: FonteImagem) = DocumentoDeImagem.novo(nome, fonte.largura, fonte.altura)
 
     fun conferir(doc: JSONObject) = DocumentoDeImagem.conferir(doc)
 
@@ -107,7 +130,7 @@ internal object ProjetoImagem {
                 val teto = when {
                     nome == "mimetype" -> MIME.length
                     nome == "manifest.json" -> 2 * 1024 * 1024
-                    nome.matches(Regex("assets/[0-9a-f]{64}")) -> 64 * 1024 * 1024
+                    nome.matches(Regex("assets/[0-9a-f]{64}")) -> MAX_FOTO_EM_BYTES
                     else -> error("Entrada de projeto incompatível.")
                 }
                 require(entrada.size in 0..minOf(teto, MAX - total).toLong())
@@ -120,25 +143,27 @@ internal object ProjetoImagem {
         val doc = DocumentoDeImagem.migrar(JSONObject(entradas.getValue("manifest.json").toString(Charsets.UTF_8)))
         conferir(doc)
         val fontes = mutableMapOf<String, FonteImagem>()
-        try {
-            val lista = doc.getJSONArray("layers")
-            var totalPixels = 0L
-            for (i in 0 until lista.length()) {
-                val c = lista.getJSONObject(i)
-                if (c.getString("tipo") != "foto") continue
-                val id = c.getString("asset")
-                if (id in fontes) continue
-                val f = fonte(entradas.getValue("assets/" + id))
-                fontes[id] = f
-                totalPixels += f.bitmap.width.toLong() * f.bitmap.height
-                require(f.id == id && totalPixels <= 2 * PIXELS) { "Fonte corrompida ou projeto muito grande." }
-            }
-            return doc to fontes
-        } catch (e: Exception) { fontes.values.forEach { it.bitmap.recycle() }; throw e }
+        val lista = doc.getJSONArray("layers")
+        for (i in 0 until lista.length()) {
+            val c = lista.getJSONObject(i)
+            if (c.getString("tipo") != "foto") continue
+            val id = c.getString("asset")
+            if (id in fontes) continue
+            val f = fonte(entradas.getValue("assets/" + id))
+            require(f.id == id) { "Uma foto do projeto está corrompida." }
+            fontes[id] = f
+        }
+        return doc to fontes
     }
 
     fun salvar(doc: JSONObject, fontes: Map<String, FonteImagem>, destino: OutputStream) {
         conferir(doc)
+        val lista = doc.getJSONArray("layers")
+        val fotos = (0 until lista.length()).map { lista.getJSONObject(it) }
+            .filter { it.getString("tipo") == "foto" }.map { it.getString("asset") }.toSet().map(fontes::getValue)
+        val manifesto = doc.toString().toByteArray()
+        require(manifesto.size <= 2 * 1024 * 1024 && fotos.all { it.bytes.size <= MAX_FOTO_EM_BYTES } &&
+            fotos.sumOf { it.bytes.size.toLong() } + manifesto.size + MIME.length <= MAX) { "O arquivo do projeto ficou muito grande para salvar." }
         ZipOutputStream(destino.buffered()).use { zip ->
             fun adicionar(nome: String, dados: ByteArray) {
                 zip.putNextEntry(ZipEntry(nome).apply {
@@ -151,15 +176,12 @@ internal object ProjetoImagem {
                 zip.closeEntry()
             }
             adicionar("mimetype", MIME.toByteArray())
-            adicionar("manifest.json", doc.toString().toByteArray())
-            val lista = doc.getJSONArray("layers")
-            val ids = (0 until lista.length()).map { lista.getJSONObject(it) }
-                .filter { it.getString("tipo") == "foto" }.map { it.getString("asset") }.toSet()
-            require(ids.sumOf { fontes.getValue(it).bytes.size.toLong() } <= MAX - 1024 * 1024)
-            for (id in ids) adicionar("assets/" + id, fontes.getValue(id).bytes)
+            adicionar("manifest.json", manifesto)
+            for (foto in fotos) adicionar("assets/" + foto.id, foto.bytes)
         }
     }
 
     /** A composição (docs/image-editor/ADR-RENDER.md); [maxLado] &gt; 0 desenha uma prévia menor. */
-    fun render(doc: JSONObject, fontes: Map<String, FonteImagem>, maxLado: Int = 0): Bitmap = CompositorDeImagem.render(doc, fontes, maxLado)
+    fun render(doc: JSONObject, fontes: Map<String, FonteImagem>, maxLado: Int = 0, previa: Boolean = maxLado > 0): Bitmap =
+        CompositorDeImagem.render(doc, fontes, maxLado, previa)
 }

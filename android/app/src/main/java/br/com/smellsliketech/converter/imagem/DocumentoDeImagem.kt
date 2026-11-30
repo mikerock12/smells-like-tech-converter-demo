@@ -22,7 +22,6 @@ internal object DocumentoDeImagem {
     private val ID = Regex("[a-zA-Z0-9-]{1,64}")
     private val COR = Regex("#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?")
     private val FOTO = Regex("[a-f0-9]{64}")
-    private const val PIXELS = 16L * 1024 * 1024
 
     fun cor(v: Any?) = v is String && COR.matches(v)
 
@@ -161,7 +160,7 @@ internal object DocumentoDeImagem {
         val w = c.opt("width")
         val h = c.opt("height")
         if (c.optString("colorSpace") != "sRGB" || c.optString("pixelFormat") !in listOf("RGBA8", "RGBA16") || w !is Int || h !is Int ||
-            w !in 1..16384 || h !in 1..16384 || w.toLong() * h > PIXELS || !(c.isNull("fundo") || cor(c.opt("fundo")))) falha("tela")
+            w <= 0 || h <= 0 || !(c.isNull("fundo") || cor(c.opt("fundo")))) falha("tela")
         val lista = doc.optJSONArray("layers") ?: falha("camadas")
         if (lista.length() > 64) falha("camadas")
         val ids = mutableSetOf<String>()
