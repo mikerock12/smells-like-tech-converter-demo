@@ -43,7 +43,7 @@ internal enum class TemaDaColagem(
         }
         fotos.zip(espacos).forEach { (foto, espaco) ->
             val (nome, fonte) = foto
-            val (w, h) = fonte.bitmap.width to fonte.bitmap.height
+            val (w, h) = fonte.largura to fonte.altura
             val escala = minOf((espaco.largura - 20.0) / w, (espaco.altura - 20.0) / h, 16.0)
             camadas.put(DocumentoDeImagem.camadaNova("foto", nome).put("asset", fonte.id).put("escala", escala)
                 .put("x", espaco.x + (espaco.largura - w * escala) / 2)

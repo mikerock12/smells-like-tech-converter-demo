@@ -8,6 +8,7 @@ import android.graphics.Path
 import br.com.smellsliketech.converter.musica.NucleoNativo
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import kotlin.math.ceil
 import kotlin.math.floor
 
 /**
@@ -27,10 +28,18 @@ internal object RemoverObjeto {
         val quadro = doc.getJSONObject("canvas")
         val w = quadro.getInt("width")
         val h = quadro.getInt("height")
-        val area = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val pintado = IntArray(w * h)
+        val esquerda = floor(pinceladas.minOf { p -> p.pontos.minOf { it[0] } - p.raio }).toInt().coerceIn(0, w)
+        val topo = floor(pinceladas.minOf { p -> p.pontos.minOf { it[1] } - p.raio }).toInt().coerceIn(0, h)
+        val direita = ceil(pinceladas.maxOf { p -> p.pontos.maxOf { it[0] } + p.raio }).toInt().coerceIn(0, w)
+        val base = ceil(pinceladas.maxOf { p -> p.pontos.maxOf { it[1] } + p.raio }).toInt().coerceIn(0, h)
+        val larguraPintada = direita - esquerda
+        val alturaPintada = base - topo
+        require(larguraPintada > 0 && alturaPintada > 0) { "Pinte dentro da imagem." }
+        conferirMemoriaDaImagem(larguraPintada, alturaPintada, 8)
+        val pintado = IntArray(larguraPintada * alturaPintada)
+        val area = Bitmap.createBitmap(larguraPintada, alturaPintada, Bitmap.Config.ARGB_8888)
         try {
-            val canvas = Canvas(area)
+            val canvas = Canvas(area).apply { translate(-esquerda.toFloat(), -topo.toFloat()) }
             val pincel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
                 style = Paint.Style.STROKE
@@ -47,11 +56,11 @@ internal object RemoverObjeto {
                 p.pontos.forEachIndexed { i, q -> if (i == 0) caminho.moveTo(q[0].toFloat(), q[1].toFloat()) else caminho.lineTo(q[0].toFloat(), q[1].toFloat()) }
                 canvas.drawPath(caminho, pincel)
             }
-            area.getPixels(pintado, 0, w, 0, 0, w, h)
+            area.getPixels(pintado, 0, larguraPintada, 0, 0, larguraPintada, alturaPintada)
         } finally { area.recycle() }
-        val foto = fonte.bitmap
-        val pw = foto.width
-        val ph = foto.height
+        val pw = fonte.largura
+        val ph = fonte.altura
+        conferirMemoriaDaImagem(pw, ph, 24)
         val m = FloatArray(9)
         CompositorDeImagem.matriz(camada, pw.toDouble(), ph.toDouble(), 0.0, 0.0, 1.0, 1.0).getValues(m)
         var mascara = ByteArray(pw * ph)
@@ -62,7 +71,8 @@ internal object RemoverObjeto {
             val z = m[6] * px + m[7] * py + m[8]
             val tx = floor((m[0] * px + m[1] * py + m[2]) / z).toInt()
             val ty = floor((m[3] * px + m[4] * py + m[5]) / z).toInt()
-            if (tx < 0 || ty < 0 || tx >= w || ty >= h || (pintado[ty * w + tx] ushr 24) < 128) continue
+            if (tx !in esquerda until direita || ty !in topo until base ||
+                (pintado[(ty - topo) * larguraPintada + tx - esquerda] ushr 24) < 128) continue
             mascara[y * pw + x] = 1
             algum = true
         }
@@ -78,7 +88,8 @@ internal object RemoverObjeto {
             mascara = proxima
         }
         val cores = IntArray(pw * ph)
-        foto.getPixels(cores, 0, pw, 0, 0, pw, ph)
+        val foto = fonte.decodificar()
+        try { foto.getPixels(cores, 0, pw, 0, 0, pw, ph) } finally { foto.recycle() }
         val rgba = ByteArray(pw * ph * 4)
         for (i in cores.indices) {
             val v = cores[i]

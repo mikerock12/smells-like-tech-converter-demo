@@ -15,6 +15,7 @@ import br.com.smellsliketech.converter.imagem.ProjetoImagem
 import br.com.smellsliketech.converter.imagem.RemoverObjeto
 import br.com.smellsliketech.converter.imagem.RetoquesDaImagem
 import br.com.smellsliketech.converter.imagem.TemaDaColagem
+import br.com.smellsliketech.converter.imagem.conferirMemoriaDaImagem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -38,6 +39,9 @@ class EditorImagemModelo(app: Application) : AndroidViewModel(app) {
         private set
     var operacao by mutableStateOf("")
         private set
+    var alterado by mutableStateOf(false)
+        private set
+    private var estadoSalvo: String? = null
     private var fontes = mapOf<String, FonteImagem>()
     private val anteriores = mutableStateListOf<String>()
     private val posteriores = mutableStateListOf<String>()
@@ -45,15 +49,27 @@ class EditorImagemModelo(app: Application) : AndroidViewModel(app) {
     val podeRefazer get() = posteriores.isNotEmpty()
     private val resolver get() = getApplication<Application>().contentResolver
 
-    private fun tarefa(descricao: String = "Atualizando prévia…", acao: suspend () -> Unit) {
+    private fun tarefa(descricao: String = "Atualizando prévia…", aoConcluir: (() -> Unit)? = null, acao: suspend () -> Unit) {
         if (ocupado) return
         ocupado = true
         operacao = descricao
         mensagem = ""
         viewModelScope.launch {
-            try { acao() } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { mensagem = e.localizedMessage ?: "Não foi possível processar a imagem." }
-            finally { ocupado = false }
+            val concluiu = try {
+                acao()
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: OutOfMemoryError) {
+                mensagem = "O aparelho ficou sem memória. As alterações foram mantidas. Para exportar, escolha uma resolução menor."
+                false
+            } catch (e: Exception) {
+                mensagem = e.localizedMessage ?: "Não foi possível processar a imagem."
+                false
+            } finally {
+                ocupado = false
+            }
+            if (concluiu) aoConcluir?.invoke()
         }
     }
 
@@ -65,6 +81,7 @@ class EditorImagemModelo(app: Application) : AndroidViewModel(app) {
         val pixels = withContext(Dispatchers.Default) { ProjetoImagem.render(doc, midias, LADO_DA_PREVIA) }
         fontes = midias
         documento = doc
+        alterado = doc.toString() != estadoSalvo
         // A prévia antiga não é reciclada aqui: o Compose ainda pode desenhá-la neste quadro.
         preview = pixels
         indice = selecionar.coerceIn(0, (doc.getJSONArray("layers").length() - 1).coerceAtLeast(0))
@@ -74,18 +91,19 @@ class EditorImagemModelo(app: Application) : AndroidViewModel(app) {
         val nome = withContext(Dispatchers.IO) { nomeDaImagem(uri) }
         if (nome.endsWith(".sltimage", ignoreCase = true)) {
             val (doc, bytes) = withContext(Dispatchers.IO) {
-                resolver.openInputStream(uri)!!.use { ProjetoImagem.abrir(it) }
+                resolver.openInputStream(uri)?.use { ProjetoImagem.abrir(it) } ?: error("Não foi possível abrir o projeto.")
             }
             mostrar(doc, bytes, doc.getJSONArray("layers").length() - 1)
+            marcarComoSalvo(doc)
             anteriores.clear()
             posteriores.clear()
         } else {
             val f = withContext(Dispatchers.IO) {
-                resolver.openInputStream(uri)!!.use { ProjetoImagem.fonte(ProjetoImagem.ler(it, 64 * 1024 * 1024)) }
+                resolver.openInputStream(uri)?.use { ProjetoImagem.fonte(ProjetoImagem.ler(it, 64 * 1024 * 1024)) }
+                    ?: error("Não foi possível abrir a foto.")
             }
             val midias = fontes + (f.id to f)
-            require(midias.values.sumOf { it.bitmap.width.toLong() * it.bitmap.height } <= 32L * 1024 * 1024 &&
-                midias.values.sumOf { it.bytes.size.toLong() } <= 127L * 1024 * 1024) { "Projeto acima do limite de memória." }
+            require(midias.values.sumOf { it.bytes.size.toLong() } <= 127L * 1024 * 1024) { "O arquivo do projeto ficou muito grande." }
             val doc = documento?.let { JSONObject(it.toString()) } ?: ProjetoImagem.novo(nome.substringBeforeLast('.'), f)
             val lista = doc.getJSONArray("layers")
             require(lista.length() < 64) { "O limite é de 64 camadas." }
@@ -96,32 +114,20 @@ class EditorImagemModelo(app: Application) : AndroidViewModel(app) {
 
     internal fun criarColagem(tema: TemaDaColagem, uris: List<Uri>) = tarefa("Montando colagem…") {
         require(uris.size == tema.espacos.size) { "Selecione ${tema.espacos.size} fotos para o tema ${tema.titulo}." }
-        val novas = mutableMapOf<String, FonteImagem>()
-        var aplicou = false
-        try {
-            val fotos = withContext(Dispatchers.IO) {
-                uris.map { uri ->
-                    val dados = resolver.openInputStream(uri)?.use { ProjetoImagem.ler(it, 64 * 1024 * 1024) }
-                        ?: error("Não foi possível ler uma das fotos.")
-                    val fonte = withContext(Dispatchers.Default) { ProjetoImagem.fonteDeColagem(dados) }
-                    val existente = novas.putIfAbsent(fonte.id, fonte)
-                    if (existente != null) fonte.bitmap.recycle()
-                    nomeDaImagem(uri) to (existente ?: fonte)
-                }
-            }
-            val doc = tema.documento(fotos)
-            val fontesAnteriores = fontes
-            mostrar(doc, novas.toMap(), doc.getJSONArray("layers").length() - 1)
-            aplicou = true
-            anteriores.clear()
-            posteriores.clear()
-            fontesAnteriores.values.forEach { it.bitmap.recycle() }
-            mensagem = "Colagem criada. Selecione uma foto em Camadas para ajustá-la."
-        } finally {
-            if (!aplicou) {
-                novas.values.forEach { it.bitmap.recycle() }
+        val fotos = withContext(Dispatchers.IO) {
+            uris.map { uri ->
+                val dados = resolver.openInputStream(uri)?.use { ProjetoImagem.ler(it, 64 * 1024 * 1024) }
+                    ?: error("Não foi possível ler uma das fotos.")
+                nomeDaImagem(uri) to withContext(Dispatchers.Default) { ProjetoImagem.fonteDeColagem(dados) }
             }
         }
+        val doc = tema.documento(fotos)
+        mostrar(doc, fotos.associate { it.second.id to it.second }, doc.getJSONArray("layers").length() - 1)
+        estadoSalvo = null
+        alterado = true
+        anteriores.clear()
+        posteriores.clear()
+        mensagem = "Colagem criada. Selecione uma foto em Camadas para ajustá-la."
     }
 
     private suspend fun atualizar(doc: JSONObject, midias: Map<String, FonteImagem>, selecionar: Int) {
@@ -188,16 +194,22 @@ class EditorImagemModelo(app: Application) : AndroidViewModel(app) {
         require(lista.length() < 64) { "O limite é de 64 camadas." }
         val camada = lista.getJSONObject(indice)
         require(camada.getString("tipo") == "foto") { "Escolha uma camada de foto." }
-        val foto = fontes.getValue(camada.getString("asset")).bitmap
-        val mascara = br.com.smellsliketech.converter.figurinhas.Fundo.mascara(foto)
-        val png = withContext(Dispatchers.Default) {
-            val recorte = foto.copy(Bitmap.Config.ARGB_8888, true)
-            try {
-                android.graphics.Canvas(recorte).drawBitmap(mascara, 0f, 0f,
-                    android.graphics.Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) })
-                java.io.ByteArrayOutputStream().also { recorte.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
-            } finally { recorte.recycle(); mascara.recycle() }
-        }
+        val origem = fontes.getValue(camada.getString("asset"))
+        conferirMemoriaDaImagem(origem.largura, origem.altura, 16)
+        val foto = withContext(Dispatchers.Default) { origem.decodificar() }
+        val png = try {
+            val mascara = br.com.smellsliketech.converter.figurinhas.Fundo.mascara(foto)
+            withContext(Dispatchers.Default) {
+                val recorte = foto.copy(Bitmap.Config.ARGB_8888, true)
+                try {
+                    android.graphics.Canvas(recorte).drawBitmap(mascara, 0f, 0f,
+                        android.graphics.Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) })
+                    java.io.ByteArrayOutputStream().also {
+                        check(recorte.compress(Bitmap.CompressFormat.PNG, 100, it)) { "Não foi possível gravar a foto recortada." }
+                    }.toByteArray()
+                } finally { recorte.recycle(); mascara.recycle() }
+            }
+        } finally { foto.recycle() }
         val fonte = withContext(Dispatchers.Default) { ProjetoImagem.fonte(png) }
         val original = JSONObject(camada.toString()).put("id", UUID.randomUUID().toString())
             .put("nome", (camada.getString("nome") + " (original)").take(512)).put("visivel", false)
@@ -214,7 +226,7 @@ class EditorImagemModelo(app: Application) : AndroidViewModel(app) {
         val doc = documento ?: return@tarefa
         val (novo, fonte) = withContext(Dispatchers.Default) { RemoverObjeto.naFoto(doc, indice, fontes, listOf(RemoverObjeto.Pincelada(pontos, raio))) }
         val midias = fontes + (fonte.id to fonte)
-        require(midias.values.sumOf { it.bitmap.width.toLong() * it.bitmap.height } <= 64L * 1024 * 1024) { "O histórico de fotos passou do limite de memória: salve o projeto e abra de novo." }
+        require(midias.values.sumOf { it.bytes.size.toLong() } <= 127L * 1024 * 1024) { "O histórico de fotos ficou muito grande. Salve o projeto e abra de novo." }
         atualizar(novo, midias, indice)
         mensagem = "Objeto removido. Desfazer volta à foto anterior."
     }
@@ -264,25 +276,43 @@ class EditorImagemModelo(app: Application) : AndroidViewModel(app) {
         origem.removeAt(origem.lastIndex)
     }
 
-    fun salvar(uri: Uri, formato: String, ampliar: Boolean) = tarefa(if (formato == "sltimage") "Salvando projeto…" else "Exportando imagem…") {
-        val doc = documento ?: return@tarefa
-        withContext(Dispatchers.IO) {
-            resolver.openOutputStream(uri, "wt")?.use { arquivo ->
-                if (formato == "sltimage") ProjetoImagem.salvar(doc, fontes, arquivo)
-                else {
-                    // A prévia é reduzida: a exportação desenha o documento inteiro.
-                    val img = withContext(Dispatchers.Default) { ProjetoImagem.render(doc, fontes) }
-                    val saida = if (ampliar) AmpliadorSlti.ampliar(getApplication(), img) else img
-                    try { Imagem.comprimir(saida, formato, if (formato == "jxl") 100 else 92, arquivo) }
-                    finally { if (saida !== img) saida.recycle(); img.recycle() }
-                }
-            } ?: error("Não foi possível gravar o arquivo escolhido.")
-        }
-        mensagem = if (formato == "sltimage") "Projeto salvo." else "Imagem exportada."
+    private fun marcarComoSalvo(doc: JSONObject) {
+        estadoSalvo = doc.toString()
+        alterado = false
     }
 
-    override fun onCleared() {
-        preview?.recycle()
-        fontes.values.forEach { it.bitmap.recycle() }
+    fun fechar() {
+        documento = null
+        preview = null
+        indice = 0
+        mensagem = ""
+        estadoSalvo = null
+        alterado = false
+        fontes = emptyMap()
+        anteriores.clear()
+        posteriores.clear()
     }
+
+    fun salvar(uri: Uri, formato: String, ampliar: Boolean, maxLado: Int = 0, aoSalvar: (() -> Unit)? = null) =
+        tarefa(if (formato == "sltimage") "Salvando projeto…" else "Exportando imagem…", aoSalvar) {
+            val doc = documento ?: error("Abra um projeto antes de salvar.")
+            withContext(Dispatchers.IO) {
+                if (formato == "sltimage") {
+                    resolver.openOutputStream(uri, "wt")?.use { arquivo -> ProjetoImagem.salvar(doc, fontes, arquivo) }
+                        ?: error("Não foi possível gravar o arquivo escolhido.")
+                } else {
+                    val img = withContext(Dispatchers.Default) { ProjetoImagem.render(doc, fontes, maxLado, previa = false) }
+                    try {
+                        val saida = if (ampliar) AmpliadorSlti.ampliar(getApplication(), img) else img
+                        try {
+                            resolver.openOutputStream(uri, "wt")?.use { arquivo ->
+                                Imagem.comprimir(saida, formato, if (formato == "jxl") 100 else 92, arquivo)
+                            } ?: error("Não foi possível gravar o arquivo escolhido.")
+                        } finally { if (saida !== img) saida.recycle() }
+                    } finally { img.recycle() }
+                }
+            }
+            if (formato == "sltimage") marcarComoSalvo(doc)
+            mensagem = if (formato == "sltimage") "Projeto salvo." else "Imagem exportada."
+        }
 }
