@@ -1,5 +1,6 @@
 "use client";
 
+import { Texto } from "@/app/IdiomaDoSite";
 import { useSyncExternalStore } from "react";
 
 /**
@@ -90,9 +91,9 @@ export default function LiveProof() {
   return (
     <aside className="proof" aria-live="polite">
       <div className="proof__head">
-        <span className="proof__label">Verificado neste navegador, agora</span>
+        <span className="proof__label"><Texto mensagem={"Verificado neste navegador, agora"} /></span>
         <span className={`proof__verdict${report ? (report.ready ? " proof__verdict--ok" : " proof__verdict--partial") : ""}`}>
-          {report ? (report.ready ? "Tudo pronto" : "Funciona com ressalvas") : "Verificando…"}
+          {(report ? (report.ready ? "Tudo pronto" : "Funciona com ressalvas") : <Texto mensagem={"Verificando…"} />)}
         </span>
       </div>
 
@@ -104,7 +105,7 @@ export default function LiveProof() {
             </span>
             <span className="proof__text">
               <strong>{check.label}</strong>
-              <small>{report ? check.detail : "conferindo…"}</small>
+              <small>{(report ? check.detail : <Texto mensagem={"conferindo…"} />)}</small>
             </span>
           </li>
         ))}

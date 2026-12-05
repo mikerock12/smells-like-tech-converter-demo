@@ -41,7 +41,7 @@ extern "C" {
 
 /* Versão da ABI: maior << 16 | menor. A maior muda quando algo deixa de ser compatível. */
 #define SLT_API_VERSION_MAJOR 1u
-#define SLT_API_VERSION_MINOR 6u
+#define SLT_API_VERSION_MINOR 7u
 #define SLT_API_VERSION ((SLT_API_VERSION_MAJOR << 16) | SLT_API_VERSION_MINOR)
 
 typedef enum slt_result {
@@ -73,6 +73,7 @@ typedef enum slt_result {
 #define SLT_CAP_AUDIO_HISS    (1u << 13) /* chiado sem pausas (diagnóstico e reparo) e zumbido estável, ABI 1.4 */
 #define SLT_CAP_AUDIO_CHAIN   (1u << 14) /* restaurador v4: medição BS.1770, cadeia pre/post sobre o arquivo inteiro, ABI 1.5 */
 #define SLT_CAP_IMAGE_INPAINT (1u << 15) /* preenchimento de áreas da imagem (Telea, marcha rápida), ABI 1.6 */
+#define SLT_CAP_ROCK_PRECISION (1u << 16) /* reconciliação espectral de voz e bateria, ABI 1.7 */
 
 SLT_API uint32_t slt_get_api_version(void);
 SLT_API uint32_t slt_get_capabilities(void);
@@ -158,6 +159,19 @@ SLT_API slt_result slt_complex_stft_analyze(slt_complex_stft_handle* stft, const
  * As saídas são disjuntas dos buffers de entrada e uma da outra. */
 SLT_API slt_result slt_complex_stft_synthesize(slt_complex_stft_handle* stft, const float* spectrum,
     const float* mask, uint32_t spectrum_count, uint32_t zero_dc, float* left, float* right, uint32_t length);
+
+/* Máscaras complexas contíguas: voz pai, bateria, baixo, guitarra, piano, lead,
+ * backing, até quatro evidências de bateria. Opera no tensor mutável após
+ * inferência, preserva voz pai e reescreve as duas filhas e a bateria. Calcule
+ * o residual em PCM subtraindo da referência somente as folhas reproduzidas.
+ * strength: 0 desligada, 1 conservadora, 2 equilibrada, 3 máxima. */
+SLT_API slt_result slt_rock_precision_masks(slt_complex_stft_handle* stft, const float* spectrum,
+    uint32_t spectrum_count, float* masks, uint32_t mask_count, uint32_t strength);
+
+/* Classificação por janela: 0 provavelmente ausente, 1 incerta, 2 presente.
+ * Para a faixa inteira, use o maior estado das janelas de 250 ms, incluindo a última parcial. */
+SLT_API slt_result slt_rock_presence(const float* ref_left, const float* ref_right, const float* stem_left,
+    const float* stem_right, uint32_t frames, uint32_t* state);
 
 /* ------------------------------------------------------------------ restauração por instrumento */
 

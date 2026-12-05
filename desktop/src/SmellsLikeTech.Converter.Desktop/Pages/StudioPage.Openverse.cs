@@ -124,8 +124,8 @@ public sealed partial class StudioPage
 
     private async Task ShowOpenverseAsync()
     {
-        var category = new ComboBox { Header = "Categoria", ItemsSource = new[] { "Músicas", "Efeitos sonoros" }, SelectedIndex = 0 };
-        var term = new TextBox { Header = "Pesquisar", MaxLength = 200 };
+        var category = new ComboBox { Header = Linguagem.T("Categoria"), ItemsSource = new[] { "Músicas", "Efeitos sonoros" }, SelectedIndex = 0 };
+        var term = new TextBox { Header = Linguagem.T("Pesquisar"), MaxLength = 200 };
         var search = Action("Buscar");
         var previous = Action("Anterior");
         var next = Action("Próxima");
@@ -137,7 +137,7 @@ public sealed partial class StudioPage
         MediaSource? source = null;
         var play = Action("Pausar");
         var seek = new Slider { Minimum = 0, Maximum = 1, StepFrequency = .1, SmallChange = 1, LargeChange = 5, IsEnabled = false };
-        AutomationProperties.SetName(seek, "Posição da prévia");
+        AutomationProperties.SetName(seek, Linguagem.T("Posição da prévia"));
         var clock = Muted("0:00 / 0:00");
         var previewControls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         previewControls.Children.Add(play);
@@ -159,7 +159,7 @@ public sealed partial class StudioPage
         body.Children.Add(status);
         body.Children.Add(media);
         body.Children.Add(new ScrollViewer { Content = results, MaxHeight = 350 });
-        var dialog = new ContentDialog { Title = "Músicas grátis", Content = body, CloseButtonText = "Fechar", XamlRoot = XamlRoot };
+        var dialog = new ContentDialog { Title = Linguagem.T("Músicas grátis"), Content = body, CloseButtonText = Linguagem.T("Fechar"), XamlRoot = XamlRoot };
         CancellationTokenSource? operation = null;
         TaskCompletionSource? finishing = null;
         string? previewFile = null;
@@ -209,7 +209,7 @@ public sealed partial class StudioPage
         {
             try { StopPreview(); }
             catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
-            if (!closed) status.Text = "Não foi possível ouvir a faixa.";
+            if (!closed) status.Text = Linguagem.T("Não foi possível ouvir a faixa.");
         }
 
         void OnMediaFailed(MediaPlayer sender, MediaPlayerFailedEventArgs _) => dispatcher.TryEnqueue(() =>
@@ -279,7 +279,7 @@ public sealed partial class StudioPage
             finishing = done;
             UpdateButtons();
             try { await action(current.Token); }
-            catch (OperationCanceledException) { if (!closed) status.Text = "Operação cancelada ou tempo de resposta excedido."; }
+            catch (OperationCanceledException) { if (!closed) status.Text = Linguagem.T("Operação cancelada ou tempo de resposta excedido."); }
             catch (Exception e) { if (!closed) status.Text = e.Message; }
             finally
             {
@@ -299,7 +299,7 @@ public sealed partial class StudioPage
             if (!insert && !download) StopPreview();
             var original = project;
             var position = Math.Max(0, Math.Min(TimeSlider.Value, Total - 1d / (original?.Fps ?? 30)));
-            status.Text = "Conferindo a faixa…";
+            status.Text = Linguagem.T("Conferindo a faixa…");
             var item = await OpenverseJsonAsync($"category={Category()}&id={id}", token);
             if (item.GetProperty("estado").GetString() != "APPROVED" || item.GetProperty("id").GetString() != id)
                 throw new IOException("A faixa precisa de nova revisão.");
@@ -321,7 +321,7 @@ public sealed partial class StudioPage
             string? partialDownload = null;
             try
             {
-                await DownloadOpenverseAsync(item, uri, pending, bytes => status.Text = $"Baixando áudio · {bytes / 1048576d:0.0} MiB", token);
+                await DownloadOpenverseAsync(item, uri, pending, bytes => status.Text = Linguagem.T("Baixando áudio · {0} MiB", $"{bytes / 1048576d:0.0}"), token);
                 var inspected = await App.Services.Inspector.InspectAsync(pending, token);
                 var duration = inspected.Duration?.TotalSeconds ?? 0;
                 if (!inspected.HasAudio || !double.IsFinite(duration) || duration is <= 0 or > 900)
@@ -345,7 +345,7 @@ public sealed partial class StudioPage
                     openId = audio.Id;
                     try { ChangeAndRefresh(p => p with { Audios = [.. p.Audios, audio] }); }
                     finally { keep = project?.Audios.Any(a => a.Id == audio.Id) == true; }
-                    status.Text = $"Adicionado ao projeto: {title}";
+                    status.Text = Linguagem.T("Adicionado ao projeto: {0}", $"{title}");
                     ShowStatus("Faixa adicionada à linha do tempo.", InfoBarSeverity.Success);
                 }
                 else if (destination is not null)
@@ -358,7 +358,7 @@ public sealed partial class StudioPage
                     var saved = Path.Combine(destination, safe + extension);
                     if (File.Exists(saved)) saved = Path.Combine(destination, $"{safe}-{Guid.NewGuid():N}{extension}");
                     File.Move(partialDownload, saved);
-                    status.Text = $"Baixado: {Path.GetFileName(saved)}";
+                    status.Text = Linguagem.T("Baixado: {0}", $"{Path.GetFileName(saved)}");
                 }
                 else
                 {
@@ -377,7 +377,7 @@ public sealed partial class StudioPage
                         wav = null;
                         seek.Value = 0;
                         clock.Text = $"0:00 / {TimeLabel(TimeSpan.FromSeconds(duration))}";
-                        play.Content = "Pausar";
+                        play.Content = Linguagem.T("Pausar");
                         media.Visibility = Visibility.Visible;
                         player.Play();
                         timer.Start();
@@ -403,7 +403,7 @@ public sealed partial class StudioPage
         {
             StopPreview();
             results.Children.Clear();
-            status.Text = "Buscando faixas…";
+            status.Text = Linguagem.T("Buscando faixas…");
             hasNext = false;
             var result = await OpenverseJsonAsync($"category={Category()}&page={target}&q={Uri.EscapeDataString(term.Text.Trim())}", token);
             token.ThrowIfCancellationRequested();
@@ -426,8 +426,8 @@ public sealed partial class StudioPage
                     _ => "Licença em verificação",
                 }}.Where(t => !string.IsNullOrEmpty(t)))));
                 var links = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-                links.Children.Add(new HyperlinkButton { Content = "Origem", NavigateUri = new Uri(item.GetProperty("origem").GetString()!) });
-                links.Children.Add(new HyperlinkButton { Content = "CC0 1.0", NavigateUri = new Uri(item.GetProperty("licenca").GetString()!) });
+                links.Children.Add(new HyperlinkButton { Content = Linguagem.T("Origem"), NavigateUri = new Uri(item.GetProperty("origem").GetString()!) });
+                links.Children.Add(new HyperlinkButton { Content = Linguagem.T("CC0 1.0"), NavigateUri = new Uri(item.GetProperty("licenca").GetString()!) });
                 if (state == "APPROVED")
                 {
                     var listen = Action("Ouvir");
@@ -441,7 +441,7 @@ public sealed partial class StudioPage
                     foreach (var button in new[] { listen, add, download }) actions.Children.Add(button);
                     row.Children.Add(actions);
                 }
-                row.Children.Add(new Expander { Header = "Créditos e licença", Content = links });
+                row.Children.Add(new Expander { Header = Linguagem.T("Créditos e licença"), Content = links });
                 results.Children.Add(row);
             }
         }, 18);

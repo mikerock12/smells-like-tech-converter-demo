@@ -1,0 +1,46 @@
+{
+  "versao": 1,
+  "base": "pt-BR",
+  "idiomas": [
+    {
+      "id": "pt-BR",
+      "nome": "Português (Brasil)",
+      "rtl": false
+    },
+    {
+      "id": "en-US",
+      "nome": "English",
+      "rtl": false,
+      "bytes": 292244,
+      "sha256": "55a3e06616276e3e8e4450e9c1ba0112e5abcfef1f57565342769889a787b3a4"
+    },
+    {
+      "id": "zh-CN",
+      "nome": "简体中文",
+      "rtl": false,
+      "bytes": 269650,
+      "sha256": "9a9b4acef36f9b03397371cf3b0c994149fcd098c9769ccd047c0abd9edbf15d"
+    },
+    {
+      "id": "hi-IN",
+      "nome": "हिन्दी",
+      "rtl": false,
+      "bytes": 475268,
+      "sha256": "ff803096fce784d32bafe4f30b94f41c7ad6e3314dc91c4bc022a15c8533a30d"
+    },
+    {
+      "id": "es-419",
+      "nome": "Español (Latinoamérica)",
+      "rtl": false,
+      "bytes": 297283,
+      "sha256": "2bc7e79f08f575e4c929c5015fdc425310fb08196d27df596a37238821590f08"
+    },
+    {
+      "id": "ar",
+      "nome": "العربية",
+      "rtl": true,
+      "bytes": 346884,
+      "sha256": "f8baac33843835e8b2c9785c53c8fe90907d2076f0a41938431f1530708c1b48"
+    }
+  ]
+}

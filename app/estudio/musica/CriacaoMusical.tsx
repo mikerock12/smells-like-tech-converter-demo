@@ -1,5 +1,6 @@
 "use client";
 
+import { Texto, AtributosTraduzidos } from "@/app/IdiomaDoSite";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 
 import {
@@ -47,7 +48,8 @@ import { calcularPicos } from "@/lib/musica/picos";
 import { guardarSalvamentoAutomatico, salvarAutomaticamente } from "@/lib/musica/preferencias";
 import { usePlano } from "@/lib/plano/usePlano";
 import BotaoDeCompra from "../../precos/BotaoDeCompra";
-import LinhaDoTempoMusical from "./LinhaDoTempoMusical";
+import LinhaDoTempoMusical, { recortarClipe } from "./LinhaDoTempoMusical";
+import { criarProcessador, novoEfeito } from "@/packages/converter-core/musica-dsp.mjs";
 import { MixerMusical, EfeitosMusicais } from "./MixerMusical";
 import { PainelDeExportacao, PainelDeGravacao, PainelDeSeparacao, reduzirRuidoDoClipe, restaurarAudioDoClipe } from "./PaineisMusicais";
 import TempoETom from "./TempoETom";
@@ -549,43 +551,40 @@ export default function CriacaoMusical() {
   if (!projeto) {
     return (
       <section className="estudio musica">
-        <a className="estudio__voltar musica__voltar" href="/estudio">← Estúdio de vídeo</a>
-        <span className="estudio__selo">Estúdio · Criação musical</span>
-        <h1>Grave, mixe e separe faixas no navegador</h1>
-        <p className="estudio__dica">
-          Grave uma faixa ouvindo as outras, importe áudios, separe voz, bateria e baixo por IA, aplique efeitos e exporte. Tudo fica neste aparelho: nenhum
-          arquivo é enviado. Use fones com fio (ou uma interface de áudio): com fone Bluetooth o atraso varia e a gravação sai fora do tempo.
-        </p>
-        {!armazenamento && <p className="estudio__erro">Este navegador não tem armazenamento local para projetos (OPFS). Use o Chrome, o Edge, o Firefox ou o Safari atualizados.</p>}
-        {pronto && plano === "gratis" && <p className="estudio__dica">No grátis cabe <strong>um projeto musical novo por semana</strong>; reabrir, gravar mais e exportar o mesmo projeto não contam. O Pro não tem limite.</p>}
+        <a className="estudio__voltar musica__voltar" href="/estudio"><Texto mensagem={"← Estúdio de vídeo"} /></a>
+        <span className="estudio__selo"><Texto mensagem={"Estúdio · Criação musical"} /></span>
+        <h1><Texto mensagem={"Grave, mixe e separe faixas no navegador"} /></h1>
+        <p className="estudio__dica"><Texto mensagem={"Grave uma faixa ouvindo as outras, importe áudios, separe voz, bateria e baixo por IA, aplique efeitos e exporte. Tudo fica neste aparelho: nenhum arquivo é enviado. Use fones com fio (ou uma interface de áudio): com fone Bluetooth o atraso varia e a gravação sai fora do tempo."} /></p>
+        {!armazenamento && <p className="estudio__erro"><Texto mensagem={"Este navegador não tem armazenamento local para projetos (OPFS). Use o Chrome, o Edge, o Firefox ou o Safari atualizados."} /></p>}
+        {pronto && plano === "gratis" && <p className="estudio__dica"><Texto mensagem={"No grátis cabe "} /><strong><Texto mensagem={"um projeto musical novo por semana"} /></strong><Texto mensagem={"; reabrir, gravar mais e exportar o mesmo projeto não contam. O Pro não tem limite."} /></p>}
         {bloqueio && <AvisoDoLimite mensagem={bloqueio} />}
         {erro && <p className="estudio__erro" role="alert">{erro}</p>}
         {carregando && <p className="estudio__dica" aria-live="polite">{carregando}…</p>}
         <div className="estudio__rede">
-          <h2>Começar um projeto</h2>
+          <h2><Texto mensagem={"Começar um projeto"} /></h2>
           <div className="estudio__saidas">
             {MODELOS_DA_MUSICA.map((m) => (
               <button key={m.id} type="button" className="estudio__cartao" onClick={() => void criar(m.id)} disabled={!armazenamento || !!carregando}>
-                <strong>{m.rotulo}</strong>
-                <span>{m.faixas.join(", ")}{m.barramentos.length ? ` · barramentos: ${m.barramentos.join(", ")}` : ""}</span>
+                <strong><Texto mensagem={m.rotulo} /></strong>
+                <span>{m.faixas.join(", ")}{(m.barramentos.length ? <Texto mensagem={" · barramentos: {0}"} partes={[String(m.barramentos.join(", "))]} /> : "")}</span>
               </button>
             ))}
             <label className="estudio__cartao">
-              <strong>Abrir um .sltmusic</strong>
-              <span>Projeto salvo no site, no Windows ou no Android.</span>
+              <strong><Texto mensagem={"Abrir um .sltmusic"} /></strong>
+              <span><Texto mensagem={"Projeto salvo no site, no Windows ou no Android."} /></span>
               <input type="file" accept=".sltmusic,application/zip" hidden onChange={(e: ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importarProjeto(f); }} />
             </label>
           </div>
         </div>
         {lista && lista.length > 0 && (
           <div className="estudio__rede">
-            <h2>Projetos neste aparelho</h2>
+            <h2><Texto mensagem={"Projetos neste aparelho"} /></h2>
             <ul className="musica__projetos">
               {lista.map((r) => (
                 <li key={r.id}>
                   <button type="button" className="estudio__cartao" onClick={() => void abrirSalvo(r)} disabled={!!carregando}>
-                    <strong>{r.titulo}</strong>
-                    <span>{r.semProjeto ? "O arquivo do projeto se perdeu; as tomadas ficaram. Toque para recuperar." : `${r.faixas} ${r.faixas === 1 ? "faixa" : "faixas"} · ${new Date(r.atualizado).toLocaleString("pt-BR")}`}</span>
+                    <strong><Texto mensagem={r.titulo} /></strong>
+                    <span>{(r.semProjeto ? <Texto mensagem={"O arquivo do projeto se perdeu; as tomadas ficaram. Toque para recuperar."} /> : `${r.faixas} ${r.faixas === 1 ? "faixa" : "faixas"} · ${new Date(r.atualizado).toLocaleString("pt-BR")}`)}</span>
                   </button>
                   <button type="button" className="estudio__icone" aria-label={`Apagar ${r.titulo}`} onClick={async () => { if (confirm(`Apagar “${r.titulo}” e as gravações dele deste aparelho? Não dá para desfazer.`)) { await apagarProjeto(r.id); await recarregarLista(); } }}>✕</button>
                 </li>
@@ -604,10 +603,10 @@ export default function CriacaoMusical() {
   return (
     <section className="estudio musica musica--editor">
       <header className="musica__cabecalho">
-        <button type="button" className="estudio__voltar" onClick={() => void fecharProjeto()} disabled={!!gravando}>← Projetos</button>
-        <input className="musica__titulo" aria-label="Nome do projeto" value={projeto.titulo} maxLength={80} onChange={(e) => mudar((p) => ({ ...p, titulo: e.target.value }), "titulo")} />
-        <span className={`musica__salvo musica__salvo--${salvo}`} aria-live="polite">{salvo === "salvo" ? "Salvo neste aparelho" : salvo === "salvando" ? "Salvando…" : salvo === "pendente" ? "Alterações não salvas" : "Não salvou: espaço cheio?"}</span>
-        <label className="estudio__chave" title="Desligado: pergunta se você quer salvar ao sair do projeto"><input type="checkbox" checked={automatico} onChange={(e) => {
+        <button type="button" className="estudio__voltar" onClick={() => void fecharProjeto()} disabled={!!gravando}><Texto mensagem={"← Projetos"} /></button>
+        <AtributosTraduzidos atributos={["aria-label"]}><input className="musica__titulo" aria-label="Nome do projeto" value={projeto.titulo} maxLength={80} onChange={(e) => mudar((p) => ({ ...p, titulo: e.target.value }), "titulo")} /></AtributosTraduzidos>
+        <span className={`musica__salvo musica__salvo--${salvo}`} aria-live="polite">{(salvo === "salvo" ? <Texto mensagem={"Salvo neste aparelho"} /> : (salvo === "salvando" ? <Texto mensagem={"Salvando…"} /> : (salvo === "pendente" ? <Texto mensagem={"Alterações não salvas"} /> : <Texto mensagem={"Não salvou: espaço cheio?"} />)))}</span>
+        <AtributosTraduzidos atributos={["title"]}><label className="estudio__chave" title="Desligado: pergunta se você quer salvar ao sair do projeto"><input type="checkbox" checked={automatico} onChange={(e) => {
           const ligado = e.target.checked;
           setAutomatico(ligado);
           guardarSalvamentoAutomatico(ligado);
@@ -615,34 +614,30 @@ export default function CriacaoMusical() {
             setSalvo("salvando");
             void salvarProjeto(atual.current).then(() => setSalvo("salvo"), () => setSalvo("erro"));
           }
-        }} /> Salvar automaticamente</label>
+        }} /><Texto mensagem={" Salvar automaticamente"} /></label></AtributosTraduzidos>
         <div className="musica__acoes">
-          <button type="button" className="button button--ghost" onClick={desfazer} disabled={!passos.desfazer} title="Desfazer (Ctrl+Z)">↶ Desfazer</button>
-          <button type="button" className="button button--ghost" onClick={refazer} disabled={!passos.refazer} title="Refazer (Ctrl+Shift+Z)">↷ Refazer</button>
-          <label className="button button--ghost">
-            Importar áudio
-            <input type="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg,.opus,.aac" multiple hidden onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ""; if (f.length) void importarAudios(f); }} />
+          <AtributosTraduzidos atributos={["title"]}><button type="button" className="button button--ghost" onClick={desfazer} disabled={!passos.desfazer} title="Desfazer (Ctrl+Z)"><Texto mensagem={"↶ Desfazer"} /></button></AtributosTraduzidos>
+          <AtributosTraduzidos atributos={["title"]}><button type="button" className="button button--ghost" onClick={refazer} disabled={!passos.refazer} title="Refazer (Ctrl+Shift+Z)"><Texto mensagem={"↷ Refazer"} /></button></AtributosTraduzidos>
+          <label className="button button--ghost"><Texto mensagem={"Importar áudio"} /><input type="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg,.opus,.aac" multiple hidden onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ""; if (f.length) void importarAudios(f); }} />
           </label>
-          <button type="button" className="button button--ghost" onClick={() => void baixarProjeto()}>Salvar .sltmusic</button>
+          <button type="button" className="button button--ghost" onClick={() => void baixarProjeto()}><Texto mensagem={"Salvar .sltmusic"} /></button>
         </div>
       </header>
 
-      <div className="musica__transporte" role="toolbar" aria-label="Transporte">
-        <button type="button" className="musica__botao" onClick={() => saltar("inicio")} disabled={!!gravando} aria-label="Voltar ao início" title="Início (Home)">⏮</button>
-        <button type="button" className="musica__botao" onClick={() => saltar("voltar")} disabled={!!gravando} aria-label="Recuar 15 segundos" title="Recuar 15 s (←)">−15</button>
-        <button type="button" className="musica__botao musica__botao--tocar" onClick={() => void tocarOuParar()} aria-label={estado.tocando ? "Parar" : "Tocar"} title="Tocar/parar (Espaço)">{estado.tocando ? "⏹" : "▶"}</button>
-        <button type="button" className="musica__botao" onClick={() => saltar("avancar")} disabled={!!gravando} aria-label="Avançar 15 segundos" title="Avançar 15 s (→)">+15</button>
-        <button type="button" className="musica__botao" onClick={() => saltar("final")} disabled={!!gravando || duracao === 0} aria-label="Ir para os 15 segundos finais" title="15 s finais (End)">⏭</button>
-        <button type="button" className={`musica__botao musica__botao--rec${gravando ? " musica__botao--gravando" : ""}`} onClick={() => (gravando ? parar() : void gravar())} aria-label={gravando ? "Parar a gravação" : "Gravar"} title={armada ? `Gravar em ${armada.nome} (R)` : "Arme uma faixa para gravar"}>{gravando ? "■ REC" : "● REC"}</button>
-        <button type="button" className={`musica__alternar${projeto.loop.ligado ? " musica__alternar--ligado" : ""}`} onClick={() => mudar((p) => ({ ...p, loop: p.loop.fim > p.loop.inicio ? { ...p.loop, ligado: !p.loop.ligado } : { ligado: true, inicio: 0, fim: Math.max(Math.round(quadrosPorCompasso(p) * 4), duracao) } }))} title="Loop (L)">⟲ Loop</button>
-        <button type="button" className={`musica__alternar${projeto.metronomo.ligado ? " musica__alternar--ligado" : ""}`} onClick={() => mudar((p) => ({ ...p, metronomo: { ...p.metronomo, ligado: !p.metronomo.ligado } }))}>♩ Metrônomo</button>
-        <label className="musica__campo">Contagem
-          <select value={projeto.contagem} onChange={(e) => mudar((p) => ({ ...p, contagem: Number(e.target.value) }))}>
-            {[0, 1, 2].map((c) => <option key={c} value={c}>{c === 0 ? "sem" : `${c} compasso${c > 1 ? "s" : ""}`}</option>)}
+      <AtributosTraduzidos atributos={["aria-label"]}><div className="musica__transporte" role="toolbar" aria-label="Transporte">
+        <AtributosTraduzidos atributos={["aria-label","title"]}><button type="button" className="musica__botao" onClick={() => saltar("inicio")} disabled={!!gravando} aria-label="Voltar ao início" title="Início (Home)">⏮</button></AtributosTraduzidos>
+        <AtributosTraduzidos atributos={["aria-label","title"]}><button type="button" className="musica__botao" onClick={() => saltar("voltar")} disabled={!!gravando} aria-label="Recuar 15 segundos" title="Recuar 15 s (←)">−15</button></AtributosTraduzidos>
+        <AtributosTraduzidos atributos={["title"]}><button type="button" className="musica__botao musica__botao--tocar" onClick={() => void tocarOuParar()} aria-label={estado.tocando ? "Parar" : "Tocar"} title="Tocar/parar (Espaço)">{estado.tocando ? "⏹" : "▶"}</button></AtributosTraduzidos>
+        <AtributosTraduzidos atributos={["aria-label","title"]}><button type="button" className="musica__botao" onClick={() => saltar("avancar")} disabled={!!gravando} aria-label="Avançar 15 segundos" title="Avançar 15 s (→)">+15</button></AtributosTraduzidos>
+        <AtributosTraduzidos atributos={["aria-label","title"]}><button type="button" className="musica__botao" onClick={() => saltar("final")} disabled={!!gravando || duracao === 0} aria-label="Ir para os 15 segundos finais" title="15 s finais (End)">⏭</button></AtributosTraduzidos>
+        <button type="button" className={`musica__botao musica__botao--rec${gravando ? " musica__botao--gravando" : ""}`} onClick={() => (gravando ? parar() : void gravar())} aria-label={gravando ? "Parar a gravação" : "Gravar"} title={armada ? `Gravar em ${armada.nome} (R)` : "Arme uma faixa para gravar"}>{(gravando ? <Texto mensagem={"■ REC"} /> : <Texto mensagem={"● REC"} />)}</button>
+        <AtributosTraduzidos atributos={["title"]}><button type="button" className={`musica__alternar${projeto.loop.ligado ? " musica__alternar--ligado" : ""}`} onClick={() => mudar((p) => ({ ...p, loop: p.loop.fim > p.loop.inicio ? { ...p.loop, ligado: !p.loop.ligado } : { ligado: true, inicio: 0, fim: Math.max(Math.round(quadrosPorCompasso(p) * 4), duracao) } }))} title="Loop (L)"><Texto mensagem={"⟲ Loop"} /></button></AtributosTraduzidos>
+        <button type="button" className={`musica__alternar${projeto.metronomo.ligado ? " musica__alternar--ligado" : ""}`} onClick={() => mudar((p) => ({ ...p, metronomo: { ...p.metronomo, ligado: !p.metronomo.ligado } }))}><Texto mensagem={"♩ Metrônomo"} /></button>
+        <label className="musica__campo"><Texto mensagem={"Contagem"} /><select value={projeto.contagem} onChange={(e) => mudar((p) => ({ ...p, contagem: Number(e.target.value) }))}>
+            {[0, 1, 2].map((c) => <option key={c} value={c}>{(c === 0 ? <Texto mensagem={"sem"} /> : <Texto mensagem={"{0} compasso{1}"} partes={[String(c), String(c > 1 ? "s" : "")]} />)}</option>)}
           </select>
         </label>
-        <label className="musica__campo">BPM
-          <input type="number" inputMode="numeric" min={BPM_MINIMO} max={BPM_MAXIMO} step={1}
+        <label className="musica__campo"><Texto mensagem={"BPM"} /><input type="number" inputMode="numeric" min={BPM_MINIMO} max={BPM_MAXIMO} step={1}
             value={bpmEmEdicao ?? projeto.bpm}
             onChange={(e) => setBpmEmEdicao(e.target.value)}
             onBlur={(e) => {
@@ -654,40 +649,78 @@ export default function CriacaoMusical() {
             }}
             onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
         </label>
-        <label className="musica__campo">Compasso
-          <select value={`${projeto.compasso[0]}/${projeto.compasso[1]}`} onChange={(e) => { const [a, b] = e.target.value.split("/").map(Number); mudar((p) => ({ ...p, compasso: [a, b] })); }}>
+        <label className="musica__campo"><Texto mensagem={"Compasso"} /><select value={`${projeto.compasso[0]}/${projeto.compasso[1]}`} onChange={(e) => { const [a, b] = e.target.value.split("/").map(Number); mudar((p) => ({ ...p, compasso: [a, b] })); }}>
             {["2/4", "3/4", "4/4", "5/4", "6/8", "7/8", "12/8"].map((c) => <option key={c}>{c}</option>)}
           </select>
         </label>
-        <output className="musica__relogio" aria-label="Posição">
-          <strong>{posicao.texto}</strong>
+        <AtributosTraduzidos atributos={["aria-label"]}><output className="musica__relogio" aria-label="Posição">
+          <strong><Texto mensagem={posicao.texto} /></strong>
           <small>{tempoDoQuadro(projeto, estado.quadro)}</small>
-        </output>
-        <label className="musica__campo musica__campo--zoom">Zoom
-          <input type="range" min={10} max={400} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} aria-label="Zoom da linha do tempo" />
+        </output></AtributosTraduzidos>
+        <label className="musica__campo musica__campo--zoom"><Texto mensagem={"Zoom"} /><AtributosTraduzidos atributos={["aria-label"]}><input type="range" min={10} max={400} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} aria-label="Zoom da linha do tempo" /></AtributosTraduzidos>
         </label>
-      </div>
+      </div></AtributosTraduzidos>
 
       <div className="musica__posicao">
         <span>{tempoDoQuadro(projeto, Math.min(estado.quadro, duracao))}</span>
-        <input type="range" min={0} max={1000} step={1} value={duracao > 0 ? Math.round(Math.min(1, estado.quadro / duracao) * 1000) : 0}
+        <AtributosTraduzidos atributos={["aria-label"]}><input type="range" min={0} max={1000} step={1} value={duracao > 0 ? Math.round(Math.min(1, estado.quadro / duracao) * 1000) : 0}
           disabled={!!gravando || duracao === 0} aria-label="Posição de todas as faixas"
-          onChange={(e) => saltar("barra", Number(e.target.value) / 1000)} />
+          onChange={(e) => saltar("barra", Number(e.target.value) / 1000)} /></AtributosTraduzidos>
         <span>{tempoDoQuadro(projeto, duracao)}</span>
       </div>
 
-      {gravando && <p className="musica__gravando" role="status">Gravando em {projeto.faixas.find((f) => f.id === gravando)?.nome} · {segundosGravados.toFixed(1)} s · a tomada vai direto para o disco</p>}
-      {erro && <p className="estudio__erro" role="alert">{erro} <button type="button" className="estudio__icone" onClick={() => setErro(null)} aria-label="Fechar">✕</button></p>}
-      {aviso && <p className="musica__aviso" role="status">{aviso} <button type="button" className="estudio__icone" onClick={() => setAviso(null)} aria-label="Fechar">✕</button></p>}
+      {gravando && <p className="musica__gravando" role="status"><Texto mensagem={"Gravando em "} />{projeto.faixas.find((f) => f.id === gravando)?.nome} · {segundosGravados.toFixed(1)}<Texto mensagem={" s · a tomada vai direto para o disco"} /></p>}
+      {erro && <p className="estudio__erro" role="alert">{erro} <AtributosTraduzidos atributos={["aria-label"]}><button type="button" className="estudio__icone" onClick={() => setErro(null)} aria-label="Fechar">✕</button></AtributosTraduzidos></p>}
+      {aviso && <p className="musica__aviso" role="status">{aviso} <AtributosTraduzidos atributos={["aria-label"]}><button type="button" className="estudio__icone" onClick={() => setAviso(null)} aria-label="Fechar">✕</button></AtributosTraduzidos></p>}
       {soltas.length > 0 && (
         <p className="musica__aviso" role="status">
-          {soltas.length === 1 ? "Uma tomada ficou gravada" : `${soltas.length} tomadas ficaram gravadas`} sem entrar no projeto (a página fechou no meio).{" "}
-          <button type="button" className="button button--ghost" onClick={() => void recuperarSoltas()}>Recuperar</button>
+          {(soltas.length === 1 ? <Texto mensagem={"Uma tomada ficou gravada"} /> : <Texto mensagem={"{0} tomadas ficaram gravadas"} partes={[String(soltas.length)]} />)}<Texto mensagem={" sem entrar no projeto (a página fechou no meio)."} />{" "}
+          <button type="button" className="button button--ghost" onClick={() => void recuperarSoltas()}><Texto mensagem={"Recuperar"} /></button>
         </p>
       )}
       {carregando && <p className="estudio__dica" aria-live="polite">{carregando}…</p>}
 
       <LinhaDoTempoMusical projeto={projeto} picos={picos} estado={estado} zoom={zoom} mudar={mudar} irPara={irPara} selecao={selecao} selecionar={setSelecao} gravando={gravando}
+        aplicarEfeitoAoTrecho={async (faixa, clipe, inicio, fim, efeito) => {
+          const canais = midias.current.get(clipe.midia);
+          if (!canais) return false;
+          setAviso("Aplicando efeito ao trecho…");
+          const meio = recortarClipe(clipe, inicio, fim);
+          const n = Math.max(1, Math.round(meio.duracao * (meio.velocidade ?? 1)));
+          const id = novoId("efeito");
+          try {
+            const dados = [new Float32Array(n), new Float32Array(n)];
+            for (let c = 0; c < 2; c++) dados[c].set((canais[c] ?? canais[0]).subarray(meio.inicioNaMidia, meio.inicioNaMidia + n));
+            const processador = criarProcessador(novoEfeito(efeito, novoId("fx")), projeto.taxa);
+            for (let i = 0; i < n; i += 65536) {
+              const f = Math.min(n, i + 65536);
+              processador.processar(dados[0].subarray(i, f), dados[1].subarray(i, f), f - i);
+            }
+            await salvarMidia(projeto.id, id, dados, projeto.taxa);
+            await carregarMidia(projeto.id, id, dados);
+            let aplicado = false;
+            mudar((p) => {
+              if (p.id !== projeto.id || !p.faixas.find((f) => f.id === faixa.id)?.clipes.includes(clipe)) return p;
+              const partes: (typeof clipe)[] = [];
+              if (inicio > clipe.inicio) partes.push(recortarClipe(clipe, clipe.inicio, inicio, novoId("clipe")));
+              partes.push({ ...meio, midia: id, inicioNaMidia: 0 });
+              if (fim < clipe.inicio + clipe.duracao) partes.push(recortarClipe(clipe, fim, clipe.inicio + clipe.duracao, novoId("clipe")));
+              aplicado = true;
+              return { ...p, midias: [...p.midias, { id, nome: "Trecho com efeito.wav", formato: "wav", taxa: p.taxa, canais: 2, quadros: n, bits: 32, origem: clipe.midia }],
+                faixas: p.faixas.map((f) => f.id === faixa.id ? { ...f, clipes: f.clipes.flatMap((c) => c.id === clipe.id ? partes : [c]) } : f) };
+            });
+            if (!aplicado) {
+              await import("@/lib/musica/armazenamento").then(({ apagarMidia }) => apagarMidia(projeto.id, id));
+              setAviso("O clipe mudou durante o processamento. Selecione o trecho novamente.");
+              return false;
+            }
+            setAviso("Efeito aplicado ao trecho selecionado.");
+            return true;
+          } catch (erro) {
+            setAviso(erro instanceof Error ? erro.message : String(erro));
+            return false;
+          }
+        }}
         exportarFaixa={(id) => { setPainel("exportar"); setSelecao((s) => ({ ...s, faixa: id })); }} abrirEfeitos={(id) => { setSelecao((s) => ({ ...s, efeitos: id })); setPainel("efeitos"); }}
         limparClipe={(faixaId, clipeId) => { setAviso("Reduzindo o ruído do clipe…"); void reduzirRuidoDoClipe(projeto, faixaId, clipeId, (id) => midias.current.get(id), carregarMidia, mudar).then(setAviso); }}
         restaurarClipe={(faixaId, clipeId, perfil) => {
@@ -696,11 +729,11 @@ export default function CriacaoMusical() {
             (etapa, fracao) => setAviso(`${etapa}… ${Math.floor(fracao * 100)}%`)).then(setAviso).catch((e) => setAviso(e instanceof Error ? e.message : String(e)));
         }} />
 
-      <nav className="musica__abas" aria-label="Painéis">
+      <AtributosTraduzidos atributos={["aria-label"]}><nav className="musica__abas" aria-label="Painéis">
         {([["mixer", "Mixer"], ["tempo", "Tempo e tom"], ["efeitos", "Efeitos"], ["gravacao", "Gravação"], ["separar", "Separar por IA"], ["exportar", "Exportar"]] as const).map(([id, rotulo]) => (
-          <button key={id} type="button" className={`musica__aba${painel === id ? " musica__aba--ativa" : ""}`} onClick={() => setPainel(id)} aria-pressed={painel === id}>{rotulo}</button>
+          <button key={id} type="button" className={`musica__aba${painel === id ? " musica__aba--ativa" : ""}`} onClick={() => setPainel(id)} aria-pressed={painel === id}><Texto mensagem={rotulo} /></button>
         ))}
-      </nav>
+      </nav></AtributosTraduzidos>
       <div className="musica__painel">
         {painel === "mixer" && <MixerMusical projeto={projeto} estado={estado} mudar={mudar} abrirEfeitos={(id) => { setSelecao((s) => ({ ...s, efeitos: id })); setPainel("efeitos"); }} />}
         {painel === "tempo" && <TempoETom projeto={projeto} mudar={mudar} canaisDe={(id) => midias.current.get(id)} fontes={fontes} parar={() => motor.current?.parar()} gravando={!!gravando} />}
@@ -714,12 +747,12 @@ export default function CriacaoMusical() {
         {painel === "exportar" && <PainelDeExportacao projeto={projeto} fontes={fontes} faixaSelecionada={selecao.faixa} />}
       </div>
       {saidaPendente && <div className="musica__saida-fundo" role="presentation"><section className="musica__saida" role="dialog" aria-modal="true" aria-labelledby="saida-titulo">
-        <h2 id="saida-titulo">Salvar o projeto?</h2>
-        <p>Suas últimas alterações ainda não foram salvas neste aparelho.</p>
+        <h2 id="saida-titulo"><Texto mensagem={"Salvar o projeto?"} /></h2>
+        <p><Texto mensagem={"Suas últimas alterações ainda não foram salvas neste aparelho."} /></p>
         <div className="musica__saida-acoes">
-          <button type="button" className="button button--primary" onClick={() => void concluirFechamento(true)}>Salvar e sair</button>
-          <button type="button" className="button button--ghost" onClick={() => void concluirFechamento(false)}>Sair sem salvar</button>
-          <button type="button" className="button button--ghost" onClick={() => setSaidaPendente(false)}>Continuar editando</button>
+          <button type="button" className="button button--primary" onClick={() => void concluirFechamento(true)}><Texto mensagem={"Salvar e sair"} /></button>
+          <button type="button" className="button button--ghost" onClick={() => void concluirFechamento(false)}><Texto mensagem={"Sair sem salvar"} /></button>
+          <button type="button" className="button button--ghost" onClick={() => setSaidaPendente(false)}><Texto mensagem={"Continuar editando"} /></button>
         </div>
       </section></div>}
     </section>
@@ -730,12 +763,12 @@ function AvisoDoLimite({ mensagem }: { mensagem: string }) {
   const mensal = produto("pro-mensal")!;
   return (
     <aside className="paywall" aria-live="polite">
-      <h3 className="paywall__titulo">O grátis chegou no limite da semana. O projeto que você já tem continua aberto.</h3>
+      <h3 className="paywall__titulo"><Texto mensagem={"O grátis chegou no limite da semana. O projeto que você já tem continua aberto."} /></h3>
       <p className="paywall__motivo">{mensagem}</p>
-      <p className="paywall__preco"><strong>{formatarReais(mensal.centavos)} por {mensal.dias} dias</strong> tiram o limite de projetos musicais (e os do estúdio de vídeo). Pix libera a chave na hora.</p>
+      <p className="paywall__preco"><strong>{formatarReais(mensal.centavos)}<Texto mensagem={" por "} />{mensal.dias}<Texto mensagem={" dias"} /></strong><Texto mensagem={" tiram o limite de projetos musicais (e os do estúdio de vídeo). Pix libera a chave na hora."} /></p>
       <div className="paywall__acoes">
         <BotaoDeCompra produto={mensal.id} rotulo="Pagar com Pix" destaque origem="limite:musica" voltarDepois />
-        <a className="button button--ghost" href="/aplicativo?origem=limite%3Amusica">Aplicativo para Windows e Android</a>
+        <a className="button button--ghost" href="/aplicativo?origem=limite%3Amusica"><Texto mensagem={"Aplicativo para Windows e Android"} /></a>
       </div>
     </aside>
   );

@@ -32,7 +32,7 @@ export type Apresentacao = {
   /** Capacidade opcional desde o plugin 0.8.0; protocolo de transporte permanece 1. */
   versaoDoEstudio?: number;
   mascarasDaSeparacaoMusical?: ("classica" | "refinada")[];
-  perfisDaSeparacaoMusical?: ("legacy" | "studio" | "maximum")[];
+  perfisDaSeparacaoMusical?: ("legacy" | "studio" | "maximum" | "rock-precision-v1")[];
   gerenciaModelosMusicais?: boolean;
   /** Recursos extras da separação (plugin 0.9.17+): "refinar-agudos". */
   recursosDaSeparacaoMusical?: string[];
@@ -104,10 +104,14 @@ export type PedidoDeSeparacaoMusical = {
   operation: "music.separate";
   Mode: string;
   SampleRate: number;
-  QualityProfile?: "legacy" | "studio" | "maximum";
+  QualityProfile?: "legacy" | "studio" | "maximum" | "rock-precision-v1";
   MaskProfile?: "classica" | "refinada";
   /** RoFormer: refino de Wiener nos agudos (plugins que anunciam "refinar-agudos"). */
   RefineHighs?: boolean;
+  DrumRecovery?: number;
+  SplitLeadBacking?: boolean;
+  SplitGuitar?: boolean;
+  UseVocalDuet?: boolean;
 };
 
 /** Como o site enxerga o plugin em cada momento. */

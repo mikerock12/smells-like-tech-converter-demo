@@ -1,3 +1,4 @@
+import { Texto } from "@/app/IdiomaDoSite";
 import Artigo, { PRECOS, metadadosDoArtigo } from "../Artigo";
 
 export const metadata = metadadosDoArtigo("transcrever-sem-nuvem");
@@ -8,27 +9,16 @@ export default function PaginaTranscreverSemNuvem() {
       slug="transcrever-sem-nuvem"
       abertura={
         <>
-          <p>
-            Transcrever uma reunião, uma entrevista ou uma consulta costuma significar mandar o áudio para um serviço na nuvem — e, com ele,
-            tudo o que foi dito ali. Dá para fazer diferente: o Whisper, o modelo de reconhecimento de fala de código aberto, roda no seu
-            Windows pelo plugin, e o áudio não sai da máquina.
-          </p>
-          <p>O resultado sai em texto corrido para ler, ou em legenda SRT ou VTT com o tempo de cada fala.</p>
+          <p><Texto mensagem={"Transcrever uma reunião, uma entrevista ou uma consulta costuma significar mandar o áudio para um serviço na nuvem — e, com ele, tudo o que foi dito ali. Dá para fazer diferente: o Whisper, o modelo de reconhecimento de fala de código aberto, roda no seu Windows pelo plugin, e o áudio não sai da máquina."} /></p>
+          <p><Texto mensagem={"O resultado sai em texto corrido para ler, ou em legenda SRT ou VTT com o tempo de cada fala."} /></p>
         </>
       }
       risco={{
         titulo: "O problema de mandar a reunião para a nuvem",
         corpo: (
           <>
-            <p>
-              Uma gravação de reunião carrega nomes, números, estratégia e, às vezes, dado de saúde ou de cliente. Um serviço de transcrição
-              na nuvem precisa receber o áudio inteiro para funcionar. Alguns guardam o arquivo e o texto na sua conta por tempo
-              indeterminado, e o que pode ser feito com esses dados fica nos termos de uso de cada serviço.
-            </p>
-            <p>
-              Mesmo quando tudo é apagado, o áudio passou por um servidor que não é seu. Com a transcrição local, ele vai do seu disco para o
-              seu processador e volta como texto.
-            </p>
+            <p><Texto mensagem={"Uma gravação de reunião carrega nomes, números, estratégia e, às vezes, dado de saúde ou de cliente. Um serviço de transcrição na nuvem precisa receber o áudio inteiro para funcionar. Alguns guardam o arquivo e o texto na sua conta por tempo indeterminado, e o que pode ser feito com esses dados fica nos termos de uso de cada serviço."} /></p>
+            <p><Texto mensagem={"Mesmo quando tudo é apagado, o áudio passou por um servidor que não é seu. Com a transcrição local, ele vai do seu disco para o seu processador e volta como texto."} /></p>
           </>
         ),
       }}
@@ -37,26 +27,17 @@ export default function PaginaTranscreverSemNuvem() {
         conversao: "audio-para-texto",
         itens: [
           <p key="1">
-            <strong>Instale o plugin gratuito</strong> (Windows 10 ou 11, 64 bits). Ele liga o site ao seu computador e lê o áudio com o
-            FFmpeg da própria máquina.
-          </p>,
+            <strong><Texto mensagem={"Instale o plugin gratuito"} /></strong><Texto mensagem={" (Windows 10 ou 11, 64 bits). Ele liga o site ao seu computador e lê o áudio com o FFmpeg da própria máquina."} /></p>,
           <p key="2">
-            <strong>Abra “Áudio para texto” e solte a gravação</strong> — MP3, WAV, M4A ou o próprio vídeo. Escolha o idioma e o modelo. Na
-            primeira vez, o modelo escolhido é baixado do repositório público dele; depois, fica na máquina.
-          </p>,
+            <strong><Texto mensagem={"Abra “Áudio para texto” e solte a gravação"} /></strong><Texto mensagem={" — MP3, WAV, M4A ou o próprio vídeo. Escolha o idioma e o modelo. Na primeira vez, o modelo escolhido é baixado do repositório público dele; depois, fica na máquina."} /></p>,
           <p key="3">
-            <strong>Baixe em TXT, SRT ou VTT.</strong> Na aba Network (F12) você vê só a conversa com 127.0.0.1, que é o plugin na sua
-            própria máquina. Nada vai para a internet.
-          </p>,
+            <strong><Texto mensagem={"Baixe em TXT, SRT ou VTT."} /></strong><Texto mensagem={" Na aba Network (F12) você vê só a conversa com 127.0.0.1, que é o plugin na sua própria máquina. Nada vai para a internet."} /></p>,
         ],
         outras: ["video-para-texto", "audio-para-srt", "mp4-para-mp3"],
       }}
       planos={
-        <p>
-          O grátis transcreve {PRECOS.transcricao} minutos por dia: dá para testar a qualidade com um trecho da sua reunião. Para reunião
-          inteira, o <strong>Pro</strong> ({PRECOS.pro} por {PRECOS.diasDoPro} dias, sem renovação automática) transcreve sem limite. O{" "}
-          <strong>aplicativo vitalício</strong> ({PRECOS.app}) transcreve em lote, a partir de pastas.
-        </p>
+        <p><Texto mensagem={"O grátis transcreve "} />{PRECOS.transcricao}<Texto mensagem={" minutos por dia: dá para testar a qualidade com um trecho da sua reunião. Para reunião inteira, o "} /><strong><Texto mensagem={"Pro"} /></strong> ({PRECOS.pro}<Texto mensagem={" por "} />{PRECOS.diasDoPro}<Texto mensagem={" dias, sem renovação automática) transcreve sem limite. O"} />{" "}
+          <strong><Texto mensagem={"aplicativo vitalício"} /></strong> ({PRECOS.app}<Texto mensagem={") transcreve em lote, a partir de pastas."} /></p>
       }
       faq={[
         {

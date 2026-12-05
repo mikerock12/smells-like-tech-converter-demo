@@ -1,0 +1,22 @@
+{
+  "dueto": {
+    "id": "drypaint-dueto-t801",
+    "file": "drypaint-dueto-t801.onnx",
+    "bytes": 633490167,
+    "sha256": "d1484907326bb12dbf44edc2c04e80dffb0fdd77cca74d39eac9118428db5bcf",
+    "frames": 801,
+    "heads": 2,
+    "context": 75,
+    "transition": 100
+  },
+  "guitarra": {
+    "id": "drypaint-guitarra-t301",
+    "file": "drypaint-guitarra-t301.onnx",
+    "bytes": 338225886,
+    "sha256": "4b7f3712196ffee8811ce06f55e891258d7487fde5c2b21d97d310c574a9b140",
+    "frames": 301,
+    "heads": 1,
+    "context": 0,
+    "transition": 150
+  }
+}

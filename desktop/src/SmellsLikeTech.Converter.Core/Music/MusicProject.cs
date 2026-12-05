@@ -87,6 +87,20 @@ public sealed class MusicClip
 
     public long End => Start + Duration;
     public MusicClip Copy() => (MusicClip)MemberwiseClone();
+
+    public MusicClip Slice(long start, long end, string id)
+    {
+        if (start < Start || end > End || end <= start)
+            throw new ArgumentOutOfRangeException(nameof(start));
+        var slice = Copy();
+        slice.Id = id;
+        slice.Start = start;
+        slice.SourceStart += MusicRules.Round((start - Start) * (Speed ?? 1));
+        slice.Duration = end - start;
+        slice.FadeIn = Math.Clamp(FadeIn - (start - Start), 0, slice.Duration);
+        slice.FadeOut = Math.Clamp(FadeOut - (End - end), 0, slice.Duration - slice.FadeIn);
+        return slice;
+    }
 }
 
 public sealed class MusicSend
@@ -227,4 +241,13 @@ public sealed class MusicSeparationRecord
     [JsonPropertyName("perfilDeMascara")] public string? MaskProfile { get; set; }
     [JsonPropertyName("refinoDeAgudos")] public bool? HighsRefined { get; set; }
     [JsonPropertyName("bateriaRecuperada")] public bool? DrumsRecovered { get; set; }
+    [JsonPropertyName("rockPrecision")] public MusicRockPrecisionRecord? RockPrecision { get; set; }
 }
+
+public sealed record MusicRockPrecisionRecord(
+    [property: JsonPropertyName("versao")] int Version,
+    [property: JsonPropertyName("sha256")] string Sha256,
+    [property: JsonPropertyName("bateria")] int DrumRecovery,
+    [property: JsonPropertyName("dividirVoz")] bool SplitLeadBacking,
+    [property: JsonPropertyName("presenca")] Dictionary<string, string>? Presence = null,
+    [property: JsonPropertyName("dividirGuitarra")] bool? SplitGuitar = null);

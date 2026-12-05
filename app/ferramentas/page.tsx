@@ -1,3 +1,4 @@
+import { Texto } from "@/app/IdiomaDoSite";
 import type { Metadata } from "next";
 
 import { CATEGORIAS, FERRAMENTAS, PARES, contagem, ferramentasDaCategoria } from "@/packages/converter-core/catalogo.mjs";
@@ -22,17 +23,13 @@ export default function PaginaDeFerramentas() {
 
       <main className="hub">
         <header className="hub__topo">
-          <p className="converter__eyebrow">Ponto único de mídia</p>
+          <p className="converter__eyebrow"><Texto mensagem={"Ponto único de mídia"} /></p>
           <h1>
-            {total} ferramentas.
-            <br />
-            <em>Nenhuma manda seu arquivo para longe.</em>
+            {total}<Texto mensagem={" ferramentas."} /><br />
+            <em><Texto mensagem={"Nenhuma manda seu arquivo para longe."} /></em>
           </h1>
           <p className="hub__lead">
-            {noNavegador} funcionam direto no navegador, sem instalar nada. As outras {total - noNavegador} usam o plugin
-            gratuito, que faz o trabalho pesado na sua máquina. Mais {pares} combinações de formato, cada uma com página
-            própria.
-          </p>
+            {noNavegador}<Texto mensagem={" funcionam direto no navegador, sem instalar nada. As outras "} />{total - noNavegador}<Texto mensagem={" usam o plugin gratuito, que faz o trabalho pesado na sua máquina. Mais "} />{pares}<Texto mensagem={" combinações de formato, cada uma com página própria."} /></p>
           <BuscaDeFerramentas />
         </header>
 
@@ -40,22 +37,22 @@ export default function PaginaDeFerramentas() {
           <section key={categoria.id} className="hub__categoria" id={categoria.id} aria-labelledby={`cat-${categoria.id}`}>
             <div className="section-heading section-heading--compacta">
               <div>
-                <span>{categoria.titulo}</span>
-                <h2 id={`cat-${categoria.id}`}>{categoria.chamada}</h2>
+                <span><Texto mensagem={categoria.titulo} /></span>
+                <h2 id={`cat-${categoria.id}`}><Texto mensagem={categoria.chamada} /></h2>
               </div>
-              <p className="hub__resumo">{categoria.resumo}</p>
+              <p className="hub__resumo"><Texto mensagem={categoria.resumo} /></p>
             </div>
             <div className="ferramentas-grade">
               {ferramentasDaCategoria(categoria.id).map((ferramenta) => (
                 <a key={ferramenta.id} className={`ferramenta${ferramenta.navegador ? " ferramenta--navegador" : " ferramenta--plugin"}`} href={`/converter/${ferramenta.slug}`}>
                   <div className="ferramenta__topo">
                     <span className={`ferramenta__onde ferramenta__onde--${ferramenta.navegador ? "navegador" : "plugin"}`}>
-                      {ferramenta.navegador ? "no navegador" : "pelo plugin"}
+                      {(ferramenta.navegador ? <Texto mensagem={"no navegador"} /> : <Texto mensagem={"pelo plugin"} />)}
                     </span>
-                    {ferramenta.plano === "pro" && <span className="ferramenta__pro">Pro</span>}
+                    {ferramenta.plano === "pro" && <span className="ferramenta__pro"><Texto mensagem={"Pro"} /></span>}
                   </div>
-                  <h3>{ferramenta.titulo}</h3>
-                  <p>{ferramenta.resumo}</p>
+                  <h3><Texto mensagem={ferramenta.titulo} /></h3>
+                  <p><Texto mensagem={ferramenta.resumo} /></p>
                   <small>→ {ferramenta.saidas.map((saida) => rotulo(saida)).join(" · ")}</small>
                 </a>
               ))}
@@ -66,8 +63,8 @@ export default function PaginaDeFerramentas() {
         <section className="hub__pares" aria-labelledby="pares-titulo">
           <div className="section-heading section-heading--compacta">
             <div>
-              <span>Por formato</span>
-              <h2 id="pares-titulo">As conversões mais procuradas</h2>
+              <span><Texto mensagem={"Por formato"} /></span>
+              <h2 id="pares-titulo"><Texto mensagem={"As conversões mais procuradas"} /></h2>
             </div>
           </div>
           <ul className="pares">
@@ -79,13 +76,8 @@ export default function PaginaDeFerramentas() {
               </li>
             ))}
           </ul>
-          <p className="capability-note">
-            São {FERRAMENTAS.length} ferramentas e {PARES.length} pares. Se a combinação que você precisa não está aqui,{" "}
-            <a className="converter__link" href="/converter">
-              abra a oficina
-            </a>{" "}
-            e solte o arquivo: ela mostra o que dá para fazer com ele.
-          </p>
+          <p className="capability-note"><Texto mensagem={"São "} />{FERRAMENTAS.length}<Texto mensagem={" ferramentas e "} />{PARES.length}<Texto mensagem={" pares. Se a combinação que você precisa não está aqui,"} />{" "}
+            <a className="converter__link" href="/converter"><Texto mensagem={"abra a oficina"} /></a>{" "}<Texto mensagem={"e solte o arquivo: ela mostra o que dá para fazer com ele."} /></p>
         </section>
       </main>
 

@@ -234,6 +234,31 @@ bool sobrepoem(const float* a, uint32_t na, const float* b, uint32_t nb) {
                     : pa - pb < static_cast<uintptr_t>(nb) * sizeof(float);
 }
 
+double energiaDaMascara(const float* mascara, double esquerda, double direita) {
+    return esquerda * (static_cast<double>(mascara[0]) * mascara[0] + static_cast<double>(mascara[1]) * mascara[1]) +
+        direita * (static_cast<double>(mascara[2]) * mascara[2] + static_cast<double>(mascara[3]) * mascara[3]);
+}
+
+double energiaDoCanal(const float* espectro) {
+    return static_cast<double>(espectro[0]) * espectro[0] + static_cast<double>(espectro[1]) * espectro[1];
+}
+
+bool coeficientesFinitos(const float* dados, uint32_t tamanho) {
+    for (uint32_t i = 0; i < tamanho; ++i) {
+        if (!(dados[i] >= -1e9f && dados[i] <= 1e9f)) return false;
+    }
+    return true;
+}
+
+float suavizar(const float* campo, uint32_t pos, uint32_t bin, uint32_t bins, uint32_t total) {
+    const float centro = campo[pos];
+    const float anterior = pos >= bins ? campo[pos - bins] : centro;
+    const float seguinte = pos + bins < total ? campo[pos + bins] : centro;
+    const float grave = bin > 1 ? campo[pos - 1] : centro;
+    const float agudo = bin + 1 < bins ? campo[pos + 1] : centro;
+    return (4.0f * centro + anterior + seguinte + grave + agudo) / 8.0f;
+}
+
 } // namespace
 
 extern "C" {
@@ -353,6 +378,85 @@ SLT_API slt_result slt_complex_stft_synthesize(slt_complex_stft_handle* stft, co
             canais[canal][i] = static_cast<float>(stft->soma[posicao] / stft->energia[posicao]);
         }
     }
+    return SLT_OK;
+}
+
+SLT_API slt_result slt_rock_precision_masks(slt_complex_stft_handle* stft, const float* spectrum,
+    uint32_t spectrum_count, float* masks, uint32_t mask_count, uint32_t strength) {
+    const uint32_t tamanho = slt_complex_stft_size(stft);
+    if (!tamanho || !spectrum || !masks || strength > 3 || spectrum_count != tamanho || mask_count % tamanho ||
+        mask_count / tamanho < 7 || mask_count / tamanho > 11 || sobrepoem(spectrum, tamanho, masks, mask_count) ||
+        !coeficientesFinitos(spectrum, tamanho) || !coeficientesFinitos(masks, mask_count)) return SLT_ERROR_INVALID_ARGUMENT;
+
+    const uint32_t bins = stft->janela / 2 + 1;
+    const uint32_t total = tamanho / 4;
+    slt::Vetor<float> ganhos;
+    if (!ganhos.criar(static_cast<size_t>(total) * 3)) return SLT_ERROR_OUT_OF_MEMORY;
+    float* voz = ganhos.dados;
+    float* bateria = voz + total;
+    float* potencia = bateria + total;
+    const float limites[] = {0.0f, 0.25f, 0.45f, 0.65f};
+    for (uint32_t pos = 0; pos < total; ++pos) {
+        const uint32_t i = pos * 4;
+        const double esquerda = energiaDoCanal(spectrum + i);
+        const double direita = energiaDoCanal(spectrum + i + 2);
+        const double lead = energiaDaMascara(masks + 5 * tamanho + i, esquerda, direita);
+        const double backing = energiaDaMascara(masks + 6 * tamanho + i, esquerda, direita);
+        // Nas regiões sem evidência do modelo, conserva a voz na folha principal.
+        voz[pos] = static_cast<float>((lead + 1e-16) / (lead + backing + 1e-16));
+        const double kit = energiaDaMascara(masks + tamanho + i, esquerda, direita);
+        double filho = 0.0;
+        for (uint32_t head = 7; head < mask_count / tamanho; ++head) {
+            const double energia = energiaDaMascara(masks + head * tamanho + i, esquerda, direita);
+            if (energia > filho) filho = energia;
+        }
+        const double concorrente = energiaDaMascara(masks + i, esquerda, direita) +
+            energiaDaMascara(masks + 2 * tamanho + i, esquerda, direita) +
+            energiaDaMascara(masks + 3 * tamanho + i, esquerda, direita) +
+            energiaDaMascara(masks + 4 * tamanho + i, esquerda, direita);
+        const double evidencia = filho > kit ? filho : kit;
+        const double suporte = evidencia / (evidencia + concorrente + 0.12 * (esquerda + direita) + 1e-16);
+        bateria[pos] = static_cast<float>(slt::limitar((suporte - 0.55) / 0.45, 0.0, 1.0));
+        potencia[pos] = static_cast<float>(esquerda + direita);
+    }
+    for (uint32_t pos = 0; pos < total; ++pos) {
+        const uint32_t bin = pos % bins;
+        const uint32_t i = pos * 4;
+        const float lead = suavizar(voz, pos, bin, bins, total);
+        const float anterior = pos >= bins ? potencia[pos - bins] : potencia[pos];
+        const double ataque = slt::limitar((potencia[pos] - anterior) / (potencia[pos] + 1e-16), 0.0, 1.0);
+        // Ataque apenas modula o suporte neural. Palhetadas sozinhas não ativam a transferência.
+        const float recuperar = bin == 0 ? 0.0f : limites[strength] * suavizar(bateria, pos, bin, bins, total) *
+            static_cast<float>(0.6 + 0.4 * ataque);
+        for (uint32_t j = i; j < i + 4; ++j) {
+            float restante = j % 2 ? 0.0f : 1.0f;
+            for (uint32_t head = 0; head < 5; ++head) restante -= masks[head * tamanho + j];
+            masks[tamanho + j] += recuperar * restante;
+            masks[5 * tamanho + j] = lead * masks[j];
+            masks[6 * tamanho + j] = masks[j] - masks[5 * tamanho + j];
+        }
+    }
+    ganhos.soltar();
+    return SLT_OK;
+}
+
+SLT_API slt_result slt_rock_presence(const float* ref_left, const float* ref_right, const float* stem_left,
+    const float* stem_right, uint32_t frames, uint32_t* state) {
+    if (!ref_left || !ref_right || !stem_left || !stem_right || !state || !frames || frames > 48000 ||
+        !coeficientesFinitos(ref_left, frames) || !coeficientesFinitos(ref_right, frames) ||
+        !coeficientesFinitos(stem_left, frames) || !coeficientesFinitos(stem_right, frames)) return SLT_ERROR_INVALID_ARGUMENT;
+    double referencia = 0.0, faixa = 0.0, pico = 0.0;
+    for (uint32_t i = 0; i < frames; ++i) {
+        const double e = stem_left[i], d = stem_right[i];
+        referencia += static_cast<double>(ref_left[i]) * ref_left[i] + static_cast<double>(ref_right[i]) * ref_right[i];
+        faixa += e * e + d * d;
+        if (e * e > pico) pico = e * e;
+        if (d * d > pico) pico = d * d;
+    }
+    // O pico protege entradas breves. A referência local protege gravações baixas.
+    const bool ausente = pico < 1e-8 && faixa < 2.0 * frames * 1e-10 && (faixa == 0 || faixa < referencia * 1e-6);
+    const bool presente = faixa > 2.0 * frames * 1e-7 && faixa > referencia * 1e-4;
+    *state = presente ? 2u : ausente ? 0u : 1u;
     return SLT_OK;
 }
 

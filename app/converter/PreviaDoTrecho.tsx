@@ -1,5 +1,6 @@
 "use client";
 
+import { Texto, AtributosTraduzidos } from "@/app/IdiomaDoSite";
 import { useEffect, useRef, useState } from "react";
 
 import type { Opcoes } from "@/lib/converter/ferramentas";
@@ -193,9 +194,7 @@ export default function PreviaDoTrecho({
   if (!endereco) return null;
   if (falhou) {
     return (
-      <p className="notice field--wide">
-        O navegador não consegue mostrar a prévia deste arquivo, mas o corte funciona pelos campos.
-      </p>
+      <p className="notice field--wide"><Texto mensagem={"O navegador não consegue mostrar a prévia deste arquivo, mas o corte funciona pelos campos."} /></p>
     );
   }
 
@@ -232,27 +231,23 @@ export default function PreviaDoTrecho({
             <span className="previa__tempo">
               {escreverTempoCompleto(posicao)} / {escreverTempoCompleto(duracao)}
             </span>
-            <input
+            <AtributosTraduzidos atributos={["aria-label"]}><input
               type="range" min={0} max={duracao} step={0.001} value={posicao} aria-label="Posição"
               onChange={(evento) => { pausar(); irPara(Number(evento.target.value)); }}
-            />
+            /></AtributosTraduzidos>
           </div>
           <div className="previa__botoes">
             {video && (
-              <button type="button" className="button" onClick={() => quadro(-1)} title="Volta um quadro (seta para a esquerda na tela cheia)">
-                ◀ Quadro
-              </button>
+              <AtributosTraduzidos atributos={["title"]}><button type="button" className="button" onClick={() => quadro(-1)} title="Volta um quadro (seta para a esquerda na tela cheia)"><Texto mensagem={"◀ Quadro"} /></button></AtributosTraduzidos>
             )}
             <button type="button" className="button" onClick={() => (tocando ? pausar() : tocar())}>
-              {tocando ? "Pausar" : "Tocar"}
+              {(tocando ? <Texto mensagem={"Pausar"} /> : <Texto mensagem={"Tocar"} />)}
             </button>
             {video && (
-              <button type="button" className="button" onClick={() => quadro(1)} title="Avança um quadro (seta para a direita na tela cheia)">
-                Quadro ▶
-              </button>
+              <AtributosTraduzidos atributos={["title"]}><button type="button" className="button" onClick={() => quadro(1)} title="Avança um quadro (seta para a direita na tela cheia)"><Texto mensagem={"Quadro ▶"} /></button></AtributosTraduzidos>
             )}
             <label className="previa__velocidade">
-              <span>Velocidade</span>
+              <span><Texto mensagem={"Velocidade"} /></span>
               <select value={velocidade} onChange={(evento) => mudarVelocidade(Number(evento.target.value))}>
                 {VELOCIDADES.map((valor) => (
                   <option key={valor} value={valor}>
@@ -262,19 +257,18 @@ export default function PreviaDoTrecho({
               </select>
             </label>
           </div>
-          <p className="previa__resumo">
-            Trecho: {escreverTempoCompleto(inicio)} até {escreverTempoCompleto(fim)} · {escreverTempoCompleto(Math.max(0, fim - inicio))}
+          <p className="previa__resumo"><Texto mensagem={"Trecho: "} />{escreverTempoCompleto(inicio)}<Texto mensagem={" até "} />{escreverTempoCompleto(fim)} · {escreverTempoCompleto(Math.max(0, fim - inicio))}
           </p>
           <div className="previa__faixas">
             <label className="field">
-              <span className="field__label">Início do trecho</span>
+              <span className="field__label"><Texto mensagem={"Início do trecho"} /></span>
               <input
                 type="range" min={0} max={duracao} step={0.001} value={inicio} disabled={disabled}
                 onChange={(evento) => { const valor = Number(evento.target.value); pausar(); irPara(valor); marcarInicio(valor); }}
               />
             </label>
             <label className="field">
-              <span className="field__label">Fim do trecho</span>
+              <span className="field__label"><Texto mensagem={"Fim do trecho"} /></span>
               <input
                 type="range" min={0} max={duracao} step={0.001} value={fim} disabled={disabled}
                 onChange={(evento) => { const valor = Number(evento.target.value); pausar(); irPara(valor); marcarFim(valor); }}
@@ -282,18 +276,12 @@ export default function PreviaDoTrecho({
             </label>
           </div>
           <div className="previa__botoes">
-            <button type="button" className="button" onClick={() => marcarInicio(midia.current?.currentTime ?? 0)} disabled={disabled}>
-              Início aqui
-            </button>
-            <button type="button" className="button" onClick={() => marcarFim(midia.current?.currentTime ?? 0)} disabled={disabled}>
-              Fim aqui
-            </button>
-            <button type="button" className="button" onClick={tocarTrecho} disabled={disabled}>
-              Tocar o trecho
-            </button>
+            <button type="button" className="button" onClick={() => marcarInicio(midia.current?.currentTime ?? 0)} disabled={disabled}><Texto mensagem={"Início aqui"} /></button>
+            <button type="button" className="button" onClick={() => marcarFim(midia.current?.currentTime ?? 0)} disabled={disabled}><Texto mensagem={"Fim aqui"} /></button>
+            <button type="button" className="button" onClick={tocarTrecho} disabled={disabled}><Texto mensagem={"Tocar o trecho"} /></button>
             {video && (
               <button type="button" className="button" onClick={alternarTelaCheia}>
-                {ampliada ? "Sair da tela cheia" : "Tela cheia"}
+                {(ampliada ? <Texto mensagem={"Sair da tela cheia"} /> : <Texto mensagem={"Tela cheia"} />)}
               </button>
             )}
           </div>

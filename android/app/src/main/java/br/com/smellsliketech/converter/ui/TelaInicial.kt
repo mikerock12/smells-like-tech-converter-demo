@@ -1,5 +1,7 @@
 package br.com.smellsliketech.converter.ui
 
+import br.com.smellsliketech.converter.traduz
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,13 +54,13 @@ fun TelaInicial(
     modelos: () -> Unit,
 ) {
     val caminhos = listOf(
-        Caminho("▧", "Estúdio de imagem", "Edite fotos e texto em camadas e salve um projeto .sltimage.", false, imagem),
-        Caminho("⇄", "Converter uma mídia", "Troque o formato, comprima, corte ou junte vídeos, áudios, imagens, PDFs e documentos.", true, converter),
-        Caminho("✦", "Criar no estúdio", "Monte vídeo, GIF, imagem ou áudio para Instagram, TikTok, YouTube, WhatsApp e outras redes: cortes, textos e música.", true, estudio),
-        Caminho("♫", "Criação musical", "Grave várias faixas ouvindo as outras, separe voz, bateria e baixo por IA, mixe com efeitos e exporte.", false, musica),
-        Caminho("✎", "Transcrever áudio ou vídeo", "A fala vira texto ou legenda, sem enviar nada para a nuvem.", false, transcrever),
-        Caminho("♪", "Narrar um texto", "Seu texto vira áudio com vozes naturais em português.", false, narrar),
-        Caminho("☺", "Figurinhas do WhatsApp", "Imagens, GIFs e vídeos viram figurinhas, com recorte, texto e fundo removido.", false, figurinhas),
+        Caminho("▧", traduz("Estúdio de imagem"), traduz("Edite fotos e texto em camadas e salve um projeto .sltimage."), false, imagem),
+        Caminho("⇄", traduz("Converter uma mídia"), traduz("Troque o formato, comprima, corte ou junte vídeos, áudios, imagens, PDFs e documentos."), true, converter),
+        Caminho("✦", traduz("Criar no estúdio"), traduz("Monte vídeo, GIF, imagem ou áudio para Instagram, TikTok, YouTube, WhatsApp e outras redes: cortes, textos e música."), true, estudio),
+        Caminho("♫", traduz("Criação musical"), traduz("Grave várias faixas ouvindo as outras, separe voz, bateria e baixo por IA, mixe com efeitos e exporte."), false, musica),
+        Caminho("✎", traduz("Transcrever áudio ou vídeo"), traduz("A fala vira texto ou legenda, sem enviar nada para a nuvem."), false, transcrever),
+        Caminho("♪", traduz("Narrar um texto"), traduz("Seu texto vira áudio com vozes naturais em português."), false, narrar),
+        Caminho("☺", traduz("Figurinhas do WhatsApp"), traduz("Imagens, GIFs e vídeos viram figurinhas, com recorte, texto e fundo removido."), false, figurinhas),
     )
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyVerticalGrid(
@@ -72,7 +74,7 @@ fun TelaInicial(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("SMELLS LIKE TECH", color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Text("CONVERTER", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, letterSpacing = 3.sp)
+                        Text(traduz("CONVERTER"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, letterSpacing = 3.sp)
                     }
                     val (texto, alerta) = when (situacao) {
                         is Acesso.Situacao.Ativa, is Acesso.Situacao.Comprada, is Acesso.Situacao.Assinada -> "Licença ativa" to false
@@ -80,24 +82,25 @@ fun TelaInicial(
                         Acesso.Situacao.TesteAcabou -> "Teste acabou" to true
                     }
                     OutlinedButton(onClick = abrirLicenca, border = BorderStroke(1.dp, if (alerta) Cores.amarelo else Cores.borda)) {
-                        Text(texto, fontSize = 12.sp, color = if (alerta) Cores.amarelo else MaterialTheme.colorScheme.onSurface)
+                        Text(traduz(texto), fontSize = 12.sp, color = if (alerta) Cores.amarelo else MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("O que você quer fazer?", fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 30.sp)
+                    Text(traduz("O que você quer fazer?"), fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 30.sp)
                     Text(
-                        "Tudo acontece no celular: nenhum arquivo é enviado para a internet.",
+                        traduz("Tudo acontece no celular: nenhum arquivo é enviado para a internet."),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 14.sp,
                     )
+                    SeletorDeIdioma()
                 }
             }
             caminhos.forEach { caminho -> item(key = caminho.titulo) { CartaoDoCaminho(caminho) } }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    androidx.compose.material3.TextButton(onClick = modelos) { Text("Modelos de transcrição") }
+                    androidx.compose.material3.TextButton(onClick = modelos) { Text(traduz("Modelos de transcrição")) }
                 }
             }
         }
@@ -119,8 +122,8 @@ private fun CartaoDoCaminho(caminho: Caminho) {
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(caminho.titulo, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                Text(caminho.descricao, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 17.sp)
+                Text(traduz(caminho.titulo), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text(traduz(caminho.descricao), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 17.sp)
             }
         }
     }

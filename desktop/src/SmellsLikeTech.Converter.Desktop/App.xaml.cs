@@ -24,7 +24,7 @@ public partial class App : Application
     {
         if (services is not null)
         {
-            services.Log.Error("unhandled_ui_exception", args.Message, args.Exception);
+            services.Log.Error(Linguagem.T("unhandled_ui_exception"), args.Message, args.Exception);
         }
 
         // A conversão de verdade roda isolada na fila: manter a janela viva é melhor
@@ -43,6 +43,13 @@ public partial class App : Application
 
     public static Window? MainWindow { get; private set; }
 
+    internal static bool IsRockPrecisionStudio =>
+#if ROCK_PRECISION_STUDIO
+        true;
+#else
+        false;
+#endif
+
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         var splash = new SplashWindow();
@@ -51,6 +58,15 @@ public partial class App : Application
 
     internal static async Task InitializeServicesAsync(IProgress<StartupStage>? progress = null)
     {
+        if (IsRockPrecisionStudio)
+        {
+            var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SLTRockPrecisionStudio");
+            var model = Path.Combine(AppContext.BaseDirectory, "Modelos", $"{Engine.Music.MusicTools.RockModelId}.onnx");
+            Environment.SetEnvironmentVariable("SLT_MUSIC_ROCK_PRECISION_ONNX", model);
+            services ??= await AppServices.StartAsync(progress, initialPaths: new Infrastructure.Storage.ConverterPaths(root));
+            return;
+        }
+
         services ??= await AppServices.StartAsync(progress);
         // Revogação e ativação da licença com rede, sem atrasar a abertura (LIC-01, PAY-01).
         _ = Task.Run(() => services.SyncLicenseAsync());

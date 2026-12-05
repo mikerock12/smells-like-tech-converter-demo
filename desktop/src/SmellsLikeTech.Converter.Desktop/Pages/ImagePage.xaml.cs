@@ -158,8 +158,8 @@ public sealed partial class ImagePage : Page
         if (busy) return;
         busy = true;
         Toolbar.IsEnabled = Inspector.IsEnabled = false;
-        Status.Text = "Processando…";
-        try { await action(); if (Status.Text == "Processando…") Status.Text = ""; }
+        Status.Text = Linguagem.T("Processando…");
+        try { await action(); if (Status.Text == Linguagem.T("Processando…")) Status.Text = ""; }
         catch (Exception e) { Status.Text = e.Message; }
         finally
         {
@@ -387,8 +387,8 @@ public sealed partial class ImagePage : Page
         if (path is null) return;
         if (Path.GetExtension(path).Equals(".sltimage", StringComparison.OrdinalIgnoreCase))
         {
-            if (project != null && await new ContentDialog { XamlRoot = XamlRoot, Title = "Abrir outro projeto?",
-                Content = "Salve o projeto atual para guardar suas alterações.", PrimaryButtonText = "Abrir outro", CloseButtonText = "Voltar" }.ShowAsync() != ContentDialogResult.Primary) return;
+            if (project != null && await new ContentDialog { XamlRoot = XamlRoot, Title = Linguagem.T("Abrir outro projeto?"),
+                Content = Linguagem.T("Salve o projeto atual para guardar suas alterações."), PrimaryButtonText = Linguagem.T("Abrir outro"), CloseButtonText = Linguagem.T("Voltar") }.ShowAsync() != ContentDialogResult.Primary) return;
             project = await Task.Run(() => { using var f = File.OpenRead(path); return ImageProject.Open(f); });
             undo.Clear();
             redo.Clear();
@@ -485,14 +485,14 @@ public sealed partial class ImagePage : Page
         var i = CurrentIndex();
         if (i < 0 || project!.Document.Layers[i].Tipo != "foto") return;
         var novas = make(project.Document.Layers[i], project.Document.Canvas);
-        if (project.Document.Layers.Length + novas.Length > 64) { Status.Text = "O limite é de 64 camadas."; return; }
+        if (project.Document.Layers.Length + novas.Length > 64) { Status.Text = Linguagem.T("O limite é de 64 camadas."); return; }
         var list = project.Document.Layers.ToList();
         list.InsertRange(i + 1, novas);
         selectedId = novas[^1].Id;
         BrushReveal.IsOn = true;
         BrushTool.IsChecked = true;
         await ChangeLayers([.. list]);
-        Status.Text = "Pinte na prévia onde quer o efeito.";
+        Status.Text = Linguagem.T("Pinte na prévia onde quer o efeito.");
     });
 
     private async void RemoveBackgroundClick(object sender, RoutedEventArgs e) => await Work(async () =>
@@ -500,14 +500,14 @@ public sealed partial class ImagePage : Page
         var c = CurrentLayer();
         if (c is not { Tipo: "foto" }) return;
         var oldDoc = project!.Document;
-        Status.Text = "Removendo o fundo…";
+        Status.Text = Linguagem.T("Removendo o fundo…");
         var (rgba, w, h) = project.PhotoPixels(c.Id);
         await SmellsLikeTech.Converter.Engine.Studio.BackgroundRemover.RemoveRgbaAsync(rgba, w, h, CancellationToken.None);
         project.ReplacePhoto(c.Id, rgba, w, h, keepOriginalBelow: true);
         Remember(undo, oldDoc);
         redo.Clear();
         await Refresh();
-        Status.Text = "Fundo removido. A foto original ficou oculta logo abaixo.";
+        Status.Text = Linguagem.T("Fundo removido. A foto original ficou oculta logo abaixo.");
     });
 
     private async void RetouchChosen(object sender, SelectionChangedEventArgs e)
@@ -575,7 +575,7 @@ public sealed partial class ImagePage : Page
     {
         var doc = project!.Document;
         var panel = new StackPanel { Spacing = 4 };
-        panel.Children.Add(new TextBlock { Text = $"{doc.Canvas.Width} × {doc.Canvas.Height} px" });
+        panel.Children.Add(new TextBlock { Text = Linguagem.T("{0} × {1} px", $"{doc.Canvas.Width}", $"{doc.Canvas.Height}") });
         NumberBox MarginField(string name)
         {
             var box = new NumberBox { Header = name + " (px)", Minimum = 0, Maximum = 16384, Value = 0 };
@@ -586,7 +586,7 @@ public sealed partial class ImagePage : Page
         var top = MarginField("Topo");
         var right = MarginField("Direita");
         var bottom = MarginField("Base");
-        var dialog = new ContentDialog { XamlRoot = XamlRoot, Title = "Recortar composição", Content = panel, PrimaryButtonText = "Aplicar recorte", CloseButtonText = "Cancelar" };
+        var dialog = new ContentDialog { XamlRoot = XamlRoot, Title = Linguagem.T("Recortar composição"), Content = panel, PrimaryButtonText = Linguagem.T("Aplicar recorte"), CloseButtonText = Linguagem.T("Cancelar") };
         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
         static int Pixels(NumberBox box) => double.IsFinite(box.Value) && box.Value == Math.Truncate(box.Value)
             ? checked((int)box.Value) : throw new InvalidDataException("Digite a margem em pixels inteiros.");
@@ -648,8 +648,8 @@ public sealed partial class ImagePage : Page
     private void PreviewMoved(object sender, PointerRoutedEventArgs e)
     {
         if (dragStart is not { } s || DocumentPoint(e) is not { } p) return;
-        if (BrushTool.IsChecked == true || RemoveTool.IsChecked == true) { strokePoints.Add([Math.Round(p.X, 1), Math.Round(p.Y, 1)]); Status.Text = $"Pincelada: {strokePoints.Count} pontos"; }
-        else Status.Text = $"Mover: {Math.Round(p.X - s.X)}, {Math.Round(p.Y - s.Y)} px";
+        if (BrushTool.IsChecked == true || RemoveTool.IsChecked == true) { strokePoints.Add([Math.Round(p.X, 1), Math.Round(p.Y, 1)]); Status.Text = Linguagem.T("Pincelada: {0} pontos", $"{strokePoints.Count}"); }
+        else Status.Text = Linguagem.T("Mover: {0}, {1} px", $"{Math.Round(p.X - s.X)}", $"{Math.Round(p.Y - s.Y)}");
     }
 
     private async void PreviewReleased(object sender, PointerRoutedEventArgs e)
@@ -668,12 +668,12 @@ public sealed partial class ImagePage : Page
                 if (strokePoints.Count == 0 || c.Tipo != "foto") return;
                 var old = project.Document;
                 var stroke = new ImageBrushStroke([.. strokePoints], EraserSize.Value, 1, false);
-                Status.Text = "Removendo…";
+                Status.Text = Linguagem.T("Removendo…");
                 await Task.Run(() => project.RemoveObject(c.Id, [stroke]));
                 Remember(undo, old);
                 redo.Clear();
                 await Refresh();
-                Status.Text = "Objeto removido. Desfazer (Ctrl+Z) volta à foto anterior.";
+                Status.Text = Linguagem.T("Objeto removido. Desfazer (Ctrl+Z) volta à foto anterior.");
                 return;
             }
             if (BrushTool.IsChecked == true)

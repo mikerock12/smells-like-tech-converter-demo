@@ -1,5 +1,7 @@
 package br.com.smellsliketech.converter.ui
 
+import br.com.smellsliketech.converter.traduz
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -125,7 +127,7 @@ fun PreviaEditavelDaFigurinha(modelo: FigurinhasViewModel, pincel: Boolean, apag
                     Image(bitmap.asImageBitmap(), "Prévia da figurinha", modifier = Modifier.fillMaxSize())
                     if (!pincel) GuiasDoEnquadramento(modelo)
                 }
-            } ?: Text("Preparando…")
+            } ?: Text(traduz("Preparando…"))
             Canvas(Modifier.fillMaxSize()) {
                 if (pincel && !selecionarZoom) cursor?.let { p ->
                     drawCircle(Color.Black, raio * size.width, p, style = Stroke(4.dp.toPx()))

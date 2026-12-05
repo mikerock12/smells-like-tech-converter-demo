@@ -1,5 +1,7 @@
 package br.com.smellsliketech.converter.ui
 
+import br.com.smellsliketech.converter.traduz
+
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -116,7 +118,7 @@ private fun Interruptor(rotulo: String, ligado: Boolean, livre: Boolean, mudar: 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Switch(checked = ligado, enabled = livre, onCheckedChange = mudar)
         Spacer(Modifier.width(8.dp))
-        Text(rotulo)
+        Text(traduz(rotulo))
     }
 }
 
@@ -125,9 +127,9 @@ private fun Interruptor(rotulo: String, ligado: Boolean, livre: Boolean, mudar: 
 private fun CampoDeCor(rotulo: String, inicial: String, livre: Boolean, aplicar: (String) -> Unit) {
     var valor by remember(inicial) { mutableStateOf(inicial) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(value = valor, onValueChange = { valor = it.take(9) }, label = { Text(rotulo) }, singleLine = true,
+        OutlinedTextField(value = valor, onValueChange = { valor = it.take(9) }, label = { Text(traduz(rotulo)) }, singleLine = true,
             isError = !COR.matches(valor), modifier = Modifier.weight(1f))
-        TextButton(enabled = livre && COR.matches(valor) && valor != inicial, onClick = { aplicar(valor) }) { Text("Aplicar") }
+        TextButton(enabled = livre && COR.matches(valor) && valor != inicial, onClick = { aplicar(valor) }) { Text(traduz("Aplicar")) }
     }
 }
 
@@ -143,7 +145,7 @@ private fun pontos(p: List<List<Double>>?) = p?.let { JSONArray(it.map { q -> JS
 
 @Composable
 private fun AjudaDaImagem(texto: String) {
-    Text(texto, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+    Text(traduz(texto), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
 }
 
 /** Menu expandido dentro do painel. O espaço da foto permanece independente. */
@@ -153,7 +155,7 @@ private fun OpcoesDaImagem(rotulo: String, opcoes: List<String>, selecionada: In
     OutlinedButton(enabled = livre, onClick = { aberto = !aberto }, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(rotulo, style = MaterialTheme.typography.labelMedium)
+                Text(traduz(rotulo), style = MaterialTheme.typography.labelMedium)
                 Text(opcoes.getOrNull(selecionada) ?: "Escolher", maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Text(if (aberto) "▴" else "▾")
@@ -183,7 +185,7 @@ private fun OpcoesDeColagem(tema: TemaDaColagem?, escolher: (TemaDaColagem) -> U
                     }
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(opcao.titulo, style = MaterialTheme.typography.titleSmall)
+                    Text(traduz(opcao.titulo), style = MaterialTheme.typography.titleSmall)
                     AjudaDaImagem(opcao.descricao)
                 }
                 if (tema == opcao) Text("✓", color = MaterialTheme.colorScheme.primary)
@@ -273,7 +275,7 @@ fun EditorDeImagem(voltar: () -> Unit, podeExportar: Boolean, ampliadorPago: Boo
             AjudaDaImagem("Selecione ${escolhido.espacos.size} fotos na ordem desejada. Cada foto fica em uma camada editável.")
             if (confirmarColagem) {
                 AjudaDaImagem("Esta colagem abrirá um novo projeto. Salve o atual antes de continuar.")
-                TextButton(onClick = { confirmarColagem = false; painel = "Salvar e exportar" }) { Text("Voltar para salvar") }
+                TextButton(onClick = { confirmarColagem = false; painel = "Salvar e exportar" }) { Text(traduz("Voltar para salvar")) }
             }
             Button(enabled = livre, onClick = {
                 if (doc != null && !confirmarColagem) confirmarColagem = true
@@ -422,8 +424,8 @@ fun EditorDeImagem(voltar: () -> Unit, podeExportar: Boolean, ampliadorPago: Boo
                             })
                         }
                         Row {
-                            TextButton(onClick = { modelo.historico(true) }, enabled = livre && modelo.podeDesfazer) { Text("Desfazer") }
-                            TextButton(onClick = { modelo.historico(false) }, enabled = livre && modelo.podeRefazer) { Text("Refazer") }
+                            TextButton(onClick = { modelo.historico(true) }, enabled = livre && modelo.podeDesfazer) { Text(traduz("Desfazer")) }
+                            TextButton(onClick = { modelo.historico(false) }, enabled = livre && modelo.podeRefazer) { Text(traduz("Refazer")) }
                         }
                     }
                     if (menuAberto) key(aberto) {
@@ -444,8 +446,8 @@ fun EditorDeImagem(voltar: () -> Unit, podeExportar: Boolean, ampliadorPago: Boo
                                 when (aberto) {
                                     "Composição" -> {
                                         val fundo = if (quadro.isNull("fundo")) "" else quadro.getString("fundo")
-                                        Text("${quadro.getInt("width")} × ${quadro.getInt("height")} px")
-                                        TextButton(onClick = modelo::girar, enabled = livre) { Text("Girar 90°") }
+                                        Text(traduz("{0} × {1} px", (quadro.getInt("width")).toString(), (quadro.getInt("height")).toString()))
+                                        TextButton(onClick = modelo::girar, enabled = livre) { Text(traduz("Girar 90°")) }
                                         Interruptor("Usar uma cor de fundo", fundo.isNotEmpty(), livre) { modelo.fundo(if (it) "#ffffff" else null) }
                                         if (fundo.isNotEmpty()) CampoDeCor("Cor do fundo", fundo, livre, modelo::fundo)
                                         AjudaDaImagem("No recorte, digite quantos pixels tirar de cada borda. Use zero para preservar a borda.")
@@ -454,19 +456,19 @@ fun EditorDeImagem(voltar: () -> Unit, podeExportar: Boolean, ampliadorPago: Boo
                                             listOf("Esquerda", "Topo", "Direita", "Base").forEachIndexed { i, nome ->
                                                 OutlinedTextField(value = margens[i], onValueChange = { valor ->
                                                     if (valor.length <= 5 && valor.all { it in '0'..'9' }) margens[i] = valor
-                                                }, label = { Text("$nome (px)") }, singleLine = true, modifier = Modifier.width(112.dp),
+                                                }, label = { Text(traduz("$nome (px)")) }, singleLine = true, modifier = Modifier.width(112.dp),
                                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                                             }
                                         }
                                         TextButton(enabled = livre && margens.all { it.isNotEmpty() } && margens.any { it.toInt() > 0 }, onClick = {
                                             modelo.recortar(margens[0].toInt(), margens[1].toInt(), margens[2].toInt(), margens[3].toInt())
-                                        }) { Text("Aplicar recorte") }
+                                        }) { Text(traduz("Aplicar recorte")) }
                                     }
                                     "Adicionar" -> {
-                                        Button(onClick = { abrir.launch(arrayOf("*/*")) }, enabled = livre) { Text("Abrir foto ou projeto") }
-                                        OutlinedTextField(value = texto, onValueChange = { texto = it.take(4096) }, label = { Text("Texto da nova camada") })
+                                        Button(onClick = { abrir.launch(arrayOf("*/*")) }, enabled = livre) { Text(traduz("Abrir foto ou projeto")) }
+                                        OutlinedTextField(value = texto, onValueChange = { texto = it.take(4096) }, label = { Text(traduz("Texto da nova camada")) })
                                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            TextButton(onClick = { modelo.texto(texto); texto = "" }, enabled = livre && texto.isNotBlank() && lista.length() < 64) { Text("Adicionar texto") }
+                                            TextButton(onClick = { modelo.texto(texto); texto = "" }, enabled = livre && texto.isNotBlank() && lista.length() < 64) { Text(traduz("Adicionar texto")) }
                                             DocumentoDeImagem.FORMAS.forEachIndexed { i, forma ->
                                                 TextButton(onClick = { modelo.forma(forma) }, enabled = livre && lista.length() < 64) {
                                                     Text("+ " + DocumentoDeImagem.ROTULOS_DAS_FORMAS[i])
@@ -476,10 +478,10 @@ fun EditorDeImagem(voltar: () -> Unit, podeExportar: Boolean, ampliadorPago: Boo
                                     }
                                     "Colagem" -> colagem()
                                     "Salvar e exportar" -> {
-                                        Button(onClick = { salvarProjeto(false) }, enabled = livre) { Text("Salvar projeto") }
+                                        Button(onClick = { salvarProjeto(false) }, enabled = livre) { Text(traduz("Salvar projeto")) }
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Checkbox(checked = ampliar && ampliadorPago, enabled = livre && ampliadorPago, onCheckedChange = { ampliar = it })
-                                            Text("Ampliar 2× na exportação · criação da SLTI (licença paga)")
+                                            Text(traduz("Ampliar 2× na exportação · criação da SLTI (licença paga)"))
                                         }
                                         val extensoes = listOf("jxl", "png", "webp", "jpg")
                                         OpcoesDaImagem("Formato da imagem", listOf("JPEG XL · sem perdas", "PNG · transparência", "WebP · leve", "JPG · compatível"), extensoes.indexOf(formato), livre) {
@@ -495,7 +497,7 @@ fun EditorDeImagem(voltar: () -> Unit, podeExportar: Boolean, ampliadorPago: Boo
                                                 sairDepoisDeSalvar = false
                                                 salvar.launch(doc.getString("title") + (if (ampliar && ampliadorPago) "-2x." else ".") + formato)
                                             } else abrirLicenca()
-                                        }, enabled = livre) { Text("Exportar imagem") }
+                                        }, enabled = livre) { Text(traduz("Exportar imagem")) }
 
                                     }
                                     else -> {
@@ -512,10 +514,10 @@ fun EditorDeImagem(voltar: () -> Unit, podeExportar: Boolean, ampliadorPago: Boo
                                                 remover = false
                                             }
                                             if (c != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                TextButton(onClick = { modelo.mover(1) }, enabled = livre && modelo.indice + 1 < lista.length()) { Text("Para frente") }
-                                                TextButton(onClick = { modelo.mover(-1) }, enabled = livre && modelo.indice > 0) { Text("Para trás") }
-                                                TextButton(onClick = modelo::duplicar, enabled = livre && lista.length() < 64) { Text("Duplicar") }
-                                                TextButton(onClick = modelo::excluir, enabled = livre) { Text("Excluir") }
+                                                TextButton(onClick = { modelo.mover(1) }, enabled = livre && modelo.indice + 1 < lista.length()) { Text(traduz("Para frente")) }
+                                                TextButton(onClick = { modelo.mover(-1) }, enabled = livre && modelo.indice > 0) { Text(traduz("Para trás")) }
+                                                TextButton(onClick = modelo::duplicar, enabled = livre && lista.length() < 64) { Text(traduz("Duplicar")) }
+                                                TextButton(onClick = modelo::excluir, enabled = livre) { Text(traduz("Excluir")) }
                                             }
                                         }
                                         if (c != null) key(c.getString("id")) {
@@ -532,36 +534,36 @@ fun EditorDeImagem(voltar: () -> Unit, podeExportar: Boolean, ampliadorPago: Boo
                                                             modifier = Modifier.semantics { contentDescription = "Tamanho da marcação" })
                                                     }
                                                     AjudaDaImagem("Remover o fundo tenta separar o assunto principal e guarda a foto original em uma camada oculta.")
-                                                    Button(onClick = modelo::removerFundo, enabled = livre && lista.length() < 64) { Text("Remover o fundo da foto") }
+                                                    Button(onClick = modelo::removerFundo, enabled = livre && lista.length() < 64) { Text(traduz("Remover o fundo da foto")) }
                                                     AjudaDaImagem("Cada retoque cria uma camada. Pinte na prévia para mostrar o efeito onde quiser e regule a intensidade em Camadas → Opacidade.")
                                                     for ((grupo, titulo) in listOf("rosto" to "Rosto", "maquiagem" to "Maquiagem")) {
-                                                        Text(titulo, style = MaterialTheme.typography.titleMedium)
+                                                        Text(traduz(titulo), style = MaterialTheme.typography.titleMedium)
                                                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                             for (r in modelo.retoques.retoques.filter { it.grupo == grupo }) AssistChip(enabled = livre && lista.length() < 64, onClick = {
                                                                 modelo.retocar { foto, canvas -> listOf(modelo.retoques.camada(r.id, foto, canvas, UUID.randomUUID().toString())) }
                                                                 pincel = true; remover = false; apagar = false; painel = "Pincéis e seleção"
-                                                            }, label = { Text(r.rotulo) })
+                                                            }, label = { Text(traduz(r.rotulo)) })
                                                         }
                                                     }
-                                                    Text("Maquiagem pronta", style = MaterialTheme.typography.titleMedium)
+                                                    Text(traduz("Maquiagem pronta"), style = MaterialTheme.typography.titleMedium)
                                                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                         for (m in modelo.retoques.maquiagens) AssistChip(enabled = livre && lista.length() + m.itens.size <= 64, onClick = {
                                                             modelo.retocar { foto, canvas -> modelo.retoques.maquiagem(m.id, foto, canvas, m.itens.map { UUID.randomUUID().toString() }) }
                                                             pincel = true; remover = false; apagar = false; painel = "Pincéis e seleção"
-                                                        }, label = { Text(m.rotulo) })
+                                                        }, label = { Text(traduz(m.rotulo)) })
                                                     }
                                                 }
                                                 "Camadas" -> {
                                                     var nome by remember(c.getString("nome")) { mutableStateOf(c.getString("nome")) }
                                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                                        OutlinedTextField(value = nome, onValueChange = { nome = it.take(512) }, label = { Text("Nome") }, singleLine = true, modifier = Modifier.weight(1f))
-                                                        TextButton(enabled = livre && nome.isNotBlank() && nome != c.getString("nome"), onClick = { modelo.editar("nome", nome) }) { Text("Aplicar") }
+                                                        OutlinedTextField(value = nome, onValueChange = { nome = it.take(512) }, label = { Text(traduz("Nome")) }, singleLine = true, modifier = Modifier.weight(1f))
+                                                        TextButton(enabled = livre && nome.isNotBlank() && nome != c.getString("nome"), onClick = { modelo.editar("nome", nome) }) { Text(traduz("Aplicar")) }
                                                     }
                                                     Interruptor("Visível", c.getBoolean("visivel"), livre) { modelo.editar("visivel", it) }
                                                     Interruptor("Bloqueada (não move com o dedo)", c.optBoolean("bloqueada"), livre) { modelo.editar("bloqueada", it) }
                                                     Interruptor("Recortar na camada de baixo", c.optBoolean("recorte"), livre) { modelo.editar("recorte", it) }
                                                     Ajuste("Opacidade", c.getDouble("opacidade"), 0f..1f, livre) { modelo.editar("opacidade", it) }
-                                                    Text("Modo de mistura", style = MaterialTheme.typography.titleSmall)
+                                                    Text(traduz("Modo de mistura"), style = MaterialTheme.typography.titleSmall)
                                                     AjudaDaImagem("Define como esta camada se combina com as de baixo. Multiplicar escurece e Tela clareia.")
                                                     Fichas(DocumentoDeImagem.ROTULOS_DAS_MISTURAS, DocumentoDeImagem.MISTURAS.indexOf(c.getString("mistura")), livre) {
                                                         modelo.editar("mistura", DocumentoDeImagem.MISTURAS[it])
@@ -574,7 +576,7 @@ fun EditorDeImagem(voltar: () -> Unit, podeExportar: Boolean, ampliadorPago: Boo
                                                     Ajuste("Posição vertical", c.getDouble("y"), -h..h, livre) { modelo.editar("y", it) }
                                                     Ajuste("Escala", c.getDouble("escala"), 0.01f..4f, livre) { modelo.editar("escala", it) }
                                                     Ajuste("Rotação (graus)", c.getDouble("angulo"), -180f..180f, livre) { modelo.editar("angulo", it) }
-                                                    Text("Perspectiva: desloque os cantos (px)", style = MaterialTheme.typography.titleMedium)
+                                                    Text(traduz("Perspectiva: desloque os cantos (px)"), style = MaterialTheme.typography.titleMedium)
                                                     AjudaDaImagem("Mova um canto para corrigir uma foto inclinada ou criar um efeito de profundidade.")
                                                     val p = c.optJSONArray("perspectiva")
                                                     val cantos = listOf("Sup. esq.", "Sup. dir.", "Inf. dir.", "Inf. esq.")
@@ -589,16 +591,16 @@ fun EditorDeImagem(voltar: () -> Unit, podeExportar: Boolean, ampliadorPago: Boo
                                                             }
                                                         }
                                                     }
-                                                    TextButton(enabled = livre && p != null, onClick = { modelo.editar("perspectiva", JSONObject.NULL) }) { Text("Sem perspectiva") }
+                                                    TextButton(enabled = livre && p != null, onClick = { modelo.editar("perspectiva", JSONObject.NULL) }) { Text(traduz("Sem perspectiva")) }
                                                 }
                                                 "Texto" -> {
                                                     var conteudo by remember(c.getString("texto")) { mutableStateOf(c.getString("texto")) }
-                                                    OutlinedTextField(value = conteudo, onValueChange = { conteudo = it.take(4096) }, label = { Text("Texto da camada") })
-                                                    TextButton(enabled = livre && conteudo != c.getString("texto"), onClick = { modelo.editar("texto", conteudo) }) { Text("Aplicar texto") }
+                                                    OutlinedTextField(value = conteudo, onValueChange = { conteudo = it.take(4096) }, label = { Text(traduz("Texto da camada")) })
+                                                    TextButton(enabled = livre && conteudo != c.getString("texto"), onClick = { modelo.editar("texto", conteudo) }) { Text(traduz("Aplicar texto")) }
                                                     CampoDeCor("Cor", c.getString("cor"), livre) { modelo.editar("cor", it) }
                                                     Ajuste("Tamanho (px)", c.getDouble("tamanho"), 1f..512f, livre) { modelo.editar("tamanho", it) }
                                                     Ajuste("Entrelinha", c.getDouble("entrelinha"), 0.5f..4f, livre) { modelo.editar("entrelinha", it) }
-                                                    Text("Fonte")
+                                                    Text(traduz("Fonte"))
                                                     Fichas(listOf("Sem serifa", "Com serifa", "Monoespaçada", "Título"), DocumentoDeImagem.FONTES.indexOf(c.getString("fonte")), livre) {
                                                         modelo.editar("fonte", DocumentoDeImagem.FONTES[it])
                                                     }
@@ -750,8 +752,8 @@ fun EditorDeImagem(voltar: () -> Unit, podeExportar: Boolean, ampliadorPago: Boo
                                                             Slider(value = durezaDoPincel, onValueChange = { durezaDoPincel = it }, valueRange = 0f..1f, enabled = livre, modifier = Modifier.semantics { contentDescription = "Dureza da borda" })
                                                             val tracos = m.getJSONArray("tracos").length()
                                                             FlowRow {
-                                                                TextButton(enabled = livre && tracos > 0, onClick = { modelo.editar { it.getJSONObject("mascara").getJSONArray("tracos").remove(tracos - 1) } }) { Text("Desfazer pincelada") }
-                                                                TextButton(enabled = livre && tracos > 0, onClick = { modelo.editar { it.getJSONObject("mascara").put("tracos", JSONArray()) } }) { Text("Limpar pinceladas") }
+                                                                TextButton(enabled = livre && tracos > 0, onClick = { modelo.editar { it.getJSONObject("mascara").getJSONArray("tracos").remove(tracos - 1) } }) { Text(traduz("Desfazer pincelada")) }
+                                                                TextButton(enabled = livre && tracos > 0, onClick = { modelo.editar { it.getJSONObject("mascara").put("tracos", JSONArray()) } }) { Text(traduz("Limpar pinceladas")) }
                                                             }
                                                         }
                                                     }
@@ -773,33 +775,33 @@ fun EditorDeImagem(voltar: () -> Unit, podeExportar: Boolean, ampliadorPago: Boo
     if (confirmarSaida) {
         AlertDialog(
             onDismissRequest = { confirmarSaida = false },
-            title = { Text("Salvar antes de sair?") },
+            title = { Text(traduz("Salvar antes de sair?")) },
             text = {
                 Column {
-                    Text("Você tem alterações neste projeto. Salve para poder continuar editando depois.")
-                    TextButton(onClick = { confirmarSaida = false }) { Text("Continuar editando") }
+                    Text(traduz("Você tem alterações neste projeto. Salve para poder continuar editando depois."))
+                    TextButton(onClick = { confirmarSaida = false }) { Text(traduz("Continuar editando")) }
                 }
             },
-            confirmButton = { TextButton(onClick = { salvarProjeto(true) }) { Text("Salvar e sair") } },
-            dismissButton = { TextButton(onClick = ::sairDoEstudio) { Text("Sair sem salvar") } },
+            confirmButton = { TextButton(onClick = { salvarProjeto(true) }) { Text(traduz("Salvar e sair")) } },
+            dismissButton = { TextButton(onClick = ::sairDoEstudio) { Text(traduz("Sair sem salvar")) } },
         )
     }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = ::pedirSaida, enabled = livre) { Text("‹ Início") }
-                Text("Estúdio de imagem", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                if (doc != null) TextButton(onClick = { menuAberto = true; painel = "Salvar e exportar" }) { Text("Salvar") }
+                TextButton(onClick = ::pedirSaida, enabled = livre) { Text(traduz("‹ Início")) }
+                Text(traduz("Estúdio de imagem"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                if (doc != null) TextButton(onClick = { menuAberto = true; painel = "Salvar e exportar" }) { Text(traduz("Salvar")) }
             }
             if (doc == null) {
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Comece com suas fotos", style = MaterialTheme.typography.headlineSmall)
+                    Text(traduz("Comece com suas fotos"), style = MaterialTheme.typography.headlineSmall)
                     AjudaDaImagem("Abra uma imagem ou retome um projeto .sltimage para editar em camadas.")
-                    Button(enabled = livre, onClick = { abrir.launch(arrayOf("*/*")) }) { Text("Abrir foto ou projeto .sltimage") }
+                    Button(enabled = livre, onClick = { abrir.launch(arrayOf("*/*")) }) { Text(traduz("Abrir foto ou projeto .sltimage")) }
                     HorizontalDivider()
-                    Text("Criar colagem", style = MaterialTheme.typography.titleLarge)
+                    Text(traduz("Criar colagem"), style = MaterialTheme.typography.titleLarge)
                     AjudaDaImagem("Escolha o tema antes de selecionar as fotos.")
                     colagem()
                 }

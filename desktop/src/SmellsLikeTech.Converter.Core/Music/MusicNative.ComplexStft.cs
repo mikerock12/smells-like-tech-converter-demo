@@ -6,6 +6,7 @@ namespace SmellsLikeTech.Converter.Core.Music;
 public static partial class MusicNative
 {
     public static bool HasComplexStft => IsAvailable && (Capabilities() & (1u << 8)) != 0;
+    public static bool HasRockPrecision => HasComplexStft && (Capabilities() & (1u << 16)) != 0;
 
     private sealed class ComplexStftHandle : SafeHandleZeroOrMinusOneIsInvalid
     {
@@ -30,6 +31,22 @@ public static partial class MusicNative
     [LibraryImport(Library, EntryPoint = "slt_complex_stft_synthesize")]
     private static unsafe partial int SynthesizeComplexStft(ComplexStftHandle stft, float* spectrum, float* mask,
         uint spectrumCount, uint zeroDc, float* left, float* right, uint length);
+    [LibraryImport(Library, EntryPoint = "slt_rock_precision_masks")]
+    private static unsafe partial int RockPrecisionMasks(ComplexStftHandle stft, float* spectrum, uint spectrumCount,
+        float* masks, uint maskCount, uint strength);
+    [LibraryImport(Library, EntryPoint = "slt_rock_presence")]
+    private static unsafe partial int RockPresence(float* refLeft, float* refRight, float* stemLeft, float* stemRight, uint frames, uint* state);
+
+    public static unsafe uint ClassifyRockPresence(ReadOnlySpan<float> refLeft, ReadOnlySpan<float> refRight,
+        ReadOnlySpan<float> stemLeft, ReadOnlySpan<float> stemRight)
+    {
+        if (!HasRockPrecision || refLeft.Length != refRight.Length || stemLeft.Length != stemRight.Length || refLeft.Length != stemLeft.Length)
+            throw new ArgumentException("Buffers de presença incompatíveis.");
+        uint state = 0;
+        fixed (float* re = refLeft, rd = refRight, le = stemLeft, ld = stemRight)
+            Conferir(RockPresence(re, rd, le, ld, (uint)refLeft.Length, &state));
+        return state;
+    }
 
     /// <summary>STFT centrada para espectros e máscaras em ordem quadro, bin, canal, real/imaginário.</summary>
     public sealed class ComplexStft : IDisposable
@@ -47,6 +64,15 @@ public static partial class MusicNative
 
         public int Samples { get; }
         public int SpectrumSize { get; }
+
+        public unsafe void ReconcileRock(ReadOnlySpan<float> spectrum, Span<float> masks, int strength)
+        {
+            if (!HasRockPrecision) throw new PlatformNotSupportedException("Rock Precision requer o núcleo de áudio 1.7.");
+            if (spectrum.Length != SpectrumSize || strength is < 0 or > 3)
+                throw new ArgumentException("Configuração de Rock Precision inválida.");
+            fixed (float* x = spectrum, m = masks)
+                Conferir(RockPrecisionMasks(handle, x, (uint)spectrum.Length, m, (uint)masks.Length, (uint)strength));
+        }
 
         public unsafe void Analyze(ReadOnlySpan<float> left, ReadOnlySpan<float> right, Span<float> spectrum)
         {

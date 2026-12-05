@@ -35,7 +35,7 @@ public sealed partial class StudioPage
         body.Children.Add(Choice("Máscara",[("nenhuma","Sem máscara"),("circulo","Círculo"),("oval","Oval"),("arredondada","Cantos arredondados")],Current().Mask,id=>change(Current() with {Mask=id})));
         var toward=Action("Ken Burns: aproximar");toward.Click+=(_,_)=>{change(StudioAnimation.KenBurns(Current(),duration));Draw();};body.Children.Add(toward);
         var away=Action("Ken Burns: afastar");away.Click+=(_,_)=>{change(StudioAnimation.KenBurns(Current(),duration,true));Draw();};body.Children.Add(away);
-        var time=new NumberBox {Header="Tempo local do novo quadro (s)",Minimum=0,Maximum=Math.Max(.1,duration),Value=0,SmallChange=.1};body.Children.Add(time);
+        var time=new NumberBox {Header=Linguagem.T("Tempo local do novo quadro (s)"),Minimum=0,Maximum=Math.Max(.1,duration),Value=0,SmallChange=.1};body.Children.Add(time);
         var add=Action("Gravar posição e tamanho neste tempo");add.Click+=(_,_)=>{
             var t=Current();if(t.Keyframes.Count>=100||!double.IsFinite(time.Value)) return;
             change(t with {Keyframes=t.Keyframes.Where(q=>q.Time!=time.Value).Append(new StudioKeyframe(time.Value,t.X,t.Y,t.Scale)).OrderBy(q=>q.Time).ToList()});Draw();
@@ -43,6 +43,6 @@ public sealed partial class StudioPage
         body.Children.Add(Muted("Tempos desde o início desta mídia na composição. Os quadros interpolam posição e zoom após a perspectiva."));
         body.Children.Add(rows);Draw();
         var clear=Action("Remover animação");clear.Click+=(_,_)=>{change(Current() with {Keyframes=[]});Draw();};body.Children.Add(clear);
-        return new Expander {Header="Recorte e animação",Content=body,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch};
+        return new Expander {Header=Linguagem.T("Recorte e animação"),Content=body,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch};
     }
 }

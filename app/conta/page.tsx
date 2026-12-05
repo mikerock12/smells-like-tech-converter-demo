@@ -1,3 +1,4 @@
+import { Texto } from "@/app/IdiomaDoSite";
 import { ambiente } from "@/lib/nuvem/ambiente";
 import type { Metadata } from "next";
 
@@ -17,16 +18,11 @@ export default async function PaginaDaConta() {
       <SiteHeader page="conta" />
       <main className="plugin-page">
         <header className="plugin-page__topo">
-          <p className="converter__eyebrow">Minha conta</p>
-          <h1>
-            Suas licenças,
-            <br />
-            <em>em qualquer navegador.</em>
+          <p className="converter__eyebrow"><Texto mensagem={"Minha conta"} /></p>
+          <h1><Texto mensagem={"Suas licenças,"} /><br />
+            <em><Texto mensagem={"em qualquer navegador."} /></em>
           </h1>
-          <p className="plugin-page__lead">
-            Entre com o e-mail da compra: mandamos um código, sem senha nenhuma. As suas chaves ficam aqui, e a do Pro
-            vai sozinha para este navegador. A conta é só para quem comprou; converter continua sem cadastro.
-          </p>
+          <p className="plugin-page__lead"><Texto mensagem={"Entre com o e-mail da compra: mandamos um código, sem senha nenhuma. As suas chaves ficam aqui, e a do Pro vai sozinha para este navegador. A conta é só para quem comprou; converter continua sem cadastro."} /></p>
         </header>
         <MinhaConta sitekey={TURNSTILE_SITE_KEY} />
       </main>

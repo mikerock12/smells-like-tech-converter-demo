@@ -29,7 +29,7 @@ public sealed partial class MusicPage
         }
 
         var names = clips.Select(x => $"{x.Track.Name} · {x.Clip.Name ?? "Clipe"}").ToList();
-        var chosen = new ComboBox { Header = "Clipe para editar ou analisar", ItemsSource = names, SelectedIndex = selected, MinWidth = 420, HorizontalAlignment = HorizontalAlignment.Left };
+        var chosen = new ComboBox { Header = Linguagem.T("Clipe para editar ou analisar"), ItemsSource = names, SelectedIndex = selected, MinWidth = 420, HorizontalAlignment = HorizontalAlignment.Left };
         chosen.SelectionChanged += (_, _) =>
         {
             if (chosen.SelectedIndex < 0) return;
@@ -37,13 +37,13 @@ public sealed partial class MusicPage
             selectedTrack = clips[chosen.SelectedIndex].Track.Id;
             BuildPanels();
         };
-        var masterSpeed = new NumberBox { Header = "Velocidade da master (%)", Minimum = 25, Maximum = 400, SmallChange = 1, Value = (project.Master.Speed ?? 1) * 100, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact };
+        var masterSpeed = new NumberBox { Header = Linguagem.T("Velocidade da master (%)"), Minimum = 25, Maximum = 400, SmallChange = 1, Value = (project.Master.Speed ?? 1) * 100, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact };
         masterSpeed.ValueChanged += (_, e) => { if (double.IsFinite(e.NewValue)) Edit(p => p.Master.Speed = e.NewValue / 100, "velocidade-master", false); };
-        var masterPitch = new NumberBox { Header = "Transposição da master (semitons)", Minimum = -12, Maximum = 12, SmallChange = 1, Value = project.Master.Semitones ?? 0, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact };
+        var masterPitch = new NumberBox { Header = Linguagem.T("Transposição da master (semitons)"), Minimum = -12, Maximum = 12, SmallChange = 1, Value = project.Master.Semitones ?? 0, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact };
         masterPitch.ValueChanged += (_, e) => { if (double.IsFinite(e.NewValue)) Edit(p => p.Master.Semitones = e.NewValue, "tom-master", false); };
-        var masterPreserve = new ToggleSwitch { Header = "Preservar o tom da master", IsOn = project.Master.PreservePitch ?? true };
+        var masterPreserve = new ToggleSwitch { Header = Linguagem.T("Preservar o tom da master"), IsOn = project.Master.PreservePitch ?? true };
         masterPreserve.Toggled += (_, _) => Edit(p => p.Master.PreservePitch = masterPreserve.IsOn, rebuild: false);
-        var masterPreview = new Button { Content = "Ouvir a master" };
+        var masterPreview = new Button { Content = Linguagem.T("Ouvir a master") };
         masterPreview.Click += async (_, _) => await PreviewMasterAsync();
         panel.Children.Add(Section("Master · mistura completa", masterSpeed, masterPitch, masterPreserve, masterPreview,
             Label("Aplicado à prévia da master e à exportação da mistura. A linha do tempo mantém o ritmo da edição.")));
@@ -51,35 +51,35 @@ public sealed partial class MusicPage
 
         var analysisText = Label("Ainda não analisado.");
         if (analyses.TryGetValue(clip.Id, out var existing)) analysisText.Text = $"{(existing.Bpm is { } bpm ? $"{bpm} BPM" : "BPM não identificado")} · {existing.Key ?? "Tonalidade não identificada"}";
-        var analyze = new Button { Content = "Identificar BPM e tonalidade", Style = (Style)Application.Current.Resources["BrandActionButtonStyle"] };
-        AutomationProperties.SetName(analyze, "Identificar BPM e tonalidade");
+        var analyze = new Button { Content = Linguagem.T("Identificar BPM e tonalidade"), Style = (Style)Application.Current.Resources["BrandActionButtonStyle"] };
+        AutomationProperties.SetName(analyze, Linguagem.T("Identificar BPM e tonalidade"));
         analyze.Click += async (_, _) => await AnalyzeClip(clip, analysisText);
         panel.Children.Add(Section("1. Identificar o áudio", analyze, analysisText, Label("São estimativas feitas neste computador. Em músicas com tempo livre ou muitos instrumentos, confira de ouvido.")));
 
         var speedValue = Label($"Velocidade: {Math.Round((clip.Speed ?? 1) * 100)}% · {clip.Duration / (double)Rate:0.00} s");
         var speed = new Slider { Minimum = 25, Maximum = 400, StepFrequency = 1, Value = (clip.Speed ?? 1) * 100 };
-        AutomationProperties.SetName(speed, $"Velocidade de {clip.Name ?? track.Name}");
+        AutomationProperties.SetName(speed, Linguagem.T("Velocidade de {0}", $"{clip.Name ?? track.Name}"));
         speed.ValueChanged += (_, e) => Edit(p =>
         {
             var t = p.Tracks.First(x => x.Id == track.Id);
             var index = t.Clips.FindIndex(c => c.Id == clip.Id);
             t.Clips[index] = MusicTransform.WithSpeed(t.Clips[index], media, e.NewValue / 100);
         }, $"velocidade-{clip.Id}");
-        var preserve = new ToggleSwitch { Header = "Preservar o tom ao mudar a velocidade", IsOn = clip.PreservePitch ?? true };
+        var preserve = new ToggleSwitch { Header = Linguagem.T("Preservar o tom ao mudar a velocidade"), IsOn = clip.PreservePitch ?? true };
         preserve.Toggled += (_, _) => Edit(p => p.Tracks.First(x => x.Id == track.Id).Clips.First(c => c.Id == clip.Id).PreservePitch = preserve.IsOn, rebuild: false);
         panel.Children.Add(Section("2. Mais rápida ou mais lenta", speedValue, Fine(speed, 1, false, $"velocidade de {clip.Name ?? track.Name}", width: 500), preserve, Label("Ligado: muda a duração sem mudar a afinação. Desligado: velocidade e tom mudam juntos, como numa fita.")));
 
-        var pitch = new NumberBox { Header = "Transposição (semitons)", Minimum = -12, Maximum = 12, SmallChange = 1, Value = clip.Semitones ?? 0, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact };
-        AutomationProperties.SetName(pitch, $"Transposição de {clip.Name ?? track.Name}");
+        var pitch = new NumberBox { Header = Linguagem.T("Transposição (semitons)"), Minimum = -12, Maximum = 12, SmallChange = 1, Value = clip.Semitones ?? 0, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact };
+        AutomationProperties.SetName(pitch, Linguagem.T("Transposição de {0}", $"{clip.Name ?? track.Name}"));
         pitch.ValueChanged += (_, e) => { if (!double.IsNaN(e.NewValue)) Edit(p => p.Tracks.First(x => x.Id == track.Id).Clips.First(c => c.Id == clip.Id).Semitones = e.NewValue, $"tom-{clip.Id}"); };
         panel.Children.Add(Section("3. Subir ou descer a tonalidade", pitch, Label("Uma oitava tem 12 semitons. A duração não muda ao transpor.")));
 
-        var origin = new ComboBox { Header = "Ritmo de referência", ItemsSource = names, SelectedIndex = 0, MinWidth = 420, HorizontalAlignment = HorizontalAlignment.Left };
+        var origin = new ComboBox { Header = Linguagem.T("Ritmo de referência"), ItemsSource = names, SelectedIndex = 0, MinWidth = 420, HorizontalAlignment = HorizontalAlignment.Left };
         var targetIndex = clips.Count > 1 ? 1 : 0;
-        var target = new ComboBox { Header = "Clipe que vai mudar", ItemsSource = names, SelectedIndex = targetIndex, MinWidth = 420, HorizontalAlignment = HorizontalAlignment.Left };
-        var both = new Button { Content = "Identificar o BPM dos dois" };
-        var apply = new Button { Content = "Aplicar o ritmo da referência", Style = (Style)Application.Current.Resources["BrandActionButtonStyle"] };
-        AutomationProperties.SetName(apply, "Aplicar o ritmo da referência");
+        var target = new ComboBox { Header = Linguagem.T("Clipe que vai mudar"), ItemsSource = names, SelectedIndex = targetIndex, MinWidth = 420, HorizontalAlignment = HorizontalAlignment.Left };
+        var both = new Button { Content = Linguagem.T("Identificar o BPM dos dois") };
+        var apply = new Button { Content = Linguagem.T("Aplicar o ritmo da referência"), Style = (Style)Application.Current.Resources["BrandActionButtonStyle"] };
+        AutomationProperties.SetName(apply, Linguagem.T("Aplicar o ritmo da referência"));
         var matchText = Label("Identifique os dois clipes antes de aplicar.");
         void UpdateMatch()
         {
@@ -87,7 +87,7 @@ public sealed partial class MusicPage
             var b = clips[Math.Max(0, target.SelectedIndex)].Clip.Id;
             var bpmA = analyses.GetValueOrDefault(a)?.Bpm;
             var bpmB = analyses.GetValueOrDefault(b)?.Bpm;
-            matchText.Text = $"Referência: {(bpmA is { } x ? $"{x} BPM" : "—")} · destino: {(bpmB is { } y ? $"{y} BPM" : "—")}";
+            matchText.Text = Linguagem.T("Referência: {0} · destino: {1}", $"{(bpmA is { } x ? $"{x} BPM" : "—")}", $"{(bpmB is { } y ? $"{y} BPM" : "—")}");
             apply.IsEnabled = a != b && bpmA is not null && bpmB is not null;
         }
         origin.SelectionChanged += (_, _) => UpdateMatch();
@@ -134,7 +134,7 @@ public sealed partial class MusicPage
         media.SetMediaPlayer(player);
         var status = Label("Montando a prévia…");
         var content = new StackPanel { MinWidth = 320, Spacing = 8, Children = { status, media } };
-        var dialog = new ContentDialog { Title = "Prévia da master", Content = content, CloseButtonText = "Fechar", XamlRoot = XamlRoot };
+        var dialog = new ContentDialog { Title = Linguagem.T("Prévia da master"), Content = content, CloseButtonText = Linguagem.T("Fechar"), XamlRoot = XamlRoot };
         string? file = null;
         async Task GenerateAsync()
         {
@@ -148,7 +148,7 @@ public sealed partial class MusicPage
                 cancel.Token.ThrowIfCancellationRequested();
                 media.Source = Windows.Media.Core.MediaSource.CreateFromStorageFile(storage);
                 media.Visibility = Visibility.Visible;
-                status.Text = "Mistura completa com tempo e tom da master";
+                status.Text = Linguagem.T("Mistura completa com tempo e tom da master");
                 player.Play();
             }
             catch (OperationCanceledException) { }

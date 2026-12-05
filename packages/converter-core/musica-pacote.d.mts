@@ -2,7 +2,7 @@ import type { ProjetoMusical } from "./musica.mjs";
 
 export declare const VERSAO_DO_PACOTE: number;
 export declare const MAXIMO_DE_ARQUIVOS: number;
-export type IdDoModeloDoPacote = "spleeter" | "roformer";
+export type IdDoModeloDoPacote = "spleeter" | "roformer" | "rock-precision-v1" | "rock-precision-v1-agrupado" | "rock-precision-v1-guitarras" | "rock-precision-v1-completo";
 export interface ModeloDoPacote { id: IdDoModeloDoPacote; rotulo: string; resumo: string; modo: string; faixas: string[] }
 export interface GrupoDoPacote { nome: string; faixas: string[] }
 export interface CombinacaoPronta { id: string; rotulo: string; grupos: GrupoDoPacote[] }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Texto, AtributosTraduzidos } from "@/app/IdiomaDoSite";
 import { useEffect, useState } from "react";
 
 import type { Preset } from "@/packages/converter-core/estudio.mjs";
@@ -71,10 +72,10 @@ export default function ResultadoFinal({ resultado, preset, abrirPasta, fechar }
   };
 
   return (
-    <div className="estudio__andamento" role="dialog" aria-modal="true" aria-label="Resultado da exportação">
+    <AtributosTraduzidos atributos={["aria-label"]}><div className="estudio__andamento" role="dialog" aria-modal="true" aria-label="Resultado da exportação">
       <div className="estudio__final">
-        <h3>Pronto!</h3>
-        <span>{resultado.nome} · {(resultado.bytes / 1_048_576).toFixed(1).replace(".", ",")} MB</span>
+        <h3><Texto mensagem={"Pronto!"} /></h3>
+        <span>{resultado.nome} · {(resultado.bytes / 1_048_576).toFixed(1).replace(".", ",")}<Texto mensagem={" MB"} /></span>
         {/* O resultado acabou de ser feito aqui; não existe arquivo de legendas para ele. */}
         {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
         {tipo === "video" && <video className="estudio__final-midia" src={resultado.url} controls autoPlay loop playsInline />}
@@ -82,26 +83,26 @@ export default function ResultadoFinal({ resultado, preset, abrirPasta, fechar }
         {tipo === "imagem" && <img className="estudio__final-midia" src={resultado.url} alt={resultado.nome} />}
         {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
         {tipo === "audio" && <audio src={resultado.url} controls />}
-        {tipo === "outro" && <a className="button" href={resultado.url} target="_blank" rel="noreferrer">Abrir {resultado.nome}</a>}
+        {tipo === "outro" && <a className="button" href={resultado.url} target="_blank" rel="noreferrer"><Texto mensagem={"Abrir "} />{resultado.nome}</a>}
         <div className="estudio__linha">
-          {compartilhavel && <button type="button" className="button button--primary" onClick={() => void compartilhar()}>Compartilhar</button>}
-          <a className="button" href={resultado.url} download={resultado.nome}>Baixar</a>
-          {resultado.doPlugin && abrirPasta && <button type="button" className="button" onClick={abrirPasta}>Abrir a pasta</button>}
+          {compartilhavel && <button type="button" className="button button--primary" onClick={() => void compartilhar()}><Texto mensagem={"Compartilhar"} /></button>}
+          <a className="button" href={resultado.url} download={resultado.nome}><Texto mensagem={"Baixar"} /></a>
+          {resultado.doPlugin && abrirPasta && <button type="button" className="button" onClick={abrirPasta}><Texto mensagem={"Abrir a pasta"} /></button>}
         </div>
-        {compartilhavel && rede && <small>Escolha o {rede} na lista do seu aparelho, que já aparece em primeiro; para outras redes, continue na mesma lista ou baixe o arquivo.</small>}
-        {compartilhavel && !rede && <small>A lista do seu aparelho oferece todas as redes e apps instalados.</small>}
-        {!compartilhavel && <small>Baixe o arquivo e envie pelo app da rede{rede ? ` (${rede})` : ""} que preferir.</small>}
+        {compartilhavel && rede && <small><Texto mensagem={"Escolha o "} />{rede}<Texto mensagem={" na lista do seu aparelho, que já aparece em primeiro; para outras redes, continue na mesma lista ou baixe o arquivo."} /></small>}
+        {compartilhavel && !rede && <small><Texto mensagem={"A lista do seu aparelho oferece todas as redes e apps instalados."} /></small>}
+        {!compartilhavel && <small><Texto mensagem={"Baixe o arquivo e envie pelo app da rede"} />{rede ? ` (${rede})` : ""}<Texto mensagem={" que preferir."} /></small>}
         {erro && <p className="estudio__erro" role="alert">{erro}</p>}
-        <a className="button" href={LOJA} target="_blank" rel="noreferrer">Avaliar na Google Play</a>
+        <a className="button" href={LOJA} target="_blank" rel="noreferrer"><Texto mensagem={"Avaliar na Google Play"} /></a>
         <hr className="estudio__divisor" />
-        <strong>Conte como foi</strong>
-        <small>Nome, e-mail e feedback são obrigatórios. A mensagem abre no seu app de e-mail.</small>
-        <label className="estudio__campo">Seu nome<input value={nome} autoComplete="name" onChange={(e) => setNome(e.target.value)} /></label>
-        <label className="estudio__campo">Seu e-mail<input type="email" value={email} autoComplete="email" onChange={(e) => setEmail(e.target.value)} /></label>
-        <label className="estudio__campo">Seu feedback<textarea rows={3} value={mensagem} onChange={(e) => setMensagem(e.target.value)} /></label>
-        <button type="button" className="button button--primary" disabled={!valido} onClick={enviarFeedback}>Enviar feedback</button>
-        <button type="button" className="button" onClick={fechar}>Fechar</button>
+        <strong><Texto mensagem={"Conte como foi"} /></strong>
+        <small><Texto mensagem={"Nome, e-mail e feedback são obrigatórios. A mensagem abre no seu app de e-mail."} /></small>
+        <label className="estudio__campo"><Texto mensagem={"Seu nome"} /><input value={nome} autoComplete="name" onChange={(e) => setNome(e.target.value)} /></label>
+        <label className="estudio__campo"><Texto mensagem={"Seu e-mail"} /><input type="email" value={email} autoComplete="email" onChange={(e) => setEmail(e.target.value)} /></label>
+        <label className="estudio__campo"><Texto mensagem={"Seu feedback"} /><textarea rows={3} value={mensagem} onChange={(e) => setMensagem(e.target.value)} /></label>
+        <button type="button" className="button button--primary" disabled={!valido} onClick={enviarFeedback}><Texto mensagem={"Enviar feedback"} /></button>
+        <button type="button" className="button" onClick={fechar}><Texto mensagem={"Fechar"} /></button>
       </div>
-    </div>
+    </div></AtributosTraduzidos>
   );
 }

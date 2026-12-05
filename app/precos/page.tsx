@@ -1,3 +1,4 @@
+import { Texto, AtributosTraduzidos } from "@/app/IdiomaDoSite";
 import type { Metadata } from "next";
 
 import { COMPARATIVO, DIAS_DE_TESTE_DO_APP, MAQUINAS_POR_LICENCA, PLANOS, economiaDoAnual, formatarReais, produto } from "@/packages/converter-core/precos.mjs";
@@ -85,68 +86,60 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
 
       <main className="precos">
         <header className="precos__topo">
-          <p className="converter__eyebrow">Preços</p>
-          <h1>
-            O grátis é grátis de verdade.
-            <br />
-            <em>O pago é para quem vive disso.</em>
+          <p className="converter__eyebrow"><Texto mensagem={"Preços"} /></p>
+          <h1><Texto mensagem={"O grátis é grátis de verdade."} /><br />
+            <em><Texto mensagem={"O pago é para quem vive disso."} /></em>
           </h1>
-          <p className="precos__lead">
-            Como a conversão acontece no seu computador, não pagamos servidor por arquivo — e não repassamos um custo
-            que não existe. Cobramos pelo que economiza o tempo de quem trabalha com mídia todo dia: lote sem limite,
-            estúdio sem contador, transcrição, narração e o programa completo para Windows.
-          </p>
-          <ul className="precos__selos" aria-label="Formas de pagamento">
-            <li>Pix</li>
-            <li>Cartão</li>
-            <li>Boleto</li>
-            <li>Sem assinatura automática</li>
-          </ul>
+          <p className="precos__lead"><Texto mensagem={"Como a conversão acontece no seu computador, não pagamos servidor por arquivo — e não repassamos um custo que não existe. Cobramos pelo que economiza o tempo de quem trabalha com mídia todo dia: lote sem limite, estúdio sem contador, transcrição, narração e o programa completo para Windows."} /></p>
+          <AtributosTraduzidos atributos={["aria-label"]}><ul className="precos__selos" aria-label="Formas de pagamento">
+            <li><Texto mensagem={"Pix"} /></li>
+            <li><Texto mensagem={"Cartão"} /></li>
+            <li><Texto mensagem={"Boleto"} /></li>
+            <li><Texto mensagem={"Sem assinatura automática"} /></li>
+          </ul></AtributosTraduzidos>
           <p className="precos__processado">
-            <span>Pagamentos processados pelo</span>
+            <span><Texto mensagem={"Pagamentos processados pelo"} /></span>
             {/* SVG oficial do Mercado Pago, sem edição: o next/image não acrescenta nada a um vetor. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/marca/mercado-pago-branco.svg" alt="Mercado Pago" width={109} height={44} />
+            <AtributosTraduzidos atributos={["alt"]}><img src="/marca/mercado-pago-branco.svg" alt="Mercado Pago" width={109} height={44} /></AtributosTraduzidos>
           </p>
         </header>
 
-        <section className="planos" aria-label="Planos">
+        <AtributosTraduzidos atributos={["aria-label"]}><section className="planos" aria-label="Planos">
           <article className="plano plano--gratis">
             <p className="plano__nome">{PLANOS.gratis.nome}</p>
             <p className="plano__preco">
               <strong>R$ 0</strong>
-              <span>para sempre</span>
+              <span><Texto mensagem={"para sempre"} /></span>
             </p>
-            <p className="plano__chamada">{PLANOS.gratis.chamada}</p>
+            <p className="plano__chamada"><Texto mensagem={PLANOS.gratis.chamada} /></p>
             <ul className="plano__lista">
-              <li>{noNavegador} ferramentas no navegador, sem instalar nada</li>
-              <li>Sem marca d&apos;água, sem cadastro, sem anúncio</li>
-              <li>5 arquivos por vez · vídeo até 10 min · PDF até 50 páginas</li>
-              <li>Plugin gratuito: 5 conversões pesadas por dia</li>
-              <li>Estúdio de vídeo e áudio: 3 exportações por dia, projetos de até 1 minuto</li>
-              <li>Estúdio de imagem: 3 exportações por dia em um contador próprio</li>
-              <li>Transcrição, narração e OCR para experimentar</li>
+              <li>{noNavegador}<Texto mensagem={" ferramentas no navegador, sem instalar nada"} /></li>
+              <li><Texto mensagem={"Sem marca d'água, sem cadastro, sem anúncio"} /></li>
+              <li><Texto mensagem={"5 arquivos por vez · vídeo até 10 min · PDF até 50 páginas"} /></li>
+              <li><Texto mensagem={"Plugin gratuito: 5 conversões pesadas por dia"} /></li>
+              <li><Texto mensagem={"Estúdio de vídeo e áudio: 3 exportações por dia, projetos de até 1 minuto"} /></li>
+              <li><Texto mensagem={"Estúdio de imagem: 3 exportações por dia em um contador próprio"} /></li>
+              <li><Texto mensagem={"Transcrição, narração e OCR para experimentar"} /></li>
             </ul>
-            <a className="button button--ghost plano__acao" href="/converter">
-              Usar agora, sem conta
-            </a>
+            <a className="button button--ghost plano__acao" href="/converter"><Texto mensagem={"Usar agora, sem conta"} /></a>
           </article>
 
           <article className="plano plano--pro">
-            <span className="plano__fita">mais escolhido</span>
+            <span className="plano__fita"><Texto mensagem={"mais escolhido"} /></span>
             <p className="plano__nome">{PLANOS.pro.nome}</p>
             <p className="plano__preco">
               <strong>{formatarReais(mensal.centavos)}</strong>
-              <span>por mês · ou {formatarReais(anual.centavos)} por ano ({economiaDoAnual()}% menos)</span>
+              <span><Texto mensagem={"por mês · ou "} />{formatarReais(anual.centavos)}<Texto mensagem={" por ano ("} />{economiaDoAnual()}<Texto mensagem={"% menos)"} /></span>
             </p>
-            <p className="plano__chamada">{PLANOS.pro.chamada}</p>
+            <p className="plano__chamada"><Texto mensagem={PLANOS.pro.chamada} /></p>
             <ul className="plano__lista">
-              <li>Tudo do grátis, sem nenhum limite de volume</li>
-              <li>Transcrição e legenda em português, sem contador</li>
-              <li>Narração, OCR em lote e PDF → Word</li>
-              <li>Estúdio sem limite: exportações, duração e fundo removido também em vídeo</li>
-              <li>Presets salvos e fila prioritária</li>
-              <li>Vale no site e no plugin, neste e em qualquer computador</li>
+              <li><Texto mensagem={"Tudo do grátis, sem nenhum limite de volume"} /></li>
+              <li><Texto mensagem={"Transcrição e legenda em português, sem contador"} /></li>
+              <li><Texto mensagem={"Narração, OCR em lote e PDF → Word"} /></li>
+              <li><Texto mensagem={"Estúdio sem limite: exportações, duração e fundo removido também em vídeo"} /></li>
+              <li><Texto mensagem={"Presets salvos e fila prioritária"} /></li>
+              <li><Texto mensagem={"Vale no site e no plugin, neste e em qualquer computador"} /></li>
             </ul>
             <div className="plano__acoes">
               <BotaoDeCompra produto={mensal.id} rotulo={`Pro mensal · ${formatarReais(mensal.centavos)}`} destaque origem={origem} />
@@ -159,87 +152,75 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
             <p className="plano__nome">{PLANOS.app.nome}</p>
             <p className="plano__preco">
               <strong>{formatarReais(app.centavos)}</strong>
-              <span>pagamento único · ou {formatarReais(appMensal.centavos)} por mês</span>
+              <span><Texto mensagem={"pagamento único · ou "} />{formatarReais(appMensal.centavos)}<Texto mensagem={" por mês"} /></span>
             </p>
-            <p className="plano__chamada">{PLANOS.app.chamada}</p>
+            <p className="plano__chamada"><Texto mensagem={PLANOS.app.chamada} /></p>
             <ul className="plano__lista">
-              <li>Todas as {total} ferramentas, com janela, sem depender do site</li>
-              <li>Vídeo de qualquer tamanho com a sua placa de vídeo</li>
-              <li>Fila com histórico, lote a partir de pastas, presets</li>
-              <li>Funciona sem internet, para sempre</li>
-              <li>Até {MAQUINAS_POR_LICENCA} computadores · {DIAS_DE_TESTE_DO_APP} dias de teste antes de pagar</li>
+              <li><Texto mensagem={"Todas as "} />{total}<Texto mensagem={" ferramentas, com janela, sem depender do site"} /></li>
+              <li><Texto mensagem={"Vídeo de qualquer tamanho com a sua placa de vídeo"} /></li>
+              <li><Texto mensagem={"Fila com histórico, lote a partir de pastas, presets"} /></li>
+              <li><Texto mensagem={"Funciona sem internet, para sempre"} /></li>
+              <li><Texto mensagem={"Até "} />{MAQUINAS_POR_LICENCA}<Texto mensagem={" computadores · "} />{DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias de teste antes de pagar"} /></li>
             </ul>
             <div className="plano__acoes">
               <BotaoDeCompra produto={app.id} rotulo={`Licença vitalícia · ${formatarReais(app.centavos)}`} destaque origem={origem} />
               <BotaoDeCompra produto={appMensal.id} rotulo={`Mensal · ${formatarReais(appMensal.centavos)} por 31 dias`} origem={origem} />
-              <a className="button button--ghost" href="/aplicativo">
-                Baixar e testar por {DIAS_DE_TESTE_DO_APP} dias
-              </a>
+              <a className="button button--ghost" href="/aplicativo"><Texto mensagem={"Baixar e testar por "} />{DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias"} /></a>
             </div>
-            <p className="plano__nota">{app.nota} Mensal: {appMensal.nota}</p>
+            <p className="plano__nota">{app.nota}<Texto mensagem={" Mensal: "} />{appMensal.nota}</p>
           </article>
-        </section>
+        </section></AtributosTraduzidos>
 
         {ANDROID_NA_PLAY && (
           <section className="android-planos" id="android" aria-labelledby="android-titulo">
             <div className="android-planos__topo">
-              <p className="converter__eyebrow">{PLANOS.android.nome} · Google Play</p>
-              <h2 id="android-titulo">
-                O conversor inteiro no celular. <em>{DIAS_DE_TESTE_DO_APP} dias grátis para testar.</em>
+              <p className="converter__eyebrow">{PLANOS.android.nome}<Texto mensagem={" · Google Play"} /></p>
+              <h2 id="android-titulo"><Texto mensagem={"O conversor inteiro no celular. "} /><em>{DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias grátis para testar."} /></em>
               </h2>
-              <p>
-                Converter, estúdio de vídeo, criação musical, figurinhas do WhatsApp, transcrição, narração e OCR, no próprio
-                celular e sem internet. O plugin é só para Windows: no celular, é este app que faz tudo.
-              </p>
+              <p><Texto mensagem={"Converter, estúdio de vídeo, criação musical, figurinhas do WhatsApp, transcrição, narração e OCR, no próprio celular e sem internet. O plugin é só para Windows: no celular, é este app que faz tudo."} /></p>
             </div>
             <div className="android-planos__opcoes">
               <article className="plano">
-                <p className="plano__nome">Assinatura mensal</p>
+                <p className="plano__nome"><Texto mensagem={"Assinatura mensal"} /></p>
                 <p className="plano__preco">
                   <strong>{formatarReais(androidMensal.centavos)}</strong>
-                  <span>por mês, pela Google Play</span>
+                  <span><Texto mensagem={"por mês, pela Google Play"} /></span>
                 </p>
-                <p className="plano__chamada">Para começar pagando pouco.</p>
+                <p className="plano__chamada"><Texto mensagem={"Para começar pagando pouco."} /></p>
                 <ul className="plano__lista">
-                  <li>Renova sozinha todo mês, pela Google Play</li>
-                  <li>Cancele quando quiser, na própria Play</li>
-                  <li>Troque pela vitalícia a qualquer momento</li>
+                  <li><Texto mensagem={"Renova sozinha todo mês, pela Google Play"} /></li>
+                  <li><Texto mensagem={"Cancele quando quiser, na própria Play"} /></li>
+                  <li><Texto mensagem={"Troque pela vitalícia a qualquer momento"} /></li>
                 </ul>
               </article>
               <article className="plano plano--pro">
-                <span className="plano__fita">sem mensalidade</span>
-                <p className="plano__nome">Licença vitalícia</p>
+                <span className="plano__fita"><Texto mensagem={"sem mensalidade"} /></span>
+                <p className="plano__nome"><Texto mensagem={"Licença vitalícia"} /></p>
                 <p className="plano__preco">
                   <strong>{formatarReais(android.centavos)}</strong>
-                  <span>uma vez, pela Google Play</span>
+                  <span><Texto mensagem={"uma vez, pela Google Play"} /></span>
                 </p>
-                <p className="plano__chamada">Para quem vai usar sempre.</p>
+                <p className="plano__chamada"><Texto mensagem={"Para quem vai usar sempre."} /></p>
                 <ul className="plano__lista">
-                  <li>Compra única, que não vence</li>
-                  <li>Todas as atualizações incluídas</li>
-                  <li>Vale nos celulares com a mesma conta Google</li>
+                  <li><Texto mensagem={"Compra única, que não vence"} /></li>
+                  <li><Texto mensagem={"Todas as atualizações incluídas"} /></li>
+                  <li><Texto mensagem={"Vale nos celulares com a mesma conta Google"} /></li>
                 </ul>
               </article>
             </div>
             <div className="android-planos__como">
-              <h3>Como assinar ou comprar</h3>
+              <h3><Texto mensagem={"Como assinar ou comprar"} /></h3>
               <ol>
-                <li><strong>Instale pela Google Play.</strong> O app sai só pela loja oficial, e as atualizações chegam sozinhas.</li>
-                <li><strong>Use tudo por {DIAS_DE_TESTE_DO_APP} dias.</strong> Sem cartão, sem cadastro, sem marca d&apos;água.</li>
+                <li><strong><Texto mensagem={"Instale pela Google Play."} /></strong><Texto mensagem={" O app sai só pela loja oficial, e as atualizações chegam sozinhas."} /></li>
+                <li><strong><Texto mensagem={"Use tudo por "} />{DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias."} /></strong><Texto mensagem={" Sem cartão, sem cadastro, sem marca d'água."} /></li>
                 <li>
-                  <strong>No app, abra Licença</strong> e toque em “Assinar por mês” ou “Licença vitalícia, uma vez”. O pagamento é
-                  pela Google Play, com a forma de pagamento da sua conta Google.
-                </li>
+                  <strong><Texto mensagem={"No app, abra Licença"} /></strong><Texto mensagem={" e toque em “Assinar por mês” ou “Licença vitalícia, uma vez”. O pagamento é pela Google Play, com a forma de pagamento da sua conta Google."} /></li>
                 <li>
-                  <strong>Já tem o “{PLANOS.completo.nome}”?</strong> Em Licença, toque em “Ativar uma chave” e cole a sua chave:
-                  não paga de novo. Trocou de celular? “Já comprei: restaurar a compra”.
-                </li>
+                  <strong><Texto mensagem={"Já tem o “"} />{PLANOS.completo.nome}”?</strong><Texto mensagem={" Em Licença, toque em “Ativar uma chave” e cole a sua chave: não paga de novo. Trocou de celular? “Já comprei: restaurar a compra”."} /></li>
               </ol>
               <div className="android-planos__acoes">
                 <BotaoGooglePlay />
-                <a className="button button--ghost" href="/android">
-                  Ver o que o app faz
-                </a>
+                <a className="button button--ghost" href="/android"><Texto mensagem={"Ver o que o app faz"} /></a>
               </div>
             </div>
           </section>
@@ -249,14 +230,12 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
           <div>
             <p className="converter__eyebrow">{PLANOS.completo.nome}</p>
             <h2 id="combo-titulo">
-              {PLANOS.completo.chamada}. <em>{formatarReais(completo.centavos)}, uma vez.</em>
+              <Texto mensagem={PLANOS.completo.chamada} />. <em>{formatarReais(completo.centavos)}<Texto mensagem={", uma vez."} /></em>
             </h2>
             <p>
-              {PLANOS.completo.descricao} Comprando cada parte para sempre (Windows {formatarReais(app.centavos)}, Android{" "}
-              {formatarReais(android.centavos)} e um ano de Pro {formatarReais(anual.centavos)}), seriam{" "}
-              {formatarReais(separado)}: o pacote economiza <strong>{formatarReais(economia)}</strong>, e nunca mais aparece uma
-              cobrança. No celular, a chave é ativada no app, em Licença → “Ativar uma chave”.
-            </p>
+              <Texto mensagem={PLANOS.completo.descricao} /><Texto mensagem={" Comprando cada parte para sempre (Windows "} />{formatarReais(app.centavos)}<Texto mensagem={", Android"} />{" "}
+              {formatarReais(android.centavos)}<Texto mensagem={" e um ano de Pro "} />{formatarReais(anual.centavos)}<Texto mensagem={"), seriam"} />{" "}
+              {formatarReais(separado)}<Texto mensagem={": o pacote economiza "} /><strong>{formatarReais(economia)}</strong><Texto mensagem={", e nunca mais aparece uma cobrança. No celular, a chave é ativada no app, em Licença → “Ativar uma chave”."} /></p>
           </div>
           <div className="combo__acao">
             <BotaoDeCompra produto={completo.id} rotulo={`Levar tudo · ${formatarReais(completo.centavos)}`} destaque origem={origem} />
@@ -267,19 +246,19 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
         <section className="comparativo comparativo--opcoes" aria-labelledby="opcoes-titulo">
           <div className="section-heading section-heading--compacta">
             <div>
-              <span>Monte do seu jeito</span>
-              <h2 id="opcoes-titulo">Qual combinação escolher</h2>
+              <span><Texto mensagem={"Monte do seu jeito"} /></span>
+              <h2 id="opcoes-titulo"><Texto mensagem={"Qual combinação escolher"} /></h2>
             </div>
           </div>
           <div className="comparativo__rolagem">
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Opção</th>
-                  <th scope="col">Site e plugin</th>
+                  <th scope="col"><Texto mensagem={"Opção"} /></th>
+                  <th scope="col"><Texto mensagem={"Site e plugin"} /></th>
                   <th scope="col">Windows</th>
                   <th scope="col">Android</th>
-                  <th scope="col">Preço</th>
+                  <th scope="col"><Texto mensagem={"Preço"} /></th>
                 </tr>
               </thead>
               <tbody>
@@ -295,25 +274,22 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
               </tbody>
             </table>
           </div>
-          <p className="estudio__dica">
-            Dá para combinar: quem só usa o celular assina o Android; quem trabalha no computador fica com o Windows ou com o Pro;
-            quem usa tudo economiza {formatarReais(economia)} com o pacote completo. O site é sempre grátis, com limites de volume.
-          </p>
+          <p className="estudio__dica"><Texto mensagem={"Dá para combinar: quem só usa o celular assina o Android; quem trabalha no computador fica com o Windows ou com o Pro; quem usa tudo economiza "} />{formatarReais(economia)}<Texto mensagem={" com o pacote completo. O site é sempre grátis, com limites de volume."} /></p>
         </section>
 
         <section className="comparativo" aria-labelledby="comparativo-titulo">
           <div className="section-heading section-heading--compacta">
             <div>
-              <span>Lado a lado</span>
-              <h2 id="comparativo-titulo">O que muda do grátis para o Pro</h2>
+              <span><Texto mensagem={"Lado a lado"} /></span>
+              <h2 id="comparativo-titulo"><Texto mensagem={"O que muda do grátis para o Pro"} /></h2>
             </div>
           </div>
           <table>
             <thead>
               <tr>
-                <th scope="col"><span className="sr-only">Recurso</span></th>
-                <th scope="col">Grátis</th>
-                <th scope="col">Pro</th>
+                <th scope="col"><span className="sr-only"><Texto mensagem={"Recurso"} /></span></th>
+                <th scope="col"><Texto mensagem={"Grátis"} /></th>
+                <th scope="col"><Texto mensagem={"Pro"} /></th>
               </tr>
             </thead>
             <tbody>
@@ -331,15 +307,15 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
         <section className="perguntas" aria-labelledby="perguntas-titulo">
           <div className="section-heading section-heading--compacta">
             <div>
-              <span>Sem letra miúda</span>
-              <h2 id="perguntas-titulo">Perguntas que a gente faria</h2>
+              <span><Texto mensagem={"Sem letra miúda"} /></span>
+              <h2 id="perguntas-titulo"><Texto mensagem={"Perguntas que a gente faria"} /></h2>
             </div>
           </div>
           <dl>
             {perguntas.map((item) => (
               <div key={item.pergunta}>
-                <dt>{item.pergunta}</dt>
-                <dd>{item.resposta}</dd>
+                <dt><Texto mensagem={item.pergunta} /></dt>
+                <dd><Texto mensagem={item.resposta} /></dd>
               </div>
             ))}
           </dl>
