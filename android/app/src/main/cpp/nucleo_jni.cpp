@@ -85,6 +85,20 @@ JNIEXPORT jint JNICALL JNI_NUCLEO(sintetizarStftComplexa)(JNIEnv* env, jobject, 
         ganhos, tamanho, zerarDc ? 1u : 0u, direto<float>(env, esquerda, n), direto<float>(env, direita, n), n);
 }
 
+JNIEXPORT jint JNICALL JNI_NUCLEO(reconciliarRock)(JNIEnv* env, jobject, jlong stft, jobject espectro,
+    jint tamanho, jobject mascaras, jint quantidade, jint intensidade) {
+    return slt_rock_precision_masks(ponteiro<slt_complex_stft_handle>(stft), direto<float>(env, espectro, tamanho),
+        tamanho, direto<float>(env, mascaras, quantidade), quantidade, intensidade);
+}
+
+JNIEXPORT jint JNICALL JNI_NUCLEO(presencaRock)(JNIEnv* env, jobject, jobject referenciaE, jobject referenciaD,
+    jobject faixaE, jobject faixaD, jint quadros) {
+    uint32_t estado = 0;
+    const auto resultado = slt_rock_presence(direto<float>(env, referenciaE, quadros), direto<float>(env, referenciaD, quadros),
+        direto<float>(env, faixaE, quadros), direto<float>(env, faixaD, quadros), quadros, &estado);
+    return resultado == SLT_OK ? static_cast<jint>(estado) : -static_cast<jint>(resultado);
+}
+
 JNIEXPORT jlong JNICALL JNI_NUCLEO(criarMixer)(JNIEnv*, jobject, jint taxa) {
     return handle(slt_mixer_create(taxa));
 }

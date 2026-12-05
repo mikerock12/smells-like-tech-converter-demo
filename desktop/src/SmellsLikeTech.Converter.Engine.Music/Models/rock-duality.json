@@ -1,0 +1,19 @@
+{
+  "id": "musetric-duality-kara2-t1100",
+  "sampleRate": 44100,
+  "window": 2048,
+  "hop": 441,
+  "frames": 1100,
+  "files": [
+    {
+      "name": "duality_kara2_student_core_t1100.onnx",
+      "bytes": 6230015,
+      "sha256": "86a884e0225233a7d77f88e60d9a7e2febdb0d386d19ddc9476fcf51ed858228"
+    },
+    {
+      "name": "duality_kara2_student_core_t1100.onnx.data",
+      "bytes": 235400588,
+      "sha256": "176673d2446d8578976dd1a17ebca5fa0651dd23446967ff44fad5bf22c45d5c"
+    }
+  ]
+}

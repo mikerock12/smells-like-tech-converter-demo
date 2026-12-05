@@ -18,9 +18,9 @@ public sealed partial class AboutPage : Page
 {
     private readonly TextBlock updateStatus = new() { TextWrapping = TextWrapping.Wrap };
     private readonly ProgressBar updateProgress = new() { Maximum = 1, Width = 360, Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly Button check = new() { Content = "Procurar atualização" };
+    private readonly Button check = new() { Content = Linguagem.T("Procurar atualização") };
     private readonly Button download = new() { Visibility = Visibility.Collapsed };
-    private readonly Button install = new() { Content = "Instalar e reiniciar", Visibility = Visibility.Collapsed };
+    private readonly Button install = new() { Content = Linguagem.T("Instalar e reiniciar"), Visibility = Visibility.Collapsed };
     private AppRelease? release;
     private string? installer;
     private CancellationTokenSource? work;
@@ -29,7 +29,7 @@ public sealed partial class AboutPage : Page
     {
         InitializeComponent();
         var root = new StackPanel { Spacing = 14, Padding = new Thickness(32, 24, 32, 32), MaxWidth = 820, HorizontalAlignment = HorizontalAlignment.Left };
-        root.Children.Add(new TextBlock { Text = "Sobre", Style = (Style)Application.Current.Resources["TitleTextBlockStyle"] });
+        root.Children.Add(new TextBlock { Text = Linguagem.T("Sobre"), Style = (Style)Application.Current.Resources["TitleTextBlockStyle"] });
 
         root.Children.Add(Card("Smells Like Tech Converter",
             $"Versão {AppUpdater.Current} · Windows {(Environment.Is64BitProcess ? "x64" : "x86")}",
@@ -51,12 +51,12 @@ public sealed partial class AboutPage : Page
             ("Avisos de terceiros", Directory.Exists(licenses) ? licenses : AppContext.BaseDirectory)));
 
         var update = new StackPanel { Spacing = 8 };
-        update.Children.Add(new TextBlock { Text = "Atualização", Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"] });
-        update.Children.Add(new TextBlock { Text = "Procura a versão publicada no site. O instalador é baixado só quando você pede e conferido pelo SHA-256; seus arquivos, projetos e modelos ficam.", TextWrapping = TextWrapping.Wrap, Foreground = Muted });
+        update.Children.Add(new TextBlock { Text = Linguagem.T("Atualização"), Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"] });
+        update.Children.Add(new TextBlock { Text = Linguagem.T("Procura a versão publicada no site. O instalador é baixado só quando você pede e conferido pelo SHA-256; seus arquivos, projetos e modelos ficam."), TextWrapping = TextWrapping.Wrap, Foreground = Muted });
         check.Click += async (_, _) => await CheckAsync();
         download.Click += async (_, _) => await DownloadAsync();
         install.Click += (_, _) => { if (installer is not null) AppUpdater.InstallAndRestart(installer); };
-        AutomationProperties.SetName(check, "Procurar atualização");
+        AutomationProperties.SetName(check, Linguagem.T("Procurar atualização"));
         update.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { check, download, install } });
         update.Children.Add(updateProgress);
         update.Children.Add(updateStatus);
@@ -98,22 +98,22 @@ public sealed partial class AboutPage : Page
         work = new CancellationTokenSource();
         check.IsEnabled = false;
         download.Visibility = install.Visibility = Visibility.Collapsed;
-        updateStatus.Text = "Procurando…";
+        updateStatus.Text = Linguagem.T("Procurando…");
         try
         {
             release = await AppUpdater.LatestAsync(App.Services.Http, work.Token);
             if (!AppUpdater.IsNewer(release))
             {
-                updateStatus.Text = $"Você já tem a versão mais recente ({AppUpdater.Current}).";
+                updateStatus.Text = Linguagem.T("Você já tem a versão mais recente ({0}).", $"{AppUpdater.Current}");
                 return;
             }
-            updateStatus.Text = $"Versão {release.Version} disponível (publicada em {release.Published}).";
-            download.Content = $"Baixar a {release.Version} ({release.Bytes / 1048576.0:0} MB)";
+            updateStatus.Text = Linguagem.T("Versão {0} disponível (publicada em {1}).", $"{release.Version}", $"{release.Published}");
+            download.Content = Linguagem.T("Baixar a {0} ({1} MB)", $"{release.Version}", $"{release.Bytes / 1048576.0:0}");
             download.Visibility = Visibility.Visible;
         }
         catch (Exception e) when (e is System.Net.Http.HttpRequestException or InvalidDataException or System.Text.Json.JsonException or KeyNotFoundException or TaskCanceledException)
         {
-            updateStatus.Text = $"Não foi possível procurar agora: {e.Message}";
+            updateStatus.Text = Linguagem.T("Não foi possível procurar agora: {0}", $"{e.Message}");
         }
         finally
         {
@@ -134,16 +134,16 @@ public sealed partial class AboutPage : Page
             installer = await AppUpdater.DownloadAsync(App.Services.Http, release, new Progress<double>(f =>
             {
                 updateProgress.Value = f;
-                updateStatus.Text = $"Baixando · {f:P0}";
+                updateStatus.Text = Linguagem.T("Baixando · {0}", $"{f:P0}");
                 background.Report(f);
             }), work.Token);
-            updateStatus.Text = $"Instalador da {release.Version} baixado e conferido (SHA-256). Ao instalar, o aplicativo fecha, atualiza e abre de novo.";
+            updateStatus.Text = Linguagem.T("Instalador da {0} baixado e conferido (SHA-256). Ao instalar, o aplicativo fecha, atualiza e abre de novo.", $"{release.Version}");
             download.Visibility = Visibility.Collapsed;
             install.Visibility = Visibility.Visible;
         }
         catch (Exception e) when (e is System.Net.Http.HttpRequestException or InvalidDataException or IOException or TaskCanceledException)
         {
-            updateStatus.Text = $"O download não terminou: {e.Message}";
+            updateStatus.Text = Linguagem.T("O download não terminou: {0}", $"{e.Message}");
         }
         finally
         {

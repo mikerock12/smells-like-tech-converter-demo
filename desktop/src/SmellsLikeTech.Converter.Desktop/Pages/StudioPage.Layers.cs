@@ -36,9 +36,9 @@ public sealed partial class StudioPage
             RefreshPanels();
         }
         var framingRow=new StackPanel {Orientation=Orientation.Horizontal,Spacing=6};
-        var fill=Action("Preencher"); ToolTipService.SetToolTip(fill,"Cobre o quadro inteiro, centralizada e reta");
+        var fill=Action("Preencher"); ToolTipService.SetToolTip(fill,Linguagem.T("Cobre o quadro inteiro, centralizada e reta"));
         fill.Click+=(_,_)=>{ fit?.Invoke("preencher"); Frame(b=>fit is not null?StudioGuides.FitWhole(b):StudioGuides.Fill(b,measures?.Invoke()??default)); };
-        var whole=Action("Caber inteira"); ToolTipService.SetToolTip(whole,"Inteira dentro do quadro, centralizada e reta");
+        var whole=Action("Caber inteira"); ToolTipService.SetToolTip(whole,Linguagem.T("Inteira dentro do quadro, centralizada e reta"));
         whole.Click+=(_,_)=>{ fit?.Invoke("caber"); Frame(StudioGuides.FitWhole); };
         var center=Action("Centralizar"); center.Click+=(_,_)=>Frame(StudioGuides.Center);
         framingRow.Children.Add(fill); framingRow.Children.Add(whole); framingRow.Children.Add(center);
@@ -53,9 +53,9 @@ public sealed partial class StudioPage
         Control(posicao,"Posição vertical: {0}%",t.Y*100,-200,300,.1,(v,n)=>v with {Y=n/100});
         Control(posicao,"Tamanho: {0}%",t.Scale*100,5,600,.1,(v,n)=>v with {Scale=n/100});
         Control(posicao,"Opacidade: {0}%",t.Opacity*100,0,100,.1,(v,n)=>v with {Opacity=n/100});
-        var mirrorX=new ToggleSwitch {Header="Espelhar horizontal",IsOn=t.MirrorX};
+        var mirrorX=new ToggleSwitch {Header=Linguagem.T("Espelhar horizontal"),IsOn=t.MirrorX};
         mirrorX.Toggled+=(_,_)=>change((read()??new StudioTransform()) with {MirrorX=mirrorX.IsOn}); posicao.Children.Add(mirrorX);
-        var mirrorY=new ToggleSwitch {Header="Espelhar vertical",IsOn=t.MirrorY};
+        var mirrorY=new ToggleSwitch {Header=Linguagem.T("Espelhar vertical"),IsOn=t.MirrorY};
         mirrorY.Toggled+=(_,_)=>change((read()??new StudioTransform()) with {MirrorY=mirrorY.IsOn}); posicao.Children.Add(mirrorY);
         mescla.Children.Add(Choice("Mesclagem",[("normal","Normal"),("multiplicar","Multiplicar"),("clarear","Clarear"),("sobrepor","Sobrepor")],t.Blend,
             id=>change((read()??new StudioTransform()) with {Blend=id})));
@@ -66,7 +66,7 @@ public sealed partial class StudioPage
         Control(cor,"Saturação: {0}%",t.Saturation*100,-100,100,.1,(v,n)=>v with {Saturation=n/100});
         recorte.Children.Add(Muted("Use Preencher em Posição e mova a imagem para escolher o que fica no quadro. Máscaras ficam em Recorte e animação."));
         if(allowRemoval) {
-            var remove=new ToggleSwitch {Header="Remover o fundo desta mídia",IsOn=t.RemoveBackground};
+            var remove=new ToggleSwitch {Header=Linguagem.T("Remover o fundo desta mídia"),IsOn=t.RemoveBackground};
             remove.Toggled+=(_,_)=>change((read()??new StudioTransform()) with {RemoveBackground=remove.IsOn});recorte.Children.Add(remove);
             recorte.Children.Add(Muted("Processado no dispositivo. Vídeos são recortados quadro a quadro e podem demorar."));
         }
@@ -117,13 +117,13 @@ public sealed partial class StudioPage
         body.Children.Add(Header(Path.GetFileName(layer.File),Muted($"{Clock(layer.Start)} → {Clock(layer.End)}"),()=>Toggle(layer.Id),
             ("↓",true,()=>MoveLayer(layer.Id,-1)),("↑",true,()=>MoveLayer(layer.Id,1)),
             ("✕",true,()=>ChangeAndRefresh(p=>p with {Layers=p.Layers.Where(c=>c.Id!=layer.Id).ToList()}))));
-        var visible=new ToggleSwitch {Header="Visível",IsOn=layer.Visible};
+        var visible=new ToggleSwitch {Header=Linguagem.T("Visível"),IsOn=layer.Visible};
         visible.Toggled+=(_,_)=>Change(p=>WithLayer(p,layer.Id,c=>c with {Visible=visible.IsOn})); body.Children.Add(visible);
         if(openId!=layer.Id) return Panel(body);
         var back=Action(layer.Order<0?"Trazer para frente do clipe":"Usar como fundo");
         back.Click+=(_,_)=>ChangeAndRefresh(p=>WithLayer(p,layer.Id,c=>c with {Order=c.Order<0?1:-1})); body.Children.Add(back);
-        var from=new NumberBox {Header="Entrada livre (s)",Minimum=0,Maximum=86400,SmallChange=.1,Value=layer.Start};
-        var to=new NumberBox {Header="Saída livre (s)",Minimum=.1,Maximum=86400,SmallChange=.1,Value=layer.End};
+        var from=new NumberBox {Header=Linguagem.T("Entrada livre (s)"),Minimum=0,Maximum=86400,SmallChange=.1,Value=layer.Start};
+        var to=new NumberBox {Header=Linguagem.T("Saída livre (s)"),Minimum=.1,Maximum=86400,SmallChange=.1,Value=layer.End};
         body.Children.Add(from);body.Children.Add(to);
         var apply=Action("Aplicar intervalo livre");apply.Click+=(_,_)=>{
             if(!double.IsFinite(from.Value)||!double.IsFinite(to.Value)||to.Value<=from.Value) {ShowStatus("Use entrada e saída válidas.",InfoBarSeverity.Warning);return;}
@@ -136,7 +136,7 @@ public sealed partial class StudioPage
         body.Children.Add(Slider("Termina em {0}",layer.End,.1,Total,.1,Clock,
             n=>Change(p=>WithLayer(p,layer.Id,c=>c with {End=Math.Max(n,c.Start+.1)})),null));
         if(layer.Kind!="imagem") {
-            var repeat=new ToggleSwitch {Header="Repetir animação",IsOn=layer.Repeat};
+            var repeat=new ToggleSwitch {Header=Linguagem.T("Repetir animação"),IsOn=layer.Repeat};
             repeat.Toggled+=(_,_)=>Change(p=>WithLayer(p,layer.Id,c=>c with {Repeat=repeat.IsOn})); body.Children.Add(repeat);
             var duration=infos.GetValueOrDefault(layer.File)?.Duration?.TotalSeconds;
             if(duration>.1) body.Children.Add(Slider("Início no arquivo: {0}",layer.Offset,0,duration.Value-.1,.1,Clock,

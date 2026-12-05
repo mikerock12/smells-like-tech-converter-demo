@@ -15,7 +15,7 @@ public sealed partial class StudioPage
             v=>Change(p=>WithClip(p,clip.Id,c=>c with {Speed=v})),()=>{}));
         if(index>=project!.Clips.Count-1) return;
         var choices=new[]{("corte","Corte seco"),("fade","Fade pelo preto"),("dissolver","Dissolver"),("deslizar","Deslizar"),("zoom","Zoom")};
-        var combo=new ComboBox {Header="Transição para o próximo clipe",HorizontalAlignment=HorizontalAlignment.Stretch};
+        var combo=new ComboBox {Header=Linguagem.T("Transição para o próximo clipe"),HorizontalAlignment=HorizontalAlignment.Stretch};
         foreach(var (id,title) in choices) combo.Items.Add(new ComboBoxItem {Content=title,Tag=id});
         combo.SelectedIndex=Math.Max(0,Array.FindIndex(choices,c=>c.Item1==(clip.Transition?.Kind??"corte")));
         combo.SelectionChanged+=(_,_)=>Change(p=>WithClip(p,clip.Id,c=>c with {Transition=new((combo.SelectedItem as ComboBoxItem)?.Tag as string??"corte",c.Transition?.Duration??.5)}));
@@ -30,7 +30,7 @@ public sealed partial class StudioPage
         var panel=new StackPanel {Spacing=8};
         var installed=App.Services.Models.ListModels().Where(m=>m.IsInstalled).ToList();
         panel.Children.Add(Muted("Legendas automáticas do áudio final. Depois de alterar cortes, velocidade ou transições, gere novamente. Revise os textos e o estilo antes de exportar."));
-        var models=new ComboBox {Header="Modelo para legendar",HorizontalAlignment=HorizontalAlignment.Stretch};
+        var models=new ComboBox {Header=Linguagem.T("Modelo para legendar"),HorizontalAlignment=HorizontalAlignment.Stretch};
         foreach(var m in installed) models.Items.Add(new ComboBoxItem {Content=m.DisplayName,Tag=m.Id});
         if(installed.Count>0) models.SelectedIndex=Math.Max(0,installed.FindIndex(m=>m.Id=="small"));
         panel.Children.Add(models);
@@ -39,12 +39,12 @@ public sealed partial class StudioPage
             if(!LicenseGate.CanConvert(out var message)) {ShowStatus(message,InfoBarSeverity.Warning);return;}
             var original=project; if(original is null) return;
             using var cancellation=new CancellationTokenSource();
-            var status=new TextBlock {Text="Montando o áudio e transcrevendo…",TextWrapping=TextWrapping.Wrap};
-            var dialog=new ContentDialog {Title="Legendas automáticas",Content=status,CloseButtonText="Cancelar",XamlRoot=XamlRoot};
+            var status=new TextBlock {Text=Linguagem.T("Montando o áudio e transcrevendo…"),TextWrapping=TextWrapping.Wrap};
+            var dialog=new ContentDialog {Title=Linguagem.T("Legendas automáticas"),Content=status,CloseButtonText=Linguagem.T("Cancelar"),XamlRoot=XamlRoot};
             dialog.CloseButtonClick+=(_,_)=>cancellation.Cancel();
             _=dialog.ShowAsync();button.IsEnabled=false;
             try {
-                var progress=new Progress<JobProgress>(p=>status.Text=$"Gerando legendas… {Math.Round((p.Percent??0)*100)}%");
+                var progress=new Progress<JobProgress>(p=>status.Text=Linguagem.T("Gerando legendas… {0}%", $"{Math.Round((p.Percent??0)*100)}"));
                 var captions=await App.Services.Studio.GenerateCaptionsAsync(original,Inputs(),Path.Combine(App.Services.Paths.Temp,"estudio-legendas"),
                     (models.SelectedItem as ComboBoxItem)?.Tag as string??"base",progress,cancellation.Token);
                 if(!ReferenceEquals(project,original)) throw new ConversionException("project_changed","O projeto mudou. Gere as legendas novamente.");
@@ -55,7 +55,7 @@ public sealed partial class StudioPage
         };
         panel.Children.Add(button);
         if(installed.Count==0) panel.Children.Add(Warning("Baixe um modelo do Whisper em Configurações → Modelos."));
-        var style=new ComboBox {Header="Estilo de todas as legendas",HorizontalAlignment=HorizontalAlignment.Stretch};
+        var style=new ComboBox {Header=Linguagem.T("Estilo de todas as legendas"),HorizontalAlignment=HorizontalAlignment.Stretch};
         foreach(var s in new[]{"Branca com contorno","Amarela com contorno","Branca com caixa"}) style.Items.Add(s);
         style.SelectionChanged+=(_,_)=>ChangeAndRefresh(p=>p with {Texts=p.Texts.Select(t=>t.Id.StartsWith("legenda-")?t with {Color=style.SelectedIndex==1?"#FFD54A":"#FFFFFF",Outline="#000000",Box=style.SelectedIndex==2?"#000000B3":null}:t).ToList()});
         panel.Children.Add(style);

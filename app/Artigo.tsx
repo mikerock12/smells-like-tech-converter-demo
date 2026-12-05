@@ -1,3 +1,4 @@
+import { Texto } from "@/app/IdiomaDoSite";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
@@ -109,29 +110,28 @@ export default function Artigo({
       <main className="artigo">
         <article>
           <header className="artigo__topo">
-            <p className="converter__eyebrow">Guia · atualizado em setembro de 2026</p>
-            <h1>{artigo.titulo}</h1>
+            <p className="converter__eyebrow"><Texto mensagem={"Guia · atualizado em setembro de 2026"} /></p>
+            <h1><Texto mensagem={artigo.titulo} /></h1>
             <div className="artigo__abertura">{abertura}</div>
             {principal ? (
               <a className="primary-action" href={`/converter/${principal.slug}`}>
-                {semOFinal(principal.h1)} agora <span aria-hidden="true">→</span>
+                {semOFinal(principal.h1)}<Texto mensagem={" agora "} /><span aria-hidden="true">→</span>
               </a>
             ) : (
-              <a className="primary-action" href="/converter">
-                Abrir a oficina <span aria-hidden="true">→</span>
+              <a className="primary-action" href="/converter"><Texto mensagem={"Abrir a oficina "} /><span aria-hidden="true">→</span>
               </a>
             )}
           </header>
 
           <section className="artigo__secao">
-            <h2>{risco.titulo}</h2>
+            <h2><Texto mensagem={risco.titulo} /></h2>
             {risco.corpo}
           </section>
 
           {extra}
 
           <section className="artigo__secao">
-            <h2>{passos.titulo}</h2>
+            <h2><Texto mensagem={passos.titulo} /></h2>
             <ol className="passos">
               {passos.itens.map((item, indice) => (
                 <li key={indice}>
@@ -152,17 +152,17 @@ export default function Artigo({
           </section>
 
           <section className="artigo__secao">
-            <h2>Quando o grátis basta, e quando não</h2>
+            <h2><Texto mensagem={"Quando o grátis basta, e quando não"} /></h2>
             {planos}
           </section>
 
           <section className="artigo__secao">
-            <h2>Perguntas frequentes</h2>
+            <h2><Texto mensagem={"Perguntas frequentes"} /></h2>
             <dl className="faq">
               {faq.map((item) => (
                 <div key={item.pergunta} className="faq__item">
-                  <dt>{item.pergunta}</dt>
-                  <dd>{item.resposta}</dd>
+                  <dt><Texto mensagem={item.pergunta} /></dt>
+                  <dd><Texto mensagem={item.resposta} /></dd>
                 </div>
               ))}
             </dl>

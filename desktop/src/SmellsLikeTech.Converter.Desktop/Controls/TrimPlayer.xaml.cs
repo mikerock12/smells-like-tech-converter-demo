@@ -56,7 +56,7 @@ public sealed partial class TrimPlayer : UserControl
     public void UseFullscreenLayout()
     {
         VideoRow.Height = new GridLength(1, GridUnitType.Star);
-        FullscreenButton.Content = "Sair da tela cheia";
+        FullscreenButton.Content = Linguagem.T("Sair da tela cheia");
     }
 
     /// <summary>Liga o controle a um player já aberto; sem vídeo, a área de imagem encolhe.</summary>

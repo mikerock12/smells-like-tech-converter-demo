@@ -68,13 +68,23 @@ object PacoteDeFaixas {
     const val VERSAO = 1
     const val MAXIMO_DE_ARQUIVOS = 12
 
-    private val ROTULOS = mapOf("vozes" to "Voz", "bateria" to "Bateria", "baixo" to "Baixo", "guitarra" to "Guitarra", "piano" to "Piano", "outros" to "Outros")
+    private val ROTULOS = mapOf("vozes" to "Voz", "voz_principal" to "Voz principal", "backing_vocal" to "Backing vocal",
+        "bateria" to "Bateria", "baixo" to "Baixo", "guitarra" to "Guitarra", "piano" to "Piano", "outros" to "Outros",
+        "guitarra_base" to "Guitarra base", "guitarra_solo" to "Guitarra solo")
 
     val MODELOS = listOf(
         ModeloDoPacote("spleeter", "Spleeter · 4 faixas", "Voz, bateria, baixo e outros. O mais rápido; guitarra e piano ficam em “outros”.", "4",
             listOf("vozes", "bateria", "baixo", "outros")),
         ModeloDoPacote("roformer", "RoFormer · 6 faixas (experimental)", "Voz, bateria, baixo, guitarra, piano e resíduo. Bem mais lento e pede mais memória.", "6",
             listOf("vozes", "bateria", "baixo", "guitarra", "piano", "outros")),
+        ModeloDoPacote(RoFormer.ROCK, "Rock Precision · duas vozes · 7 faixas", "Voz principal, backing, guitarra, baixo, bateria com recuperação, piano e resíduo.", RoFormer.ROCK,
+            listOf("voz_principal", "backing_vocal", "guitarra", "baixo", "bateria", "piano", "outros")),
+        ModeloDoPacote("${RoFormer.ROCK}-agrupado", "Rock Precision · 6 faixas", "Voz, guitarra, baixo, bateria, piano e resíduo.", RoFormer.ROCK,
+            RoFormer.modoRock(false).faixas.map { it.id }),
+        ModeloDoPacote("${RoFormer.ROCK}-guitarras", "Rock Precision · base e solo · 7 faixas", "Divide a guitarra extraída pelo RoFormer com o Mel-Band do Dry Paint.", RoFormer.ROCK,
+            RoFormer.modoRock(false, true).faixas.map { it.id }),
+        ModeloDoPacote("${RoFormer.ROCK}-completo", "Rock Precision · duas vozes, base e solo · 8 faixas", "Divide vozes e guitarra após a extração das fontes com o RoFormer.", RoFormer.ROCK,
+            RoFormer.modoRock(true, true).faixas.map { it.id }),
     )
 
     fun modelo(id: String?) = MODELOS.firstOrNull { it.id == id }
@@ -82,22 +92,25 @@ object PacoteDeFaixas {
     fun rotulo(id: String) = ROTULOS[id] ?: id
 
     private fun menos(modelo: ModeloDoPacote, vararg tirar: String) = modelo.faixas.filterNot { it in tirar }
+    private fun vozes(modelo: ModeloDoPacote) = if ("voz_principal" in modelo.faixas) listOf("voz_principal", "backing_vocal") else listOf("vozes")
 
     fun combinacoes(modeloId: String): List<CombinacaoPronta> {
         val modelo = modelo(modeloId) ?: return emptyList()
+        val vozes = vozes(modelo)
         val lista = mutableListOf(
             Triple("separadas", "Cada faixa num arquivo", modelo.faixas.map { listOf(it) }),
-            Triple("karaoke", "Sem a voz (playback)", listOf(menos(modelo, "vozes"))),
-            Triple("voz", "Só a voz", listOf(listOf("vozes"))),
-            Triple("voz-e-base", "Voz num arquivo, o resto no outro", listOf(listOf("vozes"), menos(modelo, "vozes"))),
+            Triple("karaoke", "Sem a voz (playback)", listOf(modelo.faixas - vozes.toSet())),
+            Triple("voz", "Só a voz", listOf(vozes)),
+            Triple("voz-e-base", "Voz num arquivo, o resto no outro", listOf(vozes, modelo.faixas - vozes.toSet())),
             Triple("sem-bateria", "Sem a bateria (para tocar junto)", listOf(menos(modelo, "bateria"))),
             Triple("sem-baixo", "Sem o baixo (para tocar junto)", listOf(menos(modelo, "baixo"))),
-            Triple("voz-baixo-e-bateria", "Voz e baixo juntos, bateria à parte", listOf(listOf("vozes", "baixo"), listOf("bateria"))),
+            Triple("voz-baixo-e-bateria", "Voz e baixo juntos, bateria à parte", listOf(vozes + "baixo", listOf("bateria"))),
         )
-        if ("guitarra" in modelo.faixas) {
-            lista += Triple("sem-guitarra", "Sem a guitarra (para tocar junto)", listOf(menos(modelo, "guitarra")))
+        val guitarras = modelo.faixas.filter { it == "guitarra" || it == "guitarra_base" || it == "guitarra_solo" }
+        if (guitarras.isNotEmpty()) {
+            lista += Triple("sem-guitarra", "Sem a guitarra (para tocar junto)", listOf(modelo.faixas - guitarras.toSet()))
             lista += Triple("sem-piano", "Sem o piano (para tocar junto)", listOf(menos(modelo, "piano")))
-            lista += Triple("cordas-e-ritmo", "Guitarra e baixo juntos, voz e bateria no outro", listOf(listOf("guitarra", "baixo"), listOf("vozes", "bateria")))
+            lista += Triple("cordas-e-ritmo", "Guitarra e baixo juntos, voz e bateria no outro", listOf(guitarras + "baixo", vozes + "bateria"))
         }
         return lista.map { (id, rotulo, grupos) -> CombinacaoPronta(id, rotulo, grupos.map { GrupoDoPacote(nomeDoGrupo(it, modelo), it) }) }
     }
@@ -181,8 +194,8 @@ object PacoteDeFaixas {
     fun grupoDoVideo(modeloId: String, manter: String): GrupoDoPacote {
         val modelo = modelo(modeloId) ?: throw ProblemaNoPacote("Modelo desconhecido: $modeloId")
         return when (manter) {
-            "voz" -> GrupoDoPacote("Voz", listOf("vozes"))
-            "resto" -> GrupoDoPacote("Sem voz", menos(modelo, "vozes"))
+            "voz" -> GrupoDoPacote("Voz", vozes(modelo))
+            "resto" -> GrupoDoPacote("Sem voz", modelo.faixas - vozes(modelo).toSet())
             else -> throw ProblemaNoPacote("Escolha o que manter no áudio: $manter")
         }
     }

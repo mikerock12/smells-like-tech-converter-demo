@@ -1,6 +1,7 @@
 <Page
     x:Class="SmellsLikeTech.Converter.Desktop.Pages.HistoryPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:idiomas="using:SmellsLikeTech.Converter.Desktop"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:SmellsLikeTech.Converter.Desktop.ViewModels"
     Background="{StaticResource BrandBackgroundBrush}">
@@ -14,16 +15,16 @@
         <Border Grid.Row="0" Style="{StaticResource GlowCardBorderStyle}">
             <Grid>
                 <StackPanel Spacing="2">
-                    <TextBlock Text="HISTÓRICO" Style="{StaticResource SectionTitleStyle}" Margin="0" />
+                    <TextBlock Text="{idiomas:Traducao Original='HISTÓRICO'}" Style="{StaticResource SectionTitleStyle}" Margin="0" />
                     <TextBlock
                         x:Name="SummaryText"
                         FontSize="12"
                         Foreground="{StaticResource BrandTextMutedBrush}"
-                        Text="Somente metadados: nomes, formatos, tamanhos e tempos." />
+                        Text="{idiomas:Traducao Original='Somente metadados: nomes, formatos, tamanhos e tempos.'}" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Button Content="Atualizar" Click="OnRefresh" />
-                    <Button Content="Limpar histórico" Click="OnClear" />
+                    <Button Content="{idiomas:Traducao Original='Atualizar'}" Click="OnRefresh" />
+                    <Button Content="{idiomas:Traducao Original='Limpar histórico'}" Click="OnClear" />
                 </StackPanel>
             </Grid>
         </Border>
@@ -72,7 +73,7 @@
                                     Tag="{x:Bind OutputPath}"
                                     Click="OnOpenResult"
                                     Visibility="{x:Bind HasOutput}"
-                                    Content="Abrir pasta"
+                                    Content="{idiomas:Traducao Original='Abrir pasta'}"
                                     HorizontalAlignment="Right" />
                             </StackPanel>
                         </Grid>

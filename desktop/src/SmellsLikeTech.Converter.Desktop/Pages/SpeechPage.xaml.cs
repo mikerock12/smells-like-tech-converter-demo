@@ -58,7 +58,7 @@ public sealed partial class SpeechPage : Page
         List<Choice<int?>> bitrates =
         [
             new("Automático", null),
-            .. AudioAllowlist.Bitrates.Select(bitrate => new Choice<int?>($"{bitrate} kbps", bitrate))
+            .. AudioAllowlist.Bitrates.Select(bitrate => new Choice<int?>(Linguagem.T("{0} kbps", $"{bitrate}"), bitrate))
         ];
         BitrateCombo.ItemsSource = bitrates;
         BitrateCombo.SelectedIndex = 0;
@@ -74,7 +74,7 @@ public sealed partial class SpeechPage : Page
     {
         var limit = App.Services.Settings.MaxTextToSpeechCharacters;
         var length = TextInput.Text.Length;
-        CharacterCountText.Text = $"{length:N0} de {limit:N0} caracteres";
+        CharacterCountText.Text = Linguagem.T("{0} de {1} caracteres", $"{length:N0}", $"{limit:N0}");
         CharacterCountText.Opacity = length > limit ? 1 : 0.75;
     }
 
@@ -116,7 +116,7 @@ public sealed partial class SpeechPage : Page
         }
         catch (Exception exception)
         {
-            App.Services.Log.Error("text_file_open_failed", "Não foi possível abrir o arquivo de texto.", exception);
+            App.Services.Log.Error(Linguagem.T("text_file_open_failed"), Linguagem.T("Não foi possível abrir o arquivo de texto."), exception);
             ShowStatus("Não foi possível ler o arquivo de texto.", InfoBarSeverity.Error);
         }
     }
@@ -193,7 +193,7 @@ public sealed partial class SpeechPage : Page
         }
         catch (Exception exception)
         {
-            App.Services.Log.Error("folder_picker_failed", "A escolha de pasta falhou.", exception);
+            App.Services.Log.Error(Linguagem.T("folder_picker_failed"), Linguagem.T("A escolha de pasta falhou."), exception);
             ShowStatus("Não foi possível abrir a escolha de pasta.", InfoBarSeverity.Error);
         }
     }

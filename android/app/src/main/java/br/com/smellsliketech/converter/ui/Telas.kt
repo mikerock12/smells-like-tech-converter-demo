@@ -1,5 +1,7 @@
 package br.com.smellsliketech.converter.ui
 
+import br.com.smellsliketech.converter.traduz
+
 import br.com.smellsliketech.converter.conversao.Repeticoes
 import android.app.Activity
 import android.content.ClipData
@@ -162,12 +164,12 @@ fun Oficina(modelo: OficinaViewModel, escolher: (Array<String>) -> Unit) {
             contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item { TextButton(onClick = { modelo.tela = OficinaViewModel.Tela.INICIO }) { Text("← Início") } }
+            item { TextButton(onClick = { modelo.tela = OficinaViewModel.Tela.INICIO }) { Text(traduz("← Início")) } }
             item { Cabecalho(modelo.situacao) { modelo.mostrarLicenca = true } }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = escolherArquivos) { Text("Escolher arquivos") }
-                    OutlinedButton(onClick = { modelo.textoParaNarrar = "" }) { Text("Narrar um texto") }
+                    Button(onClick = escolherArquivos) { Text(traduz("Escolher arquivos")) }
+                    OutlinedButton(onClick = { modelo.textoParaNarrar = "" }) { Text(traduz("Narrar um texto")) }
                 }
             }
             modelo.aviso?.let { aviso -> item { Aviso(aviso) } }
@@ -177,8 +179,8 @@ fun Oficina(modelo: OficinaViewModel, escolher: (Array<String>) -> Unit) {
             if (modelo.trabalhos.isNotEmpty()) {
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Rotulo("CONVERSÕES", Modifier.weight(1f))
-                        TextButton(onClick = modelo::limparTerminados) { Text("Limpar terminadas") }
+                        Rotulo(traduz("CONVERSÕES"), Modifier.weight(1f))
+                        TextButton(onClick = modelo::limparTerminados) { Text(traduz("Limpar terminadas")) }
                     }
                 }
                 items(modelo.trabalhos, key = { it.id }) { trabalho ->
@@ -186,15 +188,15 @@ fun Oficina(modelo: OficinaViewModel, escolher: (Array<String>) -> Unit) {
                 }
             }
             item {
-                Dica("* Conversões, OCR e narração Kokoro-82M funcionam sem internet com arquivos salvos no aparelho. As vozes Dora, Alex e Santa já estão no app. Para transcrever, baixe um modelo do Whisper uma vez. Internet é necessária para esse download, instalar/atualizar o app, comprar ou restaurar pela Google Play e abrir páginas externas. Arquivos que estão só na nuvem precisam ser baixados antes. Sua licença já ativada é conferida no aparelho.")
+                Dica(traduz("* Conversões, OCR e narração Kokoro-82M funcionam sem internet com arquivos salvos no aparelho. As vozes Dora, Alex e Santa já estão no app. Para transcrever, baixe um modelo do Whisper uma vez. Internet é necessária para esse download, instalar/atualizar o app, comprar ou restaurar pela Google Play e abrir páginas externas. Arquivos que estão só na nuvem precisam ser baixados antes. Sua licença já ativada é conferida no aparelho."))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { modelo.mostrarModelos = true }) { Text("Modelos de transcrição") }
+                    TextButton(onClick = { modelo.mostrarModelos = true }) { Text(traduz("Modelos de transcrição")) }
                     // Abre no navegador a página do site sobre o código aberto do site, do app e do aplicativo para Windows.
                     val contexto = LocalContext.current
-                    TextButton(onClick = { abrirNoNavegador(contexto, CODIGO_ABERTO) }) { Text("Código aberto") }
-                    TextButton(onClick = { abrirNoNavegador(contexto, "https://github.com/mikerock12/smells-like-tech-converter-demo/releases") }) { Text("Fontes GPL") }
+                    TextButton(onClick = { abrirNoNavegador(contexto, CODIGO_ABERTO) }) { Text(traduz("Código aberto")) }
+                    TextButton(onClick = { abrirNoNavegador(contexto, "https://github.com/mikerock12/smells-like-tech-converter-demo/releases") }) { Text(traduz("Fontes GPL")) }
                 }
-                Dica("Copyright © 2026 Smells Like Tech Informática e colaboradores. Código próprio dos clientes integrados sob GPLv3 ou posterior, sem garantia; você pode modificar e redistribuir conforme essa licença. Textos completos e avisos de terceiros estão incluídos no app; os fontes e as receitas estão em Fontes GPL.")
+                Dica(traduz("Copyright © 2026 Smells Like Tech Informática e colaboradores. Código próprio dos clientes integrados sob GPLv3 ou posterior, sem garantia; você pode modificar e redistribuir conforme essa licença. Textos completos e avisos de terceiros estão incluídos no app; os fontes e as receitas estão em Fontes GPL."))
             }
         }
     }
@@ -206,7 +208,7 @@ private fun Cabecalho(situacao: Acesso.Situacao, abrirLicenca: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("SMELLS LIKE TECH", color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Text("CONVERTER", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, letterSpacing = 3.sp)
+                Text(traduz("CONVERTER"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, letterSpacing = 3.sp)
             }
             val (texto, destaque) = when (situacao) {
                 is Acesso.Situacao.Ativa, is Acesso.Situacao.Comprada, is Acesso.Situacao.Assinada -> "Licença ativa" to false
@@ -214,12 +216,12 @@ private fun Cabecalho(situacao: Acesso.Situacao, abrirLicenca: () -> Unit) {
                 Acesso.Situacao.TesteAcabou -> "Teste acabou" to true
             }
             OutlinedButton(onClick = abrirLicenca, border = BorderStroke(1.dp, if (destaque) Cores.amarelo else Cores.borda)) {
-                Text(texto, fontSize = 12.sp, color = if (destaque) Cores.amarelo else MaterialTheme.colorScheme.onSurface)
+                Text(traduz(texto), fontSize = 12.sp, color = if (destaque) Cores.amarelo else MaterialTheme.colorScheme.onSurface)
             }
         }
-        Text("Converta no celular, sem enviar nada.", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, lineHeight = 28.sp)
+        Text(traduz("Converta no celular, sem enviar nada."), fontSize = 24.sp, fontWeight = FontWeight.SemiBold, lineHeight = 28.sp)
         Text(
-            "Imagem, vídeo, áudio, PDF, documentos, transcrição, OCR e narração, tudo no aparelho. Pode converter sem internet.*",
+            traduz("Imagem, vídeo, áudio, PDF, documentos, transcrição, OCR e narração, tudo no aparelho. Pode converter sem internet.*"),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 14.sp,
         )
@@ -229,9 +231,9 @@ private fun Cabecalho(situacao: Acesso.Situacao, abrirLicenca: () -> Unit) {
 @Composable
 private fun Explicacao() {
     Painel {
-        Rotulo("COMO USAR")
-        Text("Toque em Escolher arquivos, ou compartilhe um arquivo de outro app (galeria, WhatsApp, Arquivos) e escolha Converter: um áudio do WhatsApp vira MP3 ou texto, um .doc vira PDF.", fontSize = 14.sp)
-        Text("Os resultados vão para a pasta Downloads/SmellsLikeTech.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+        Rotulo(traduz("COMO USAR"))
+        Text(traduz("Toque em Escolher arquivos, ou compartilhe um arquivo de outro app (galeria, WhatsApp, Arquivos) e escolha Converter: um áudio do WhatsApp vira MP3 ou texto, um .doc vira PDF."), fontSize = 14.sp)
+        Text(traduz("Os resultados vão para a pasta Downloads/SmellsLikeTech."), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
     }
 }
 
@@ -250,10 +252,10 @@ private fun CartaoDoTipo(modelo: OficinaViewModel, tipo: Tipo) {
                 TextButton(onClick = { modelo.remover(entrada) }) { Text("×") }
             }
         }
-        Text("O que fazer", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+        Text(traduz("O que fazer"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Ferramenta.para(tipo, arquivos.map { it.extensao }).forEach { opcao ->
-                FilterChip(selected = opcao == ferramenta, onClick = { modelo.ferramentaDoTipo[tipo] = opcao }, label = { Text(opcao.titulo, fontSize = 12.sp) })
+                FilterChip(selected = opcao == ferramenta, onClick = { modelo.ferramentaDoTipo[tipo] = opcao }, label = { Text(traduz(opcao.titulo), fontSize = 12.sp) })
             }
         }
         Ajustes(modelo, ferramenta, opcoes, arquivos.firstOrNull()) { modelo.opcoesDaFerramenta[ferramenta] = it }
@@ -266,7 +268,7 @@ private fun CartaoDoTipo(modelo: OficinaViewModel, tipo: Tipo) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun <T> Escolha(titulo: String, valores: List<T>, atual: T, rotulo: (T) -> String, escolher: (T) -> Unit) {
-    Text(titulo, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+    Text(traduz(titulo), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         valores.forEach { valor -> FilterChip(selected = valor == atual, onClick = { escolher(valor) }, label = { Text(rotulo(valor), fontSize = 12.sp) }) }
     }
@@ -275,7 +277,7 @@ private fun <T> Escolha(titulo: String, valores: List<T>, atual: T, rotulo: (T) 
 @Composable
 private fun Chave(titulo: String, ligada: Boolean, mudar: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(titulo, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text(traduz(titulo), fontSize = 13.sp, modifier = Modifier.weight(1f))
         Switch(checked = ligada, onCheckedChange = mudar)
     }
 }
@@ -304,7 +306,7 @@ private fun Ajustes(modelo: OficinaViewModel, ferramenta: Ferramenta, opcoes: Op
                 Escolha("Perfil do JPEG XL", perfis, opcoes.perfilJxl, { id ->
                     if (id == PerfisJxl.JPEG_REVERSIVEL) "JPEG reversível" else PerfisJxl.TODOS.first { it.id == id }.rotulo
                 }) { mudar(opcoes.copy(perfilJxl = it)) }
-                if (opcoes.perfilJxl == PerfisJxl.JPEG_REVERSIVEL) Dica("Só com JPEG na entrada e sem mudar tamanho, proporção ou giro: o JPEG entra inteiro no JXL e volta byte a byte ao converter para JPG.")
+                if (opcoes.perfilJxl == PerfisJxl.JPEG_REVERSIVEL) Dica(traduz("Só com JPEG na entrada e sem mudar tamanho, proporção ou giro: o JPEG entra inteiro no JXL e volta byte a byte ao converter para JPG."))
                 else {
                     if (opcoes.perfilJxl == "qualidade") Escolha("Qualidade", listOf(95, 90, 85, 75, 60, 45, 30), opcoes.qualidade, { "$it%" }) { mudar(opcoes.copy(qualidade = it)) }
                     Escolha("Esforço", listOf(3, 5, 7, 9), opcoes.esforcoJxl, { "$it" }) { mudar(opcoes.copy(esforcoJxl = it)) }
@@ -315,7 +317,7 @@ private fun Ajustes(modelo: OficinaViewModel, ferramenta: Ferramenta, opcoes: Op
                 Chave("JXL feito de JPEG: devolver o JPEG original", opcoes.reconstruirJpeg) { mudar(opcoes.copy(reconstruirJpeg = it)) }
             }
             Escolha("Largura máxima", listOf(0, 3840, 2560, 1920, 1280, 1080, 800, 640, 320), opcoes.larguraMaxima, { comOriginal(it, " px") }) { mudar(opcoes.copy(larguraMaxima = it)) }
-            if (opcoes.formato == "ico") Dica("O ícone sai quadrado, com os tamanhos de 16 a 256 px.")
+            if (opcoes.formato == "ico") Dica(traduz("O ícone sai quadrado, com os tamanhos de 16 a 256 px."))
         }
         Ferramenta.IMAGEM_RECORTAR -> {
             Escolha("Proporção", Proporcao.entries.drop(1), opcoes.proporcao, { it.rotulo }) { mudar(opcoes.copy(proporcao = it)) }
@@ -327,7 +329,7 @@ private fun Ajustes(modelo: OficinaViewModel, ferramenta: Ferramenta, opcoes: Op
             Chave("Espelhar na horizontal", opcoes.espelharHorizontal) { mudar(opcoes.copy(espelharHorizontal = it)) }
             Chave("Espelhar na vertical", opcoes.espelharVertical) { mudar(opcoes.copy(espelharVertical = it)) }
         }
-        Ferramenta.IMAGEM_ICONE -> Dica("Sai um .ico quadrado com os tamanhos de 16 a 256 px (o que sobra fica transparente).")
+        Ferramenta.IMAGEM_ICONE -> Dica(traduz("Sai um .ico quadrado com os tamanhos de 16 a 256 px (o que sobra fica transparente)."))
 
         Ferramenta.VIDEO_CONVERTER, Ferramenta.VIDEO_COMPRIMIR, Ferramenta.GIF_PARA_VIDEO -> {
             if (ferramenta == Ferramenta.GIF_PARA_VIDEO) Escolha("Repetições do GIF", listOf(1, 2, 3, 5, 10, 20), opcoes.repeticoesDoGif, { "$it" }) { mudar(opcoes.copy(repeticoesDoGif = it)) }
@@ -365,7 +367,7 @@ private fun Ajustes(modelo: OficinaViewModel, ferramenta: Ferramenta, opcoes: Op
             Escolha("Quadros por segundo", Listas.FPS_DO_GIF, opcoes.fpsDoGif, { "$it" }) { mudar(opcoes.copy(fpsDoGif = it)) }
             Escolha("Largura", Listas.LARGURAS_DO_GIF, opcoes.larguraDoGif, { "$it px" }) { mudar(opcoes.copy(larguraDoGif = it)) }
             Escolha("Repetições", Repeticoes.TODAS, opcoes.vezesDoGif, Repeticoes::rotulo) { mudar(opcoes.copy(vezesDoGif = it)) }
-            Dica("Sem corte, o GIF usa os 10 primeiros segundos (no máximo 2 minutos).")
+            Dica(traduz("Sem corte, o GIF usa os 10 primeiros segundos (no máximo 2 minutos)."))
             Trecho(amostra, opcoes, mudar)
         }
         Ferramenta.VIDEO_QUADROS -> {
@@ -376,7 +378,7 @@ private fun Ajustes(modelo: OficinaViewModel, ferramenta: Ferramenta, opcoes: Op
         Ferramenta.VIDEO_TRANSCREVER, Ferramenta.AUDIO_TRANSCREVER -> {
             val instalados = modelo.modelosInstalados()
             if (instalados.isEmpty()) {
-                Text("Nenhum modelo do Whisper no celular ainda.", color = Cores.amarelo, fontSize = 13.sp)
+                Text(traduz("Nenhum modelo do Whisper no celular ainda."), color = Cores.amarelo, fontSize = 13.sp)
             } else {
                 Escolha("Modelo", instalados.map { it.id }, opcoes.modelo, { id -> ModeloWhisper.de(id)?.rotulo ?: id }) { mudar(opcoes.copy(modelo = it)) }
             }
@@ -397,16 +399,16 @@ private fun Ajustes(modelo: OficinaViewModel, ferramenta: Ferramenta, opcoes: Op
         Ferramenta.PDF_GIRAR -> Escolha("Girar", listOf(90, 180, 270), opcoes.graus, { "$it°" }) { mudar(opcoes.copy(graus = it)) }
         Ferramenta.PDF_COMPRIMIR -> {
             Escolha("Compressão", CompressaoPdf.entries, opcoes.compressaoPdf, { it.rotulo }) { mudar(opcoes.copy(compressaoPdf = it)) }
-            Dica("Reduz fotos sem transformar o texto em imagem. PDFs já compactos podem não diminuir; nunca aumenta o arquivo. Imagens com transparência, assinaturas e proteção recebem tratamento conservador.")
+            Dica(traduz("Reduz fotos sem transformar o texto em imagem. PDFs já compactos podem não diminuir; nunca aumenta o arquivo. Imagens com transparência, assinaturas e proteção recebem tratamento conservador."))
         }
         Ferramenta.PDF_PARA_IMAGENS -> Escolha("Resolução", Listas.DPIS, opcoes.dpi, { "$it dpi" }) { mudar(opcoes.copy(dpi = it)) }
-        Ferramenta.PDF_PARA_DOCUMENTO -> Dica("Páginas escaneadas passam pelo OCR (reconhecimento de texto).")
+        Ferramenta.PDF_PARA_DOCUMENTO -> Dica(traduz("Páginas escaneadas passam pelo OCR (reconhecimento de texto)."))
         Ferramenta.LEGENDA_CONVERTER -> {
             Escolha("Atraso (negativo adianta)", listOf(-10.0, -5.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 5.0, 10.0), opcoes.atrasoLegendaSegundos, { "${decimal(it)} s" }) { mudar(opcoes.copy(atrasoLegendaSegundos = it)) }
         }
 
         Ferramenta.TEXTO_NARRAR, Ferramenta.LEGENDA_NARRAR, Ferramenta.PDF_NARRAR, Ferramenta.DOCUMENTO_NARRAR, Ferramenta.IMAGEM_NARRAR -> {
-            if (ferramenta == Ferramenta.PDF_NARRAR || ferramenta == Ferramenta.IMAGEM_NARRAR) Dica("Páginas escaneadas e fotos passam pelo reconhecimento de texto antes da leitura.")
+            if (ferramenta == Ferramenta.PDF_NARRAR || ferramenta == Ferramenta.IMAGEM_NARRAR) Dica(traduz("Páginas escaneadas e fotos passam pelo reconhecimento de texto antes da leitura."))
             AjustesDaFala(opcoes, mudar)
         }
         Ferramenta.AUDIO_SEPARAR_FAIXAS, Ferramenta.VIDEO_VOZ -> AjustesDasFaixas(ferramenta == Ferramenta.VIDEO_VOZ, opcoes, mudar)
@@ -417,7 +419,7 @@ private fun Ajustes(modelo: OficinaViewModel, ferramenta: Ferramenta, opcoes: Op
 
 @Composable
 internal fun Dica(texto: String) {
-    Text(texto, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+    Text(traduz(texto), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
 }
 
 @Composable
@@ -445,7 +447,7 @@ private fun AjustesDaFala(opcoes: Opcoes, mudar: (Opcoes) -> Unit) {
         memoria.totalMem in 1 until MEMORIA_CONFORTAVEL_PARA_NARRAR
     }
     // O modelo Kokoro fp32 ocupa ~320 MB carregado; com pouca RAM o Android pode encerrar o app.
-    if (poucaMemoria) Dica("Este celular tem pouca memória para a voz Kokoro: a narração pode demorar bastante ou ser interrompida. Feche outros apps antes e prefira textos mais curtos.")
+    if (poucaMemoria) Dica(traduz("Este celular tem pouca memória para a voz Kokoro: a narração pode demorar bastante ou ser interrompida. Feche outros apps antes e prefira textos mais curtos."))
     Escolha("Voz Kokoro-82M", listOf("pf_dora", "pm_alex", "pm_santa"), opcoes.vozDaNarracao, {
         when (it) { "pf_dora" -> "Dora"; "pm_alex" -> "Alex"; else -> "Santa" }
     }) { mudar(opcoes.copy(vozDaNarracao = it)) }
@@ -469,7 +471,7 @@ private fun Trecho(amostra: Entrada?, opcoes: Opcoes, mudar: (Opcoes) -> Unit) {
 
 @Composable
 private fun CampoDeTexto(rotulo: String, valor: String, mudar: (String) -> Unit) {
-    OutlinedTextField(value = valor, onValueChange = mudar, label = { Text(rotulo) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    OutlinedTextField(value = valor, onValueChange = mudar, label = { Text(traduz(rotulo)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
 }
 
 /**
@@ -489,7 +491,7 @@ private fun CampoDeTempo(rotulo: String, segundos: Double, modifier: Modifier, m
             texto = novo
             if (novo.isBlank()) mudar(0.0) else Relogio.ler(novo)?.let(mudar)
         },
-        label = { Text("$rotulo (m:ss)") },
+        label = { Text(traduz("$rotulo (m:ss)")) },
         isError = texto.isNotBlank() && Relogio.ler(texto) == null,
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -505,15 +507,15 @@ private fun CartaoDoTrabalho(trabalho: br.com.smellsliketech.converter.conversao
     val contexto = LocalContext.current
     Painel {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(trabalho.titulo, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            if (!trabalho.terminado) TextButton(onClick = cancelar) { Text("Cancelar") }
+            Text(traduz(trabalho.titulo), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            if (!trabalho.terminado) TextButton(onClick = cancelar) { Text(traduz("Cancelar")) }
         }
         Text(trabalho.arquivos.joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (!trabalho.terminado) {
             if (trabalho.progresso <= 0) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             else LinearProgressIndicator(progress = { trabalho.progresso / 100f }, modifier = Modifier.fillMaxWidth())
             Text(textoDoAndamento(trabalho.progresso, trabalho.restante), fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            Text(trabalho.etapa, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(traduz(trabalho.etapa), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             AvisoDeBateria()
         }
         trabalho.erro?.let { Aviso(it) }
@@ -527,14 +529,14 @@ private fun CartaoDoTrabalho(trabalho: br.com.smellsliketech.converter.conversao
                     Text(tamanho(resultado.bytes), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                     resultado.nota?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) }
                 }
-                TextButton(onClick = { abrir(contexto, resultado) }) { Text("Abrir") }
+                TextButton(onClick = { abrir(contexto, resultado) }) { Text(traduz("Abrir")) }
             }
             BarraDeCompartilhar(resultado)
         }
         val resto = trabalho.resultados.size - RESULTADOS_NA_TELA
-        if (resto > 0) Text("E mais $resto ${if (resto == 1) "arquivo" else "arquivos"}.", fontSize = 13.sp)
+        if (resto > 0) Text(traduz("E mais \$resto {0}.", (if (resto == 1) "arquivo" else "arquivos").toString()), fontSize = 13.sp)
         if (trabalho.resultados.isNotEmpty() && trabalho.erro == null) {
-            Text("Salvo em Downloads/SmellsLikeTech.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+            Text(traduz("Salvo em Downloads/SmellsLikeTech."), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         }
     }
 }
@@ -558,7 +560,7 @@ private fun CaixaDaTranscricao(transcricao: Transcricao, mostrarNome: Boolean, s
             modifier = Modifier.fillMaxWidth(),
         ) {
             SelectionContainer(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()).padding(12.dp)) {
-                Text(transcricao.texto, fontSize = 15.sp, lineHeight = 22.sp)
+                Text(traduz(transcricao.texto), fontSize = 15.sp, lineHeight = 22.sp)
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -568,9 +570,9 @@ private fun CaixaDaTranscricao(transcricao: Transcricao, mostrarNome: Boolean, s
                 copiado = true
                 escopo.launch { delay(2_000); copiado = false }
             }) { Text(if (copiado) "Copiado" else "Copiar o texto") }
-            Text("${transcricao.palavras} palavras", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+            Text(traduz("{0} palavras", (transcricao.palavras).toString()), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         }
-        Text("Salvar como", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+        Text(traduz("Salvar como"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Transcricao.FORMATOS.forEach { formato ->
                 OutlinedButton(onClick = { salvar(formato) }, enabled = !salvando) { Text(ROTULOS_DE_SALVAR[formato] ?: formato.uppercase(), fontSize = 13.sp) }
@@ -596,44 +598,44 @@ private fun TelaDaLicenca(modelo: OficinaViewModel, fechar: () -> Unit) {
         LazyColumn(Modifier.fillMaxSize().safeDrawingPadding(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Licença", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    TextButton(onClick = fechar) { Text("Voltar") }
+                    Text(traduz("Licença"), fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = fechar) { Text(traduz("Voltar")) }
                 }
             }
             item {
                 Painel {
                     when (val situacao = modelo.situacao) {
                         is Acesso.Situacao.Ativa -> {
-                            Rotulo("LICENÇA ATIVA")
+                            Rotulo(traduz("LICENÇA ATIVA"))
                             Text("${nomeDoPlano(situacao.carga.plano)} · ${situacao.carga.email}", fontWeight = FontWeight.SemiBold)
-                            Text("Pedido ${situacao.carga.id} · ${if (situacao.carga.expira == null) "não vence" else "vale até ${situacao.carga.expira.take(10)}"}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-                            OutlinedButton(onClick = modelo::removerLicenca) { Text("Remover deste celular") }
+                            Text(traduz("Pedido {0} · {1}", (situacao.carga.id).toString(), (if (situacao.carga.expira == null) "não vence" else "vale até ${situacao.carga.expira.take(10)}").toString()), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                            OutlinedButton(onClick = modelo::removerLicenca) { Text(traduz("Remover deste celular")) }
                         }
                         is Acesso.Situacao.Comprada -> {
-                            Rotulo("COMPRADO NA GOOGLE PLAY")
-                            Text("Aplicativo para Android · vitalício", fontWeight = FontWeight.SemiBold)
-                            Text("Pedido ${situacao.recibo.pedido} · não vence", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                            Rotulo(traduz("COMPRADO NA GOOGLE PLAY"))
+                            Text(traduz("Aplicativo para Android · vitalício"), fontWeight = FontWeight.SemiBold)
+                            Text(traduz("Pedido {0} · não vence", (situacao.recibo.pedido).toString()), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                         }
                         is Acesso.Situacao.Assinada -> {
-                            Rotulo("ASSINATURA MENSAL NA GOOGLE PLAY")
-                            Text("Aplicativo para Android · mensal", fontWeight = FontWeight.SemiBold)
-                            Text("Pedido ${situacao.recibo.pedido} · renova todo mês pela Google Play. Cancele quando quiser.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                            Rotulo(traduz("ASSINATURA MENSAL NA GOOGLE PLAY"))
+                            Text(traduz("Aplicativo para Android · mensal"), fontWeight = FontWeight.SemiBold)
+                            Text(traduz("Pedido {0} · renova todo mês pela Google Play. Cancele quando quiser.", (situacao.recibo.pedido).toString()), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                             OutlinedButton(onClick = {
                                 runCatching {
                                     contexto.startActivity(Intent(Intent.ACTION_VIEW,
                                         Uri.parse("https://play.google.com/store/account/subscriptions?sku=${ReciboDaPlay.PRODUTO_MENSAL}&package=${contexto.packageName}")))
                                 }
-                            }) { Text("Gerenciar ou cancelar na Google Play") }
-                            Text("Quer parar de pagar todo mês? A licença vitalícia libera o app para sempre.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                            }) { Text(traduz("Gerenciar ou cancelar na Google Play")) }
+                            Text(traduz("Quer parar de pagar todo mês? A licença vitalícia libera o app para sempre."), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                         }
                         is Acesso.Situacao.Teste -> {
-                            Rotulo("TESTE GRÁTIS")
-                            Text("${if (situacao.diasRestantes == 1) "Falta" else "Faltam"} ${situacao.diasRestantes} ${if (situacao.diasRestantes == 1) "dia" else "dias"} de teste completo.", fontWeight = FontWeight.SemiBold)
-                            Text("Depois, escolha: assinatura mensal ou licença vitalícia.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                            Rotulo(traduz("TESTE GRÁTIS"))
+                            Text(traduz("{0} {1} {2} de teste completo.", (if (situacao.diasRestantes == 1) "Falta" else "Faltam").toString(), (situacao.diasRestantes).toString(), (if (situacao.diasRestantes == 1) "dia" else "dias").toString()), fontWeight = FontWeight.SemiBold)
+                            Text(traduz("Depois, escolha: assinatura mensal ou licença vitalícia."), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                         }
                         Acesso.Situacao.TesteAcabou -> {
-                            Rotulo("O TESTE ACABOU")
-                            Text("Para continuar convertendo, assine por mês ou compre a licença vitalícia.", fontWeight = FontWeight.SemiBold)
+                            Rotulo(traduz("O TESTE ACABOU"))
+                            Text(traduz("Para continuar convertendo, assine por mês ou compre a licença vitalícia."), fontWeight = FontWeight.SemiBold)
                         }
                     }
                     if (modelo.situacao !is Acesso.Situacao.Ativa) modelo.recusaDaChave?.let {
@@ -652,14 +654,14 @@ private fun TelaDaLicenca(modelo: OficinaViewModel, fechar: () -> Unit) {
                         }
                     }
                     if (pelaPlay && modelo.situacao !is Acesso.Situacao.Comprada) {
-                        TextButton(onClick = modelo::restaurar) { Text("Já comprei: restaurar a compra") }
+                        TextButton(onClick = modelo::restaurar) { Text(traduz("Já comprei: restaurar a compra")) }
                     }
                     modelo.recadoDaLoja?.let { Aviso(it) }
                 }
             }
             item {
                 Painel {
-                    Rotulo("ATIVAR UMA CHAVE")
+                    Rotulo(traduz("ATIVAR UMA CHAVE"))
                     Text(
                         if (pelaPlay) "Tem uma chave de licença (SLT1…)? Cole aqui. Ela é conferida no celular, sem internet."
                         else "Cole a chave que chegou no e-mail da compra (ou em Minha conta, no site). Ela é conferida aqui, sem internet.",
@@ -669,7 +671,7 @@ private fun TelaDaLicenca(modelo: OficinaViewModel, fechar: () -> Unit) {
                     OutlinedTextField(
                         value = chave,
                         onValueChange = { chave = it },
-                        placeholder = { Text("SLT1.…") },
+                        placeholder = { Text(traduz("SLT1.…")) },
                         textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                         modifier = Modifier.fillMaxWidth().height(120.dp),
                     )
@@ -677,7 +679,7 @@ private fun TelaDaLicenca(modelo: OficinaViewModel, fechar: () -> Unit) {
                         OutlinedButton(onClick = {
                             val area = contexto.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             area.primaryClip?.getItemAt(0)?.coerceToText(contexto)?.toString()?.let { chave = it }
-                        }) { Text("Colar") }
+                        }) { Text(traduz("Colar")) }
                         Button(onClick = {
                             escopo.launch {
                                 mensagem = when (val resultado = modelo.ativar(chave)) {
@@ -685,7 +687,7 @@ private fun TelaDaLicenca(modelo: OficinaViewModel, fechar: () -> Unit) {
                                     is Acesso.Ativacao.Recusada -> resultado.motivo
                                 }
                             }
-                        }, enabled = chave.isNotBlank()) { Text("Ativar") }
+                        }, enabled = chave.isNotBlank()) { Text(traduz("Ativar")) }
                     }
                     mensagem?.let { Aviso(it) }
                 }
@@ -701,7 +703,7 @@ private fun TelaDaLicenca(modelo: OficinaViewModel, fechar: () -> Unit) {
             // A Google Play exige o link da política dentro do app. Abre no navegador.
             item {
                 TextButton(onClick = { runCatching { contexto.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(POLITICA_DE_PRIVACIDADE))) } }) {
-                    Text("Política de privacidade")
+                    Text(traduz("Política de privacidade"))
                 }
             }
         }
@@ -714,17 +716,17 @@ private fun DialogoDeNarracao(modelo: OficinaViewModel, inicial: String, aoFecha
     val opcoes = modelo.opcoesDaNarracao
     AlertDialog(
         onDismissRequest = aoFechar,
-        title = { Text("Narrar um texto") },
+        title = { Text(traduz("Narrar um texto")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
-                Text("Kokoro-82M em português, inteiramente no celular e sem internet.", fontSize = 13.sp)
+                Text(traduz("Kokoro-82M em português, inteiramente no celular e sem internet."), fontSize = 13.sp)
                 OutlinedTextField(value = texto, onValueChange = { texto = it }, modifier = Modifier.fillMaxWidth().height(160.dp))
                 Escolha("Formato", Ferramenta.TEXTO_NARRAR.formatos, opcoes.formato, ::maiusculo) { modelo.opcoesDaNarracao = opcoes.copy(formato = it) }
                 AjustesDaFala(opcoes) { modelo.opcoesDaNarracao = it }
             }
         },
-        confirmButton = { Button(onClick = { modelo.narrar(texto) }, enabled = texto.isNotBlank()) { Text("Narrar") } },
-        dismissButton = { TextButton(onClick = aoFechar) { Text("Cancelar") } },
+        confirmButton = { Button(onClick = { modelo.narrar(texto) }, enabled = texto.isNotBlank()) { Text(traduz("Narrar")) } },
+        dismissButton = { TextButton(onClick = aoFechar) { Text(traduz("Cancelar")) } },
     )
 }
 
@@ -745,24 +747,24 @@ private fun TelaDosModelos(modelo: OficinaViewModel, fechar: () -> Unit) {
         LazyColumn(Modifier.fillMaxSize().safeDrawingPadding(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Modelos de transcrição", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    TextButton(onClick = fechar) { Text("Voltar") }
+                    Text(traduz("Modelos de transcrição"), fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = fechar) { Text(traduz("Voltar")) }
                 }
             }
             item {
                 Text(
-                    "A transcrição usa o Whisper, no próprio celular. Cada modelo é baixado uma vez, do repositório oficial do whisper.cpp; depois tudo funciona sem internet, e o áudio nunca sai do aparelho. Prefira o Wi-Fi: os arquivos são grandes.",
+                    traduz("A transcrição usa o Whisper, no próprio celular. Cada modelo é baixado uma vez, do repositório oficial do whisper.cpp; depois tudo funciona sem internet, e o áudio nunca sai do aparelho. Prefira o Wi-Fi: os arquivos são grandes."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 13.sp,
                 )
             }
-            if (livre > 0) item { Dica("Espaço livre no celular: ${tamanho(livre)}") }
+            if (livre > 0) item { Dica(traduz("Espaço livre no celular: {0}", (tamanho(livre)).toString())) }
             items(ModeloWhisper.entries, key = { it.id }) { item ->
                 val estado = modelo.estadoDosModelos[item] ?: ModelosWhisper.Estado.Ausente
                 val cabe = livre == 0L || livre > item.bytes + 50_000_000
                 Painel {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(item.rotulo, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text(traduz(item.rotulo), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         Text(tamanho(item.bytes), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                     }
                     Text(item.nota, fontSize = 13.sp)
@@ -776,23 +778,23 @@ private fun TelaDosModelos(modelo: OficinaViewModel, fechar: () -> Unit) {
                             val restante = remember(estado.bytes) { andamento.registrar(porcentagem) }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("Baixando: ${tamanho(estado.bytes).ifEmpty { "0 MB" }} de ${tamanho(estado.total)}", fontSize = 12.sp)
+                                    Text(traduz("Baixando: {0} de {1}", (tamanho(estado.bytes).ifEmpty { "0 MB" }).toString(), (tamanho(estado.total)).toString()), fontSize = 12.sp)
                                     Text(textoDoAndamento(porcentagem, restante), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                                 }
-                                TextButton(onClick = { modelo.cancelarModelo(item) }) { Text("Cancelar") }
+                                TextButton(onClick = { modelo.cancelarModelo(item) }) { Text(traduz("Cancelar")) }
                             }
                         }
                         ModelosWhisper.Estado.Conferindo -> {
                             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                            Text("Conferindo o arquivo…", fontSize = 12.sp)
+                            Text(traduz("Conferindo o arquivo…"), fontSize = 12.sp)
                         }
                         ModelosWhisper.Estado.Pronto -> Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("No celular, pronto para usar.", color = MaterialTheme.colorScheme.secondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { modelo.apagarModelo(item) }) { Text("Apagar") }
+                            Text(traduz("No celular, pronto para usar."), color = MaterialTheme.colorScheme.secondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { modelo.apagarModelo(item) }) { Text(traduz("Apagar")) }
                         }
                         is ModelosWhisper.Estado.Falhou -> {
                             Aviso(estado.motivo)
-                            Button(onClick = { modelo.baixarModelo(item) }, enabled = cabe) { Text("Tentar de novo") }
+                            Button(onClick = { modelo.baixarModelo(item) }, enabled = cabe) { Text(traduz("Tentar de novo")) }
                         }
                     }
                 }
@@ -825,7 +827,7 @@ private fun NomeDoArquivo(nome: String) {
 
 @Composable
 private fun Rotulo(texto: String, modifier: Modifier = Modifier) {
-    Text(texto, color = Cores.ambar, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold, modifier = modifier)
+    Text(traduz(texto), color = Cores.ambar, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold, modifier = modifier)
 }
 
 @Composable
@@ -833,7 +835,7 @@ internal fun Aviso(texto: String) {
     Surface(shape = RoundedCornerShape(8.dp), color = Cores.amarelo.copy(alpha = 0.08f), border = BorderStroke(1.dp, Cores.amarelo.copy(alpha = 0.35f))) {
         Row(Modifier.padding(10.dp)) {
             Spacer(Modifier.width(2.dp))
-            Text(texto, color = Cores.amarelo, fontSize = 13.sp)
+            Text(traduz(texto), color = Cores.amarelo, fontSize = 13.sp)
         }
     }
 }

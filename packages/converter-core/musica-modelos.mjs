@@ -1,25 +1,13 @@
 import { MODELO_DE_SEPARACAO } from "./musica-separacao.mjs";
+import { folhasRoFormer, modeloRoFormer, ROFORMER_LEGADO } from "./roformer-manifesto.mjs";
 
 export const MODO_ROFORMER_EXPERIMENTAL = {
   id: "6",
   rotulo: "RoFormer experimental · voz, bateria, baixo, guitarra, piano e resíduo",
-  faixas: [
-    { id: "vozes", rotulo: "Voz" },
-    { id: "bateria", rotulo: "Bateria" },
-    { id: "baixo", rotulo: "Baixo" },
-    { id: "guitarra", rotulo: "Guitarra" },
-    { id: "piano", rotulo: "Piano" },
-    { id: "outros", rotulo: "Outros (resíduo)" },
-  ],
+  faixas: folhasRoFormer(ROFORMER_LEGADO).map(({ id, rotulo }) => ({ id, rotulo })),
 };
 
-export const ROFORMER_COMPACTO = Object.freeze({
-  id: "mvsep-mega53-v1-onnx-int8-5s",
-  arquivo: "mega53-espectral-int8-5s-atencao64.onnx",
-  url: "https://converter.smellsliketech.com.br/modelos/mega53-espectral-int8-5s-atencao64.onnx",
-  bytes: 96842472,
-  sha256: "c7c3e822ac3ffe49c16f2824ad5af75211e2d780bdbf20c40b86d2792646381f",
-});
+export const ROFORMER_COMPACTO = Object.freeze(modeloRoFormer(ROFORMER_LEGADO, "compact"));
 
 /** Metadados de distribuição e homologação dos modelos de separação. */
 export const MODELOS_DE_SEPARACAO = Object.freeze({

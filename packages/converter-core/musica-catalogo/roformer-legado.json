@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "profile": "6",
+  "status": "experimental",
+  "architecture": "bs-roformer",
+  "sourceCheckpointSha256": "c62820893bbf86d4e734f966bd142d9157cfc8bb8e79e9d8f9ea553f3ff3519f",
+  "sourceConfigSha256": "7e198062a251587088adb91215a4f44ab59e67bd62fcc805cf54d6e7dfc51103",
+  "license": {"code": "MIT", "weights": "MIT", "evidence": "https://github.com/ZFTurbo/Music-Source-Separation-Training/issues/245"},
+  "sampleRate": 44100,
+  "channels": 2,
+  "dtype": "float32",
+  "stft": {"fft": 2048, "hop": 512, "windowSamples": 220500, "overlap": 0.5, "center": true, "padding": "reflect", "window": "hann-periodic", "normalized": false, "layout": "bin-channel-complex", "zeroDc": true},
+  "input": {"name": "espectro", "shape": [1, 431, 4100]},
+  "output": {"name": "mascaras", "shape": [1, 5, 431, 4100]},
+  "heads": [
+    {"id": "vozes", "upstream": "vocal", "index": 0, "role": "parent"},
+    {"id": "bateria", "upstream": "drums", "index": 1, "role": "parent"},
+    {"id": "baixo", "upstream": "bass", "index": 2, "role": "parent"},
+    {"id": "guitarra", "upstream": "guitar", "index": 3, "role": "parent"},
+    {"id": "piano", "upstream": "piano", "index": 4, "role": "parent"}
+  ],
+  "variants": {
+    "windows": {"id": "mvsep-mega53-v1-onnx-5s", "precision": "fp32", "file": "mega53-espectral-fp32-5s.onnx", "bytes": 357162852, "sha256": "308283a38fe4112aa19b8b3c86f032aac299f5523b18bbbb219ecc9feba8b7da", "minimumRuntime": "1.30.0"},
+    "compact": {"id": "mvsep-mega53-v1-onnx-int8-5s", "precision": "int8-dynamic", "file": "mega53-espectral-int8-5s-atencao64.onnx", "bytes": 96842472, "sha256": "c7c3e822ac3ffe49c16f2824ad5af75211e2d780bdbf20c40b86d2792646381f", "minimumRuntime": "1.30.0"}
+  }
+}

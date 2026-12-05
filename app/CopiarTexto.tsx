@@ -1,5 +1,6 @@
 "use client";
 
+import { Texto } from "@/app/IdiomaDoSite";
 import { useState } from "react";
 
 /** Botão que copia um texto (hash, mensagem pronta) e confirma por dois segundos. */
@@ -20,7 +21,7 @@ export default function CopiarTexto({ texto, rotulo = "Copiar", classe = "button
           .catch(() => setCopiado(false));
       }}
     >
-      {copiado ? "Copiado" : rotulo}
+      {(copiado ? <Texto mensagem={"Copiado"} /> : <Texto mensagem={rotulo} />)}
     </button>
   );
 }

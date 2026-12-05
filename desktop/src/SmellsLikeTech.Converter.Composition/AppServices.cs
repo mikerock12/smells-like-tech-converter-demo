@@ -32,6 +32,7 @@ public sealed class AppServices : IAsyncDisposable
 
     private AppServices(
         ConverterPaths paths,
+        bool useLegacyRockPath,
         FileLog log,
         ConverterDatabase database,
         SettingsStore settingsStore,
@@ -76,7 +77,7 @@ public sealed class AppServices : IAsyncDisposable
             Path.Combine(AppContext.BaseDirectory, "fontes"));
 
         MusicLibrary = new MusicLibrary(paths.Root);
-        MusicTools = new MusicTools(() => ffmpeg.FfmpegPath, Processes, Path.Combine(paths.Temp, "musica"), paths.Models);
+        MusicTools = new MusicTools(() => ffmpeg.FfmpegPath, Processes, Path.Combine(paths.Temp, "musica"), paths.Models, useLegacyRockPath: useLegacyRockPath);
         VstLibrary = new MusicVstLibrary(paths.Root);
 
         var engines = new IConversionEngine[]
@@ -181,7 +182,7 @@ public sealed class AppServices : IAsyncDisposable
         progress?.Report(new StartupStage("Registrando motores de conversão", 0.82));
         var ffmpegOptions = BuildFfmpegOptions(settings, hardware);
         var services = new AppServices(
-            paths, log, database, settingsStore, history, settings, ffmpegOptions, hardware);
+            paths, initialPaths is null, log, database, settingsStore, history, settings, ffmpegOptions, hardware);
 
         progress?.Report(new StartupStage("Limpando temporários antigos", 0.93));
         new RetentionService(paths, log)

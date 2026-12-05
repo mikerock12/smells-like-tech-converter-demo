@@ -1,5 +1,7 @@
 package br.com.smellsliketech.converter.ui
 
+import br.com.smellsliketech.converter.traduz
+
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -65,7 +67,7 @@ fun BarraDeCompartilhar(resultado: Resultado, prioridade: List<String> = emptyLi
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         destinos.forEach { destino ->
             Atalho(destino.rotulo, onClick = { enviar(contexto, resultado, destino.componente) }) {
-                Image(destino.icone, contentDescription = "Enviar pelo ${destino.rotulo}", modifier = Modifier.size(36.dp))
+                Image(destino.icone, contentDescription = traduz("Enviar pelo {0}", (destino.rotulo).toString()), modifier = Modifier.size(36.dp))
             }
         }
         Atalho("Outros", onClick = { enviarPelaLista(contexto, resultado) }) {
@@ -84,7 +86,7 @@ private fun Atalho(rotulo: String, onClick: () -> Unit, icone: @Composable () ->
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         icone()
-        Text(rotulo, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(traduz(rotulo), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

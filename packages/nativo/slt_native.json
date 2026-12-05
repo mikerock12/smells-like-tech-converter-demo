@@ -1,8 +1,8 @@
 {
   "arquivo": "slt_native.wasm",
-  "bytes": 135310,
-  "sha256": "d5fb93a0a5ec54f511a57c913739302842b188d397e3e492046c45b61057438f",
-  "abi": "1.6",
+  "bytes": 138553,
+  "sha256": "e9eea3eb563287428968548d7b593f160f078f3460d6e535cd9cfe2c3fe1023f",
+  "abi": "1.7",
   "compilador": "Android (12027248, based on r522817) clang version 18.0.1 (https://android.googlesource.com/toolchain/llvm-project d8003a456d14a3deb8054cdaa529ffbf02d9b262)",
   "exportadas": [
     "slt_alloc",
@@ -56,6 +56,8 @@
     "slt_restorer_matching_gain",
     "slt_restorer_process",
     "slt_result_message",
+    "slt_rock_precision_masks",
+    "slt_rock_presence",
     "slt_separator_analyze",
     "slt_separator_chunk_count",
     "slt_separator_chunk_window",

@@ -1,5 +1,6 @@
 "use client";
 
+import { Texto } from "@/app/IdiomaDoSite";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { formatBytes } from "@/packages/converter-core/index.mjs";
@@ -29,45 +30,39 @@ export default function InstalarApp() {
       <aside className={`instalacao ${noApp || instalado ? "instalacao--pronta" : ""}`} aria-live="polite">
         {noApp ? (
           <>
-            <span className="instalacao__selo">no app</span>
-            <h2>Você já está no app</h2>
-            <p className="instalacao__detalhe">Ele abre pela tela inicial, em tela cheia. Abaixo, o que já está guardado para usar sem internet.</p>
+            <span className="instalacao__selo"><Texto mensagem={"no app"} /></span>
+            <h2><Texto mensagem={"Você já está no app"} /></h2>
+            <p className="instalacao__detalhe"><Texto mensagem={"Ele abre pela tela inicial, em tela cheia. Abaixo, o que já está guardado para usar sem internet."} /></p>
           </>
         ) : instalado ? (
           <>
-            <span className="instalacao__selo">instalado</span>
-            <h2>Pronto: o Converter está na tela inicial</h2>
-            <p className="instalacao__detalhe">Abra por lá. Na primeira abertura, ele baixa o que falta para funcionar sem internet.</p>
+            <span className="instalacao__selo"><Texto mensagem={"instalado"} /></span>
+            <h2><Texto mensagem={"Pronto: o Converter está na tela inicial"} /></h2>
+            <p className="instalacao__detalhe"><Texto mensagem={"Abra por lá. Na primeira abertura, ele baixa o que falta para funcionar sem internet."} /></p>
           </>
         ) : direto ? (
           <>
-            <h2>Instalar como app</h2>
-            <p className="instalacao__detalhe">Um toque e o Converter vai para a tela inicial. Sem loja, sem cadastro.</p>
-            <button type="button" className="button button--primary" onClick={() => void instalar()}>
-              Instalar o app
-            </button>
+            <h2><Texto mensagem={"Instalar como app"} /></h2>
+            <p className="instalacao__detalhe"><Texto mensagem={"Um toque e o Converter vai para a tela inicial. Sem loja, sem cadastro."} /></p>
+            <button type="button" className="button button--primary" onClick={() => void instalar()}><Texto mensagem={"Instalar o app"} /></button>
           </>
         ) : apple ? (
           <>
-            <h2>Instalar no iPhone ou iPad</h2>
+            <h2><Texto mensagem={"Instalar no iPhone ou iPad"} /></h2>
             <ol className="instalar__passos">
-              <li>Abra esta página no Safari.</li>
-              <li>
-                Toque em Compartilhar (o quadrado com a seta para cima) na barra de baixo.
-              </li>
-              <li>Escolha &ldquo;Adicionar à Tela de Início&rdquo; e confirme.</li>
+              <li><Texto mensagem={"Abra esta página no Safari."} /></li>
+              <li><Texto mensagem={"Toque em Compartilhar (o quadrado com a seta para cima) na barra de baixo."} /></li>
+              <li><Texto mensagem={"Escolha &ldquo;Adicionar à Tela de Início&rdquo; e confirme."} /></li>
             </ol>
           </>
         ) : (
           <>
-            <h2>Instalar no celular</h2>
+            <h2><Texto mensagem={"Instalar no celular"} /></h2>
             <ol className="instalar__passos">
-              <li>Abra esta página no Chrome, no Edge ou no Samsung Internet do celular.</li>
-              <li>Toque no menu (⋮) e escolha &ldquo;Instalar app&rdquo; ou &ldquo;Adicionar à tela inicial&rdquo;.</li>
+              <li><Texto mensagem={"Abra esta página no Chrome, no Edge ou no Samsung Internet do celular."} /></li>
+              <li><Texto mensagem={"Toque no menu (⋮) e escolha &ldquo;Instalar app&rdquo; ou &ldquo;Adicionar à tela inicial&rdquo;."} /></li>
             </ol>
-            <p className="instalacao__detalhe">
-              No computador também dá: no Chrome e no Edge, o ícone de instalar aparece na barra de endereço.
-            </p>
+            <p className="instalacao__detalhe"><Texto mensagem={"No computador também dá: no Chrome e no Edge, o ícone de instalar aparece na barra de endereço."} /></p>
           </>
         )}
       </aside>
@@ -88,35 +83,27 @@ function ModoOffline() {
 
   return (
     <section className="plugin-page__secao">
-      <h2 className="panel__title">Para usar sem internet</h2>
-      <p className="panel__descricao">
-        O site guarda automaticamente no aparelho os motores de imagem, áudio, vídeo, PDF, legenda e OCR, inclusive na aba comum.
-        Aguarde a preparação completa antes de desconectar. Só os motores: seus arquivos nunca.
-      </p>
+      <h2 className="panel__title"><Texto mensagem={"Para usar sem internet"} /></h2>
+      <p className="panel__descricao"><Texto mensagem={"O site guarda automaticamente no aparelho os motores de imagem, áudio, vídeo, PDF, legenda e OCR, inclusive na aba comum. Aguarde a preparação completa antes de desconectar. Só os motores: seus arquivos nunca."} /></p>
       {estado === null ? (
-        <p className="panel__descricao">Este navegador ainda não preparou o modo offline. Ele aparece depois do primeiro carregamento completo do site.</p>
+        <p className="panel__descricao"><Texto mensagem={"Este navegador ainda não preparou o modo offline. Ele aparece depois do primeiro carregamento completo do site."} /></p>
       ) : completo ? (
-        <p className="notice">
-          Pronto: todos os {estado.total} arquivos dos motores estão guardados neste aparelho ({formatBytes(estado.bytes)}). O conversor
-          funciona sem internet.
-        </p>
+        <p className="notice"><Texto mensagem={"Pronto: todos os "} />{estado.total}<Texto mensagem={" arquivos dos motores estão guardados neste aparelho ("} />{formatBytes(estado.bytes)}<Texto mensagem={"). O conversor funciona sem internet."} /></p>
       ) : (
         <>
           <div className="offline__barra" role="progressbar" aria-valuemin={0} aria-valuemax={estado.total} aria-valuenow={estado.guardados}>
             <span style={{ width: `${Math.round((estado.guardados / Math.max(1, estado.total)) * 100)}%` }} />
           </div>
           <p className="panel__descricao">
-            {estado.guardados} de {estado.total} arquivos guardados.
-          </p>
+            {estado.guardados}<Texto mensagem={" de "} />{estado.total}<Texto mensagem={" arquivos guardados."} /></p>
           <div className="plugin__acoes">
             <button type="button" className="button button--primary" disabled={preparando} onClick={() => setPedido((atual) => atual + 1)}>
-              {preparando ? "Baixando…" : `Baixar tudo para usar sem internet (${formatBytes(estado.bytes)})`}
+              {(preparando ? <Texto mensagem={"Baixando…"} /> : <Texto mensagem={"Baixar tudo para usar sem internet ({0})"} partes={[String(formatBytes(estado.bytes))]} />)}
             </button>
           </div>
         </>
       )}
-      <p className="panel__descricao">
-        O OCR em português, inglês e espanhol já entra nessa preparação, antes do primeiro uso. <a href="#nota-offline">* Veja as condições no rodapé.</a>
+      <p className="panel__descricao"><Texto mensagem={"O OCR em português, inglês e espanhol já entra nessa preparação, antes do primeiro uso. "} /><a href="#nota-offline"><Texto mensagem={"* Veja as condições no rodapé."} /></a>
       </p>
     </section>
   );

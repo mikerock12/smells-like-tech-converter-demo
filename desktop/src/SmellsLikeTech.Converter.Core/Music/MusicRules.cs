@@ -40,7 +40,7 @@ public static partial class MusicRules
         new("podcast", "Podcast", ["Apresentação", "Convidado", "Trilha"], []),
     ];
 
-    [GeneratedRegex("^[a-z0-9][a-z0-9-]{0,63}$")] private static partial Regex IdPattern();
+    [GeneratedRegex("^[a-z0-9][a-z0-9_-]{0,63}$")] private static partial Regex IdPattern();
     [GeneratedRegex("^#[0-9A-Fa-f]{6}$")] private static partial Regex ColorPattern();
 
     /// <summary>Arredondamento do JS (Math.round): metade para cima.</summary>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Texto, AtributosTraduzidos } from "@/app/IdiomaDoSite";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { detectFormat } from "@/packages/converter-core/index.mjs";
 import {
@@ -67,14 +68,14 @@ function poligono(lados: number): Ponto[] {
 const limitar = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
 function Faixa({ rotulo, valor, min, max, passo, mudar }: { rotulo: string; valor: number; min: number; max: number; passo: number; mudar: (v: number) => void }) {
-  return <label className="foto-faixa">{rotulo} <output>{Number(valor.toFixed(3))}</output>
+  return <label className="foto-faixa"><Texto mensagem={rotulo} /> <output>{Number(valor.toFixed(3))}</output>
     <span><button type="button" aria-label={`Diminuir ${rotulo}`} onClick={() => mudar(limitar(valor - passo, min, max))}>−</button>
       <input type="range" min={min} max={max} step={passo} value={valor} onChange={(e) => mudar(Number(e.target.value))} />
       <button type="button" aria-label={`Aumentar ${rotulo}`} onClick={() => mudar(limitar(valor + passo, min, max))}>+</button></span></label>;
 }
 
 function Numero({ rotulo, valor, min, max, passo = 1, mudar }: { rotulo: string; valor: number; min: number; max: number; passo?: number; mudar: (v: number) => void }) {
-  return <label>{rotulo}<input type="number" min={min} max={max} step={passo} value={Number(valor.toFixed(3))}
+  return <label><Texto mensagem={rotulo} /><input type="number" min={min} max={max} step={passo} value={Number(valor.toFixed(3))}
     onChange={(e) => { const v = e.target.valueAsNumber; if (Number.isFinite(v)) mudar(limitar(v, min, max)); }} /></label>;
 }
 
@@ -392,49 +393,49 @@ export default function Editor({ titulo = "Estúdio de imagem" }: { titulo?: str
   const largura = doc?.canvas.width ?? 1;
   const altura = doc?.canvas.height ?? 1;
 
-  return <main className="foto-editor"><header><div><a href="/estudio">Estúdio</a><h1>{titulo}</h1></div>
-    <p>SDR · sRGB · 8 bits{pronto && !pro && <> · {restanteHoje(plano, "editor") ?? 0} de 3 exportações grátis hoje</>}</p></header>
-    <fieldset disabled={!pronto || ocupado}><legend className="sr-only">Ferramentas de imagem</legend>
-      <div className="foto-barra"><label>{doc ? "Adicionar foto ou abrir projeto" : "Abrir foto ou projeto"}
+  return <main className="foto-editor"><header><div><a href="/estudio"><Texto mensagem={"Estúdio"} /></a><h1><Texto mensagem={titulo} /></h1></div>
+    <p><Texto mensagem={"SDR · sRGB · 8 bits"} />{pronto && !pro && <> · {restanteHoje(plano, "editor") ?? 0}<Texto mensagem={" de 3 exportações grátis hoje"} /></>}</p></header>
+    <fieldset disabled={!pronto || ocupado}><legend className="sr-only"><Texto mensagem={"Ferramentas de imagem"} /></legend>
+      <div className="foto-barra"><label>{(doc ? <Texto mensagem={"Adicionar foto ou abrir projeto"} /> : <Texto mensagem={"Abrir foto ou projeto"} />)}
         <input type="file" accept=".jpg,.jpeg,.png,.webp,.jxl,.sltimage" onChange={(e) => {
           const f = e.target.files?.[0]; e.target.value = ""; if (f) void executar(() => importar(f));
         }} /></label>
-        <button type="button" disabled={!doc || doc.layers.length >= 64} onClick={() => acrescentar({ ...camada("texto", "Texto") })}>+ Texto</button>
-        <label>+ Forma<select disabled={!doc || doc.layers.length >= 64} value="" onChange={(e) => {
+        <button type="button" disabled={!doc || doc.layers.length >= 64} onClick={() => acrescentar({ ...camada("texto", "Texto") })}><Texto mensagem={"+ Texto"} /></button>
+        <label><Texto mensagem={"+ Forma"} /><select disabled={!doc || doc.layers.length >= 64} value="" onChange={(e) => {
           const tipo = e.target.value as Forma["tipo"];
           if (!tipo) return;
           const c = camada("forma", ROTULOS_DAS_FORMAS[tipo]);
           acrescentar({ ...c, forma: { ...c.forma!, tipo, pontos: tipo === "poligono" ? poligono(5) : null, altura: tipo === "linha" || tipo === "seta" ? 0 : c.forma!.altura } });
-        }}><option value="">Escolher…</option>{FORMAS.map((f) => <option key={f} value={f}>{ROTULOS_DAS_FORMAS[f]}</option>)}</select></label>
-        <button type="button" disabled={!historico.length} onClick={desfazer} title="Ctrl+Z">Desfazer</button>
-        <button type="button" disabled={!futuro.length} onClick={refazerUm} title="Ctrl+Y">Refazer</button>
-        <button type="button" disabled={!doc} onClick={() => doc && void executar(async () => mudar(girarTela(doc, 90)))}>Girar a tela 90°</button>
-        <label>Fundo da tela<select disabled={!doc} value={doc?.canvas.fundo ? "cor" : "transparente"} onChange={(e) => doc && mudar({ ...doc, canvas: { ...doc.canvas, fundo: e.target.value === "cor" ? "#ffffff" : null } })}>
-          <option value="transparente">Transparente</option><option value="cor">Cor</option></select></label>
-        {doc?.canvas.fundo && <label>Cor do fundo<input type="color" value={doc.canvas.fundo.slice(0, 7)} onChange={(e) => mudar({ ...doc, canvas: { ...doc.canvas, fundo: e.target.value } })} /></label>}
-        <span className="foto-ferramentas" role="group" aria-label="Ferramenta na tela">
-          <button type="button" aria-pressed={ferramenta === "mover"} onClick={() => usarFerramenta("mover")}>Mover</button>
-          <button type="button" aria-pressed={ferramenta === "pincel"} disabled={!ativa} onClick={() => usarFerramenta("pincel")}>Pincel de máscara</button>
-          <button type="button" aria-pressed={ferramenta === "remover"} disabled={ativa?.tipo !== "foto"} onClick={() => usarFerramenta("remover")}
-            title="Pinte sobre o que quer tirar da foto: a área é preenchida com o que há em volta">Remover objeto</button></span>
-        {ferramenta === "remover" && <label>Tamanho da borracha<input type="range" min={2} max={200} value={borracha} onChange={(e) => ajustarBorracha(Number(e.target.value))} /> {borracha} px</label>}
+        }}><option value=""><Texto mensagem={"Escolher…"} /></option>{FORMAS.map((f) => <option key={f} value={f}>{ROTULOS_DAS_FORMAS[f]}</option>)}</select></label>
+        <AtributosTraduzidos atributos={["title"]}><button type="button" disabled={!historico.length} onClick={desfazer} title="Ctrl+Z"><Texto mensagem={"Desfazer"} /></button></AtributosTraduzidos>
+        <AtributosTraduzidos atributos={["title"]}><button type="button" disabled={!futuro.length} onClick={refazerUm} title="Ctrl+Y"><Texto mensagem={"Refazer"} /></button></AtributosTraduzidos>
+        <button type="button" disabled={!doc} onClick={() => doc && void executar(async () => mudar(girarTela(doc, 90)))}><Texto mensagem={"Girar a tela 90°"} /></button>
+        <label><Texto mensagem={"Fundo da tela"} /><select disabled={!doc} value={doc?.canvas.fundo ? "cor" : "transparente"} onChange={(e) => doc && mudar({ ...doc, canvas: { ...doc.canvas, fundo: e.target.value === "cor" ? "#ffffff" : null } })}>
+          <option value="transparente"><Texto mensagem={"Transparente"} /></option><option value="cor"><Texto mensagem={"Cor"} /></option></select></label>
+        {doc?.canvas.fundo && <label><Texto mensagem={"Cor do fundo"} /><input type="color" value={doc.canvas.fundo.slice(0, 7)} onChange={(e) => mudar({ ...doc, canvas: { ...doc.canvas, fundo: e.target.value } })} /></label>}
+        <AtributosTraduzidos atributos={["aria-label"]}><span className="foto-ferramentas" role="group" aria-label="Ferramenta na tela">
+          <button type="button" aria-pressed={ferramenta === "mover"} onClick={() => usarFerramenta("mover")}><Texto mensagem={"Mover"} /></button>
+          <button type="button" aria-pressed={ferramenta === "pincel"} disabled={!ativa} onClick={() => usarFerramenta("pincel")}><Texto mensagem={"Pincel de máscara"} /></button>
+          <AtributosTraduzidos atributos={["title"]}><button type="button" aria-pressed={ferramenta === "remover"} disabled={ativa?.tipo !== "foto"} onClick={() => usarFerramenta("remover")}
+            title="Pinte sobre o que quer tirar da foto: a área é preenchida com o que há em volta"><Texto mensagem={"Remover objeto"} /></button></AtributosTraduzidos></span></AtributosTraduzidos>
+        {ferramenta === "remover" && <label><Texto mensagem={"Tamanho da borracha"} /><input type="range" min={2} max={200} value={borracha} onChange={(e) => ajustarBorracha(Number(e.target.value))} /> {borracha}<Texto mensagem={" px"} /></label>}
       </div>
-      <div className="foto-area"><aside aria-label="Camadas"><h2>Camadas</h2>
+      <div className="foto-area"><AtributosTraduzidos atributos={["aria-label"]}><aside aria-label="Camadas"><h2><Texto mensagem={"Camadas"} /></h2>
         <ol className="foto-camadas">{doc?.layers.toReversed().map((c) =>
           <li key={c.id}><button type="button" aria-pressed={c.id === selecionada} onClick={() => selecionar(c.id)}>{c.nome}{c.recorte ? " ↳" : ""}</button>
             <button type="button" aria-label={c.visivel ? `Ocultar ${c.nome}` : `Mostrar ${c.nome}`} onClick={() => mudar({ ...doc, layers: doc.layers.map((x) => (x === c ? { ...x, visivel: !x.visivel } : x)) })}>{c.visivel ? "👁" : "⊘"}</button>
             <button type="button" aria-label={c.bloqueada ? `Desbloquear ${c.nome}` : `Bloquear ${c.nome}`} onClick={() => mudar({ ...doc, layers: doc.layers.map((x) => (x === c ? { ...x, bloqueada: !x.bloqueada } : x)) })}>{c.bloqueada ? "🔒" : "🔓"}</button></li>)}</ol>
-        {ativa && <div className="foto-acoes"><button type="button" onClick={() => mover(1)}>Para frente</button><button type="button" onClick={() => mover(-1)}>Para trás</button>
-          <button type="button" onClick={duplicar}>Duplicar</button>
-          <button type="button" onClick={() => { if (doc) { mudar({ ...doc, layers: doc.layers.filter((c) => c !== ativa) }); selecionar(""); } }}>Excluir</button></div>}
-      </aside><section aria-label="Prévia da composição">{doc ? <div className="foto-palco">
+        {ativa && <div className="foto-acoes"><button type="button" onClick={() => mover(1)}><Texto mensagem={"Para frente"} /></button><button type="button" onClick={() => mover(-1)}><Texto mensagem={"Para trás"} /></button>
+          <button type="button" onClick={duplicar}><Texto mensagem={"Duplicar"} /></button>
+          <button type="button" onClick={() => { if (doc) { mudar({ ...doc, layers: doc.layers.filter((c) => c !== ativa) }); selecionar(""); } }}><Texto mensagem={"Excluir"} /></button></div>}
+      </aside></AtributosTraduzidos><AtributosTraduzidos atributos={["aria-label"]}><section aria-label="Prévia da composição">{doc ? <div className="foto-palco">
         <canvas ref={tela} aria-label={doc.title} onPointerDown={comecar} onPointerMove={arrastar} onPointerUp={soltar} onPointerCancel={soltar}
           style={{ cursor: ferramenta !== "mover" ? "crosshair" : ativa && !ativa.bloqueada ? "move" : "default" }} />
         <svg viewBox={`0 0 ${largura} ${altura}`} aria-hidden="true"><polygon ref={contorno} />
           <polyline ref={rastro} className="foto-rastro" strokeWidth={2 * borracha} /></svg>
       </div> :
-        <div><h2>Abra sua imagem</h2><p>JPEG, PNG, WebP, JPEG XL ou projeto .sltimage</p></div>}</section>
-      <aside aria-label="Propriedades da camada">{doc && <details><summary>Recortar composição</summary>
+        <div><h2><Texto mensagem={"Abra sua imagem"} /></h2><p><Texto mensagem={"JPEG, PNG, WebP, JPEG XL ou projeto .sltimage"} /></p></div>}</section></AtributosTraduzidos>
+      <AtributosTraduzidos atributos={["aria-label"]}><aside aria-label="Propriedades da camada">{doc && <details><summary><Texto mensagem={"Recortar composição"} /></summary>
         <form key={doc.documentId} onSubmit={(e) => {
           e.preventDefault();
           const form = e.currentTarget;
@@ -444,37 +445,36 @@ export default function Editor({ titulo = "Estúdio de imagem" }: { titulo?: str
             form.reset();
           });
         }}>
-          <p>{doc.canvas.width} × {doc.canvas.height} px</p>
-          {["Esquerda", "Topo", "Direita", "Base"].map((nome) => <label key={nome}>{nome} (px)
-            <input name={nome} type="number" min={0} step={1} defaultValue={0} required /></label>)}
-          <button type="submit">Aplicar recorte</button>
+          <p>{doc.canvas.width} × {doc.canvas.height}<Texto mensagem={" px"} /></p>
+          {["Esquerda", "Topo", "Direita", "Base"].map((nome) => <label key={nome}>{nome}<Texto mensagem={" (px)"} /><input name={nome} type="number" min={0} step={1} defaultValue={0} required /></label>)}
+          <button type="submit"><Texto mensagem={"Aplicar recorte"} /></button>
         </form></details>}
-        <h2>Propriedades</h2>{ativa && <fieldset className="foto-props" disabled={ativa.bloqueada}><legend className="sr-only">{ativa.nome}</legend>
-          {ativa.tipo === "foto" && doc && <details open><summary>Retoques e maquiagem</summary>
-            <button type="button" onClick={removerFundo} title="Recorta a pessoa ou o objeto principal; a foto original fica oculta logo abaixo">Remover o fundo da foto</button>
-            <p className="foto-dica">Cada retoque vira uma camada escondida sobre a foto: pinte com o pincel onde quer o efeito. A intensidade fica na opacidade.</p>
-            <label>Retoque<select value="" onChange={(e) => { const id = e.target.value; if (id) retocar([camadaDoRetoque(id, ativa, doc.canvas, crypto.randomUUID())]); }}>
-              <option value="">Escolher…</option>
-              <optgroup label="Rosto">{RETOQUES.filter((r) => r.grupo === "rosto").map((r) => <option key={r.id} value={r.id} title={r.dica}>{r.rotulo}</option>)}</optgroup>
-              <optgroup label="Maquiagem">{RETOQUES.filter((r) => r.grupo === "maquiagem").map((r) => <option key={r.id} value={r.id} title={r.dica}>{r.rotulo}</option>)}</optgroup></select></label>
-            <label>Maquiagem pronta<select value="" onChange={(e) => {
+        <h2><Texto mensagem={"Propriedades"} /></h2>{ativa && <fieldset className="foto-props" disabled={ativa.bloqueada}><legend className="sr-only">{ativa.nome}</legend>
+          {ativa.tipo === "foto" && doc && <details open><summary><Texto mensagem={"Retoques e maquiagem"} /></summary>
+            <AtributosTraduzidos atributos={["title"]}><button type="button" onClick={removerFundo} title="Recorta a pessoa ou o objeto principal; a foto original fica oculta logo abaixo"><Texto mensagem={"Remover o fundo da foto"} /></button></AtributosTraduzidos>
+            <p className="foto-dica"><Texto mensagem={"Cada retoque vira uma camada escondida sobre a foto: pinte com o pincel onde quer o efeito. A intensidade fica na opacidade."} /></p>
+            <label><Texto mensagem={"Retoque"} /><select value="" onChange={(e) => { const id = e.target.value; if (id) retocar([camadaDoRetoque(id, ativa, doc.canvas, crypto.randomUUID())]); }}>
+              <option value=""><Texto mensagem={"Escolher…"} /></option>
+              <optgroup label="Rosto">{RETOQUES.filter((r) => r.grupo === "rosto").map((r) => <option key={r.id} value={r.id} title={r.dica}><Texto mensagem={r.rotulo} /></option>)}</optgroup>
+              <optgroup label="Maquiagem">{RETOQUES.filter((r) => r.grupo === "maquiagem").map((r) => <option key={r.id} value={r.id} title={r.dica}><Texto mensagem={r.rotulo} /></option>)}</optgroup></select></label>
+            <label><Texto mensagem={"Maquiagem pronta"} /><select value="" onChange={(e) => {
               const id = e.target.value;
               const m = MAQUIAGENS.find((x) => x.id === id);
               if (m) retocar(camadasDaMaquiagem(id, ativa, doc.canvas, m.itens.map(() => crypto.randomUUID())));
-            }}><option value="">Escolher…</option>{MAQUIAGENS.map((m) => <option key={m.id} value={m.id}>{m.rotulo}</option>)}</select></label></details>}
-          <details open><summary>Camada</summary>
-            <label>Nome<input value={ativa.nome} maxLength={512} onChange={(e) => editar({ nome: e.target.value })} /></label>
+            }}><option value=""><Texto mensagem={"Escolher…"} /></option>{MAQUIAGENS.map((m) => <option key={m.id} value={m.id}><Texto mensagem={m.rotulo} /></option>)}</select></label></details>}
+          <details open><summary><Texto mensagem={"Camada"} /></summary>
+            <label><Texto mensagem={"Nome"} /><input value={ativa.nome} maxLength={512} onChange={(e) => editar({ nome: e.target.value })} /></label>
             <Faixa rotulo="Opacidade" valor={ativa.opacidade} min={0} max={1} passo={0.01} mudar={(v) => editar({ opacidade: v })} />
-            <label>Modo de mistura<select value={ativa.mistura} onChange={(e) => editar({ mistura: e.target.value as Camada["mistura"] })}>
+            <label><Texto mensagem={"Modo de mistura"} /><select value={ativa.mistura} onChange={(e) => editar({ mistura: e.target.value as Camada["mistura"] })}>
               {MISTURAS.map((m) => <option key={m} value={m}>{ROTULOS_DAS_MISTURAS[m]}</option>)}</select></label>
-            <label className="foto-opcao"><input type="checkbox" checked={ativa.recorte} onChange={(e) => editar({ recorte: e.target.checked })} />Recortar pela camada de baixo</label>
+            <label className="foto-opcao"><input type="checkbox" checked={ativa.recorte} onChange={(e) => editar({ recorte: e.target.checked })} /><Texto mensagem={"Recortar pela camada de baixo"} /></label>
           </details>
-          <details open><summary>Posição e forma</summary>
+          <details open><summary><Texto mensagem={"Posição e forma"} /></summary>
             <Numero rotulo="Posição X" valor={ativa.x} min={-32768} max={32768} mudar={(v) => editar({ x: v })} />
             <Numero rotulo="Posição Y" valor={ativa.y} min={-32768} max={32768} mudar={(v) => editar({ y: v })} />
             <Faixa rotulo="Escala" valor={ativa.escala} min={0.01} max={8} passo={0.01} mudar={(v) => editar({ escala: v })} />
             <Faixa rotulo="Rotação (°)" valor={ativa.angulo} min={-180} max={180} passo={1} mudar={(v) => editar({ angulo: v })} />
-            <details><summary>Perspectiva (cantos)</summary>
+            <details><summary><Texto mensagem={"Perspectiva (cantos)"} /></summary>
               {["Superior esquerdo", "Superior direito", "Inferior direito", "Inferior esquerdo"].map((nome, i) => <div key={nome} className="foto-par">
                 <Numero rotulo={`${nome} X`} valor={ativa.perspectiva?.[i * 2] ?? 0} min={-32768} max={32768} mudar={(v) => {
                   const p = [...(ativa.perspectiva ?? new Array(8).fill(0))]; p[i * 2] = v; editar({ perspectiva: p.every((x) => x === 0) ? null : p });
@@ -482,91 +482,91 @@ export default function Editor({ titulo = "Estúdio de imagem" }: { titulo?: str
                 <Numero rotulo={`${nome} Y`} valor={ativa.perspectiva?.[i * 2 + 1] ?? 0} min={-32768} max={32768} mudar={(v) => {
                   const p = [...(ativa.perspectiva ?? new Array(8).fill(0))]; p[i * 2 + 1] = v; editar({ perspectiva: p.every((x) => x === 0) ? null : p });
                 }} /></div>)}
-              <button type="button" disabled={!ativa.perspectiva} onClick={() => editar({ perspectiva: null })}>Tirar a perspectiva</button>
+              <button type="button" disabled={!ativa.perspectiva} onClick={() => editar({ perspectiva: null })}><Texto mensagem={"Tirar a perspectiva"} /></button>
             </details>
           </details>
-          {ativa.tipo === "texto" && <details open><summary>Texto</summary>
-            <label>Texto<textarea value={ativa.texto} maxLength={4096} rows={3} onChange={(e) => editar({ texto: e.target.value })} /></label>
-            <label>Cor<input type="color" value={ativa.cor} onChange={(e) => editar({ cor: e.target.value })} /></label>
+          {ativa.tipo === "texto" && <details open><summary><Texto mensagem={"Texto"} /></summary>
+            <label><Texto mensagem={"Texto"} /><textarea value={ativa.texto} maxLength={4096} rows={3} onChange={(e) => editar({ texto: e.target.value })} /></label>
+            <label><Texto mensagem={"Cor"} /><input type="color" value={ativa.cor} onChange={(e) => editar({ cor: e.target.value })} /></label>
             <Numero rotulo="Tamanho" valor={ativa.tamanho ?? 48} min={1} max={4096} mudar={(v) => editar({ tamanho: v })} />
-            <label>Fonte<select value={ativa.fonte} onChange={(e) => editar({ fonte: e.target.value as Camada["fonte"] })}>
+            <label><Texto mensagem={"Fonte"} /><select value={ativa.fonte} onChange={(e) => editar({ fonte: e.target.value as Camada["fonte"] })}>
               {FONTES.map((f) => <option key={f} value={f}>{ROTULOS_DAS_FONTES[f]}</option>)}</select></label>
-            <label>Alinhamento<select value={ativa.alinhamento} onChange={(e) => editar({ alinhamento: e.target.value as Camada["alinhamento"] })}>
+            <label><Texto mensagem={"Alinhamento"} /><select value={ativa.alinhamento} onChange={(e) => editar({ alinhamento: e.target.value as Camada["alinhamento"] })}>
               {ALINHAMENTOS.map((a) => <option key={a} value={a}>{ROTULOS_DOS_ALINHAMENTOS[a]}</option>)}</select></label>
             <Faixa rotulo="Entrelinha" valor={ativa.entrelinha ?? 1.2} min={0.5} max={4} passo={0.05} mudar={(v) => editar({ entrelinha: v })} />
-            <label className="foto-opcao"><input type="checkbox" checked={!!ativa.negrito} onChange={(e) => editar({ negrito: e.target.checked })} />Negrito</label>
-            <label className="foto-opcao"><input type="checkbox" checked={!!ativa.italico} onChange={(e) => editar({ italico: e.target.checked })} />Itálico</label>
-            <label className="foto-opcao"><input type="checkbox" checked={!!ativa.contorno} onChange={(e) => editar({ contorno: e.target.checked ? { cor: "#000000", largura: 3 } : null })} />Contorno</label>
-            {ativa.contorno && <><label>Cor do contorno<input type="color" value={ativa.contorno.cor} onChange={(e) => editar({ contorno: { ...ativa.contorno!, cor: e.target.value } })} /></label>
+            <label className="foto-opcao"><input type="checkbox" checked={!!ativa.negrito} onChange={(e) => editar({ negrito: e.target.checked })} /><Texto mensagem={"Negrito"} /></label>
+            <label className="foto-opcao"><input type="checkbox" checked={!!ativa.italico} onChange={(e) => editar({ italico: e.target.checked })} /><Texto mensagem={"Itálico"} /></label>
+            <label className="foto-opcao"><input type="checkbox" checked={!!ativa.contorno} onChange={(e) => editar({ contorno: e.target.checked ? { cor: "#000000", largura: 3 } : null })} /><Texto mensagem={"Contorno"} /></label>
+            {ativa.contorno && <><label><Texto mensagem={"Cor do contorno"} /><input type="color" value={ativa.contorno.cor} onChange={(e) => editar({ contorno: { ...ativa.contorno!, cor: e.target.value } })} /></label>
               <Numero rotulo="Largura do contorno" valor={ativa.contorno.largura} min={0} max={256} mudar={(v) => editar({ contorno: { ...ativa.contorno!, largura: v } })} /></>}
-            <label className="foto-opcao"><input type="checkbox" checked={!!ativa.sombra} onChange={(e) => editar({ sombra: e.target.checked ? { cor: "#000000", x: 4, y: 4, desfoque: 6 } : null })} />Sombra</label>
-            {ativa.sombra && <><label>Cor da sombra<input type="color" value={ativa.sombra.cor} onChange={(e) => editar({ sombra: { ...ativa.sombra!, cor: e.target.value } })} /></label>
+            <label className="foto-opcao"><input type="checkbox" checked={!!ativa.sombra} onChange={(e) => editar({ sombra: e.target.checked ? { cor: "#000000", x: 4, y: 4, desfoque: 6 } : null })} /><Texto mensagem={"Sombra"} /></label>
+            {ativa.sombra && <><label><Texto mensagem={"Cor da sombra"} /><input type="color" value={ativa.sombra.cor} onChange={(e) => editar({ sombra: { ...ativa.sombra!, cor: e.target.value } })} /></label>
               <Numero rotulo="Sombra X" valor={ativa.sombra.x} min={-512} max={512} mudar={(v) => editar({ sombra: { ...ativa.sombra!, x: v } })} />
               <Numero rotulo="Sombra Y" valor={ativa.sombra.y} min={-512} max={512} mudar={(v) => editar({ sombra: { ...ativa.sombra!, y: v } })} />
               <Numero rotulo="Desfoque da sombra" valor={ativa.sombra.desfoque} min={0} max={256} mudar={(v) => editar({ sombra: { ...ativa.sombra!, desfoque: v } })} /></>}
           </details>}
-          {ativa.tipo === "forma" && ativa.forma && <details open><summary>Forma</summary>
-            <label>Tipo<select value={ativa.forma.tipo} onChange={(e) => { const tipo = e.target.value as Forma["tipo"]; editar({ forma: { ...ativa.forma!, tipo, pontos: tipo === "poligono" ? (ativa.forma!.pontos ?? poligono(5)) : null } }); }}>
+          {ativa.tipo === "forma" && ativa.forma && <details open><summary><Texto mensagem={"Forma"} /></summary>
+            <label><Texto mensagem={"Tipo"} /><select value={ativa.forma.tipo} onChange={(e) => { const tipo = e.target.value as Forma["tipo"]; editar({ forma: { ...ativa.forma!, tipo, pontos: tipo === "poligono" ? (ativa.forma!.pontos ?? poligono(5)) : null } }); }}>
               {FORMAS.map((f) => <option key={f} value={f}>{ROTULOS_DAS_FORMAS[f]}</option>)}</select></label>
             <Numero rotulo="Largura" valor={ativa.forma.largura} min={1} max={32768} mudar={(v) => editar({ forma: { ...ativa.forma!, largura: v } })} />
             <Numero rotulo="Altura" valor={ativa.forma.altura} min={0} max={32768} mudar={(v) => editar({ forma: { ...ativa.forma!, altura: v } })} />
             {ativa.forma.tipo === "retangulo" && <Numero rotulo="Cantos arredondados" valor={ativa.forma.raio} min={0} max={16384} mudar={(v) => editar({ forma: { ...ativa.forma!, raio: v } })} />}
             {ativa.forma.tipo === "poligono" && <Numero rotulo="Lados" valor={ativa.forma.pontos?.length ?? 5} min={3} max={64} mudar={(v) => editar({ forma: { ...ativa.forma!, pontos: poligono(Math.round(v)) } })} />}
-            {ativa.forma.tipo !== "linha" && ativa.forma.tipo !== "seta" && <><label className="foto-opcao"><input type="checkbox" checked={!!ativa.forma.preenchimento} onChange={(e) => editar({ forma: { ...ativa.forma!, preenchimento: e.target.checked ? "#ff7a00" : null } })} />Preenchimento</label>
-              {ativa.forma.preenchimento && <label>Cor<input type="color" value={ativa.forma.preenchimento.slice(0, 7)} onChange={(e) => editar({ forma: { ...ativa.forma!, preenchimento: e.target.value } })} /></label>}</>}
-            <label className="foto-opcao"><input type="checkbox" checked={!!ativa.forma.traco} onChange={(e) => editar({ forma: { ...ativa.forma!, traco: e.target.checked ? { cor: "#ffffff", largura: 4 } : null } })} />Traço</label>
-            {ativa.forma.traco && <><label>Cor do traço<input type="color" value={ativa.forma.traco.cor.slice(0, 7)} onChange={(e) => editar({ forma: { ...ativa.forma!, traco: { ...ativa.forma!.traco!, cor: e.target.value } } })} /></label>
+            {ativa.forma.tipo !== "linha" && ativa.forma.tipo !== "seta" && <><label className="foto-opcao"><input type="checkbox" checked={!!ativa.forma.preenchimento} onChange={(e) => editar({ forma: { ...ativa.forma!, preenchimento: e.target.checked ? "#ff7a00" : null } })} /><Texto mensagem={"Preenchimento"} /></label>
+              {ativa.forma.preenchimento && <label><Texto mensagem={"Cor"} /><input type="color" value={ativa.forma.preenchimento.slice(0, 7)} onChange={(e) => editar({ forma: { ...ativa.forma!, preenchimento: e.target.value } })} /></label>}</>}
+            <label className="foto-opcao"><input type="checkbox" checked={!!ativa.forma.traco} onChange={(e) => editar({ forma: { ...ativa.forma!, traco: e.target.checked ? { cor: "#ffffff", largura: 4 } : null } })} /><Texto mensagem={"Traço"} /></label>
+            {ativa.forma.traco && <><label><Texto mensagem={"Cor do traço"} /><input type="color" value={ativa.forma.traco.cor.slice(0, 7)} onChange={(e) => editar({ forma: { ...ativa.forma!, traco: { ...ativa.forma!.traco!, cor: e.target.value } } })} /></label>
               <Numero rotulo="Largura do traço" valor={ativa.forma.traco.largura} min={0.5} max={512} passo={0.5} mudar={(v) => editar({ forma: { ...ativa.forma!, traco: { ...ativa.forma!.traco!, largura: v } } })} /></>}
           </details>}
-          {GRUPOS.map((g) => <details key={g.titulo}><summary>{g.titulo}</summary>
+          {GRUPOS.map((g) => <details key={g.titulo}><summary><Texto mensagem={g.titulo} /></summary>
             {g.itens.map(([k, rotulo, passo]) => <Faixa key={k} rotulo={rotulo} valor={ativa.ajustes[k] as number} min={LIMITES_DOS_AJUSTES[k][0]} max={LIMITES_DOS_AJUSTES[k][1]} passo={passo} mudar={(v) => editarAjustes({ [k]: v })} />)}
           </details>)}
-          <details><summary>Curvas</summary>
-            {(["rgb", "r", "g", "b"] as const).map((canal) => <label key={canal}>{canal === "rgb" ? "Todos os canais" : `Canal ${canal.toUpperCase()}`}
+          <details><summary><Texto mensagem={"Curvas"} /></summary>
+            {(["rgb", "r", "g", "b"] as const).map((canal) => <label key={canal}>{(canal === "rgb" ? <Texto mensagem={"Todos os canais"} /> : <Texto mensagem={"Canal {0}"} partes={[String(canal.toUpperCase())]} />)}
               <select value={CURVAS_PRONTAS.find((c) => JSON.stringify(c.pontos) === JSON.stringify(ativa.ajustes.curvas?.[canal] ?? null))?.id ?? "personalizada"}
                 onChange={(e) => {
                   const pontos = CURVAS_PRONTAS.find((c) => c.id === e.target.value)?.pontos ?? null;
                   const curvas = { ...(ativa.ajustes.curvas ?? {}), [canal]: pontos };
                   editarAjustes({ curvas: Object.values(curvas).some(Boolean) ? curvas : null });
-                }}>{CURVAS_PRONTAS.map((c) => <option key={c.id} value={c.id}>{c.rotulo}</option>)}<option value="personalizada" disabled>Personalizada</option></select></label>)}
+                }}>{CURVAS_PRONTAS.map((c) => <option key={c.id} value={c.id}><Texto mensagem={c.rotulo} /></option>)}<option value="personalizada" disabled><Texto mensagem={"Personalizada"} /></option></select></label>)}
           </details>
-          <details><summary>Cor por faixa (HSL)</summary>
-            <label className="foto-opcao"><input type="checkbox" checked={!!hsl} onChange={(e) => editarAjustes({ hsl: e.target.checked ? FAIXAS_HSL.map(() => ({ h: 0, s: 0, l: 0 })) : null })} />Ajustar cada faixa de cor</label>
+          <details><summary><Texto mensagem={"Cor por faixa (HSL)"} /></summary>
+            <label className="foto-opcao"><input type="checkbox" checked={!!hsl} onChange={(e) => editarAjustes({ hsl: e.target.checked ? FAIXAS_HSL.map(() => ({ h: 0, s: 0, l: 0 })) : null })} /><Texto mensagem={"Ajustar cada faixa de cor"} /></label>
             {hsl && FAIXAS_HSL.map((f, i) => <fieldset key={f.id} className="foto-hsl"><legend>{f.id[0].toUpperCase() + f.id.slice(1)}</legend>
               <Faixa rotulo="Matiz" valor={hsl[i].h} min={-180} max={180} passo={1} mudar={(v) => editarAjustes({ hsl: hsl.map((x, j) => (j === i ? { ...x, h: v } : x)) })} />
               <Faixa rotulo="Saturação" valor={hsl[i].s} min={-1} max={1} passo={0.01} mudar={(v) => editarAjustes({ hsl: hsl.map((x, j) => (j === i ? { ...x, s: v } : x)) })} />
               <Faixa rotulo="Luminância" valor={hsl[i].l} min={-1} max={1} passo={0.01} mudar={(v) => editarAjustes({ hsl: hsl.map((x, j) => (j === i ? { ...x, l: v } : x)) })} />
             </fieldset>)}
           </details>
-          <button type="button" onClick={() => editar({ ajustes: { ...AJUSTES_NEUTROS } })}>Redefinir os ajustes</button>
-          <details><summary>Máscara</summary>
-            <label>Tipo<select value={m?.tipo ?? "nenhuma"} onChange={(e) => {
+          <button type="button" onClick={() => editar({ ajustes: { ...AJUSTES_NEUTROS } })}><Texto mensagem={"Redefinir os ajustes"} /></button>
+          <details><summary><Texto mensagem={"Máscara"} /></summary>
+            <label><Texto mensagem={"Tipo"} /><select value={m?.tipo ?? "nenhuma"} onChange={(e) => {
               const tipo = e.target.value;
               if (tipo === "nenhuma") definirMascara(null);
               else if (tipo === "linear") definirMascara({ tipo, invertida: false, x0: 0, y0: altura / 2, x1: largura, y1: altura / 2 });
               else if (tipo === "radial") definirMascara({ tipo, invertida: false, cx: largura / 2, cy: altura / 2, rx: largura / 3, ry: altura / 3, suavidade: 0.5 });
               else { definirMascara({ tipo: "pincel", invertida: false, tracos: [] }); usarFerramenta("pincel"); }
-            }}><option value="nenhuma">Nenhuma</option><option value="linear">Gradiente linear</option><option value="radial">Gradiente radial</option><option value="pincel">Pincel</option></select></label>
-            {m && <label className="foto-opcao"><input type="checkbox" checked={m.invertida} onChange={(e) => definirMascara({ ...m, invertida: e.target.checked })} />Inverter</label>}
+            }}><option value="nenhuma"><Texto mensagem={"Nenhuma"} /></option><option value="linear"><Texto mensagem={"Gradiente linear"} /></option><option value="radial"><Texto mensagem={"Gradiente radial"} /></option><option value="pincel"><Texto mensagem={"Pincel"} /></option></select></label>
+            {m && <label className="foto-opcao"><input type="checkbox" checked={m.invertida} onChange={(e) => definirMascara({ ...m, invertida: e.target.checked })} /><Texto mensagem={"Inverter"} /></label>}
             {m?.tipo === "linear" && <>{(["x0", "y0", "x1", "y1"] as const).map((k) => <Numero key={k} rotulo={{ x0: "Início X", y0: "Início Y", x1: "Fim X", y1: "Fim Y" }[k]} valor={m[k]} min={-4 * Math.max(largura, altura)} max={4 * Math.max(largura, altura)} mudar={(v) => definirMascara({ ...m, [k]: v })} />)}</>}
             {m?.tipo === "radial" && <>{(["cx", "cy", "rx", "ry"] as const).map((k) => <Numero key={k} rotulo={{ cx: "Centro X", cy: "Centro Y", rx: "Raio horizontal", ry: "Raio vertical" }[k]} valor={m[k]} min={k.startsWith("r") ? 1 : -4 * Math.max(largura, altura)} max={4 * Math.max(largura, altura)} mudar={(v) => definirMascara({ ...m, [k]: v })} />)}
               <Faixa rotulo="Suavidade" valor={m.suavidade} min={0} max={1} passo={0.01} mudar={(v) => definirMascara({ ...m, suavidade: v })} /></>}
             {m?.tipo === "pincel" && <>
-              <p className="foto-dica">Com “Pincel de máscara” ligado, pinte na tela: esconder apaga a camada, revelar traz de volta.</p>
-              <div className="foto-ferramentas" role="group" aria-label="Modo do pincel"><button type="button" aria-pressed={pincel.apagar} onClick={() => ajustarPincel({ ...pincel, apagar: true })}>Esconder</button>
-                <button type="button" aria-pressed={!pincel.apagar} onClick={() => ajustarPincel({ ...pincel, apagar: false })}>Revelar</button></div>
+              <p className="foto-dica"><Texto mensagem={"Com “Pincel de máscara” ligado, pinte na tela: esconder apaga a camada, revelar traz de volta."} /></p>
+              <AtributosTraduzidos atributos={["aria-label"]}><div className="foto-ferramentas" role="group" aria-label="Modo do pincel"><button type="button" aria-pressed={pincel.apagar} onClick={() => ajustarPincel({ ...pincel, apagar: true })}><Texto mensagem={"Esconder"} /></button>
+                <button type="button" aria-pressed={!pincel.apagar} onClick={() => ajustarPincel({ ...pincel, apagar: false })}><Texto mensagem={"Revelar"} /></button></div></AtributosTraduzidos>
               <Faixa rotulo="Tamanho do pincel" valor={pincel.raio} min={1} max={512} passo={1} mudar={(v) => ajustarPincel({ ...pincel, raio: v })} />
               <Faixa rotulo="Dureza" valor={pincel.dureza} min={0} max={1} passo={0.01} mudar={(v) => ajustarPincel({ ...pincel, dureza: v })} />
-              <button type="button" disabled={!m.tracos.length} onClick={() => definirMascara({ ...m, tracos: m.tracos.slice(0, -1) })}>Tirar a última pincelada</button>
-              <button type="button" disabled={!m.tracos.length} onClick={() => definirMascara({ ...m, tracos: [] })}>Limpar as pinceladas</button></>}
+              <button type="button" disabled={!m.tracos.length} onClick={() => definirMascara({ ...m, tracos: m.tracos.slice(0, -1) })}><Texto mensagem={"Tirar a última pincelada"} /></button>
+              <button type="button" disabled={!m.tracos.length} onClick={() => definirMascara({ ...m, tracos: [] })}><Texto mensagem={"Limpar as pinceladas"} /></button></>}
           </details>
-        </fieldset>}</aside></div>
-      <div className="foto-barra"><button type="button" disabled={!doc} onClick={() => void executar(async () => { if (doc) baixar(await salvar(doc, arquivos.current), doc.title + ".sltimage"); })}>Salvar projeto</button>
-        <label>Formato de exportação<select value={formato} onChange={(e) => formatoPara(e.target.value)}><option value="jxl">JPEG XL sem perdas dos pixels</option>
-          <option value="png">PNG</option><option value="jpg">JPEG</option><option value="webp">WebP</option></select></label>
-        {aceitaProjeto && <label className="foto-opcao"><input type="checkbox" checked={usarPlugin} onChange={(e) => escolherPlugin(e.target.checked)} />Renderizar no plugin Windows</label>}
-        <label className="foto-opcao"><input type="checkbox" disabled={!doc || !ampliadorLiberado} checked={usarAmpliador} onChange={(e) => escolherAmpliacao(e.target.checked)} />Ampliar 2× na exportação · criação da SLTI (Pro)</label>
-        <button type="button" disabled={!doc} onClick={() => void executar(exportar)}>Exportar imagem</button></div>
-    </fieldset><p role="status">{ocupado ? "Processando no dispositivo…" : erro}</p>
+        </fieldset>}</aside></AtributosTraduzidos></div>
+      <div className="foto-barra"><button type="button" disabled={!doc} onClick={() => void executar(async () => { if (doc) baixar(await salvar(doc, arquivos.current), doc.title + ".sltimage"); })}><Texto mensagem={"Salvar projeto"} /></button>
+        <label><Texto mensagem={"Formato de exportação"} /><select value={formato} onChange={(e) => formatoPara(e.target.value)}><option value="jxl"><Texto mensagem={"JPEG XL sem perdas dos pixels"} /></option>
+          <option value="png"><Texto mensagem={"PNG"} /></option><option value="jpg"><Texto mensagem={"JPEG"} /></option><option value="webp"><Texto mensagem={"WebP"} /></option></select></label>
+        {aceitaProjeto && <label className="foto-opcao"><input type="checkbox" checked={usarPlugin} onChange={(e) => escolherPlugin(e.target.checked)} /><Texto mensagem={"Renderizar no plugin Windows"} /></label>}
+        <label className="foto-opcao"><input type="checkbox" disabled={!doc || !ampliadorLiberado} checked={usarAmpliador} onChange={(e) => escolherAmpliacao(e.target.checked)} /><Texto mensagem={"Ampliar 2× na exportação · criação da SLTI (Pro)"} /></label>
+        <button type="button" disabled={!doc} onClick={() => void executar(exportar)}><Texto mensagem={"Exportar imagem"} /></button></div>
+    </fieldset><p role="status">{(ocupado ? <Texto mensagem={"Processando no dispositivo…"} /> : erro)}</p>
   </main>;
 }

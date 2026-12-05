@@ -8,12 +8,18 @@
 import { MODELO_DE_SEPARACAO, separar } from "@/packages/converter-core/musica-separacao.mjs";
 import { carregarNucleoNativo } from "@/packages/converter-core/nativo.mjs";
 import { ROFORMER_COMPACTO } from "@/packages/converter-core/musica-modelos.mjs";
+import { modeloRoFormer, PERFIL_ROCK_PRECISION, ROFORMER_LEGADO, ROFORMER_ROCK_PRECISION } from "@/packages/converter-core/roformer-manifesto.mjs";
 import { planejarRestauracao } from "@/packages/converter-core/restaurador.mjs";
 import { APOLLO, restaurarComApollo } from "@/packages/converter-core/apollo.mjs";
 import { separarRoFormer } from "./roformer";
+import type { FaixaSeparada } from "./separacao";
 import INFORMACOES_DO_NUCLEO from "@/packages/nativo/slt_native.json";
+import especialistas from "@/packages/converter-core/musica-catalogo/roformer-especialistas-local.json";
+import { separarDryPaint } from "./separar-drypaint";
 
-type Pedido = { tipo: "separar"; canais: Float32Array[]; modo: string; nativo: boolean; mascara: "classica" | "refinada"; gpu?: boolean; refinarAgudos?: boolean }
+export type Pedido = { tipo: "separar"; canais: Float32Array[]; modo: string; nativo: boolean; mascara: "classica" | "refinada"; gpu?: boolean; refinarAgudos?: boolean; recuperarBateria?: number; dividirVoz?: boolean }
+  | { tipo: "especialista"; modelo: keyof typeof especialistas; canais: Float32Array[]; guia?: Float32Array[] }
+  | { tipo: "finalizarRock"; faixas: FaixaSeparada[]; refinarAgudos?: boolean }
   | { tipo: "restaurar"; canais: Float32Array[]; taxa: number; perfil: string; intensidade: number }
   | { tipo: "restaurarAudio"; canais: Float32Array[]; taxa: number; opcoes: unknown }
   | { tipo: "diagnosticarAudio"; canais: Float32Array[]; taxa: number; opcoes: unknown }
@@ -42,8 +48,10 @@ async function baixarNucleo(endereco: string, cache: RequestCache) {
   return carregarNucleoNativo(await resposta.arrayBuffer());
 }
 
-async function modelo(roformer: boolean | "apollo"): Promise<ArrayBuffer> {
-  const dados = roformer === "apollo" ? APOLLO : roformer ? ROFORMER_COMPACTO : MODELO_DE_SEPARACAO;
+async function modelo(roformer: boolean | "apollo" | typeof PERFIL_ROCK_PRECISION | keyof typeof especialistas): Promise<ArrayBuffer> {
+  const dados = roformer === "apollo" ? APOLLO : roformer === PERFIL_ROCK_PRECISION ? modeloRoFormer(ROFORMER_ROCK_PRECISION, "compact")
+    : roformer === "dueto" || roformer === "guitarra" ? { ...especialistas[roformer], arquivo: especialistas[roformer].file }
+    : roformer ? ROFORMER_COMPACTO : MODELO_DE_SEPARACAO;
   const raiz = await navigator.storage.getDirectory();
   const pasta = await raiz.getDirectoryHandle("modelos", { create: true });
   const arquivo = await (await pasta.getFileHandle(dados.arquivo)).getFile();
@@ -56,6 +64,36 @@ async function modelo(roformer: boolean | "apollo"): Promise<ArrayBuffer> {
   return bytes;
 }
 
+async function especialista(pedido: Extract<Pedido, { tipo: "especialista" }>): Promise<FaixaSeparada[]> {
+  const config = especialistas[pedido.modelo];
+  const voz = pedido.modelo === "dueto";
+  self.postMessage({ tipo: "etapa", etapa: voz ? "Separando as duas vozes com Dry Paint" : "Separando guitarra base e solo com Dry Paint" });
+  const nucleo = await carregarWasm();
+  const ort = await import("onnxruntime-web/wasm");
+  ort.env.wasm.wasmPaths = new URL("/motores/recorte/", self.location.href).href;
+  ort.env.wasm.numThreads = 1;
+  const sessao = await ort.InferenceSession.create(new Uint8Array(await modelo(pedido.modelo)), {
+    graphOptimizationLevel: "basic", enableCpuMemArena: false, enableMemPattern: false, executionProviders: ["wasm"],
+    extra: { session: { disable_prepacking: "1" } },
+  });
+  try {
+    const [primeira, segunda] = await separarDryPaint(pedido.canais, pedido.guia, (fft, hop, bloco) => nucleo.criarStftComplexa(fft, hop, bloco), config, async (espectro) => {
+      if (cancelado) throw new Error("Separação cancelada.");
+      const entrada = new ort.Tensor("float32", espectro, [1, config.frames, 4100]);
+      try {
+        const { mascaras } = await sessao.run({ espectro: entrada }, ["mascaras"]);
+        try {
+          if (mascaras.type !== "float32" || mascaras.dims.length !== 3 || !mascaras.dims.every((d, k) => d === [config.heads, config.frames, 4100][k]))
+            throw new Error("O Dry Paint retornou dimensões incompatíveis.");
+          return (mascaras.data as Float32Array).slice();
+        } finally { mascaras.dispose(); }
+      } finally { entrada.dispose(); }
+    }, (fracao) => self.postMessage({ tipo: "progresso", fracao }));
+    return voz ? [{ id: "voz_principal", rotulo: "Voz principal", canais: primeira }, { id: "backing_vocal", rotulo: "Backing vocal", canais: segunda }]
+      : [{ id: "guitarra_base", rotulo: "Guitarra base", canais: segunda }, { id: "guitarra_solo", rotulo: "Guitarra solo", canais: primeira }];
+  } finally { await sessao.release(); }
+}
+
 self.onmessage = async (evento: MessageEvent<Pedido>) => {
   const p = evento.data;
   if (p.tipo === "cancelar") {
@@ -64,6 +102,31 @@ self.onmessage = async (evento: MessageEvent<Pedido>) => {
   }
   cancelado = false;
   try {
+    if (p.tipo === "finalizarRock") {
+      const nucleo = await carregarWasm();
+      const backing = p.faixas.find((f) => f.id === "backing_vocal" && !f.presenca);
+      if (backing && nucleo.tem("rockPrecision")) {
+        const mistura = backing.canais.map((c, k) => {
+          const soma = new Float32Array(c.length);
+          for (const faixa of p.faixas) for (let i = 0; i < soma.length; i++) soma[i] += faixa.canais[k][i];
+          return soma;
+        });
+        backing.presenca = nucleo.presencaRock(mistura, backing.canais, MODELO_DE_SEPARACAO.taxa) as FaixaSeparada["presenca"];
+      }
+      if (p.refinarAgudos && nucleo.tem("refinoDeAgudos")) {
+        self.postMessage({ tipo: "etapa", etapa: "Refinando os agudos" });
+        self.postMessage({ tipo: "progresso", fracao: 1 });
+        const prontas = nucleo.refinarAgudos({ faixas: p.faixas.map((f) => f.canais), taxa: MODELO_DE_SEPARACAO.taxa, corte: 8000, quanto: 0.8, cancelado: () => cancelado });
+        p.faixas.forEach((f, i) => { f.canais = prontas[i]; });
+      }
+      self.postMessage({ tipo: "pronto", faixas: p.faixas }, p.faixas.flatMap((f) => f.canais.map((c) => c.buffer)));
+      return;
+    }
+    if (p.tipo === "especialista") {
+      const faixas = await especialista(p);
+      self.postMessage({ tipo: "pronto", faixas }, faixas.flatMap((f) => f.canais.map((c) => c.buffer)));
+      return;
+    }
     if (p.tipo === "diagnosticarAudio") {
       const nucleo = await carregarWasm();
       const diagnostico = nucleo.diagnosticar({ canais: p.canais, taxa: p.taxa, progresso: (f: number) => self.postMessage({ tipo: "progresso", fracao: 0.9 * f }), cancelado: () => cancelado });
@@ -146,11 +209,13 @@ self.onmessage = async (evento: MessageEvent<Pedido>) => {
       self.postMessage({ tipo: "restaurado", ...pronto }, pronto.canais.map((c: Float32Array) => c.buffer));
       return;
     }
-    const roformer = p.modo === "6";
+    const rock = p.modo === PERFIL_ROCK_PRECISION;
+    const roformer = p.modo === "6" || rock;
+    const manifesto = rock ? ROFORMER_ROCK_PRECISION : ROFORMER_LEGADO;
     // Placa de vídeo (WebGPU: NVIDIA, AMD, Intel, Adreno, Mali) para o Spleeter, que é float32
     // e convolucional. O RoFormer INT8 fica no WASM: o WebGPU não roda as operações quantizadas.
     const querGpu = p.gpu === true && !roformer && "gpu" in navigator && !!(await (navigator as Navigator & { gpu: { requestAdapter(): Promise<unknown> } }).gpu.requestAdapter().catch(() => null));
-    const bytes = new Uint8Array(await modelo(roformer));
+    const bytes = new Uint8Array(await modelo(rock ? PERFIL_ROCK_PRECISION : roformer));
     const threads = self.crossOriginIsolated ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) : 1;
     const opcoesDaSessao = { graphOptimizationLevel: "all" as const, ...(roformer ? { enableCpuMemArena: false, enableMemPattern: false } : {}) };
     let ort: typeof import("onnxruntime-web/wasm");
@@ -174,19 +239,23 @@ self.onmessage = async (evento: MessageEvent<Pedido>) => {
       sessao = await ort.InferenceSession.create(bytes, { ...opcoesDaSessao, executionProviders: ["wasm"] });
     }
     self.postMessage({ tipo: "acelerador", gpu: naGpu });
-    type Faixa = { id: string; rotulo: string; canais: Float32Array[] };
+    type Faixa = FaixaSeparada;
     const nucleoNativo = roformer || p.refinarAgudos || p.nativo ? await carregarWasm().catch(() => null) : null;
     const comRoFormer = async (canais: Float32Array[], progresso: (f: number) => void): Promise<Faixa[]> => {
       if (!nucleoNativo) throw new Error("Não foi possível carregar o núcleo de áudio.");
       return separarRoFormer(canais, nucleoNativo, async (espectro) => {
         if (cancelado) throw new Error("Separação cancelada.");
-        const entrada = new ort.Tensor("float32", espectro, [1, 431, 4100]);
+        const entrada = new ort.Tensor("float32", espectro, manifesto.input.shape);
         try {
-          const { mascaras } = await sessao.run({ espectro: entrada });
-          try { return (mascaras.data as Float32Array).slice(); }
-          finally { mascaras.dispose(); }
+          const resultado = await sessao.run({ [manifesto.input.name]: entrada }, [manifesto.output.name]);
+          const mascaras = resultado[manifesto.output.name];
+          try {
+            if (mascaras.type !== "float32" || mascaras.dims.length !== manifesto.output.shape.length ||
+                !mascaras.dims.every((n, i) => n === manifesto.output.shape[i])) throw new Error("O formato de saída do RoFormer não confere.");
+            return { dados: mascaras.data as Float32Array, liberar: () => mascaras.dispose() };
+          } catch (erro) { mascaras.dispose(); throw erro; }
         } finally { entrada.dispose(); }
-      }, progresso);
+      }, progresso, manifesto, p.recuperarBateria, p.dividirVoz);
     };
     const comSpleeter = async (canais: Float32Array[], progresso: (f: number) => void): Promise<Faixa[]> => {
       const m = MODELO_DE_SEPARACAO;
@@ -216,9 +285,17 @@ self.onmessage = async (evento: MessageEvent<Pedido>) => {
     const motor = roformer ? comRoFormer : comSpleeter;
     let faixas: Faixa[];
     try {
+      if (rock) self.postMessage({ tipo: "etapa", etapa: "Separando com Rock Precision · CPU" });
       faixas = await motor(p.canais, (fracao) => self.postMessage({ tipo: "progresso", fracao }));
     } finally {
       await sessao.release();
+    }
+    if (rock && nucleoNativo?.tem("rockPrecision")) {
+      for (const faixa of faixas) {
+        if (faixa.id === "piano" || faixa.id === "backing_vocal") {
+          faixa.presenca = nucleoNativo.presencaRock(p.canais, faixa.canais, MODELO_DE_SEPARACAO.taxa) as Faixa["presenca"];
+        }
+      }
     }
     // Refinar agudos: no Spleeter é a máscara refinada (já aplicada); no RoFormer, um Wiener
     // multicanal acima de 8 kHz, com a soma das faixas preservada.

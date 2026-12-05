@@ -1,5 +1,7 @@
 package br.com.smellsliketech.converter.ui
 
+import br.com.smellsliketech.converter.traduz
+
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -85,8 +87,8 @@ fun AvisoDeBateria(modifier: Modifier = Modifier) {
                 fontSize = 13.sp,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { Bateria.abrirAjuste(contexto) }) { Text("Abrir o ajuste") }
-                TextButton(onClick = { Bateria.dispensar(contexto); visivel = false }) { Text("Agora não") }
+                OutlinedButton(onClick = { Bateria.abrirAjuste(contexto) }) { Text(traduz("Abrir o ajuste")) }
+                TextButton(onClick = { Bateria.dispensar(contexto); visivel = false }) { Text(traduz("Agora não")) }
             }
         }
     }

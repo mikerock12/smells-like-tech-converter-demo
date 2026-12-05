@@ -1,11 +1,25 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { MODELO_DE_SEPARACAO } from "@/packages/converter-core/musica-separacao.mjs";
 import { ROFORMER_COMPACTO } from "@/packages/converter-core/musica-modelos.mjs";
+import { modeloRoFormer, PERFIL_ROCK_PRECISION, ROFORMER_ROCK_PRECISION } from "@/packages/converter-core/roformer-manifesto.mjs";
 import { APOLLO } from "@/packages/converter-core/apollo.mjs";
+import especialistas from "@/packages/converter-core/musica-catalogo/roformer-especialistas-local.json";
+import type { Pedido } from "./separacao.worker";
 
 /** Qual modelo: Spleeter (false), RoFormer (true) ou o Apollo do restaurador. */
-export type QualModelo = boolean | "apollo";
+export type QualModelo = boolean | "apollo" | typeof PERFIL_ROCK_PRECISION | keyof typeof especialistas;
+const ROCK_COMPACTO = modeloRoFormer(ROFORMER_ROCK_PRECISION, "compact");
+export function rockLocalDisponivel() {
+  return typeof navigator !== "undefined" && typeof navigator.storage?.getDirectory === "function";
+}
+
+// O ambiente e o endereço permanecem fixos enquanto a página está aberta.
+const observarAmbiente = () => () => {};
+export function useRockLocalDisponivel() {
+  return useSyncExternalStore(observarAmbiente, rockLocalDisponivel, () => false);
+}
 
 export type PerfilDeMascara = "classica" | "refinada";
 
@@ -15,7 +29,8 @@ export type PerfilDeMascara = "classica" | "refinada";
  * faixas na taxa do projeto. O áudio nunca sai do aparelho; só o modelo vem da rede.
  */
 
-export type FaixaSeparada = { id: string; rotulo: string; canais: Float32Array[] };
+export type PresencaDaFaixa = "likely_absent" | "uncertain" | "present";
+export type FaixaSeparada = { id: string; rotulo: string; canais: Float32Array[]; presenca?: PresencaDaFaixa };
 
 export async function restaurarFaixa(canais: Float32Array[], taxa: number, perfil: string, intensidade: number) {
   const { default: Fabrica } = await import("./separacao.worker?worker");
@@ -35,7 +50,9 @@ export async function restaurarFaixa(canais: Float32Array[], taxa: number, perfi
   }
 }
 
-const dadosDoModelo = (qual: QualModelo) => qual === "apollo" ? APOLLO : qual ? ROFORMER_COMPACTO : MODELO_DE_SEPARACAO;
+const dadosDoModelo = (qual: QualModelo) => qual === "apollo" ? APOLLO : qual === PERFIL_ROCK_PRECISION ? ROCK_COMPACTO
+  : qual === "dueto" || qual === "guitarra" ? { ...especialistas[qual], arquivo: especialistas[qual].file, url: `https://converter.smellsliketech.com.br/modelos/${especialistas[qual].file}` }
+  : qual ? ROFORMER_COMPACTO : MODELO_DE_SEPARACAO;
 
 async function pastaDosModelos() {
   return (await navigator.storage.getDirectory()).getDirectoryHandle("modelos", { create: true });
@@ -63,31 +80,28 @@ function hex(buffer: ArrayBuffer) {
 
 /** Baixa o modelo se ainda não estiver aqui, conferindo o SHA-256 antes de guardar. */
 export async function garantirModelo(progresso: (fracao: number) => void, sinal?: AbortSignal, roformer: QualModelo = false): Promise<void> {
+  if (roformer === PERFIL_ROCK_PRECISION && !rockLocalDisponivel()) throw new Error("O navegador não oferece armazenamento local para o Rock Precision.");
   const modelo = dadosDoModelo(roformer);
   if (await modeloBaixado(roformer, true)) return;
+  if (!modelo.url) throw new Error("Este modelo está indisponível para download.");
   const resposta = await fetch(new URL(modelo.url).pathname, { signal: sinal });
   if (!resposta.ok || !resposta.body) throw new Error(`Não foi possível baixar o modelo ${roformer === "apollo" ? "de restauração" : "de separação"}. Confira a conexão e tente de novo.`);
   const total = Number(resposta.headers.get("Content-Length")) || modelo.bytes;
   const leitor = resposta.body.getReader();
-  const pedacos: Uint8Array[] = [];
+  const bytes = new Uint8Array(modelo.bytes);
   let recebido = 0;
   for (;;) {
     const { done, value } = await leitor.read();
     if (done) break;
-    pedacos.push(value);
-    recebido += value.length;
-    if (recebido > modelo.bytes) {
+    if (recebido + value.length > modelo.bytes) {
       await leitor.cancel();
       throw new Error("O modelo baixado é maior que o esperado.");
     }
+    bytes.set(value, recebido);
+    recebido += value.length;
     progresso(Math.min(1, recebido / total));
   }
-  const bytes = new Uint8Array(recebido);
-  let p = 0;
-  for (const pedaco of pedacos) {
-    bytes.set(pedaco, p);
-    p += pedaco.length;
-  }
+  if (recebido !== modelo.bytes) throw new Error("O modelo baixado está incompleto.");
   const soma = hex(await crypto.subtle.digest("SHA-256", bytes));
   if (recebido !== modelo.bytes || soma !== modelo.sha256) throw new Error("O modelo baixado não confere e foi descartado.");
   sinal?.throwIfAborted();
@@ -139,7 +153,6 @@ export function definirPlacaDeVideo(ligada: boolean) {
 }
 
 export class SeparadorNoNavegador {
-  private worker: Worker | null = null;
   /** Se a última separação rodou na placa de vídeo (WebGPU). */
   naPlacaDeVideo = false;
   private abortar = new AbortController();
@@ -149,22 +162,58 @@ export class SeparadorNoNavegador {
    * máscara "refinada").
    */
   async separar(canais: Float32Array[], taxa: number, modo: string, progresso: (etapa: string, fracao: number) => void,
-                mascara: PerfilDeMascara = "classica", extras: { refinarAgudos?: boolean; gpu?: boolean } = {}): Promise<FaixaSeparada[]> {
+                mascara: PerfilDeMascara = "classica", extras: { refinarAgudos?: boolean; gpu?: boolean; recuperarBateria?: number; dividirVoz?: boolean; dividirGuitarra?: boolean; usarDueto?: boolean } = {}): Promise<FaixaSeparada[]> {
+    if (modo === PERFIL_ROCK_PRECISION && !rockLocalDisponivel()) throw new Error("O navegador não oferece armazenamento local para o Rock Precision.");
     progresso("Preparando o áudio", 0);
     // O comprimento sai antes: na taxa do modelo (44,1 kHz) a entrada é a própria `canais`,
     // e transferir para o worker esvazia esses buffers.
     const comprimento = canais[0].length;
     const entrada = await reamostrar(canais, taxa, MODELO_DE_SEPARACAO.taxa);
+    let nativo = false;
+    try { nativo = localStorage.getItem("criacao-musical:motor-wasm") === "1"; } catch { /* preferência indisponível */ }
+    const { gpu, usarDueto, dividirGuitarra, refinarAgudos, ...resto } = extras;
+    const etapas: (keyof typeof especialistas)[] = [];
+    if (modo === PERFIL_ROCK_PRECISION && usarDueto && resto.dividirVoz !== false) etapas.push("dueto");
+    if (modo === PERFIL_ROCK_PRECISION && dividirGuitarra) etapas.push("guitarra");
+    const limiteRoFormer = etapas.length ? 0.55 : 1;
+    let faixas = await this.executar({ tipo: "separar", canais: entrada, modo, mascara, nativo, gpu: gpu ?? usarPlacaDeVideo(),
+      refinarAgudos: refinarAgudos && etapas.length === 0, ...resto },
+      (etapa, f) => progresso(etapa, f * limiteRoFormer));
+    for (const [indice, modelo] of etapas.entries()) {
+      const voz = modelo === "dueto";
+      const i = faixas.findIndex((f) => f.id === (voz ? "voz_principal" : "guitarra"));
+      const guia = voz ? faixas[i].canais : undefined;
+      const pai = guia ? guia.map((c, k) => c.map((v, j) => v + faixas[i + 1].canais[k][j])) : faixas[i].canais;
+      // O heap do WebAssembly só é devolvido ao navegador quando o worker termina.
+      try {
+        const partes = await this.executar({ tipo: "especialista", modelo, canais: pai, guia }, (etapa, f) =>
+          progresso(etapa, limiteRoFormer + (1 - limiteRoFormer) * (indice + f) / etapas.length));
+        faixas.splice(i, voz ? 2 : 1, ...partes);
+      } catch (erro) {
+        if (erro instanceof Error && /bad_alloc|out of memory/i.test(erro.message))
+          throw new Error("O navegador não teve memória para o Dry Paint. Use o plugin local do Windows para estas divisões.");
+        throw erro;
+      }
+    }
+    if (etapas.length) faixas = await this.executar({ tipo: "finalizarRock", faixas, refinarAgudos }, (etapa) => progresso(etapa, 1));
+    progresso("Voltando à taxa do projeto", 1);
+    const resultado: FaixaSeparada[] = [];
+    for (const faixa of faixas) resultado.push({ ...faixa, canais: (await reamostrar(faixa.canais, MODELO_DE_SEPARACAO.taxa, taxa)).map((c) => c.subarray(0, comprimento)) });
+    return resultado;
+  }
+
+  private async executar(pedido: Extract<Pedido, { tipo: "separar" | "especialista" | "finalizarRock" }>,
+                         progresso: (etapa: string, fracao: number) => void): Promise<FaixaSeparada[]> {
     const { default: Fabrica } = await import("./separacao.worker?worker");
     const sinal = this.abortar.signal;
     sinal.throwIfAborted();
-    this.worker = new Fabrica({ name: "separacao-de-faixas" });
+    const worker = new Fabrica({ name: "separacao-de-faixas" });
     let cancelar: (() => void) | undefined;
     let etapaAtual = "";
-    const faixas = await new Promise<FaixaSeparada[]>((resolver, rejeitar) => {
+    return new Promise<FaixaSeparada[]>((resolver, rejeitar) => {
       cancelar = () => rejeitar(new Error("Separação cancelada."));
       sinal.addEventListener("abort", cancelar, { once: true });
-      this.worker!.onmessage = (evento: MessageEvent<{ tipo: string; fracao?: number; faixas?: FaixaSeparada[]; mensagem?: string }>) => {
+      worker.onmessage = (evento: MessageEvent<{ tipo: string; fracao?: number; faixas?: FaixaSeparada[]; mensagem?: string }>) => {
         const m = evento.data;
         if (m.tipo === "acelerador") {
           const a = m as { gpu?: boolean; motivo?: string };
@@ -176,20 +225,14 @@ export class SeparadorNoNavegador {
         else if (m.tipo === "pronto") resolver(m.faixas ?? []);
         else if (m.tipo === "erro") rejeitar(new Error(m.mensagem));
       };
-      this.worker!.onerror = (e) => rejeitar(new Error(e.message || "A separação parou com um erro."));
-      let nativo = false;
-      try { nativo = localStorage.getItem("criacao-musical:motor-wasm") === "1"; } catch { /* preferência indisponível */ }
-      const { gpu, ...resto } = extras;
-      this.worker!.postMessage({ tipo: "separar", canais: entrada, modo, mascara, nativo, gpu: gpu ?? usarPlacaDeVideo(), ...resto }, entrada.map((c) => c.buffer as ArrayBuffer));
+      worker.onerror = (e) => rejeitar(new Error(e.message || "A separação parou com um erro."));
+      const transferir = pedido.tipo === "finalizarRock" ? pedido.faixas.flatMap((f) => f.canais)
+        : pedido.tipo === "especialista" ? [...pedido.canais, ...(pedido.guia ?? [])] : pedido.canais;
+      worker.postMessage(pedido, [...new Set(transferir.map((c) => c.buffer as ArrayBuffer))]);
     }).finally(() => {
       if (cancelar) sinal.removeEventListener("abort", cancelar);
-      this.worker?.terminate();
-      this.worker = null;
+      worker.terminate();
     });
-    progresso("Voltando à taxa do projeto", 1);
-    const resultado: FaixaSeparada[] = [];
-    for (const faixa of faixas) resultado.push({ ...faixa, canais: (await reamostrar(faixa.canais, MODELO_DE_SEPARACAO.taxa, taxa)).map((c) => c.subarray(0, comprimento)) });
-    return resultado;
   }
 
   cancelar() {

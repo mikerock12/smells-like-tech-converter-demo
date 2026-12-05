@@ -273,6 +273,13 @@ internal object NucleoNativo {
     data class Janela(val inicio: Long, val amostras: Int, val quadros: Int)
     data class Trecho(val inicio: Long, val amostras: Int)
 
+    internal fun presencaRock(referenciaE: ByteBuffer, referenciaD: ByteBuffer, faixaE: ByteBuffer, faixaD: ByteBuffer, quadros: Int): Int {
+        val estado = NucleoJni.presencaRock(amostras(referenciaE, quadros), amostras(referenciaD, quadros),
+            amostras(faixaE, quadros), amostras(faixaD, quadros), quadros)
+        check(estado in 0..2) { "Áudio inválido para analisar presença." }
+        return estado
+    }
+
     /** Um bloco por vez. Espectro e máscara ficam em buffers diretos do chamador. */
     class StftComplexa(janela: Int, passo: Int, val comprimento: Int) : AutoCloseable {
         private var handle: Long
@@ -286,6 +293,10 @@ internal object NucleoNativo {
         }
 
         private fun aberto() = handle.also { check(it != 0L) }
+
+        fun reconciliarRock(espectro: ByteBuffer, mascaras: ByteBuffer, quantidade: Int, intensidade: Int) =
+            validar(NucleoJni.reconciliarRock(aberto(), amostras(espectro, tamanho), tamanho,
+                amostras(mascaras, quantidade, true), quantidade, intensidade))
 
         fun analisar(esquerda: ByteBuffer, direita: ByteBuffer, espectro: ByteBuffer) =
             validar(NucleoJni.analisarStftComplexa(aberto(), comprimento, amostras(esquerda, comprimento),
@@ -348,6 +359,8 @@ private object NucleoJni {
                                       espectro: ByteBuffer, tamanho: Int): Int
     external fun sintetizarStftComplexa(stft: Long, espectro: ByteBuffer, mascara: ByteBuffer?, tamanho: Int,
                                         zerarDc: Boolean, esquerda: ByteBuffer, direita: ByteBuffer, n: Int): Int
+    external fun reconciliarRock(stft: Long, espectro: ByteBuffer, tamanho: Int, mascaras: ByteBuffer, quantidade: Int, intensidade: Int): Int
+    external fun presencaRock(referenciaE: ByteBuffer, referenciaD: ByteBuffer, faixaE: ByteBuffer, faixaD: ByteBuffer, quadros: Int): Int
     external fun criarMixer(taxa: Int): Long
     external fun destruirMixer(mixer: Long)
     external fun fonte(mixer: Long, id: ByteArray, esquerda: ByteBuffer, direita: ByteBuffer?, quadros: Int): Int

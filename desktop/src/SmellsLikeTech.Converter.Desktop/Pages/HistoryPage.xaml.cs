@@ -32,10 +32,10 @@ public sealed partial class HistoryPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Limpar histórico",
-            Content = "Os registros de conversões anteriores serão apagados. Os arquivos convertidos não são afetados.",
-            PrimaryButtonText = "Limpar",
-            CloseButtonText = "Cancelar",
+            Title = Linguagem.T("Limpar histórico"),
+            Content = Linguagem.T("Os registros de conversões anteriores serão apagados. Os arquivos convertidos não são afetados."),
+            PrimaryButtonText = Linguagem.T("Limpar"),
+            CloseButtonText = Linguagem.T("Cancelar"),
             DefaultButton = ContentDialogButton.Close
         };
 

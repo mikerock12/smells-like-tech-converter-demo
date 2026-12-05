@@ -1,5 +1,6 @@
 "use client";
 
+import { Texto, AtributosTraduzidos } from "@/app/IdiomaDoSite";
 import { Turnstile } from "@/lib/conta/Turnstile";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -93,7 +94,7 @@ export default function MinhaConta({ sitekey }: { sitekey?: string }) {
   if (etapa.tipo === "carregando") {
     return (
       <aside className="instalacao" aria-live="polite">
-        <h2>Abrindo a conta…</h2>
+        <h2><Texto mensagem={"Abrindo a conta…"} /></h2>
       </aside>
     );
   }
@@ -157,13 +158,13 @@ function Entrar({ aoEntrar, sitekey }: { aoEntrar: () => void; sitekey?: string 
   if (!enviado) {
     return (
       <section className="plugin-page__secao">
-        <h2 className="panel__title">Entrar</h2>
-        <p className="panel__descricao">Use o e-mail da compra. Se ainda não comprou, a conta nasce vazia e as compras aparecem nela.</p>
+        <h2 className="panel__title"><Texto mensagem={"Entrar"} /></h2>
+        <p className="panel__descricao"><Texto mensagem={"Use o e-mail da compra. Se ainda não comprou, a conta nasce vazia e as compras aparecem nela."} /></p>
         <form className="grid" onSubmit={pedir}>
           {sitekey && <Turnstile key={desafio} sitekey={sitekey} acao="conta_codigo" atualizar={setToken} />}
           <label className="field">
-            <span className="field__label">E-mail</span>
-            <input
+            <span className="field__label"><Texto mensagem={"E-mail"} /></span>
+            <AtributosTraduzidos atributos={["placeholder"]}><input
               type="email"
               value={email}
               onChange={(evento) => setEmail(evento.target.value)}
@@ -171,12 +172,12 @@ function Entrar({ aoEntrar, sitekey }: { aoEntrar: () => void; sitekey?: string 
               autoComplete="email"
               required
               disabled={ocupado}
-            />
+            /></AtributosTraduzidos>
           </label>
           <div className="field field--wide">
             <div className="plugin__acoes">
               <button type="submit" className="button button--primary" disabled={ocupado || (!!sitekey && !token)}>
-                {ocupado ? "Enviando…" : "Mandar o código"}
+                {(ocupado ? <Texto mensagem={"Enviando…"} /> : <Texto mensagem={"Mandar o código"} />)}
               </button>
             </div>
           </div>
@@ -188,14 +189,11 @@ function Entrar({ aoEntrar, sitekey }: { aoEntrar: () => void; sitekey?: string 
 
   return (
     <section className="plugin-page__secao">
-      <h2 className="panel__title">Digite o código</h2>
-      <p className="panel__descricao">
-        Mandamos 6 números para <strong>{email}</strong>. Vale por 10 minutos. Não chegou em um minuto? Olhe o spam e as
-        promoções.
-      </p>
+      <h2 className="panel__title"><Texto mensagem={"Digite o código"} /></h2>
+      <p className="panel__descricao"><Texto mensagem={"Mandamos 6 números para "} /><strong>{email}</strong><Texto mensagem={". Vale por 10 minutos. Não chegou em um minuto? Olhe o spam e as promoções."} /></p>
       <form className="grid" onSubmit={confirmar}>
         <label className="field">
-          <span className="field__label">Código</span>
+          <span className="field__label"><Texto mensagem={"Código"} /></span>
           <input
             type="text"
             inputMode="numeric"
@@ -213,11 +211,9 @@ function Entrar({ aoEntrar, sitekey }: { aoEntrar: () => void; sitekey?: string 
         <div className="field field--wide">
           <div className="plugin__acoes">
             <button type="submit" className="button button--primary" disabled={ocupado}>
-              {ocupado ? "Conferindo…" : "Entrar"}
+              {(ocupado ? <Texto mensagem={"Conferindo…"} /> : <Texto mensagem={"Entrar"} />)}
             </button>
-            <button type="button" className="button button--ghost" disabled={ocupado} onClick={() => setEnviado(false)}>
-              Trocar o e-mail ou pedir outro código
-            </button>
+            <button type="button" className="button button--ghost" disabled={ocupado} onClick={() => setEnviado(false)}><Texto mensagem={"Trocar o e-mail ou pedir outro código"} /></button>
           </div>
         </div>
       </form>
@@ -269,37 +265,27 @@ function Dentro({ conta, agora, aoSair }: { conta: Conta; agora: number; aoSair:
     <>
       <section className="plugin-page__secao">
         <div className="conta__topo">
-          <p className="panel__descricao">
-            Conta de <strong>{conta.email}</strong>
+          <p className="panel__descricao"><Texto mensagem={"Conta de "} /><strong>{conta.email}</strong>
             {conta.admin && (
               <>
                 {" · "}
-                <a className="converter__link" href="/admin">
-                  Painel administrativo
-                </a>
+                <a className="converter__link" href="/admin"><Texto mensagem={"Painel administrativo"} /></a>
               </>
             )}
           </p>
           <div className="plugin__acoes">
-            <button type="button" className="button button--ghost" onClick={() => void sair(false)} disabled={saindo}>
-              Sair
-            </button>
-            <button type="button" className="button button--ghost" onClick={() => void sair(true)} disabled={saindo}>
-              Sair e tirar a chave deste navegador
-            </button>
+            <button type="button" className="button button--ghost" onClick={() => void sair(false)} disabled={saindo}><Texto mensagem={"Sair"} /></button>
+            <button type="button" className="button button--ghost" onClick={() => void sair(true)} disabled={saindo}><Texto mensagem={"Sair e tirar a chave deste navegador"} /></button>
           </div>
         </div>
         {aviso && <p className="notice">{aviso}</p>}
       </section>
 
       <section className="plugin-page__secao">
-        <h2 className="panel__title">Suas licenças</h2>
+        <h2 className="panel__title"><Texto mensagem={"Suas licenças"} /></h2>
         {conta.licencas.length === 0 ? (
-          <p className="panel__descricao">
-            Nenhuma compra com este e-mail ainda. Comprou com outro endereço? Saia e entre com ele.{" "}
-            <a className="converter__link" href="/precos">
-              Ver os planos
-            </a>
+          <p className="panel__descricao"><Texto mensagem={"Nenhuma compra com este e-mail ainda. Comprou com outro endereço? Saia e entre com ele."} />{" "}
+            <a className="converter__link" href="/precos"><Texto mensagem={"Ver os planos"} /></a>
             .
           </p>
         ) : (
@@ -368,20 +354,20 @@ function Aparelhos({ licencas }: { licencas: readonly Licenca[] }) {
   if (licencas.length === 0) return null;
   return (
     <section className="plugin-page__secao">
-      <h2 className="panel__title">Aparelhos ativados</h2>
+      <h2 className="panel__title"><Texto mensagem={"Aparelhos ativados"} /></h2>
       <label className="field">
-        <span>Licença</span>
+        <span><Texto mensagem={"Licença"} /></span>
         <select value={ref} disabled={ocupado} onChange={(evento) => void listar(evento.target.value)}>
-          <option value="">Escolha uma licença</option>
+          <option value=""><Texto mensagem={"Escolha uma licença"} /></option>
           {licencas.map((licenca) => <option key={licenca.ref} value={licenca.ref}>{nomeDoPlano(licenca.plano)} · {licenca.ref}</option>)}
         </select>
       </label>
-      {ref && !ocupado && !aviso && linhas.length === 0 && <p>Nenhum aparelho ativado.</p>}
+      {ref && !ocupado && !aviso && linhas.length === 0 && <p><Texto mensagem={"Nenhum aparelho ativado."} /></p>}
       {linhas.length > 0 && <ul>{linhas.map((linha) => (
         <li key={linha.dispositivo}>
           {{ site: "Navegador", windows: "Windows", android: "Android" }[linha.plataforma] ?? linha.plataforma}
-          {" · "}{linha.dispositivo.slice(-6)}{" · último uso em "}{new Date(linha.ultimoUso).toLocaleDateString("pt-BR")}
-          {" "}<button className="button button--ghost" type="button" disabled={ocupado} onClick={() => void liberar(linha.dispositivo)}>Liberar</button>
+          {" · "}{linha.dispositivo.slice(-6)}<Texto mensagem={" · último uso em "} />{new Date(linha.ultimoUso).toLocaleDateString("pt-BR")}
+          {" "}<button className="button button--ghost" type="button" disabled={ocupado} onClick={() => void liberar(linha.dispositivo)}><Texto mensagem={"Liberar"} /></button>
         </li>
       ))}</ul>}
       {aviso && <p role="status">{aviso}</p>}
@@ -435,27 +421,23 @@ function SeuUso({ conta }: { conta: Conta }) {
 
   return (
     <section className="plugin-page__secao">
-      <h2 className="panel__title">Seu uso nos últimos 30 dias</h2>
-      <p className="panel__descricao">
-        Para você acompanhar o que usa, a conta soma quantos arquivos passaram por cada ferramenta e o tamanho total,
-        por dia. Nunca o nome nem o conteúdo de arquivo nenhum. O navegador manda essa contagem quando você sai da
-        página, nunca durante a conversão.
-      </p>
+      <h2 className="panel__title"><Texto mensagem={"Seu uso nos últimos 30 dias"} /></h2>
+      <p className="panel__descricao"><Texto mensagem={"Para você acompanhar o que usa, a conta soma quantos arquivos passaram por cada ferramenta e o tamanho total, por dia. Nunca o nome nem o conteúdo de arquivo nenhum. O navegador manda essa contagem quando você sai da página, nunca durante a conversão."} /></p>
       <label className="field field--check conta__registro">
         <input type="checkbox" checked={ligado} disabled={ocupado} onChange={(evento) => void mudar(evento.target.checked)} />
-        <span>Registrar o meu uso nesta conta</span>
+        <span><Texto mensagem={"Registrar o meu uso nesta conta"} /></span>
       </label>
 
       {uso.length === 0 ? (
-        <p className="panel__descricao">{ligado ? "Nada registrado nos últimos 30 dias." : "O registro está desligado."}</p>
+        <p className="panel__descricao">{(ligado ? <Texto mensagem={"Nada registrado nos últimos 30 dias."} /> : <Texto mensagem={"O registro está desligado."} />)}</p>
       ) : (
         <div className="conta__tabela">
           <table className="tabela-comparacao">
             <thead>
               <tr>
-                <th scope="col">Ferramenta</th>
-                <th scope="col" className="numero-celula">Arquivos</th>
-                <th scope="col" className="numero-celula">Tamanho</th>
+                <th scope="col"><Texto mensagem={"Ferramenta"} /></th>
+                <th scope="col" className="numero-celula"><Texto mensagem={"Arquivos"} /></th>
+                <th scope="col" className="numero-celula"><Texto mensagem={"Tamanho"} /></th>
               </tr>
             </thead>
             <tbody>
@@ -469,7 +451,7 @@ function SeuUso({ conta }: { conta: Conta }) {
             </tbody>
             <tfoot>
               <tr>
-                <th scope="row">Total</th>
+                <th scope="row"><Texto mensagem={"Total"} /></th>
                 <td className="numero-celula">{total.toLocaleString("pt-BR")}</td>
                 <td className="numero-celula">{formatBytes(uso.reduce((soma, linha) => soma + linha.bytes, 0))}</td>
               </tr>
@@ -482,17 +464,11 @@ function SeuUso({ conta }: { conta: Conta }) {
         <div className="plugin__acoes">
           {confirmarApagar ? (
             <>
-              <button type="button" className="button" disabled={ocupado} onClick={() => void apagar()}>
-                Sim, apagar tudo
-              </button>
-              <button type="button" className="button button--ghost" disabled={ocupado} onClick={() => setConfirmarApagar(false)}>
-                Cancelar
-              </button>
+              <button type="button" className="button" disabled={ocupado} onClick={() => void apagar()}><Texto mensagem={"Sim, apagar tudo"} /></button>
+              <button type="button" className="button button--ghost" disabled={ocupado} onClick={() => setConfirmarApagar(false)}><Texto mensagem={"Cancelar"} /></button>
             </>
           ) : (
-            <button type="button" className="button button--ghost" disabled={ocupado} onClick={() => setConfirmarApagar(true)}>
-              Apagar o meu histórico
-            </button>
+            <button type="button" className="button button--ghost" disabled={ocupado} onClick={() => setConfirmarApagar(true)}><Texto mensagem={"Apagar o meu histórico"} /></button>
           )}
         </div>
       )}
@@ -548,34 +524,29 @@ function CartaoDaLicenca({
     <article className={`instalacao ${ativaAqui ? "instalacao--pronta" : estornada || vencida ? "instalacao--aviso" : ""}`}>
       <span className="instalacao__selo">{selo}</span>
       <h2>{nomeDoPlano(licenca.plano)}</h2>
-      <p className="instalacao__detalhe">
-        Pedido {licenca.ref}
-        {licenca.pagoEm && ` · ${licenca.centavos > 0 ? "pago" : "registrado"} em ${data(licenca.pagoEm)}`} · {licenca.centavos > 0 ? formatarReais(licenca.centavos) : "cortesia"}
+      <p className="instalacao__detalhe"><Texto mensagem={"Pedido "} />{licenca.ref}
+        {licenca.pagoEm && ` · ${licenca.centavos > 0 ? "pago" : "registrado"} em ${data(licenca.pagoEm)}`} · {(licenca.centavos > 0 ? formatarReais(licenca.centavos) : <Texto mensagem={"cortesia"} />)}
         {" · " + [alcance.site && "site e plugin", alcance.app && "aplicativo para Windows", alcance.android && "app para Android"].filter(Boolean).join(", ")}
       </p>
-      {estornada && <p className="instalacao__detalhe">O valor voltou pelo Mercado Pago, e a chave deste pedido não aparece mais.</p>}
+      {estornada && <p className="instalacao__detalhe"><Texto mensagem={"O valor voltou pelo Mercado Pago, e a chave deste pedido não aparece mais."} /></p>}
       {licenca.chave && (
         <>
           <details className="conta__chave">
-            <summary>Ver a chave</summary>
+            <summary><Texto mensagem={"Ver a chave"} /></summary>
             <pre className="chave">{chaveLegivel(licenca.chave)}</pre>
           </details>
           <div className="plugin__acoes">
             {alcance.site && !vencida && !ativaAqui && (
-              <button type="button" className="button button--primary" onClick={() => void ativar(licenca.chave ?? "")}>
-                Usar neste navegador
-              </button>
+              <button type="button" className="button button--primary" onClick={() => void ativar(licenca.chave ?? "")}><Texto mensagem={"Usar neste navegador"} /></button>
             )}
             <button
               type="button"
               className="button"
               onClick={() => void navigator.clipboard.writeText(licenca.chave ?? "").then(() => setCopiada(true))}
             >
-              {copiada ? "Copiada" : "Copiar a chave"}
+              {(copiada ? <Texto mensagem={"Copiada"} /> : <Texto mensagem={"Copiar a chave"} />)}
             </button>
-            <button type="button" className="button button--ghost" onClick={baixar}>
-              Baixar a chave (.txt)
-            </button>
+            <button type="button" className="button button--ghost" onClick={baixar}><Texto mensagem={"Baixar a chave (.txt)"} /></button>
           </div>
         </>
       )}
@@ -587,33 +558,20 @@ function CartaoDaLicenca({
 function SemInternet() {
   return (
     <section className="plugin-page__secao">
-      <h2 className="panel__title">Para usar sem internet</h2>
-      <p className="panel__descricao">
-        A chave é um texto assinado que se confere sozinho, sem consultar a gente. Depois que ela está no lugar certo, a
-        internet não faz falta.
-      </p>
+      <h2 className="panel__title"><Texto mensagem={"Para usar sem internet"} /></h2>
+      <p className="panel__descricao"><Texto mensagem={"A chave é um texto assinado que se confere sozinho, sem consultar a gente. Depois que ela está no lugar certo, a internet não faz falta."} /></p>
       <div className="grid">
         <div className="cartao">
-          <strong>No site</strong>
-          <p>
-            Ao entrar na conta, a chave do Pro fica guardada neste navegador. Em outro navegador ou computador, entre de novo
-            ou cole a chave em <a className="converter__link" href="/chave">/chave</a>. Limpar os dados do site, ou usar uma
-            janela anônima, apaga a chave guardada.
-          </p>
+          <strong><Texto mensagem={"No site"} /></strong>
+          <p><Texto mensagem={"Ao entrar na conta, a chave do Pro fica guardada neste navegador. Em outro navegador ou computador, entre de novo ou cole a chave em "} /><a className="converter__link" href="/chave"><Texto mensagem={"/chave"} /></a><Texto mensagem={". Limpar os dados do site, ou usar uma janela anônima, apaga a chave guardada."} /></p>
         </div>
         <div className="cartao">
-          <strong>No aplicativo para Windows</strong>
-          <p>
-            Abra Configurações → Licença e cole a chave. É uma vez só: ela fica salva no computador e vale sem internet,
-            em até 3 computadores.
-          </p>
+          <strong><Texto mensagem={"No aplicativo para Windows"} /></strong>
+          <p><Texto mensagem={"Abra Configurações → Licença e cole a chave. É uma vez só: ela fica salva no computador e vale sem internet, em até 3 computadores."} /></p>
         </div>
         <div className="cartao">
-          <strong>Uma cópia de segurança</strong>
-          <p>
-            Use “Baixar a chave” e guarde o arquivo em Documentos, no seu Drive ou no seu e-mail. Quem tem a chave usa a
-            licença: não publique nem mande para outras pessoas.
-          </p>
+          <strong><Texto mensagem={"Uma cópia de segurança"} /></strong>
+          <p><Texto mensagem={"Use “Baixar a chave” e guarde o arquivo em Documentos, no seu Drive ou no seu e-mail. Quem tem a chave usa a licença: não publique nem mande para outras pessoas."} /></p>
         </div>
       </div>
     </section>
@@ -639,19 +597,16 @@ function ApagarConta() {
   }
   return (
     <section className="plugin-page__secao">
-      <h2 className="panel__title">Apagar a conta</h2>
-      <p className="panel__descricao">
-        Apaga o cadastro, as sessões e o histórico de uso. As compras e as chaves continuam valendo e guardadas, por
-        obrigação fiscal: entrar de novo com o mesmo e-mail mostra as suas licenças outra vez.
-      </p>
+      <h2 className="panel__title"><Texto mensagem={"Apagar a conta"} /></h2>
+      <p className="panel__descricao"><Texto mensagem={"Apaga o cadastro, as sessões e o histórico de uso. As compras e as chaves continuam valendo e guardadas, por obrigação fiscal: entrar de novo com o mesmo e-mail mostra as suas licenças outra vez."} /></p>
       <div className="plugin__acoes">
         {confirmar ? (
           <>
-            <button type="button" className="button" disabled={ocupado} onClick={() => void apagar()}>Sim, apagar a minha conta</button>
-            <button type="button" className="button button--ghost" disabled={ocupado} onClick={() => setConfirmar(false)}>Cancelar</button>
+            <button type="button" className="button" disabled={ocupado} onClick={() => void apagar()}><Texto mensagem={"Sim, apagar a minha conta"} /></button>
+            <button type="button" className="button button--ghost" disabled={ocupado} onClick={() => setConfirmar(false)}><Texto mensagem={"Cancelar"} /></button>
           </>
         ) : (
-          <button type="button" className="button button--ghost" onClick={() => setConfirmar(true)}>Apagar a minha conta</button>
+          <button type="button" className="button button--ghost" onClick={() => setConfirmar(true)}><Texto mensagem={"Apagar a minha conta"} /></button>
         )}
       </div>
       {aviso && <p className="notice">{aviso}</p>}

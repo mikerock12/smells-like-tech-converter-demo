@@ -39,9 +39,9 @@ public sealed partial class StudioPage
         painel.Children.Add(Muted("Salve uma cópia portátil antes de sair, descarte o projeto atual ou comece outro sem salvar."));
         var dialogo = new ContentDialog
         {
-            Title = "O que fazer com o projeto?",
+            Title = Linguagem.T("O que fazer com o projeto?"),
             Content = painel,
-            CloseButtonText = "Cancelar",
+            CloseButtonText = Linguagem.T("Cancelar"),
             XamlRoot = XamlRoot
         };
         var salvarESair = Action("Salvar projeto e sair");
@@ -55,14 +55,14 @@ public sealed partial class StudioPage
                 (App.MainWindow as MainWindow)?.Open("start");
             }
         };
-        var sair = new Button { Content = "Sair sem salvar", HorizontalAlignment = HorizontalAlignment.Stretch };
+        var sair = new Button { Content = Linguagem.T("Sair sem salvar"), HorizontalAlignment = HorizontalAlignment.Stretch };
         sair.Click += (_, _) =>
         {
             dialogo.Hide();
             DiscardProject();
             (App.MainWindow as MainWindow)?.Open("start");
         };
-        var novo = new Button { Content = "Começar um novo sem salvar", HorizontalAlignment = HorizontalAlignment.Stretch };
+        var novo = new Button { Content = Linguagem.T("Começar um novo sem salvar"), HorizontalAlignment = HorizontalAlignment.Stretch };
         novo.Click += (_, _) =>
         {
             dialogo.Hide();
@@ -123,11 +123,11 @@ public sealed partial class StudioPage
 
         var dialogo = new ContentDialog
         {
-            Title = "Salvar o projeto antes de sair?",
+            Title = Linguagem.T("Salvar o projeto antes de sair?"),
             Content = Muted("O projeto é salvo com as mídias num arquivo .sltstudio, que abre de novo no Windows, no site e no Android. Sem salvar, ele é descartado. Uma exportação em andamento continua na fila."),
-            PrimaryButtonText = "Salvar e sair",
-            SecondaryButtonText = "Sair sem salvar",
-            CloseButtonText = "Continuar editando",
+            PrimaryButtonText = Linguagem.T("Salvar e sair"),
+            SecondaryButtonText = Linguagem.T("Sair sem salvar"),
+            CloseButtonText = Linguagem.T("Continuar editando"),
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot
         };
@@ -270,7 +270,7 @@ public sealed partial class StudioPage
 
         if (snapshot.Status == JobStatus.Queued)
         {
-            ExportProgressText.Text = "Exportação aguardando a vez na fila…";
+            ExportProgressText.Text = Linguagem.T("Exportação aguardando a vez na fila…");
             return;
         }
 
@@ -337,15 +337,15 @@ public sealed partial class StudioPage
             painel.Children.Add(elemento);
         }
 
-        var abrir = new Button { Content = "Abrir a pasta", HorizontalAlignment = HorizontalAlignment.Stretch };
+        var abrir = new Button { Content = Linguagem.T("Abrir a pasta"), HorizontalAlignment = HorizontalAlignment.Stretch };
         abrir.Click += (_, _) => ShellHelper.RevealInExplorer(caminho);
         painel.Children.Add(abrir);
 
-        painel.Children.Add(new TextBlock { Text = "Conte como foi", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        painel.Children.Add(new TextBlock { Text = Linguagem.T("Conte como foi"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         painel.Children.Add(Muted("Nome, e-mail e feedback são obrigatórios. A mensagem abre no seu app de e-mail."));
-        var nome = new TextBox { Header = "Seu nome" };
-        var email = new TextBox { Header = "Seu e-mail" };
-        var mensagem = new TextBox { Header = "Seu feedback", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 70 };
+        var nome = new TextBox { Header = Linguagem.T("Seu nome") };
+        var email = new TextBox { Header = Linguagem.T("Seu e-mail") };
+        var mensagem = new TextBox { Header = Linguagem.T("Seu feedback"), AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 70 };
         var enviar = Action("Enviar feedback");
         enviar.IsEnabled = false;
         void Validar() => enviar.IsEnabled = !string.IsNullOrWhiteSpace(nome.Text) && EmailValido(email.Text) && !string.IsNullOrWhiteSpace(mensagem.Text);
@@ -365,9 +365,9 @@ public sealed partial class StudioPage
 
         var dialogo = new ContentDialog
         {
-            Title = "Pronto!",
+            Title = Linguagem.T("Pronto!"),
             Content = new ScrollViewer { Content = painel, MaxHeight = 640, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
-            CloseButtonText = "Fechar",
+            CloseButtonText = Linguagem.T("Fechar"),
             XamlRoot = raiz
         };
         dialogo.Closed += (_, _) =>

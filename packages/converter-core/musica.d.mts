@@ -35,7 +35,8 @@ export interface ProjetoMusical {
   contagem: number; latencia: { entrada: number; saida: number; medida: boolean; ajuste?: number };
   loop: { ligado: boolean; inicio: number; fim: number };
   punch: { ligado: boolean; entrada: number; saida: number };
-  separacoes: { id: string; midia: string; modo: string; modelo: string; faixas: string[]; perfilDeQualidade?: "legacy" | "studio" | "maximum"; perfilDeMascara?: "classica" | "refinada" }[];
+  separacoes: { id: string; midia: string; modo: string; modelo: string; faixas: string[]; perfilDeQualidade?: "legacy" | "studio" | "maximum" | "rock-precision-v1"; perfilDeMascara?: "classica" | "refinada";
+    rockPrecision?: { versao: number; sha256: string; bateria: number; dividirVoz: boolean; dividirGuitarra?: boolean; presenca?: Record<string, string> } }[];
 }
 export interface Clique { quadro: number; forte: boolean }
 export interface PlanoDaGravacao { inicioDoTransporte: number; inicioDaTomada: number; fimDaTomada: number | null; cliquesDaContagem: Clique[]; preRolagem: number }

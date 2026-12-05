@@ -1,5 +1,7 @@
 package br.com.smellsliketech.converter.ui
 
+import br.com.smellsliketech.converter.traduz
+
 import android.content.Context
 import android.content.Intent
 import android.media.MediaPlayer
@@ -81,17 +83,17 @@ fun ResultadoFinal(resultado: Resultado, preset: Preset?, fechar: () -> Unit) {
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Pronto!", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Text(traduz("Pronto!"), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 Text("${resultado.nome} · ${tamanho(resultado.bytes)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 PreviaDoResultado(resultado)
-                Text("Enviar para", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(traduz("Enviar para"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 BarraDeCompartilhar(resultado, pacotesDaRede(preset))
                 if (preset != null && preset.id != "personalizado") {
-                    Text("${preset.rede} aparece primeiro porque foi a rede escolhida; toque em Outros para o resto.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(traduz("{0} aparece primeiro porque foi a rede escolhida; toque em Outros para o resto.", (preset.rede).toString()), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                OutlinedButton(onClick = { avaliarNaPlay(contexto) }, modifier = Modifier.fillMaxWidth()) { Text("Avaliar na Google Play") }
+                OutlinedButton(onClick = { avaliarNaPlay(contexto) }, modifier = Modifier.fillMaxWidth()) { Text(traduz("Avaliar na Google Play")) }
                 FormularioDeFeedback()
-                TextButton(onClick = fechar, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Fechar") }
+                TextButton(onClick = fechar, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text(traduz("Fechar")) }
             }
         }
     }
@@ -171,11 +173,11 @@ private fun FormularioDeFeedback() {
     var mensagem by rememberSaveable { mutableStateOf("") }
     var aviso by remember { mutableStateOf<String?>(null) }
     val valido = nome.isNotBlank() && emailValido(email) && mensagem.isNotBlank()
-    Text("Conte como foi", fontWeight = FontWeight.SemiBold)
-    Text("Nome, e-mail e feedback são obrigatórios. A mensagem abre no seu app de e-mail.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    OutlinedTextField(nome, { nome = it }, label = { Text("Seu nome") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-    OutlinedTextField(email, { email = it }, label = { Text("Seu e-mail") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth())
-    OutlinedTextField(mensagem, { mensagem = it }, label = { Text("Seu feedback") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+    Text(traduz("Conte como foi"), fontWeight = FontWeight.SemiBold)
+    Text(traduz("Nome, e-mail e feedback são obrigatórios. A mensagem abre no seu app de e-mail."), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    OutlinedTextField(nome, { nome = it }, label = { Text(traduz("Seu nome")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    OutlinedTextField(email, { email = it }, label = { Text(traduz("Seu e-mail")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth())
+    OutlinedTextField(mensagem, { mensagem = it }, label = { Text(traduz("Seu feedback")) }, minLines = 3, modifier = Modifier.fillMaxWidth())
     aviso?.let { Text(it, fontSize = 12.sp, color = Cores.amarelo) }
     Button(
         onClick = {
@@ -187,7 +189,7 @@ private fun FormularioDeFeedback() {
         },
         enabled = valido,
         modifier = Modifier.fillMaxWidth(),
-    ) { Text("Enviar feedback") }
+    ) { Text(traduz("Enviar feedback")) }
 }
 
 private fun emailValido(email: String): Boolean =

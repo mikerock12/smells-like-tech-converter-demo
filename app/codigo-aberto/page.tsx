@@ -1,3 +1,4 @@
+import { Texto } from "@/app/IdiomaDoSite";
 import type { Metadata } from "next";
 
 import { SiteFooter, SiteHeader } from "../SiteChrome";
@@ -72,58 +73,37 @@ export default function PaginaDoCodigoAberto() {
       <SiteHeader page="outra" />
       <main className="plugin-page legal">
         <header className="plugin-page__topo">
-          <p className="converter__eyebrow">Código aberto</p>
-          <h1>
-            Feito com
-            <br />
-            <em>software livre.</em>
+          <p className="converter__eyebrow"><Texto mensagem={"Código aberto"} /></p>
+          <h1><Texto mensagem={"Feito com"} /><br />
+            <em><Texto mensagem={"software livre."} /></em>
           </h1>
-          <p className="plugin-page__lead">
-            O Smells Like Tech Converter é um produto pago, mas as conversões se apoiam em projetos de código aberto mantidos
-            por muita gente. Cada um continua com a própria licença. Aqui está o que usamos, para quê, e onde está o código.
-          </p>
+          <p className="plugin-page__lead"><Texto mensagem={"O Smells Like Tech Converter é um produto pago, mas as conversões se apoiam em projetos de código aberto mantidos por muita gente. Cada um continua com a própria licença. Aqui está o que usamos, para quê, e onde está o código."} /></p>
         </header>
 
         <section className="plugin-page__secao">
-          <h2 className="panel__title">No site</h2>
-          <p>Rodam no seu navegador: os arquivos não saem do aparelho.</p>
+          <h2 className="panel__title"><Texto mensagem={"No site"} /></h2>
+          <p><Texto mensagem={"Rodam no seu navegador: os arquivos não saem do aparelho."} /></p>
           <Lista itens={site} />
         </section>
 
         <section className="plugin-page__secao">
-          <h2 className="panel__title">No app para Android</h2>
+          <h2 className="panel__title"><Texto mensagem={"No app para Android"} /></h2>
           <Lista itens={android} />
-          <p>
-            O FFmpeg vai dentro do app como um programa à parte, compilado dos códigos-fonte oficiais. Os textos completos das
-            licenças e a receita exata da compilação estão em{" "}
-            <a href="/codigo-aberto/licencas-android.txt">licencas-android.txt</a>, e também dentro do próprio app. O OCR usa o
-            ML Kit do Google, que não é de código aberto e segue os termos dele.
-          </p>
+          <p><Texto mensagem={"O FFmpeg vai dentro do app como um programa à parte, compilado dos códigos-fonte oficiais. Os textos completos das licenças e a receita exata da compilação estão em"} />{" "}
+            <a href="/codigo-aberto/licencas-android.txt"><Texto mensagem={"licencas-android.txt"} /></a><Texto mensagem={", e também dentro do próprio app. O OCR usa o ML Kit do Google, que não é de código aberto e segue os termos dele."} /></p>
         </section>
 
         <section className="plugin-page__secao">
-          <h2 className="panel__title">No aplicativo para Windows e no plugin</h2>
+          <h2 className="panel__title"><Texto mensagem={"No aplicativo para Windows e no plugin"} /></h2>
           <Lista itens={windows} />
-          <p>
-            Os avisos completos ficam na pasta Licenses, ao lado do programa instalado. A narração Kokoro-82M usa
-            o modelo Apache-2.0, Sherpa-ONNX Apache-2.0 e o fonemizador eSpeak-NG GPLv3.
-          </p>
+          <p><Texto mensagem={"Os avisos completos ficam na pasta Licenses, ao lado do programa instalado. A narração Kokoro-82M usa o modelo Apache-2.0, Sherpa-ONNX Apache-2.0 e o fonemizador eSpeak-NG GPLv3."} /></p>
         </section>
 
         <section className="plugin-page__secao">
-          <h2 className="panel__title">Código-fonte e contato</h2>
-          <p>
-            Os clientes integrados com Kokoro-82M são software livre sob GNU GPLv3 ou posterior, sem garantia.
-            Os pesos Kokoro e o Sherpa-ONNX são Apache-2.0; o fonemizador eSpeak-NG é GPLv3.
-            O <a href="https://github.com/mikerock12/smells-like-tech-converter-demo">código dos clientes</a>,
-            as licenças e as receitas estão no repositório. Os fontes correspondentes aos binários
-            ficam nas <a href="https://github.com/mikerock12/smells-like-tech-converter-demo/releases">releases públicas</a>,
-            em um repositório de demonstração separado do backend comercial e dos dados privados.
-          </p>
-          <p>
-            Os componentes LGPL (FFmpeg, LAME, libheif-js e lamejs) podem ser obtidos nos links acima e substituídos. Se quiser
-            uma cópia do código-fonte exato que usamos, ou achar um erro nesta lista, escreva para{" "}
-            <a href="mailto:converter@smellsliketech.com.br">converter@smellsliketech.com.br</a>.
+          <h2 className="panel__title"><Texto mensagem={"Código-fonte e contato"} /></h2>
+          <p><Texto mensagem={"Os clientes integrados com Kokoro-82M são software livre sob GNU GPLv3 ou posterior, sem garantia. Os pesos Kokoro e o Sherpa-ONNX são Apache-2.0; o fonemizador eSpeak-NG é GPLv3. O "} /><a href="https://github.com/mikerock12/smells-like-tech-converter-demo"><Texto mensagem={"código dos clientes"} /></a><Texto mensagem={", as licenças e as receitas estão no repositório. Os fontes correspondentes aos binários ficam nas "} /><a href="https://github.com/mikerock12/smells-like-tech-converter-demo/releases"><Texto mensagem={"releases públicas"} /></a><Texto mensagem={", em um repositório de demonstração separado do backend comercial e dos dados privados."} /></p>
+          <p><Texto mensagem={"Os componentes LGPL (FFmpeg, LAME, libheif-js e lamejs) podem ser obtidos nos links acima e substituídos. Se quiser uma cópia do código-fonte exato que usamos, ou achar um erro nesta lista, escreva para"} />{" "}
+            <a href="mailto:converter@smellsliketech.com.br"><Texto mensagem={"converter@smellsliketech.com.br"} /></a>.
           </p>
         </section>
       </main>

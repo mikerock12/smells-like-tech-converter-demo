@@ -1,5 +1,7 @@
 package br.com.smellsliketech.converter.ui
 
+import br.com.smellsliketech.converter.traduz
+
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -58,7 +60,7 @@ fun AcaoDoEditor(acao: AcaoEditor, descricao: String, modifier: Modifier = Modif
         }.build()
     }
     TooltipBox(positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-        tooltip = { PlainTooltip { Text(descricao) } }, state = rememberTooltipState()) {
+        tooltip = { PlainTooltip { Text(traduz(descricao)) } }, state = rememberTooltipState()) {
         FilledTonalIconButton(onClick = executar, enabled = habilitada, modifier = modifier,
             colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = if (selecionada)
                 MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer)) {

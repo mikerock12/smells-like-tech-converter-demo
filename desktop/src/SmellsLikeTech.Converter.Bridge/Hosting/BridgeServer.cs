@@ -19,6 +19,7 @@ using SmellsLikeTech.Converter.Core.Media;
 using SmellsLikeTech.Converter.Core.Music;
 using SmellsLikeTech.Converter.Core.Operations;
 using SmellsLikeTech.Converter.Core.Options;
+using SmellsLikeTech.Converter.Engine.Music;
 
 namespace SmellsLikeTech.Converter.Bridge.Hosting;
 
@@ -135,12 +136,18 @@ public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiT
             Protocolo = Protocolo,
             MascarasDaSeparacaoMusical = MusicNative.IsAvailable ? ["classica", "refinada"] : ["classica"],
             GerenciaModelosMusicais = true,
-            RecursosDaSeparacaoMusical = MusicNative.HasStemRefine ? ["refinar-agudos"] : [],
+            RecursosDaSeparacaoMusical = [
+                .. (MusicNative.HasStemRefine ? new[] { "refinar-agudos" } : []),
+                .. (MusicTools.SupportsRockPrecision ? new[] { "gerencia-rock-precision" } : []),
+                .. (MusicTools.HasRockDuet ? new[] { "drypaint-dueto" } : []),
+                .. (MusicTools.HasDryPaintGuitar ? new[] { "drypaint-guitarra" } : [])
+            ],
             RestauracaoDeAudio = MusicNative.HasAudioRestoration
                 ? new RestauracaoResumo { Versoes = [AudioRestoration.Version], Perfis = [.. AudioRestoration.Profiles.Select(p => p.Id)], Neural = false }
                 : null,
-            PerfisDaSeparacaoMusical = SmellsLikeTech.Converter.Engine.Music.MusicTools.SupportsRoFormer
-                ? ["legacy", "maximum"] : ["legacy"],
+            PerfisDaSeparacaoMusical = MusicTools.SupportsRockPrecision
+                ? ["legacy", "maximum", "rock-precision-v1"]
+                : SmellsLikeTech.Converter.Engine.Music.MusicTools.SupportsRoFormer ? ["legacy", "maximum"] : ["legacy"],
             PastaDeSaida = servicos.OutputDirectory,
             Maquina = new MaquinaResumo
             {
@@ -159,18 +166,27 @@ public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiT
 
     private IResult ModelosMusicais() => Json(new {
         legacy = servicos.MusicTools.ModelInstalled(false), maximum = servicos.MusicTools.ModelInstalled(true),
+        dueto = MusicTools.HasRockDuet, guitarra = MusicTools.HasDryPaintGuitar,
+        duetoExcluivel = MusicTools.RockSpecialistDownloaded("dueto"), guitarraExcluivel = MusicTools.RockSpecialistDownloaded("guitarra"),
+        rock = servicos.MusicTools.RockDownloaded
     });
 
     private async Task<IResult> AlterarModeloMusical(string perfil, string acao, CancellationToken token)
     {
-        if (perfil is not ("legacy" or "maximum") || acao is not ("baixar" or "excluir"))
+        if (perfil is not ("legacy" or "maximum" or MusicTools.RockProfile or "dueto" or "guitarra") ||
+            acao is not ("baixar" or "excluir"))
             return Results.BadRequest(new { mensagem = "Modelo ou ação desconhecida." });
+        var rock = perfil == MusicTools.RockProfile;
         var roformer = perfil == "maximum";
-        if (roformer && !SmellsLikeTech.Converter.Engine.Music.MusicTools.SupportsRoFormer)
-            return Results.BadRequest(new { mensagem = "O núcleo deste plugin não oferece suporte ao RoFormer." });
+        var especialista = perfil is "dueto" or "guitarra";
+        if ((roformer && !MusicTools.SupportsRoFormer) || ((rock || especialista) && !MusicTools.SupportsRockPrecision))
+            return Results.BadRequest(new { mensagem = "O núcleo deste plugin não oferece suporte ao modelo." });
         try
         {
-            if (acao == "excluir") await servicos.MusicTools.DeleteModelAsync(roformer, token);
+            if (acao == "excluir" && (rock || especialista)) await servicos.MusicTools.DeleteRockAsync(token, especialista ? perfil : null);
+            else if (acao == "excluir") await servicos.MusicTools.DeleteModelAsync(roformer, token);
+            else if (especialista) await servicos.MusicTools.DownloadRockSpecialistAsync(servicos.Http, perfil, null, token);
+            else if (rock) await servicos.MusicTools.DownloadRockAsync(servicos.Http, null, token);
             else await servicos.MusicTools.EnsureModelAsync(servicos.Http, null, token, roformer);
             return ModelosMusicais();
         }
