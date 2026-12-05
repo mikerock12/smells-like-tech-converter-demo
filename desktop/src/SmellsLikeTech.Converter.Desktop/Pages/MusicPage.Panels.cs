@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Shapes;
+using SmellsLikeTech.Converter.Composition;
 using SmellsLikeTech.Converter.Desktop.Services;
 using Path = System.IO.Path;
 using Microsoft.UI.Xaml.Media;
@@ -47,7 +48,7 @@ public sealed partial class MusicPage
         foreach (var track in project!.Tracks.Where(t => t.Hidden != true)) row.Children.Add(Strip(track.Id, track.Name, track.GainDb, track.Pan, track.Effects.Count, track.Mute, track.Solo, isTrack: true, track));
         foreach (var bus in project.Buses) row.Children.Add(Strip(bus.Id, bus.Name, bus.GainDb, bus.Pan, bus.Effects.Count, bus.Mute, false, isTrack: false, null));
         row.Children.Add(Strip("master", "Master", project.Master.GainDb, 0, project.Master.Effects.Count, false, false, isTrack: false, null));
-        var addBus = new Button { Content = "+ Barramento", VerticalAlignment = VerticalAlignment.Top };
+        var addBus = new Button { Content = Linguagem.T("+ Barramento"), VerticalAlignment = VerticalAlignment.Top };
         addBus.Click += (_, _) => Edit(p => p.Buses.Add(new MusicBus { Id = NewId("bus"), Name = $"Bus {p.Buses.Count + 1}" }));
         row.Children.Add(addBus);
         return row;
@@ -56,7 +57,7 @@ public sealed partial class MusicPage
     private UIElement Strip(string id, string name, double gainDb, double pan, int effects, bool mute, bool solo, bool isTrack, MusicTrack? track)
     {
         var panel = new StackPanel { Width = 150, Spacing = 4, Padding = new Thickness(8), CornerRadius = new CornerRadius(8), Background = (Brush)Application.Current.Resources["BrandSurfaceAltBrush"] };
-        AutomationProperties.SetName(panel, $"Canal {name}");
+        AutomationProperties.SetName(panel, Linguagem.T("Canal {0}", $"{name}"));
         panel.Children.Add(new TextBlock { Text = name, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
         void Set(Action<MusicProject, double> setter, double value, string key) => Edit(p => setter(p, value), key, false);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3 };
@@ -80,11 +81,11 @@ public sealed partial class MusicPage
         panel.Children.Add(buttons);
         var faderRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Height = 194 };
         var fader = new Slider { Orientation = Orientation.Vertical, Minimum = 0, Maximum = 100, StepFrequency = 1, Value = MusicRules.VolumePercent(gainDb), Height = 130 };
-        AutomationProperties.SetName(fader, $"Volume do canal {name}");
-        var value = new TextBlock { Text = $"Volume {MusicRules.VolumePercent(gainDb)}", FontSize = 11, FontFamily = new FontFamily("Consolas") };
+        AutomationProperties.SetName(fader, Linguagem.T("Volume do canal {0}", $"{name}"));
+        var value = new TextBlock { Text = Linguagem.T("Volume {0}", $"{MusicRules.VolumePercent(gainDb)}"), FontSize = 11, FontFamily = new FontFamily("Consolas") };
         fader.ValueChanged += (_, e) =>
         {
-            value.Text = $"Volume {MusicRules.VolumePercent(e.NewValue)}";
+            value.Text = Linguagem.T("Volume {0}", $"{MusicRules.VolumePercent(e.NewValue)}");
             Set((p, v) =>
             {
                 if (id == "master") p.Master.GainDb = v;
@@ -103,18 +104,18 @@ public sealed partial class MusicPage
         panel.Children.Add(value);
         if (id != "master")
         {
-            var panSlider = new Slider { Header = $"Pan {MusicRules.PanText(pan)}", Minimum = -100, Maximum = 100, Value = pan };
+            var panSlider = new Slider { Header = Linguagem.T("Pan {0}", $"{MusicRules.PanText(pan)}"), Minimum = -100, Maximum = 100, Value = pan };
             panSlider.ValueChanged += (_, e) => Set((p, v) => { if (isTrack) Track(p, id).Pan = v; else p.Buses.First(b => b.Id == id).Pan = v; }, e.NewValue, $"pan-{id}");
             panel.Children.Add(Fine(panSlider, MusicRules.StepPan, false, $"pan de {name}"));
         }
 
         if (track is not null)
         {
-            var left = new Slider { Header = "Ajuste L (dB)", Minimum = MusicRules.MinTrimDb, Maximum = MusicRules.MaxTrimDb, StepFrequency = 0.5, Value = track.LeftTrimDb };
+            var left = new Slider { Header = Linguagem.T("Ajuste L (dB)"), Minimum = MusicRules.MinTrimDb, Maximum = MusicRules.MaxTrimDb, StepFrequency = 0.5, Value = track.LeftTrimDb };
             left.ValueChanged += (_, e) => Set((p, v) => Track(p, id).LeftTrimDb = v, e.NewValue, $"l-{id}");
-            var right = new Slider { Header = "Ajuste R (dB)", Minimum = MusicRules.MinTrimDb, Maximum = MusicRules.MaxTrimDb, StepFrequency = 0.5, Value = track.RightTrimDb };
+            var right = new Slider { Header = Linguagem.T("Ajuste R (dB)"), Minimum = MusicRules.MinTrimDb, Maximum = MusicRules.MaxTrimDb, StepFrequency = 0.5, Value = track.RightTrimDb };
             right.ValueChanged += (_, e) => Set((p, v) => Track(p, id).RightTrimDb = v, e.NewValue, $"r-{id}");
-            var output = new ComboBox { Header = "Saída", ItemsSource = new[] { "Master" }.Concat(project!.Buses.Select(b => b.Name)).ToList(), SelectedIndex = track.Output == "master" ? 0 : project.Buses.FindIndex(b => b.Id == track.Output) + 1 };
+            var output = new ComboBox { Header = Linguagem.T("Saída"), ItemsSource = new[] { "Master" }.Concat(project!.Buses.Select(b => b.Name)).ToList(), SelectedIndex = track.Output == "master" ? 0 : project.Buses.FindIndex(b => b.Id == track.Output) + 1 };
             output.SelectionChanged += (_, _) => Edit(p => Track(p, id).Output = output.SelectedIndex <= 0 ? "master" : p.Buses[output.SelectedIndex - 1].Id, rebuild: false);
             panel.Children.Add(Fine(left, MusicRules.StepTrimDb, false, $"ajuste do canal esquerdo de {name}"));
             panel.Children.Add(Fine(right, MusicRules.StepTrimDb, false, $"ajuste do canal direito de {name}"));
@@ -131,7 +132,7 @@ public sealed partial class MusicPage
                     else if (existing is null) t.Sends.Add(new MusicSend { Bus = bus.Id, LevelDb = e.NewValue });
                     else existing.LevelDb = e.NewValue;
                 }, $"envio-{id}-{bus.Id}", false);
-                var pre = new CheckBox { Content = "Pré-fader", IsChecked = send?.PreFader == true };
+                var pre = new CheckBox { Content = Linguagem.T("Pré-fader"), IsChecked = send?.PreFader == true };
                 pre.Click += (_, _) => Edit(p =>
                 {
                     var existing = Track(p, id).Sends.FirstOrDefault(s => s.Bus == bus.Id);
@@ -154,10 +155,10 @@ public sealed partial class MusicPage
     {
         var panel = new StackPanel { Spacing = 10 };
         var targets = project!.Tracks.Select(t => (Id: t.Id, Name: $"Faixa: {t.Name}")).Concat(project.Buses.Select(b => (Id: b.Id, Name: $"Barramento: {b.Name}"))).Append((Id: "master", Name: "Master")).ToList();
-        var target = new ComboBox { Header = "Cadeia de", ItemsSource = targets.Select(t => t.Name).ToList(), SelectedIndex = Math.Max(0, targets.FindIndex(t => t.Id == effectsTarget)), HorizontalAlignment = HorizontalAlignment.Stretch, MaxWidth = 560 };
+        var target = new ComboBox { Header = Linguagem.T("Cadeia de"), ItemsSource = targets.Select(t => t.Name).ToList(), SelectedIndex = Math.Max(0, targets.FindIndex(t => t.Id == effectsTarget)), HorizontalAlignment = HorizontalAlignment.Stretch, MaxWidth = 560 };
         target.SelectionChanged += (_, _) => { effectsTarget = targets[target.SelectedIndex].Id; BuildPanels(); };
-        var add = new ComboBox { Header = "Acrescentar", PlaceholderText = "Escolha um efeito…", ItemsSource = MusicDsp.Catalog.Select(d => $"{d.Group}: {d.Label}").ToList(), HorizontalAlignment = HorizontalAlignment.Stretch, MaxWidth = 560 };
-        AutomationProperties.SetName(add, "Acrescentar efeito");
+        var add = new ComboBox { Header = Linguagem.T("Acrescentar"), PlaceholderText = Linguagem.T("Escolha um efeito…"), ItemsSource = MusicDsp.Catalog.Select(d => $"{d.Group}: {d.Label}").ToList(), HorizontalAlignment = HorizontalAlignment.Stretch, MaxWidth = 560 };
+        AutomationProperties.SetName(add, Linguagem.T("Acrescentar efeito"));
         add.SelectionChanged += (_, _) =>
         {
             if (add.SelectedIndex < 0) return;
@@ -186,7 +187,7 @@ public sealed partial class MusicPage
             var down = new Button { Content = "↓", IsEnabled = i < chain.Count - 1 };
             down.Click += (_, _) => Edit(p => { var c = ChainOf(p, effectsTarget); (c[index + 1], c[index]) = (c[index], c[index + 1]); });
             var remove = new Button { Content = "✕" };
-            AutomationProperties.SetName(remove, $"Remover {nomeDoEfeito}");
+            AutomationProperties.SetName(remove, Linguagem.T("Remover {0}", $"{nomeDoEfeito}"));
             remove.Click += (_, _) => Edit(p => ChainOf(p, effectsTarget).RemoveAt(index));
             box.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { enabled, up, down, remove } });
             var grid = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 280 };
@@ -254,7 +255,7 @@ public sealed partial class MusicPage
                     Atualizar();
                 }
             };
-            AutomationProperties.SetName(acao, $"Baixar ou remover {entrada.Name}");
+            AutomationProperties.SetName(acao, Linguagem.T("Baixar ou remover {0}", $"{entrada.Name}"));
             Atualizar();
             linha.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { estado, acao, andamento } });
             lista.Children.Add(linha);
@@ -299,9 +300,9 @@ public sealed partial class MusicPage
         var plugins = new StackPanel { Spacing = 8 };
         if (MusicNative.HasVst3 && MusicAudioEngine.UsesNativeOutput)
         {
-            var instalados = new ComboBox { Header = "Efeitos instalados", PlaceholderText = "Busque plugins VST3" };
-            var buscar = new Button { Content = "Buscar plugins instalados" };
-            var adicionar = new Button { Content = "Adicionar à cadeia", IsEnabled = false };
+            var instalados = new ComboBox { Header = Linguagem.T("Efeitos instalados"), PlaceholderText = Linguagem.T("Busque plugins VST3") };
+            var buscar = new Button { Content = Linguagem.T("Buscar plugins instalados") };
+            var adicionar = new Button { Content = Linguagem.T("Adicionar à cadeia"), IsEnabled = false };
             buscar.Click += async (_, _) =>
             {
                 buscar.IsEnabled = false;
@@ -339,8 +340,8 @@ public sealed partial class MusicPage
             Spacing = 8,
             Children =
             {
-                new Expander { Header = "Cadeias prontas", Content = cadeias },
-                new Expander { Header = "Plugins VST3 (biblioteca gratuita)", Content = plugins },
+                new Expander { Header = Linguagem.T("Cadeias prontas"), Content = cadeias },
+                new Expander { Header = Linguagem.T("Plugins VST3 (biblioteca gratuita)"), Content = plugins },
             },
         };
     }
@@ -360,11 +361,11 @@ public sealed partial class MusicPage
             inputs = [];
         }
 
-        var device = new ComboBox { Header = "Entrada", ItemsSource = new[] { "Padrão do sistema" }.Concat(inputs.Select(i => i.Name)).Append("Som do computador (loopback)").ToList(), SelectedIndex = 0, MinWidth = 320 };
-        AutomationProperties.SetName(device, "Dispositivo de entrada");
-        var channels = new ComboBox { Header = "Canais", ItemsSource = new[] { "Mono", "Estéreo" }, SelectedIndex = 0 };
+        var device = new ComboBox { Header = Linguagem.T("Entrada"), ItemsSource = new[] { "Padrão do sistema" }.Concat(inputs.Select(i => i.Name)).Append("Som do computador (loopback)").ToList(), SelectedIndex = 0, MinWidth = 320 };
+        AutomationProperties.SetName(device, Linguagem.T("Dispositivo de entrada"));
+        var channels = new ComboBox { Header = Linguagem.T("Canais"), ItemsSource = new[] { "Mono", "Estéreo" }, SelectedIndex = 0 };
         var open = new Button { Content = engine?.Input is null ? "Usar esta entrada" : "Trocar a entrada" };
-        AutomationProperties.SetName(open, "Usar esta entrada");
+        AutomationProperties.SetName(open, Linguagem.T("Usar esta entrada"));
         var info = Label(engine?.Input is { } current ? $"{current.Name} · {current.Channels} canal(is) · {current.DeviceRate} Hz no dispositivo" : "Nenhuma entrada aberta.");
         open.Click += (_, _) =>
         {
@@ -373,12 +374,12 @@ public sealed partial class MusicPage
                 var loopback = device.SelectedIndex == inputs.Count + 1;
                 var chosen = device.SelectedIndex is > 0 && !loopback ? inputs[device.SelectedIndex - 1].Id : null;
                 var result = loopback ? engine!.OpenLoopbackInput() : engine!.OpenInput(chosen, channels.SelectedIndex + 1);
-                info.Text = $"{result.Name} · {result.Channels} canal(is) · {result.DeviceRate} Hz no dispositivo";
-                open.Content = "Trocar a entrada";
+                info.Text = Linguagem.T("{0} · {1} canal(is) · {2} Hz no dispositivo", $"{result.Name}", $"{result.Channels}", $"{result.DeviceRate}");
+                open.Content = Linguagem.T("Trocar a entrada");
             }
             catch (Exception e) when (e is System.Runtime.InteropServices.COMException or ArgumentException or InvalidOperationException)
             {
-                info.Text = $"Não foi possível abrir: {e.Message}";
+                info.Text = Linguagem.T("Não foi possível abrir: {0}", $"{e.Message}");
             }
         };
         panel.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { device, channels, open } });
@@ -388,21 +389,21 @@ public sealed partial class MusicPage
             ? $"Latência medida: {(project.Latency.Input + project.Latency.Output) * 1000 / Rate:0.0} ms de ida e volta."
             : engine?.Input is not null ? $"A tomada é alinhada pelo relógio do dispositivo: os {engine.OutputBufferMs:0} ms de buffer do Windows já são descontados. Calibre para descontar também o atraso dos conversores." : "Abra a entrada para gravar.";
         panel.Children.Add(Label(latency));
-        var calibrate = new Button { Content = "Calibrar com cliques" };
-        AutomationProperties.SetName(calibrate, "Calibrar latência");
+        var calibrate = new Button { Content = Linguagem.T("Calibrar com cliques") };
+        AutomationProperties.SetName(calibrate, Linguagem.T("Calibrar latência"));
         calibrate.Click += async (_, _) => await CalibrateAsync();
-        var adjust = new NumberBox { Header = "Correção manual (ms)", Value = Math.Round((project.Latency.Adjust ?? 0) * 1000.0 / Rate, 1), SmallChange = 0.5, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact };
+        var adjust = new NumberBox { Header = Linguagem.T("Correção manual (ms)"), Value = Math.Round((project.Latency.Adjust ?? 0) * 1000.0 / Rate, 1), SmallChange = 0.5, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact };
         adjust.ValueChanged += (_, e) => { if (!double.IsNaN(e.NewValue)) Edit(p => p.Latency.Adjust = MusicRules.Round(e.NewValue / 1000 * Rate), "ajuste", false); };
-        var monitor = new CheckBox { Content = "Ouvir a entrada com o transporte parado" };
+        var monitor = new CheckBox { Content = Linguagem.T("Ouvir a entrada com o transporte parado") };
         monitor.Click += (_, _) => engine?.MonitorWhileStopped(monitor.IsChecked == true);
         panel.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { calibrate, adjust, monitor } });
-        var punch = new CheckBox { Content = "Gravar só entre a entrada e a saída do punch (região do loop)", IsChecked = project.Punch.Enabled, IsEnabled = project.Loop.End > project.Loop.Start };
+        var punch = new CheckBox { Content = Linguagem.T("Gravar só entre a entrada e a saída do punch (região do loop)"), IsChecked = project.Punch.Enabled, IsEnabled = project.Loop.End > project.Loop.Start };
         punch.Click += (_, _) => Edit(p => { p.Punch.Enabled = punch.IsChecked == true; p.Punch.In = p.Loop.Start; p.Punch.Out = p.Loop.End; }, rebuild: false);
-        var metronomeVolume = new Slider { Header = "Volume do metrônomo (dB)", Minimum = -40, Maximum = 6, Value = project.Metronome.VolumeDb };
+        var metronomeVolume = new Slider { Header = Linguagem.T("Volume do metrônomo (dB)"), Minimum = -40, Maximum = 6, Value = project.Metronome.VolumeDb };
         metronomeVolume.ValueChanged += (_, e) => Edit(p => p.Metronome.VolumeDb = e.NewValue, "metro", false);
-        var inExport = new CheckBox { Content = "Metrônomo também na exportação", IsChecked = project.Metronome.InExport };
+        var inExport = new CheckBox { Content = Linguagem.T("Metrônomo também na exportação"), IsChecked = project.Metronome.InExport };
         inExport.Click += (_, _) => Edit(p => p.Metronome.InExport = inExport.IsChecked == true, rebuild: false);
-        var marker = new Button { Content = "+ Marcador no cursor" };
+        var marker = new Button { Content = Linguagem.T("+ Marcador no cursor") };
         marker.Click += (_, _) => Edit(p => p.Markers.Add(new MusicMarker { Id = NewId("marca"), Frame = engine?.Position ?? 0, Name = $"Marca {p.Markers.Count + 1}" }));
         panel.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { punch, Fine(metronomeVolume, MusicRules.StepMetronomeDb, false, "volume do metrônomo", width: 300), inExport, marker } });
         return panel;
@@ -436,16 +437,70 @@ public sealed partial class MusicPage
     private UIElement SeparationView()
     {
         var panel = new StackPanel { Spacing = 8, MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left };
-        var modelo = new ComboBox { Header = "Modelo de separação", ItemsSource = MusicTools.SupportsRoFormer
-            ? new[] { "Spleeter · padrão", "RoFormer Mega 53 · experimental" } : new[] { "Spleeter · padrão" }, SelectedIndex = 0 };
+        const string rockLabel = "SLT Rock Precision";
+        const string dualityLabel = "Vozes e instrumental · Duality";
+        var duetAvailable = MusicTools.HasRockDuet;
+        var guitarAvailable = MusicTools.HasDryPaintGuitar;
+        var modelos = new List<string>();
+        if (!App.IsRockPrecisionStudio)
+        {
+            modelos.Add("Spleeter · padrão");
+            if (MusicTools.SupportsRoFormer) modelos.Add("RoFormer Mega 53 · experimental");
+        }
+        var rockPronto = Tools.RockReady;
+        var bateriaEspecialista = App.IsRockPrecisionStudio && MusicTools.HasRockDrumSpecialist;
+        var vozesEspecialistas = App.IsRockPrecisionStudio && MusicTools.HasRockBackingSpecialist;
+        if (MusicTools.SupportsRockPrecision) modelos.Add(rockLabel);
+        if (App.IsRockPrecisionStudio && MusicTools.HasRockDuality) modelos.Add(dualityLabel);
+        var indiceRock = modelos.IndexOf(rockLabel);
+        var indiceDuality = modelos.IndexOf(dualityLabel);
+        var usarRock = App.IsRockPrecisionStudio || indiceRock >= 0 && project?.Separations.LastOrDefault()?.QualityProfile == MusicTools.RockProfile;
+        var modelo = new ComboBox { Header = Linguagem.T("Modelo de separação"), ItemsSource = modelos,
+            SelectedIndex = duetAvailable && rockPronto ? indiceRock : indiceDuality >= 0 ? indiceDuality : usarRock ? indiceRock : 0 };
+        bool RockSelecionado() => indiceRock >= 0 && modelo.SelectedIndex == indiceRock;
+        bool DualitySelecionado() => indiceDuality >= 0 && modelo.SelectedIndex == indiceDuality;
+        bool PodeSeparar() => !RockSelecionado() || Tools.RockReady;
+        Button? separarBotao = null;
         var detalhes = Label("");
         var instalado = Label("");
-        var baixar = new Button { Content = "Baixar modelo" };
-        var apagar = new Button { Content = "Excluir modelo baixado" };
-        var cancelarBaixa = new Button { Content = "Cancelar download", Visibility = Visibility.Collapsed };
+        var baixar = new Button { Content = Linguagem.T("Baixar modelo") };
+        var apagar = new Button { Content = Linguagem.T("Excluir modelo baixado") };
+        var cancelarBaixa = new Button { Content = Linguagem.T("Cancelar download"), Visibility = Visibility.Collapsed };
         var operando = false;
+        var isolarVozes = new ToggleSwitch { Header = Linguagem.T("Isolar voz principal e segunda voz"), IsOn = true };
+        void AtualizarControlesVoz()
+        {
+            bool voz = DualitySelecionado();
+            isolarVozes.Visibility = voz ? Visibility.Visible : Visibility.Collapsed;
+            isolarVozes.IsEnabled = voz && !operando;
+        }
         void AtualizarModelo()
         {
+            AtualizarControlesVoz();
+            if (separarBotao is not null) separarBotao.IsEnabled = !operando && PodeSeparar();
+            if (DualitySelecionado())
+            {
+                detalhes.Text = Linguagem.T("Separe o instrumental e escolha se quer ouvir as vozes juntas ou em pistas próprias.");
+                instalado.Text = Linguagem.T("Duality local · CPU");
+                baixar.Visibility = apagar.Visibility = Visibility.Collapsed;
+                modelo.IsEnabled = !operando;
+                return;
+            }
+            if (RockSelecionado())
+            {
+                detalhes.Text = bateriaEspecialista
+                    ? "A bateria recebe uma segunda estimativa da música completa pelo SCNet."
+                    : Linguagem.T("{0} MB no disco para o RoFormer. Cada divisão habilitada acrescenta uma faixa. O processamento ocorre na CPU.", $"{MusicTools.RockDownloadBytes / 1e6:0}");
+                instalado.Text = Linguagem.T(Tools.RockDownloaded ? "Baixado neste computador" : "Disponível para baixar");
+                baixar.Content = Linguagem.T("Baixar e instalar Rock Precision");
+                baixar.Visibility = apagar.Visibility = Visibility.Visible;
+                baixar.IsEnabled = !operando && !Tools.RockDownloaded;
+                apagar.IsEnabled = !operando && Tools.RockDownloaded;
+                modelo.IsEnabled = !operando;
+                return;
+            }
+            baixar.Visibility = apagar.Visibility = Visibility.Visible;
+            baixar.Content = Linguagem.T("Baixar modelo");
             var premium = modelo.SelectedIndex == 1;
             detalhes.Text = premium
                 ? "357 MB no disco. Separa guitarra e piano, além de voz, bateria, baixo e resíduo. Pode melhorar voz e baixo, com qualidade variável em guitarra. Em CPU i5-6500, 8 s de áudio levaram 5 min e atingiram cerca de 3,9 GiB de RAM. Músicas inteiras podem levar muito mais."
@@ -456,8 +511,9 @@ public sealed partial class MusicPage
             apagar.IsEnabled = !operando && pronto;
             modelo.IsEnabled = !operando;
         }
-        async Task AlterarModelo(bool excluir)
+        async Task AlterarModelo(bool excluir, string? especialista = null)
         {
+            var rock = RockSelecionado();
             var premium = modelo.SelectedIndex == 1;
             if (excluir && !await Confirm("Excluir o modelo baixado? As faixas já criadas ficam no projeto.")) return;
             operando = true;
@@ -468,8 +524,12 @@ public sealed partial class MusicPage
             cancelarBaixa.Visibility = excluir ? Visibility.Collapsed : Visibility.Visible;
             try
             {
-                if (excluir) await Tools.DeleteModelAsync(premium, cancelamento.Token);
-                else await Tools.EnsureModelAsync(App.Services.Http, new Progress<double>(f => instalado.Text = $"Baixando · {f:P0}"), cancelamento.Token, premium);
+                var progresso = new Progress<double>(f => instalado.Text = Linguagem.T("Baixando · {0}", $"{f:P0}"));
+                if (excluir && rock) await Tools.DeleteRockAsync(cancelamento.Token, especialista);
+                else if (excluir) await Tools.DeleteModelAsync(premium, cancelamento.Token);
+                else if (rock && especialista is not null) await Tools.DownloadRockSpecialistAsync(App.Services.Http, especialista, progresso, cancelamento.Token);
+                else if (rock) await Tools.DownloadRockAsync(App.Services.Http, progresso, cancelamento.Token);
+                else await Tools.EnsureModelAsync(App.Services.Http, progresso, cancelamento.Token, premium);
             }
             catch (OperationCanceledException) { Status("Download cancelado.", InfoBarSeverity.Informational); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Net.Http.HttpRequestException or Core.ConversionException)
@@ -490,6 +550,30 @@ public sealed partial class MusicPage
         panel.Children.Add(detalhes);
         panel.Children.Add(instalado);
         panel.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { baixar, apagar, cancelarBaixa } });
+        var especialistas = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        foreach (var (chave, rotulo) in new[] { ("dueto", "Dry Paint · vozes"), ("guitarra", "Dry Paint · guitarra") })
+        {
+            var baixado = MusicTools.RockSpecialistDownloaded(chave);
+            if (!baixado && MusicTools.HasRockSpecialistElsewhere(chave)) continue;
+            var nome = $"{rotulo} · {MusicTools.RockSpecialistBytes(chave) / 1_000_000} MB";
+            var botaoEspecialista = new Button { Content = Linguagem.T(baixado ? "Excluir {0}" : "Baixar {0}", nome) };
+            botaoEspecialista.Click += async (_, _) =>
+            {
+                if (operando) return;
+                await AlterarModelo(baixado, chave);
+                if (MusicTools.RockSpecialistDownloaded(chave) != baixado)
+                {
+                    BuildPanels();
+                    Panels.SelectedIndex = 3;
+                }
+            };
+            especialistas.Children.Add(botaoEspecialista);
+        }
+        especialistas.Children.Add(new TextBlock { Text = Linguagem.T("Modelos Dry Paint por Dry Paint Dealer Undr, distribuídos com crédito ao autor."), FontSize = 12, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 360 });
+        void AtualizarEspecialistas() => especialistas.Visibility = RockSelecionado() ? Visibility.Visible : Visibility.Collapsed;
+        modelo.SelectionChanged += (_, _) => AtualizarEspecialistas();
+        AtualizarEspecialistas();
+        panel.Children.Add(especialistas);
         var clips = project!.Tracks.SelectMany(t => t.Clips.Where(c => !c.Mute).Select(c => (Track: t, Clip: c))).ToList();
         if (clips.Count == 0)
         {
@@ -498,7 +582,7 @@ public sealed partial class MusicPage
         }
 
         // Uma opção por clipe: a faixa em cima, o clipe e a duração embaixo; nomes longos são cortados.
-        var source = new RadioButtons { Header = "1. Escolha o áudio", SelectedIndex = 0, MaxWidth = 620, HorizontalAlignment = HorizontalAlignment.Left };
+        var source = new RadioButtons { Header = Linguagem.T("1. Escolha o áudio"), SelectedIndex = 0, MaxWidth = 620, HorizontalAlignment = HorizontalAlignment.Left };
         foreach (var (t, c) in clips)
         {
             var text = new StackPanel { MaxWidth = 560 };
@@ -509,53 +593,107 @@ public sealed partial class MusicPage
         }
 
         var modes = MusicSeparation.Modes.ToList();
-        var mode = new RadioButtons { Header = "2. Em quantas faixas" };
+        var mode = new RadioButtons { Header = Linguagem.T("2. Em quantas faixas") };
+        var dividirVoz = new ToggleSwitch
+        {
+            Header = duetAvailable ? "Isolar primeira e segunda voz · Dry Paint"
+                : vozesEspecialistas ? "Separar voz principal e backing com UVR (experimental)"
+                    : "Separar voz principal e backing vocal (experimental)",
+            IsOn = duetAvailable,
+        };
+        var ocultarAusentes = new ToggleSwitch { Header = Linguagem.T("Ocultar faixas provavelmente ausentes"), IsOn = true };
+        var dividirGuitarra = new ToggleSwitch { Header = Linguagem.T("Separar guitarra base e guitarra solo"), IsEnabled = guitarAvailable };
+        var guitarHint = Label("Baixe o modelo de guitarra base e solo para ativar esta divisão.");
+        var bateria = new ComboBox
+        {
+            Header = bateriaEspecialista ? "Modelo de bateria" : "Recuperação de bateria",
+            ItemsSource = bateriaEspecialista
+                ? new[] { "Mega 53", "50% SCNet + 50% Mega 53", "75% SCNet + 25% Mega 53", "Só SCNet" }
+                : new[] { "Desligada", "Conservadora", "Equilibrada", "Máxima" },
+            SelectedIndex = 2,
+        };
         void AtualizarFaixas()
         {
-            modes = modelo.SelectedIndex == 1
+            modes = DualitySelecionado()
+                ? [isolarVozes.IsOn
+                    ? new(MusicTools.RockDualityId, "Voz principal, backing e instrumental", MusicTools.RockDualityStems)
+                    : new(MusicTools.RockDualityId, "Vozes e instrumental", MusicTools.RockGroupedVoiceStems)]
+                : RockSelecionado()
+                ? [new(MusicTools.RockProfile, "Rock Precision", MusicTools.RockStems(dividirVoz.IsOn, dividirGuitarra.IsOn))]
+                : modelo.SelectedIndex == 1
                 ? [new("6", "Voz, bateria, baixo, guitarra, piano e resíduo", MusicTools.ExperimentalRoFormerStems)]
                 : MusicSeparation.Modes.ToList();
             mode.ItemsSource = modes.Select(m => $"{m.Stems.Count} faixas: {m.Label}").ToList();
             mode.SelectedIndex = modes.Count - 1;
+            bateria.Visibility = dividirVoz.Visibility = ocultarAusentes.Visibility = RockSelecionado() ? Visibility.Visible : Visibility.Collapsed;
+            dividirGuitarra.Visibility = RockSelecionado() ? Visibility.Visible : Visibility.Collapsed;
+            guitarHint.Visibility = RockSelecionado() && !guitarAvailable ? Visibility.Visible : Visibility.Collapsed;
+            AtualizarControlesVoz();
         }
         AtualizarFaixas();
         modelo.SelectionChanged += (_, _) => AtualizarFaixas();
+        dividirVoz.Toggled += (_, _) => AtualizarFaixas();
+        dividirGuitarra.Toggled += (_, _) => AtualizarFaixas();
+        isolarVozes.Toggled += (_, _) => AtualizarFaixas();
         var names = Label("");
         var warning = Label("");
-        var refine = new ToggleSwitch { Header = "Refinar agudos (experimental)", IsEnabled = MusicNative.IsAvailable };
+        var refine = new ToggleSwitch { Header = Linguagem.T("Refinar agudos (experimental)"), IsEnabled = MusicNative.IsAvailable };
         var refineHelp = Label("");
         void ShowNames()
         {
             var selected = modes[Math.Max(0, mode.SelectedIndex)];
             // No RoFormer, o refino é o Wiener do núcleo; no Spleeter, a máscara refinada.
-            refine.IsEnabled = MusicNative.IsAvailable && (selected.Id != "6" || MusicNative.HasStemRefine);
+            var duality = selected.Id == MusicTools.RockDualityId;
+            refine.Visibility = refineHelp.Visibility = duality ? Visibility.Collapsed : Visibility.Visible;
+            refine.IsEnabled = !duality && MusicNative.IsAvailable && (selected.Id != "6" || MusicNative.HasStemRefine);
             refineHelp.Text = selected.Id == "6"
                 ? "No RoFormer, refaz os agudos (acima de 8 kHz) de cada faixa pela energia de todas: menos pratos e chiado vazando na voz. A soma das faixas continua a música original."
                 : "No Spleeter, divide a oitava de cima pela energia da mistura, em vez de repetir a média.";
             names.Text = "As faixas novas entram com o nome do que são: " + string.Join(", ", selected.Stems.Select(st => MusicRules.SeparatedTrackName(st.Label, "…"))) + ".";
-            if (selected.Id == "6") names.Text += " A separação pode demorar e usar vários gigabytes de RAM.";
-            warning.Text = selected.Id == "6"
+            if (selected.Id == "6") names.Text += Linguagem.T(" A separação pode demorar e usar vários gigabytes de RAM.");
+            warning.Text = duality
+                ? (isolarVozes.IsOn ? "Use Solo na voz principal ou no backing para ouvir cada pista." : "As vozes ficam juntas em uma única faixa vocal.")
+                : selected.Id == MusicTools.RockProfile
+                ? (duetAvailable && dividirVoz.IsOn
+                    ? "O RoFormer separa a música. O Dry Paint divide apenas a faixa de vozes."
+                    : vozesEspecialistas && dividirVoz.IsOn
+                    ? "O backing experimental pode reter voz principal ou perder dobras. Compare com o clipe original."
+                    : "Pode haver vazamento entre as faixas separadas. O clipe original fica no projeto para comparação.")
+                : selected.Id == "6"
                 ? "Pode haver vazamento entre as faixas separadas. A faixa original fica no projeto para comparação."
                 : MusicSeparation.Warning;
         }
         ShowNames();
         mode.SelectionChanged += (_, _) => ShowNames();
-        var restore = new Slider { Header = "Restauração por instrumento (%)", Minimum = 0, Maximum = 100, StepFrequency = 1, IsEnabled = MusicNative.IsAvailable };
-        var clean = new ToggleSwitch { Header = "Reduzir ruído nas faixas separadas", IsOn = false };
+        var restore = new Slider { Header = Linguagem.T("Restauração por instrumento (%)"), Minimum = 0, Maximum = 100, StepFrequency = 1, IsEnabled = MusicNative.IsAvailable };
+        var clean = new ToggleSwitch { Header = Linguagem.T("Reduzir ruído nas faixas separadas"), IsOn = false };
         var cleanHelp = Label("Tira o chiado e o ruído constante que a separação costuma deixar em cada faixa (mais útil na voz). Deixe desligado se a música original já é limpa.");
         var progress = new ProgressBar { Maximum = 1, Width = 320, Visibility = Visibility.Collapsed };
         var stage = Label("");
-        var run = new Button { Content = "Separar", Style = (Style)Application.Current.Resources["BrandActionButtonStyle"] };
-        AutomationProperties.SetName(run, "Separar faixas");
-        var cancel = new Button { Content = "Cancelar", Visibility = Visibility.Collapsed };
+        var run = new Button { Content = Linguagem.T("Separar"), IsEnabled = PodeSeparar(), Style = (Style)Application.Current.Resources["BrandActionButtonStyle"] };
+        separarBotao = run;
+        modelo.SelectionChanged += (_, _) => run.IsEnabled = !operando && PodeSeparar();
+        AutomationProperties.SetName(run, Linguagem.T("Separar faixas"));
+        var cancel = new Button { Content = Linguagem.T("Cancelar"), Visibility = Visibility.Collapsed };
         cancel.Click += (_, _) => work?.Cancel();
         run.Click += async (_, _) =>
         {
             if (operando) return;
             var (track, clip) = clips[Math.Max(0, source.SelectedIndex)];
             var modeId = modes[Math.Max(0, mode.SelectedIndex)].Id;
-            var roformer = modeId == "6";
-            var modelId = roformer ? MusicTools.ExperimentalRoFormerId : MusicSeparation.ModelId;
+            var rock = modeId == MusicTools.RockProfile;
+            var duality = modeId == MusicTools.RockDualityId;
+            var detalhada = rock || duality;
+            var roformer = rock || modeId == "6";
+            var useDuet = rock && dividirVoz.IsOn && duetAvailable;
+            var splitGuitar = rock && dividirGuitarra.IsOn && guitarAvailable;
+            var modelId = duality ? MusicTools.RockDualityId : rock ? MusicTools.RockModelId
+                : roformer ? MusicTools.ExperimentalRoFormerId : MusicSeparation.ModelId;
+            var forcaBateria = bateria.SelectedIndex;
+            var vozDividida = dividirVoz.IsOn;
+            var vozComUvr = rock && vozesEspecialistas && vozDividida && !useDuet;
+            var ocultar = ocultarAusentes.IsOn;
+            var presenca = new Dictionary<string, string>();
             var refined = refine.IsOn;
             var intensity = (int)restore.Value;
             work = new CancellationTokenSource();
@@ -574,26 +712,34 @@ public sealed partial class MusicPage
             }
             try
             {
-                if (!Tools.ModelInstalled(roformer)) stage.Text = "Baixando o modelo";
-                await Tools.EnsureModelAsync(App.Services.Http, new Progress<double>(f => Show("Baixando o modelo", f)), work.Token, roformer);
+                if (!detalhada)
+                {
+                    if (!Tools.ModelInstalled(roformer)) stage.Text = Linguagem.T("Baixando o modelo");
+                    await Tools.EnsureModelAsync(App.Services.Http, new Progress<double>(f => Show("Baixando o modelo", f)), work.Token, roformer);
+                }
 
                 var folder = Path.Combine(Library.Folder(project.Id), "midias");
                 var input = Library.MediaPath(project.Id, clip.Media);
                 var reports = new Progress<(string Stage, double Fraction)>(p => Show(p.Stage, p.Fraction));
-                var stems = (roformer
+                var stems = (duality ? await Tools.SeparateRockDualityAsync(input, folder, Rate, reports, work.Token, isolarVozes.IsOn)
+                    : rock ? await Tools.SeparateRockPrecisionAsync(input, folder, Rate, reports, work.Token,
+                        forcaBateria, vozDividida, refined, presenca, useDrumSpecialist: bateriaEspecialista,
+                        useBackingSpecialist: vozComUvr, useVocalDuet: useDuet, splitGuitar: splitGuitar) : roformer
                     ? await Tools.SeparateRoFormerAsync(input, folder, Rate, reports, work.Token, refined)
                     : await Tools.SeparateAsync(input, folder, modeId, Rate, reports, work.Token, refined)).ToList();
+                var originals = new Dictionary<string, string>();
                 if (clean.IsOn)
                 {
                     // Cada faixa separada passa pela redução de ruído antes de entrar no projeto.
                     for (var k = 0; k < stems.Count; k++)
                     {
                         var (stem, raw) = stems[k];
-                        stage.Text = $"Reduzindo o ruído: {stem.Label}";
+                        stage.Text = Linguagem.T("Reduzindo o ruído: {0}", $"{stem.Label}");
                         progress.Value = (k + 0.5) / stems.Count;
                         var cleaned = Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(raw)}-limpa.wav");
                         await MusicTools.ReduceNoiseAsync(raw, cleaned, Rate, work.Token);
-                        File.Delete(raw);
+                        if (detalhada) originals.Add(stem.Id, raw);
+                        else File.Delete(raw);
                         stems[k] = (stem, cleaned);
                     }
                 }
@@ -603,7 +749,7 @@ public sealed partial class MusicPage
                     foreach (var (stem, raw) in stems)
                     {
                         var output = Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(raw)}-restaurada.wav");
-                        stage.Text = $"Restaurando {stem.Label}";
+                        stage.Text = Linguagem.T("Restaurando {0}", $"{stem.Label}");
                         await MusicTools.RestoreStemAsync(raw, output, Rate, stem.Id, intensity, work.Token);
                         restored[stem.Id] = output;
                     }
@@ -613,15 +759,35 @@ public sealed partial class MusicPage
                 Edit(p =>
                 {
                     var i = p.Tracks.FindIndex(t => t.Id == track.Id);
-                    p.Tracks[i].Mute = true;
+                    if (detalhada) p.Tracks[i].Clips.Single(c => c.Id == clip.Id).Mute = true;
+                    else p.Tracks[i].Mute = true;
                     var origin = p.Media.FirstOrDefault(m => m.Id == clip.Media);
                     for (var k = 0; k < stems.Count; k++)
                     {
                         var (stem, path) = stems[k];
+                        var stemModel = stem.Id switch
+                        {
+                            "bateria" when rock && bateriaEspecialista && forcaBateria > 0 => MusicTools.RockDrumSpecialistId,
+                            "voz_principal" or "backing_vocal" when useDuet => MusicTools.RockDuetId,
+                            "voz_principal" or "backing_vocal" when vozComUvr => MusicTools.RockBackingSpecialistId,
+                            "guitarra_base" or "guitarra_solo" when splitGuitar => MusicTools.DryPaintGuitarId,
+                            _ => modelId,
+                        };
                         var mediaId = NewId("stem");
                         File.Move(path, Library.MediaPath(p.Id, mediaId), true);
                         using var wav = new MappedWavSource(Library.MediaPath(p.Id, mediaId));
-                        var media = new MusicMedia { Id = mediaId, Name = $"{stem.Label}.wav", SampleRate = Rate, Channels = 2, Frames = wav.Frames, Origin = origin?.Id, Instrument = stem.Id, Model = modelId, ModelVersion = "1" };
+                        var originId = origin?.Id;
+                        if (originals.TryGetValue(stem.Id, out var rawPath))
+                        {
+                            var rawId = NewId("stem-bruta");
+                            File.Move(rawPath, Library.MediaPath(p.Id, rawId), true);
+                            var rawMedia = new MusicMedia { Id = rawId, Name = $"{stem.Label} bruta.wav", SampleRate = Rate, Channels = 2,
+                                Frames = wav.Frames, Origin = originId, Instrument = stem.Id, Model = stemModel, ModelVersion = "1" };
+                            p.Media.Add(rawMedia);
+                            added.Add(rawMedia);
+                            originId = rawId;
+                        }
+                        var media = new MusicMedia { Id = mediaId, Name = $"{stem.Label}.wav", SampleRate = Rate, Channels = 2, Frames = wav.Frames, Origin = originId, Instrument = stem.Id, Model = stemModel, ModelVersion = "1" };
                         p.Media.Add(media);
                         added.Add(media);
                         if (restored.TryGetValue(stem.Id, out var derived))
@@ -629,27 +795,31 @@ public sealed partial class MusicPage
                             var derivedId = NewId("restaurada");
                             File.Move(derived, Library.MediaPath(p.Id, derivedId), true);
                             media = new MusicMedia { Id = derivedId, Name = $"{stem.Label} restaurada.wav", SampleRate = Rate,
-                                Channels = 2, Frames = wav.Frames, Origin = mediaId, Instrument = stem.Id, Model = modelId,
+                                Channels = 2, Frames = wav.Frames, Origin = mediaId, Instrument = stem.Id, Model = stemModel,
                                 ModelVersion = "1", Restoration = new MusicRestoration(intensity, 1) };
                             p.Media.Add(media);
                             added.Add(media);
                         }
                         active.Add(media);
                         var newTrack = MusicRules.NewTrack(NewId("faixa"), MusicRules.SeparatedTrackName(stem.Label, track.Name), i + k + 1);
+                        if (rock && ocultar && !(vozComUvr && stem.Id == "backing_vocal") &&
+                            presenca.GetValueOrDefault(stem.Id) == "likely_absent") newTrack.Hidden = true;
                         var c = clip.Copy();
                         c.Id = NewId("clipe");
                         c.Media = media.Id;
                         c.Name = stem.Label;
+                        c.Mute = false;
                         newTrack.Clips.Add(c);
                         p.Tracks.Insert(i + k + 1, newTrack);
                     }
 
                     p.Separations.Add(new MusicSeparationRecord { Id = NewId("sep"), Media = clip.Media, Mode = modeId, Model = modelId,
-                        Tracks = [.. active.Select(m => m.Id)], QualityProfile = roformer ? "maximum" : "legacy",
-                        MaskProfile = roformer ? null : refined ? "refinada" : "classica", HighsRefined = roformer && refined ? true : null });
+                        Tracks = [.. active.Select(m => m.Id)], QualityProfile = detalhada ? modeId : roformer ? "maximum" : "legacy",
+                        RockPrecision = rock ? new(1, MusicTools.RockModelSha256, forcaBateria, vozDividida, presenca, splitGuitar) : null,
+                        MaskProfile = roformer || duality ? null : refined ? "refinada" : "classica", HighsRefined = roformer && refined ? true : null });
                 });
                 foreach (var media in added) LoadMedia(media);
-                Status($"Pronto: {stems.Count} faixas novas abaixo de “{track.Name}”, que ficou muda como referência.{(clean.IsOn ? " O ruído de fundo foi reduzido em cada uma." : "")}", InfoBarSeverity.Success);
+                Status($"Pronto: {stems.Count} faixas novas abaixo de “{track.Name}”. {(detalhada ? "O clipe original ficou mudo como referência." : "A faixa original ficou muda como referência.")}{(clean.IsOn ? " O ruído de fundo foi reduzido em cada uma." : "")}", InfoBarSeverity.Success);
             }
             catch (OperationCanceledException)
             {
@@ -663,12 +833,18 @@ public sealed partial class MusicPage
             {
                 operando = false;
                 AtualizarModelo();
-                run.IsEnabled = true;
+                run.IsEnabled = PodeSeparar();
                 cancel.Visibility = progress.Visibility = Visibility.Collapsed;
             }
         };
         panel.Children.Add(source);
         panel.Children.Add(mode);
+        panel.Children.Add(dividirVoz);
+        panel.Children.Add(dividirGuitarra);
+        panel.Children.Add(guitarHint);
+        panel.Children.Add(isolarVozes);
+        panel.Children.Add(bateria);
+        panel.Children.Add(ocultarAusentes);
         if (MusicNative.IsAvailable) { panel.Children.Add(refine); panel.Children.Add(refineHelp); }
         if (restore.IsEnabled) panel.Children.Add(restore);
         panel.Children.Add(names);
@@ -678,7 +854,7 @@ public sealed partial class MusicPage
         panel.Children.Add(progress);
         panel.Children.Add(stage);
         panel.Children.Add(warning);
-        panel.Children.Add(Label("Os dois modelos usam licença MIT. A separação roda neste computador e os pesos são conferidos por SHA-256."));
+        panel.Children.Add(Label("A separação roda neste computador e os pesos são conferidos por SHA-256."));
         panel.Children.Add(Label("Separar músicas de outras pessoas não muda os direitos autorais delas: use em gravações suas ou que você tem direito de usar."));
         return panel;
     }
@@ -721,18 +897,18 @@ public sealed partial class MusicPage
     {
         var panel = new StackPanel { Spacing = 8, MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left };
         var selectedName = project!.Tracks.FirstOrDefault(t => t.Id == selectedTrack)?.Name;
-        var what = new ComboBox { Header = "O quê", ItemsSource = new List<string> { "A mistura, com o master", "Cada faixa num arquivo (stems, sem o master)" }.Concat(selectedName is null ? [] : [$"Só a faixa “{selectedName}”"]).ToList(), SelectedIndex = 0 };
-        var format = new ComboBox { Header = "Formato", ItemsSource = MusicMastering.Formats.Select(f => f.Label).ToList(), SelectedIndex = 0 };
-        var master = new ComboBox { Header = "Master", ItemsSource = MusicMastering.Presets.Select(p => p.Label).ToList(), SelectedIndex = 0 };
-        var range = new ComboBox { Header = "Trecho", ItemsSource = new[] { "O projeto inteiro", "Só a região do loop" }, SelectedIndex = 0 };
-        var tail = new CheckBox { Content = "Incluir a cauda do reverb e do delay", IsChecked = true };
-        var run = new Button { Content = "Exportar", Style = (Style)Application.Current.Resources["BrandActionButtonStyle"] };
-        AutomationProperties.SetName(run, "Exportar música");
+        var what = new ComboBox { Header = Linguagem.T("O quê"), ItemsSource = new List<string> { "A mistura, com o master", "Cada faixa num arquivo (stems, sem o master)" }.Concat(selectedName is null ? [] : [$"Só a faixa “{selectedName}”"]).ToList(), SelectedIndex = 0 };
+        var format = new ComboBox { Header = Linguagem.T("Formato"), ItemsSource = MusicMastering.Formats.Select(f => f.Label).ToList(), SelectedIndex = 0 };
+        var master = new ComboBox { Header = Linguagem.T("Master"), ItemsSource = MusicMastering.Presets.Select(p => p.Label).ToList(), SelectedIndex = 0 };
+        var range = new ComboBox { Header = Linguagem.T("Trecho"), ItemsSource = new[] { "O projeto inteiro", "Só a região do loop" }, SelectedIndex = 0 };
+        var tail = new CheckBox { Content = Linguagem.T("Incluir a cauda do reverb e do delay"), IsChecked = true };
+        var run = new Button { Content = Linguagem.T("Exportar"), Style = (Style)Application.Current.Resources["BrandActionButtonStyle"] };
+        AutomationProperties.SetName(run, Linguagem.T("Exportar música"));
         var progress = new ProgressBar { Maximum = 1, Width = 320, Visibility = Visibility.Collapsed };
         var result = Label("");
         run.Click += async (_, _) =>
         {
-            if (!LicenseGate.CanConvert(out var license))
+            if (!CanUseMusic(out var license))
             {
                 Status(license, InfoBarSeverity.Warning);
                 return;

@@ -1,5 +1,6 @@
 "use client";
 
+import { Texto as TextoDaInterface, AtributosTraduzidos } from "@/app/IdiomaDoSite";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 
 import {
@@ -490,14 +491,14 @@ export default function Estudio() {
     return (
       <main className="estudio">
         <section className="estudio__assistente" aria-labelledby="saida-titulo">
-          <button type="button" className="estudio__voltar" onClick={() => setEtapa("destino")}>← Voltar</button>
-          <h1 id="saida-titulo">O que você quer no fim?</h1>
-          <p className="estudio__dica">Dá para trocar depois, na aba Exportar.</p>
+          <button type="button" className="estudio__voltar" onClick={() => setEtapa("destino")}><TextoDaInterface mensagem={"← Voltar"} /></button>
+          <h1 id="saida-titulo"><TextoDaInterface mensagem={"O que você quer no fim?"} /></h1>
+          <p className="estudio__dica"><TextoDaInterface mensagem={"Dá para trocar depois, na aba Exportar."} /></p>
           <div className="estudio__saidas">
             {SAIDAS.map((saida) => (
               <button key={saida.id} type="button" className={`estudio__cartao${projeto.saida === saida.id ? " estudio__cartao--ativo" : ""}`} onClick={() => escolherSaida(saida.id)}>
-                <strong>{saida.titulo} · {saida.extensao.toUpperCase()}</strong>
-                <span>{saida.descricao}{saida.id === "texto" ? " Pelo plugin." : ""}</span>
+                <strong><TextoDaInterface mensagem={saida.titulo} /> · {saida.extensao.toUpperCase()}</strong>
+                <span><TextoDaInterface mensagem={saida.descricao} />{(saida.id === "texto" ? <TextoDaInterface mensagem={" Pelo plugin."} /> : "")}</span>
               </button>
             ))}
           </div>
@@ -570,27 +571,27 @@ export default function Estudio() {
     <main className="estudio estudio--editor">
       <div className="estudio__topo">
         <div>
-          <button type="button" className="estudio__titulo" onClick={() => setEtapa("destino")} title="Trocar o destino">
-            {preset && preset.id !== "personalizado" ? `${preset.rede} · ${preset.nome}` : "Personalizado"}
-            <small>{projeto.largura}×{projeto.altura} · trocar</small>
-          </button>
+          <AtributosTraduzidos atributos={["title"]}><button type="button" className="estudio__titulo" onClick={() => setEtapa("destino")} title="Trocar o destino">
+            {(preset && preset.id !== "personalizado" ? `${preset.rede} · ${preset.nome}` : <TextoDaInterface mensagem={"Personalizado"} />)}
+            <small>{projeto.largura}×{projeto.altura}<TextoDaInterface mensagem={" · trocar"} /></small>
+          </button></AtributosTraduzidos>
         </div>
         <div className="estudio__linha">
-          <button type="button" className="button" onClick={() => voltarPasso("desfazer")} disabled={!passos.desfazer} title="Desfazer (Ctrl+Z)">↶ Desfazer</button>
-          <button type="button" className="button" onClick={() => voltarPasso("refazer")} disabled={!passos.refazer} title="Refazer (Ctrl+Shift+Z)">↷ Refazer</button>
+          <AtributosTraduzidos atributos={["title"]}><button type="button" className="button" onClick={() => voltarPasso("desfazer")} disabled={!passos.desfazer} title="Desfazer (Ctrl+Z)"><TextoDaInterface mensagem={"↶ Desfazer"} /></button></AtributosTraduzidos>
+          <AtributosTraduzidos atributos={["title"]}><button type="button" className="button" onClick={() => voltarPasso("refazer")} disabled={!passos.refazer} title="Refazer (Ctrl+Shift+Z)"><TextoDaInterface mensagem={"↷ Refazer"} /></button></AtributosTraduzidos>
           <div className="estudio__menu">
             <button type="button" className="button" disabled={!temConteudo || salvandoProjeto} onClick={() => setMenuSalvar((v) => !v)}>
-              {salvandoProjeto ? "Preparando projeto…" : "Salvar ▾"}
+              {(salvandoProjeto ? <TextoDaInterface mensagem={"Preparando projeto…"} /> : <TextoDaInterface mensagem={"Salvar ▾"} />)}
             </button>
             {menuSalvar && (
               <div className="estudio__menu-lista" role="menu">
-                <button type="button" role="menuitem" onClick={() => { setMenuSalvar(false); void salvarProjetoComMidias(); }}>Salvar projeto com mídias</button>
-                <button type="button" role="menuitem" onClick={() => { setMenuSalvar(false); setAba("exportar"); }}>Exportar {saidaPorId(projeto.saida)?.titulo.toLowerCase() ?? "vídeo"}…</button>
+                <button type="button" role="menuitem" onClick={() => { setMenuSalvar(false); void salvarProjetoComMidias(); }}><TextoDaInterface mensagem={"Salvar projeto com mídias"} /></button>
+                <button type="button" role="menuitem" onClick={() => { setMenuSalvar(false); setAba("exportar"); }}><TextoDaInterface mensagem={"Exportar "} />{saidaPorId(projeto.saida)?.titulo.toLowerCase() ?? "vídeo"}…</button>
               </div>
             )}
           </div>
-          <button type="button" className="button" onClick={() => comecarDeNovo()}>Novo projeto</button>
-          <button type="button" className="button" title="Fechar ou salvar o projeto" aria-label="Fechar ou salvar o projeto" onClick={() => { setSaidaPara(null); setConfirmarSaida(true); }}>✕</button>
+          <button type="button" className="button" onClick={() => comecarDeNovo()}><TextoDaInterface mensagem={"Novo projeto"} /></button>
+          <AtributosTraduzidos atributos={["title","aria-label"]}><button type="button" className="button" title="Fechar ou salvar o projeto" aria-label="Fechar ou salvar o projeto" onClick={() => { setSaidaPara(null); setConfirmarSaida(true); }}>✕</button></AtributosTraduzidos>
         </div>
       </div>
 
@@ -608,11 +609,11 @@ export default function Estudio() {
           alvo={alvo}
         />
 
-        <section className="estudio__painel" aria-label="Edição">
+        <AtributosTraduzidos atributos={["aria-label"]}><section className="estudio__painel" aria-label="Edição">
           <div className="estudio__abas" role="tablist">
             {([["clipes", "Clipes"], ["camadas", "Camadas"], ["textos", "Textos e emoji"], ["audio", "Áudio"], ["exportar", "Exportar"]] as const).map(([id, rotulo]) => (
               <button key={id} type="button" role="tab" aria-selected={aba === id} className={`estudio__aba${aba === id ? " estudio__aba--ativa" : ""}`} onClick={() => setAba(id)}>
-                {rotulo}
+                <TextoDaInterface mensagem={rotulo} />
               </button>
             ))}
           </div>
@@ -620,7 +621,7 @@ export default function Estudio() {
           {aba === "clipes" && (
             <div className="estudio__lista">
               <EscolherArquivos rotulo="Adicionar vídeos ou fotos" aceita="video/*,image/*" multiplos aoEscolher={adicionarArquivos} />
-              {projeto.clipes.length === 0 && <p className="estudio__dica">Os clipes tocam um depois do outro, na ordem da lista. Também dá para arrastar arquivos para a prévia.</p>}
+              {projeto.clipes.length === 0 && <p className="estudio__dica"><TextoDaInterface mensagem={"Os clipes tocam um depois do outro, na ordem da lista. Também dá para arrastar arquivos para a prévia."} /></p>}
               {projeto.clipes.map((clipe, indice) => (
                 <CartaoDoClipe
                   key={clipe.id}
@@ -643,13 +644,13 @@ export default function Estudio() {
 
           {aba === "textos" && (
             <div className="estudio__lista">
-              <button type="button" className="button button--primary estudio__largo" onClick={adicionarTexto} disabled={projeto.clipes.length === 0}>Adicionar texto</button>
-              {projeto.clipes.length === 0 && <p className="estudio__dica">Adicione um vídeo ou foto antes: o texto aparece por cima deles.</p>}
-              <p className="estudio__dica">Gere a legenda do áudio final. Após mudar cortes, velocidade ou transições, gere novamente; revise os textos antes de exportar.</p>
-              <label className="estudio__campo">Modelo para legendar<select value={modeloLegendas} onChange={e=>setModeloLegendas(e.target.value)}>{["tiny","base","small","medium"].map(m=><option key={m} value={m}>{m}</option>)}</select></label>
-              <button type="button" className="button" disabled={!ligado || !!andamento || !projeto.clipes.length} onClick={()=>void gerarLegendas()}>Gerar legendas automáticas</button>
-              {!ligado && <p>As legendas automáticas usam o Whisper do plugin para Windows. Conecte o plugin para gerar.</p>}
-              <label className="estudio__campo">Estilo de todas as legendas<select defaultValue="" onChange={e=>{const estilo=e.target.value;mudar(p=>({...p,textos:p.textos.map(t=>t.id.startsWith("legenda-")?{...t,cor:estilo==="amarela"?"#FFD54A":"#FFFFFF",contorno:"#000000",caixa:estilo==="caixa"?"#000000B3":null}:t)}));}}><option value="" disabled>Escolher estilo</option><option value="branca">Branca com contorno</option><option value="amarela">Amarela com contorno</option><option value="caixa">Branca com caixa</option></select></label>
+              <button type="button" className="button button--primary estudio__largo" onClick={adicionarTexto} disabled={projeto.clipes.length === 0}><TextoDaInterface mensagem={"Adicionar texto"} /></button>
+              {projeto.clipes.length === 0 && <p className="estudio__dica"><TextoDaInterface mensagem={"Adicione um vídeo ou foto antes: o texto aparece por cima deles."} /></p>}
+              <p className="estudio__dica"><TextoDaInterface mensagem={"Gere a legenda do áudio final. Após mudar cortes, velocidade ou transições, gere novamente; revise os textos antes de exportar."} /></p>
+              <label className="estudio__campo"><TextoDaInterface mensagem={"Modelo para legendar"} /><select value={modeloLegendas} onChange={e=>setModeloLegendas(e.target.value)}>{["tiny","base","small","medium"].map(m=><option key={m} value={m}>{m}</option>)}</select></label>
+              <button type="button" className="button" disabled={!ligado || !!andamento || !projeto.clipes.length} onClick={()=>void gerarLegendas()}><TextoDaInterface mensagem={"Gerar legendas automáticas"} /></button>
+              {!ligado && <p><TextoDaInterface mensagem={"As legendas automáticas usam o Whisper do plugin para Windows. Conecte o plugin para gerar."} /></p>}
+              <label className="estudio__campo"><TextoDaInterface mensagem={"Estilo de todas as legendas"} /><select defaultValue="" onChange={e=>{const estilo=e.target.value;mudar(p=>({...p,textos:p.textos.map(t=>t.id.startsWith("legenda-")?{...t,cor:estilo==="amarela"?"#FFD54A":"#FFFFFF",contorno:"#000000",caixa:estilo==="caixa"?"#000000B3":null}:t)}));}}><option value="" disabled><TextoDaInterface mensagem={"Escolher estilo"} /></option><option value="branca"><TextoDaInterface mensagem={"Branca com contorno"} /></option><option value="amarela"><TextoDaInterface mensagem={"Amarela com contorno"} /></option><option value="caixa"><TextoDaInterface mensagem={"Branca com caixa"} /></option></select></label>
               {projeto.textos.map((texto) => (
                 <CartaoDoTexto
                   key={texto.id}
@@ -675,7 +676,7 @@ export default function Estudio() {
               <BibliotecaOpenverse podeAdicionar={!andamento} pararEstudio={() => setTocando(false)}
                 adicionar={(arquivo, duracao, openverse) => void adicionarMusica(arquivo, Math.max(0, Math.min(instante, total - 1 / projeto.fps)), false, { duracao, openverse })} />
               <EscolherArquivos rotulo="Adicionar música ou áudio" aceita="audio/*,video/*" aoEscolher={(lista) => lista[0] && void adicionarMusica(lista[0])} />
-              {projeto.audios.length === 0 && <p className="estudio__dica">A música toca por cima do som dos vídeos. Escolha o trecho, onde ela entra, o volume e o fade.</p>}
+              {projeto.audios.length === 0 && <p className="estudio__dica"><TextoDaInterface mensagem={"A música toca por cima do som dos vídeos. Escolha o trecho, onde ela entra, o volume e o fade."} /></p>}
               {projeto.audios.some((audio) => audio.openverse) && <button type="button" className="button button--ghost" onClick={() => {
                 const faixas = [...new Map(projeto.audios.flatMap((a) => a.openverse ? [[a.openverse.id, a.openverse] as const] : [])).values()];
                 const blob = new Blob([JSON.stringify({ faixas, fonte: "Openverse", endosso: false }, null, 2)], { type: "application/json" });
@@ -685,7 +686,7 @@ export default function Estudio() {
                 link.download = "creditos-openverse.json";
                 link.click();
                 setTimeout(() => URL.revokeObjectURL(url), 1000);
-              }}>Baixar créditos do Openverse</button>}
+              }}><TextoDaInterface mensagem={"Baixar créditos do Openverse"} /></button>}
               {projeto.audios.map((audio) => (
                 <CartaoDoAudio
                   key={audio.id}
@@ -722,16 +723,16 @@ export default function Estudio() {
           {erro && <p className="estudio__erro" role="alert">{erro}</p>}
           {resultado && !verResultado && (
             <div className="estudio__resultado">
-              <strong>Pronto</strong>
-              <span>{resultado.nome} · {(resultado.bytes / 1_048_576).toFixed(1).replace(".", ",")} MB</span>
+              <strong><TextoDaInterface mensagem={"Pronto"} /></strong>
+              <span>{resultado.nome} · {(resultado.bytes / 1_048_576).toFixed(1).replace(".", ",")}<TextoDaInterface mensagem={" MB"} /></span>
               <div className="estudio__linha">
-                <button type="button" className="button button--primary" onClick={() => setVerResultado(true)}>Ver o resultado de novo</button>
-                <a className="button" href={resultado.url} download={resultado.nome}>Baixar</a>
-                {resultado.doPlugin && <button type="button" className="button" onClick={() => void cliente.abrirPasta()}>Abrir a pasta</button>}
+                <button type="button" className="button button--primary" onClick={() => setVerResultado(true)}><TextoDaInterface mensagem={"Ver o resultado de novo"} /></button>
+                <a className="button" href={resultado.url} download={resultado.nome}><TextoDaInterface mensagem={"Baixar"} /></a>
+                {resultado.doPlugin && <button type="button" className="button" onClick={() => void cliente.abrirPasta()}><TextoDaInterface mensagem={"Abrir a pasta"} /></button>}
               </div>
             </div>
           )}
-        </section>
+        </section></AtributosTraduzidos>
       </div>
 
       {andamento && <DialogoDeAndamento andamento={andamento} />}
@@ -744,20 +745,18 @@ export default function Estudio() {
         />
       )}
       {confirmarSaida && (
-        <div className="estudio__andamento" role="dialog" aria-modal="true" aria-label="Fechar ou salvar o projeto">
+        <AtributosTraduzidos atributos={["aria-label"]}><div className="estudio__andamento" role="dialog" aria-modal="true" aria-label="Fechar ou salvar o projeto">
           <div>
-            <h3>O que fazer com o projeto?</h3>
-            <span>{saidaPara
-              ? "Salve uma cópia portátil, com as mídias, antes de sair desta página. Sem salvar, o projeto atual é descartado."
-              : "Salve uma cópia portátil antes de sair, descarte o projeto atual ou comece outro sem salvar."}</span>
+            <h3><TextoDaInterface mensagem={"O que fazer com o projeto?"} /></h3>
+            <span>{(saidaPara ? <TextoDaInterface mensagem={"Salve uma cópia portátil, com as mídias, antes de sair desta página. Sem salvar, o projeto atual é descartado."} /> : <TextoDaInterface mensagem={"Salve uma cópia portátil antes de sair, descarte o projeto atual ou comece outro sem salvar."} />)}</span>
             <button type="button" className="button button--primary" disabled={salvandoProjeto || !temConteudo} onClick={() => void salvarESair()}>
-              {salvandoProjeto ? "Preparando projeto…" : "Salvar projeto e sair"}
+              {(salvandoProjeto ? <TextoDaInterface mensagem={"Preparando projeto…"} /> : <TextoDaInterface mensagem={"Salvar projeto e sair"} />)}
             </button>
-            <button type="button" className="button" onClick={() => { setConfirmarSaida(false); comecarDeNovo(true); sairDaPagina(); }}>Sair sem salvar</button>
-            {!saidaPara && <button type="button" className="button" onClick={() => { setConfirmarSaida(false); comecarDeNovo(true); }}>Começar um novo sem salvar</button>}
-            <button type="button" className="button" onClick={() => { setConfirmarSaida(false); setSaidaPara(null); }}>{saidaPara ? "Continuar editando" : "Cancelar"}</button>
+            <button type="button" className="button" onClick={() => { setConfirmarSaida(false); comecarDeNovo(true); sairDaPagina(); }}><TextoDaInterface mensagem={"Sair sem salvar"} /></button>
+            {!saidaPara && <button type="button" className="button" onClick={() => { setConfirmarSaida(false); comecarDeNovo(true); }}><TextoDaInterface mensagem={"Começar um novo sem salvar"} /></button>}
+            <button type="button" className="button" onClick={() => { setConfirmarSaida(false); setSaidaPara(null); }}>{(saidaPara ? <TextoDaInterface mensagem={"Continuar editando"} /> : <TextoDaInterface mensagem={"Cancelar"} />)}</button>
           </div>
-        </div>
+        </div></AtributosTraduzidos>
       )}
     </main>
   );
@@ -788,16 +787,16 @@ function EscolhaDoDestino({
   const valido = largura >= 16 && largura <= 4096 && altura >= 16 && altura <= 4096;
   return (
     <section className="estudio__assistente" aria-labelledby="destino-titulo">
-      {voltar && <button type="button" className="estudio__voltar" onClick={voltar}>← Voltar ao editor</button>}
-      <span className="estudio__selo">Estúdio · no seu computador</span>
-      <h1 id="destino-titulo">Para onde é?</h1>
-      {!voltar && <a className="estudio__cartao" href="/editor/imagem"><strong>Estúdio de imagem</strong>
-        <span>Edite fotos e texto em camadas e exporte em JPEG XL, PNG, JPEG ou WebP.</span></a>}
-      <p className="estudio__dica">Escolha a rede e o formato: o estúdio ajusta o tamanho do quadro e avisa se passar do tempo que ela costuma aceitar. Nada é enviado para a internet.</p>
+      {voltar && <button type="button" className="estudio__voltar" onClick={voltar}><TextoDaInterface mensagem={"← Voltar ao editor"} /></button>}
+      <span className="estudio__selo"><TextoDaInterface mensagem={"Estúdio · no seu computador"} /></span>
+      <h1 id="destino-titulo"><TextoDaInterface mensagem={"Para onde é?"} /></h1>
+      {!voltar && <a className="estudio__cartao" href="/editor/imagem"><strong><TextoDaInterface mensagem={"Estúdio de imagem"} /></strong>
+        <span><TextoDaInterface mensagem={"Edite fotos e texto em camadas e exporte em JPEG XL, PNG, JPEG ou WebP."} /></span></a>}
+      <p className="estudio__dica"><TextoDaInterface mensagem={"Escolha a rede e o formato: o estúdio ajusta o tamanho do quadro e avisa se passar do tempo que ela costuma aceitar. Nada é enviado para a internet."} /></p>
       {!voltar && (
         <a className="estudio__cartao estudio__musica" href="/estudio/musica">
-          <strong>Criação musical (novo)</strong>
-          <span>Grave e separe faixas por IA, mude velocidade e tonalidade, identifique BPM e tom, sincronize ritmos e exporte em WAV, FLAC ou MP3.</span>
+          <strong><TextoDaInterface mensagem={"Criação musical (novo)"} /></strong>
+          <span><TextoDaInterface mensagem={"Grave e separe faixas por IA, mude velocidade e tonalidade, identifique BPM e tom, sincronize ritmos e exporte em WAV, FLAC ou MP3."} /></span>
         </a>
       )}
       {grupos.map(([rede, lista]) => (
@@ -809,7 +808,7 @@ function EscolhaDoDestino({
                 <span className="estudio__formato" style={{ aspectRatio: `${preset.largura} / ${preset.altura}` }} aria-hidden="true" />
                 <span>
                   <strong>{preset.nome}</strong>
-                  <small>{preset.largura}×{preset.altura}{preset.duracaoMaxima ? ` · até ${duracaoLegivel(preset.duracaoMaxima)}` : ""}</small>
+                  <small>{preset.largura}×{preset.altura}{(preset.duracaoMaxima ? <TextoDaInterface mensagem={" · até {0}"} partes={[String(duracaoLegivel(preset.duracaoMaxima))]} /> : "")}</small>
                 </span>
               </button>
             ))}
@@ -817,15 +816,13 @@ function EscolhaDoDestino({
         </div>
       ))}
       <div className="estudio__rede">
-        <h2>Tamanho personalizado</h2>
+        <h2><TextoDaInterface mensagem={"Tamanho personalizado"} /></h2>
         <div className="estudio__linha">
-          <label className="estudio__campo">Largura (px)
-            <input inputMode="numeric" value={personalizado.largura} onChange={(e) => mudarPersonalizado({ ...personalizado, largura: e.target.value.replace(/\D/g, "").slice(0, 4) })} />
+          <label className="estudio__campo"><TextoDaInterface mensagem={"Largura (px)"} /><input inputMode="numeric" value={personalizado.largura} onChange={(e) => mudarPersonalizado({ ...personalizado, largura: e.target.value.replace(/\D/g, "").slice(0, 4) })} />
           </label>
-          <label className="estudio__campo">Altura (px)
-            <input inputMode="numeric" value={personalizado.altura} onChange={(e) => mudarPersonalizado({ ...personalizado, altura: e.target.value.replace(/\D/g, "").slice(0, 4) })} />
+          <label className="estudio__campo"><TextoDaInterface mensagem={"Altura (px)"} /><input inputMode="numeric" value={personalizado.altura} onChange={(e) => mudarPersonalizado({ ...personalizado, altura: e.target.value.replace(/\D/g, "").slice(0, 4) })} />
           </label>
-          <button type="button" className="button" disabled={!valido} onClick={() => escolher(presetPorId("personalizado")!, largura, altura)}>Usar este tamanho</button>
+          <button type="button" className="button" disabled={!valido} onClick={() => escolher(presetPorId("personalizado")!, largura, altura)}><TextoDaInterface mensagem={"Usar este tamanho"} /></button>
         </div>
       </div>
       <p className="estudio__dica">{NOTA_DOS_PRESETS}</p>
@@ -922,7 +919,7 @@ function Previa({
   };
 
   return (
-    <section className="estudio__previa" aria-label="Prévia">
+    <AtributosTraduzidos atributos={["aria-label"]}><section className="estudio__previa" aria-label="Prévia">
       {erroDaPrevia && <p role="alert">{erroDaPrevia}</p>}
       <div className="estudio__tela" onDragOver={(e) => e.preventDefault()} onDrop={soltar}>
         <div
@@ -941,32 +938,32 @@ function Previa({
           onPointerUp={() => { arrasto.current = null; setArrastando(false); }}
           onPointerCancel={() => { arrasto.current = null; setArrastando(false); }}
         >
-          <canvas ref={tela} width={largura} height={altura} style={{ aspectRatio: `${projeto.largura} / ${projeto.altura}` }} aria-label="Prévia do projeto" />
+          <AtributosTraduzidos atributos={["aria-label"]}><canvas ref={tela} width={largura} height={altura} style={{ aspectRatio: `${projeto.largura} / ${projeto.altura}` }} aria-label="Prévia do projeto" /></AtributosTraduzidos>
           {guias.map((g) => <span key={`${g.vertical}${g.posicao}`} aria-hidden="true"
             className={`estudio__guia estudio__guia--${g.vertical ? "vertical" : "horizontal"}${g.tipo === "camada" ? " estudio__guia--camada" : ""}`}
             style={g.vertical ? { left: `${g.posicao * 100}%` } : { top: `${g.posicao * 100}%` }} />)}
         </div>
-        {projeto.clipes.length === 0 && <p className="estudio__vazio">Adicione vídeos ou fotos (ou arraste para cá)</p>}
+        {projeto.clipes.length === 0 && <p className="estudio__vazio"><TextoDaInterface mensagem={"Adicione vídeos ou fotos (ou arraste para cá)"} /></p>}
       </div>
-      {alvo && !tocando && <p className="estudio__dica">Arraste na prévia para mover o que está aberto no painel; a roda do mouse muda o tamanho. As guias piscam quando encaixa no centro ou nas bordas.</p>}
+      {alvo && !tocando && <p className="estudio__dica"><TextoDaInterface mensagem={"Arraste na prévia para mover o que está aberto no painel; a roda do mouse muda o tamanho. As guias piscam quando encaixa no centro ou nas bordas."} /></p>}
       {total > 0 && (
         <>
           <div className="estudio__tempo">
             <div className="estudio__controles-do-player">
-              <button type="button" className="button" onClick={() => pular(0)} aria-label="Voltar ao início" title="Voltar ao início">⏮</button>
-              <button type="button" className="button" onClick={() => pular(instante - 5)} aria-label="Voltar 5 segundos" title="Voltar 5 segundos">−5 s</button>
-              <button type="button" className="button" onClick={() => quadro(-1)} aria-label="Quadro anterior" title="Quadro anterior">◀|</button>
+              <AtributosTraduzidos atributos={["aria-label","title"]}><button type="button" className="button" onClick={() => pular(0)} aria-label="Voltar ao início" title="Voltar ao início">⏮</button></AtributosTraduzidos>
+              <AtributosTraduzidos atributos={["aria-label","title"]}><button type="button" className="button" onClick={() => pular(instante - 5)} aria-label="Voltar 5 segundos" title="Voltar 5 segundos">−5 s</button></AtributosTraduzidos>
+              <AtributosTraduzidos atributos={["aria-label","title"]}><button type="button" className="button" onClick={() => quadro(-1)} aria-label="Quadro anterior" title="Quadro anterior">◀|</button></AtributosTraduzidos>
               <button type="button" className="button button--primary" onClick={() => tocar(!tocando)} aria-label={tocando ? "Pausar" : "Tocar"}>
-                {tocando ? "❚❚ Pausar" : "▶ Tocar"}
+                {(tocando ? <TextoDaInterface mensagem={"❚❚ Pausar"} /> : <TextoDaInterface mensagem={"▶ Tocar"} />)}
               </button>
-              <button type="button" className="button" onClick={() => quadro(1)} aria-label="Próximo quadro" title="Próximo quadro">|▶</button>
-              <button type="button" className="button" onClick={() => pular(instante + 5)} aria-label="Avançar 5 segundos" title="Avançar 5 segundos">+5 s</button>
-              <button type="button" className="button" onClick={() => pular(total)} aria-label="Ir para o fim" title="Ir para o fim">⏭</button>
+              <AtributosTraduzidos atributos={["aria-label","title"]}><button type="button" className="button" onClick={() => quadro(1)} aria-label="Próximo quadro" title="Próximo quadro">|▶</button></AtributosTraduzidos>
+              <AtributosTraduzidos atributos={["aria-label","title"]}><button type="button" className="button" onClick={() => pular(instante + 5)} aria-label="Avançar 5 segundos" title="Avançar 5 segundos">+5 s</button></AtributosTraduzidos>
+              <AtributosTraduzidos atributos={["aria-label","title"]}><button type="button" className="button" onClick={() => pular(total)} aria-label="Ir para o fim" title="Ir para o fim">⏭</button></AtributosTraduzidos>
             </div>
             <span>{tempo(instante)} / {tempo(total)}</span>
           </div>
-          {recortaVideo && <p className="estudio__dica">Remoção de fundo em vídeo: no navegador, a prévia recorta quadro a quadro e pode pular quadros. A exportação sai completa.</p>}
-          <input
+          {recortaVideo && <p className="estudio__dica"><TextoDaInterface mensagem={"Remoção de fundo em vídeo: no navegador, a prévia recorta quadro a quadro e pode pular quadros. A exportação sai completa."} /></p>}
+          <AtributosTraduzidos atributos={["aria-label"]}><input
             className="estudio__linha-do-tempo"
             type="range"
             min={0}
@@ -978,10 +975,10 @@ function Previa({
               irPara(Number(e.target.value));
             }}
             aria-label="Posição na linha do tempo"
-          />
+          /></AtributosTraduzidos>
         </>
       )}
-    </section>
+    </section></AtributosTraduzidos>
   );
 }
 
@@ -1021,17 +1018,17 @@ function CartaoDoClipe({
         <button type="button" className="estudio__nome" onClick={abrir} aria-expanded={aberto}>
           <strong>{indice + 1}. {info?.nome ?? (clipe.tipo === "imagem" ? "Foto" : "Vídeo")}</strong>
           <small>
-            {clipe.tipo === "imagem" ? "Foto" : "Vídeo"} · {tempo(duracaoDoClipe(clipe))} · {AJUSTES.find((a) => a.id === clipe.ajuste)?.titulo}
-            {clipe.mudo ? " · sem som" : ""}
+            {(clipe.tipo === "imagem" ? <TextoDaInterface mensagem={"Foto"} /> : <TextoDaInterface mensagem={"Vídeo"} />)} · {tempo(duracaoDoClipe(clipe))} · <TextoDaInterface mensagem={AJUSTES.find((a) => a.id === clipe.ajuste)?.titulo} />
+            {(clipe.mudo ? <TextoDaInterface mensagem={" · sem som"} /> : "")}
           </small>
         </button>
-        <button type="button" className="estudio__icone" onClick={() => mover(-1)} disabled={indice === 0} aria-label="Subir">↑</button>
-        <button type="button" className="estudio__icone" onClick={() => mover(1)} disabled={indice === quantidade - 1} aria-label="Descer">↓</button>
-        <button type="button" className="estudio__icone" onClick={remover} aria-label="Remover">✕</button>
+        <AtributosTraduzidos atributos={["aria-label"]}><button type="button" className="estudio__icone" onClick={() => mover(-1)} disabled={indice === 0} aria-label="Subir">↑</button></AtributosTraduzidos>
+        <AtributosTraduzidos atributos={["aria-label"]}><button type="button" className="estudio__icone" onClick={() => mover(1)} disabled={indice === quantidade - 1} aria-label="Descer">↓</button></AtributosTraduzidos>
+        <AtributosTraduzidos atributos={["aria-label"]}><button type="button" className="estudio__icone" onClick={remover} aria-label="Remover">✕</button></AtributosTraduzidos>
       </div>
       {aberto && (
         <div className="estudio__detalhe">
-          <button type="button" className="button" onClick={dividir}>Dividir clipe no cursor</button>
+          <button type="button" className="button" onClick={dividir}><TextoDaInterface mensagem={"Dividir clipe no cursor"} /></button>
           {clipe.tipo === "imagem" ? (
             <Controle rotulo={`Na tela por ${decimal(clipe.duracao ?? 3)} s`}>
               <Deslizante rotulo="Duração da foto" min={0.5} max={15} passo={0.5} valor={clipe.duracao ?? 3} mudar={(v) => mudar((c) => ({ ...c, duracao: v }))} />
@@ -1058,21 +1055,20 @@ function CartaoDoClipe({
             <div className="estudio__chips">
               {AJUSTES.map((ajuste) => (
                 <button key={ajuste.id} type="button" className={`estudio__chip${clipe.ajuste === ajuste.id ? " estudio__chip--ativo" : ""}`} onClick={() => mudar((c) => ({ ...c, ajuste: ajuste.id }))} title={ajuste.descricao}>
-                  {ajuste.titulo}
+                  <TextoDaInterface mensagem={ajuste.titulo} />
                 </button>
               ))}
             </div>
           </Controle>
           {clipe.tipo==="video" && <Controle rotulo={`Velocidade: ${(clipe.velocidade??1).toFixed(2)}×`}><Deslizante rotulo="Velocidade" min={.25} max={4} passo={.05} valor={clipe.velocidade??1} mudar={v=>mudar(c=>({...c,velocidade:v}))}/></Controle>}
-          <label className="estudio__campo">Transição para o próximo clipe<select value={clipe.transicao?.tipo??"corte"} onChange={e=>mudar(c=>({...c,transicao:{tipo:e.target.value as Transicao["tipo"],duracao:c.transicao?.duracao??.5}}))}>{TRANSICOES.map(t=><option key={t.id} value={t.id}>{t.titulo}</option>)}</select></label>
-          {clipe.transicao && clipe.transicao.tipo!=="corte" && <Controle rotulo={`Duração da transição: ${clipe.transicao.duracao.toFixed(1)} s`}><input type="range" min={.1} max={5} step={.1} value={clipe.transicao.duracao} onChange={e=>mudar(c=>({...c,transicao:{tipo:c.transicao!.tipo,duracao:Number(e.target.value)}}))}/><small>Limitada à metade dos clipes vizinhos. O último clipe termina sem transição.</small></Controle>}
+          <label className="estudio__campo"><TextoDaInterface mensagem={"Transição para o próximo clipe"} /><select value={clipe.transicao?.tipo??"corte"} onChange={e=>mudar(c=>({...c,transicao:{tipo:e.target.value as Transicao["tipo"],duracao:c.transicao?.duracao??.5}}))}>{TRANSICOES.map(t=><option key={t.id} value={t.id}><TextoDaInterface mensagem={t.titulo} /></option>)}</select></label>
+          {clipe.transicao && clipe.transicao.tipo!=="corte" && <Controle rotulo={`Duração da transição: ${clipe.transicao.duracao.toFixed(1)} s`}><input type="range" min={.1} max={5} step={.1} value={clipe.transicao.duracao} onChange={e=>mudar(c=>({...c,transicao:{tipo:c.transicao!.tipo,duracao:Number(e.target.value)}}))}/><small><TextoDaInterface mensagem={"Limitada à metade dos clipes vizinhos. O último clipe termina sem transição."} /></small></Controle>}
           <ControlesDeCamada duracao={duracaoDoClipe(clipe)} valor={clipe.transformacao} medidas={quadro} mudar={transformacao => mudar(c => ({ ...c, transformacao }))}
             enquadrar={(ajuste) => mudar((c) => ({ ...c, ajuste }))} />
           {clipe.tipo === "video" && (
             <>
               <label className="estudio__chave">
-                <input type="checkbox" checked={!clipe.mudo} onChange={(e) => mudar((c) => ({ ...c, mudo: !e.target.checked }))} /> Som do vídeo
-              </label>
+                <input type="checkbox" checked={!clipe.mudo} onChange={(e) => mudar((c) => ({ ...c, mudo: !e.target.checked }))} /><TextoDaInterface mensagem={" Som do vídeo"} /></label>
               {!clipe.mudo && (
                 <Controle rotulo={`Volume: ${Math.round((clipe.volume ?? 1) * 100)}%`}>
                   <Deslizante rotulo="Volume" min={0} max={2} passo={0.05} valor={clipe.volume ?? 1} mudar={(v) => mudar((c) => ({ ...c, volume: v }))} />
@@ -1112,12 +1108,11 @@ function CartaoDoTexto({
           <strong>{texto.texto.trim() || "(vazio)"}</strong>
           <small>{tempo(texto.inicio)} → {tempo(texto.fim)}</small>
         </button>
-        <button type="button" className="estudio__icone" onClick={remover} aria-label="Remover">✕</button>
+        <AtributosTraduzidos atributos={["aria-label"]}><button type="button" className="estudio__icone" onClick={remover} aria-label="Remover">✕</button></AtributosTraduzidos>
       </div>
       {aberto && (
         <div className="estudio__detalhe">
-          <label className="estudio__campo">Texto
-            <textarea rows={2} maxLength={300} value={texto.texto} onChange={(e) => mudar((t) => ({ ...t, texto: e.target.value }))} />
+          <label className="estudio__campo"><TextoDaInterface mensagem={"Texto"} /><textarea rows={2} maxLength={300} value={texto.texto} onChange={(e) => mudar((t) => ({ ...t, texto: e.target.value }))} />
           </label>
           <div className="estudio__chips">
             {["😀", "😂", "😍", "😎", "🔥", "❤️", "🎉", "👍"].map(emoji => <button key={emoji} type="button" className="button" onClick={() => mudar(t => ({ ...t, texto: t.texto === "Seu texto aqui" ? emoji : t.texto + emoji }))}>{emoji}</button>)}
@@ -1138,18 +1133,16 @@ function CartaoDoTexto({
             </div>
           </Controle>
           <label className="estudio__chave">
-            <input type="checkbox" checked={texto.contorno !== null} onChange={(e) => mudar((t) => ({ ...t, contorno: e.target.checked ? (t.cor.toUpperCase() === "#000000" ? "#FFFFFF" : "#000000") : null }))} /> Contorno
-          </label>
+            <input type="checkbox" checked={texto.contorno !== null} onChange={(e) => mudar((t) => ({ ...t, contorno: e.target.checked ? (t.cor.toUpperCase() === "#000000" ? "#FFFFFF" : "#000000") : null }))} /><TextoDaInterface mensagem={" Contorno"} /></label>
           <label className="estudio__chave">
-            <input type="checkbox" checked={texto.caixa !== null} onChange={(e) => mudar((t) => ({ ...t, caixa: e.target.checked ? "#000000AA" : null }))} /> Caixa de fundo
-          </label>
+            <input type="checkbox" checked={texto.caixa !== null} onChange={(e) => mudar((t) => ({ ...t, caixa: e.target.checked ? "#000000AA" : null }))} /><TextoDaInterface mensagem={" Caixa de fundo"} /></label>
           <Controle rotulo={`Tamanho: ${Math.round(texto.tamanho * 1000) / 10}% da altura`}>
             <input type="range" min={0.03} max={0.16} step={0.005} value={texto.tamanho} onChange={(e) => mudar((t) => ({ ...t, tamanho: Number(e.target.value) }))} />
           </Controle>
           <Controle rotulo="Posição">
             <div className="estudio__chips">
               {([["Em cima", 0.15], ["No meio", 0.5], ["Embaixo", 0.85]] as const).map(([rotulo, y]) => (
-                <button key={rotulo} type="button" className={`estudio__chip${Math.abs(texto.y - y) < 0.01 ? " estudio__chip--ativo" : ""}`} onClick={() => mudar((t) => ({ ...t, y, x: 0.5 }))}>{rotulo}</button>
+                <button key={rotulo} type="button" className={`estudio__chip${Math.abs(texto.y - y) < 0.01 ? " estudio__chip--ativo" : ""}`} onClick={() => mudar((t) => ({ ...t, y, x: 0.5 }))}><TextoDaInterface mensagem={rotulo} /></button>
               ))}
             </div>
           </Controle>
@@ -1165,8 +1158,8 @@ function CartaoDoTexto({
                 <input type="range" min={0} max={total} step={0.1} value={Math.min(texto.fim, total)} onChange={(e) => mudar((t) => ({ ...t, fim: Math.max(Number(e.target.value), t.inicio + 0.1) }))} />
               </Controle>
               <div className="estudio__linha">
-                <button type="button" className="button" onClick={() => mudar((t) => ({ ...t, inicio: instante, fim: Math.max(t.fim, instante + 0.5) }))}>Começa aqui</button>
-                <button type="button" className="button" onClick={() => mudar((t) => ({ ...t, fim: Math.max(instante, t.inicio + 0.5) }))}>Termina aqui</button>
+                <button type="button" className="button" onClick={() => mudar((t) => ({ ...t, inicio: instante, fim: Math.max(t.fim, instante + 0.5) }))}><TextoDaInterface mensagem={"Começa aqui"} /></button>
+                <button type="button" className="button" onClick={() => mudar((t) => ({ ...t, fim: Math.max(instante, t.inicio + 0.5) }))}><TextoDaInterface mensagem={"Termina aqui"} /></button>
               </div>
             </>
           )}
@@ -1205,18 +1198,18 @@ function CartaoDoAudio({
       <div className="estudio__cabeca">
         <button type="button" className="estudio__nome" onClick={abrir} aria-expanded={aberto}>
           <strong>{info?.nome ?? "Áudio"}</strong>
-          <small>Trecho {tempo(audio.inicio)}–{tempo(audio.fim)} · entra em {tempo(audio.entrada ?? 0)} · {Math.round((audio.volume ?? 1) * 100)}%</small>
+          <small><TextoDaInterface mensagem={"Trecho "} />{tempo(audio.inicio)}–{tempo(audio.fim)}<TextoDaInterface mensagem={" · entra em "} />{tempo(audio.entrada ?? 0)} · {Math.round((audio.volume ?? 1) * 100)}%</small>
         </button>
-        <button type="button" className="estudio__icone" onClick={remover} aria-label="Remover">✕</button>
+        <AtributosTraduzidos atributos={["aria-label"]}><button type="button" className="estudio__icone" onClick={remover} aria-label="Remover">✕</button></AtributosTraduzidos>
       </div>
       {aberto && (
         <div className="estudio__detalhe">
           {audio.openverse && <p className="estudio__dica">{audio.openverse.autor ?? "Autoria não informada"} · {typeof audio.openverse.origem === "string" && audio.openverse.origem.startsWith("https://commons.wikimedia.org/") &&
-            <a href={audio.openverse.origem} target="_blank" rel="noreferrer">Origem da faixa CC0</a>}</p>}
+            <a href={audio.openverse.origem} target="_blank" rel="noreferrer"><TextoDaInterface mensagem={"Origem da faixa CC0"} /></a>}</p>}
           <div className="estudio__acoes">
-            <label className="estudio__chave"><input type="checkbox" checked={audio.mudo ?? false} onChange={(e) => mudar((a) => ({ ...a, mudo: e.target.checked }))} /> Silenciar</label>
-            <button type="button" className="button" disabled={instante - entrada < 0.05 || fim - instante < 0.05} onClick={() => editarTrecho(true)}>Dividir no cursor</button>
-            <button type="button" className="button" disabled={fim >= total} onClick={() => editarTrecho(false)}>Repetir após o trecho</button>
+            <label className="estudio__chave"><input type="checkbox" checked={audio.mudo ?? false} onChange={(e) => mudar((a) => ({ ...a, mudo: e.target.checked }))} /><TextoDaInterface mensagem={" Silenciar"} /></label>
+            <button type="button" className="button" disabled={instante - entrada < 0.05 || fim - instante < 0.05} onClick={() => editarTrecho(true)}><TextoDaInterface mensagem={"Dividir no cursor"} /></button>
+            <button type="button" className="button" disabled={fim >= total} onClick={() => editarTrecho(false)}><TextoDaInterface mensagem={"Repetir após o trecho"} /></button>
           </div>
           <Controle rotulo={`Começa a música em ${tempo(audio.inicio)}`}>
             <input type="range" min={0} max={duracaoDoArquivo} step={0.1} value={audio.inicio} onChange={(e) => mudar((a) => ({ ...a, inicio: Math.min(Number(e.target.value), a.fim - 0.1) }))} />
@@ -1285,22 +1278,22 @@ function PainelDeExportar({
       <Controle rotulo="Exportar como">
         <div className="estudio__chips">
           {SAIDAS.map((s) => (
-            <button key={s.id} type="button" className={`estudio__chip${projeto.saida === s.id ? " estudio__chip--ativo" : ""}`} onClick={() => mudar((p) => ({ ...p, saida: s.id }))}>{s.titulo}</button>
+            <button key={s.id} type="button" className={`estudio__chip${projeto.saida === s.id ? " estudio__chip--ativo" : ""}`} onClick={() => mudar((p) => ({ ...p, saida: s.id }))}><TextoDaInterface mensagem={s.titulo} /></button>
           ))}
         </div>
       </Controle>
-      <p className="estudio__dica">{saida?.descricao} · {projeto.largura}×{projeto.altura} · {duracaoLegivel(duracaoTotal(projeto))}</p>
+      <p className="estudio__dica"><TextoDaInterface mensagem={saida?.descricao} /> · {projeto.largura}×{projeto.altura} · {duracaoLegivel(duracaoTotal(projeto))}</p>
       {projeto.saida === "imagem" && (
         <div className="estudio__linha">
-          <span>Quadro em {tempo(projeto.quadro)}</span>
-          <button type="button" className="button" onClick={() => mudar((p) => ({ ...p, quadro: instante }))}>Usar o ponto da prévia ({tempo(instante)})</button>
+          <span><TextoDaInterface mensagem={"Quadro em "} />{tempo(projeto.quadro)}</span>
+          <button type="button" className="button" onClick={() => mudar((p) => ({ ...p, quadro: instante }))}><TextoDaInterface mensagem={"Usar o ponto da prévia ("} />{tempo(instante)})</button>
         </div>
       )}
       {projeto.saida === "gif" && (
         <Controle rotulo="Repetições">
           <div className="estudio__chips">
             {REPETICOES.map((r) => (
-              <button key={r.valor} type="button" className={`estudio__chip${(projeto.repeticoes ?? 0) === r.valor ? " estudio__chip--ativo" : ""}`} onClick={() => mudar((p) => ({ ...p, repeticoes: r.valor }))}>{r.rotulo}</button>
+              <button key={r.valor} type="button" className={`estudio__chip${(projeto.repeticoes ?? 0) === r.valor ? " estudio__chip--ativo" : ""}`} onClick={() => mudar((p) => ({ ...p, repeticoes: r.valor }))}><TextoDaInterface mensagem={r.rotulo} /></button>
             ))}
           </div>
         </Controle>
@@ -1309,7 +1302,7 @@ function PainelDeExportar({
         <Controle rotulo="Qualidade">
           <div className="estudio__chips">
             {QUALIDADES.map((q) => (
-              <button key={q.id} type="button" className={`estudio__chip${qualidade === q.id ? " estudio__chip--ativo" : ""}`} onClick={() => escolherQualidade(q.id)}>{q.titulo}</button>
+              <button key={q.id} type="button" className={`estudio__chip${qualidade === q.id ? " estudio__chip--ativo" : ""}`} onClick={() => escolherQualidade(q.id)}><TextoDaInterface mensagem={q.titulo} /></button>
             ))}
           </div>
           {QUALIDADES.map((q) => {
@@ -1318,7 +1311,7 @@ function PainelDeExportar({
             const pelaMaquina = ligado && !cabeNoNavegador(final);
             return (
               <p key={q.id} className={qualidade === q.id ? "estudio__aviso" : "estudio__dica"}>
-                {q.titulo}: {final.largura}×{final.altura} · {q.descricao} Tempo estimado: {tempoLegivel(pelaMaquina ? tempoEstimado(projeto, q, VELOCIDADE_PADRAO) : tempoEstimado(projeto, q, velocidade, true))}.
+                <TextoDaInterface mensagem={q.titulo} />: {final.largura}×{final.altura} · <TextoDaInterface mensagem={q.descricao} /><TextoDaInterface mensagem={" Tempo estimado: "} />{tempoLegivel(pelaMaquina ? tempoEstimado(projeto, q, VELOCIDADE_PADRAO) : tempoEstimado(projeto, q, velocidade, true))}.
               </p>
             );
           })}
@@ -1328,13 +1321,11 @@ function PainelDeExportar({
       {!pro && !precisaDoPlugin && <CotaDoGratis />}
       {alertas.map((a) => <p key={a} className="estudio__aviso">• {a}</p>)}
       {precisaDoPlugin && !ligado && (
-        <p className="estudio__aviso">A transcrição usa o Whisper pelo plugin, no seu computador. <a href="/plugin">Instale o plugin grátis</a> e abra esta página de novo.</p>
+        <p className="estudio__aviso"><TextoDaInterface mensagem={"A transcrição usa o Whisper pelo plugin, no seu computador. "} /><a href="/plugin"><TextoDaInterface mensagem={"Instale o plugin grátis"} /></a><TextoDaInterface mensagem={" e abra esta página de novo."} /></p>
       )}
       {!precisaDoPlugin && !leve && (
         <p className="estudio__aviso">
-          {ligado
-            ? "Projeto grande: vai ser montado pelo plugin, com o FFmpeg da sua máquina."
-            : "Projeto grande para o navegador (mais de 3 minutos ou acima de 1080p). Com o plugin fica bem mais rápido; dá para tentar aqui mesmo, com paciência."}
+          {(ligado ? <TextoDaInterface mensagem={"Projeto grande: vai ser montado pelo plugin, com o FFmpeg da sua máquina."} /> : <TextoDaInterface mensagem={"Projeto grande para o navegador (mais de 3 minutos ou acima de 1080p). Com o plugin fica bem mais rápido; dá para tentar aqui mesmo, com paciência."} />)}
         </p>
       )}
       <button
@@ -1342,12 +1333,11 @@ function PainelDeExportar({
         className="button button--primary estudio__largo"
         disabled={erros.length > 0 || ocupado || (precisaDoPlugin && !ligado)}
         onClick={() => exportar()}
-      >
-        Exportar {saida?.titulo.toLowerCase()}
-        {(precisaDoPlugin || (!leve && ligado)) ? " pelo plugin" : " no navegador"}
+      ><TextoDaInterface mensagem={"Exportar "} />{saida?.titulo.toLowerCase()}
+        {((precisaDoPlugin || (!leve && ligado)) ? <TextoDaInterface mensagem={" pelo plugin"} /> : <TextoDaInterface mensagem={" no navegador"} />)}
       </button>
       {!precisaDoPlugin && ligado && !leve && (
-        <button type="button" className="button estudio__largo" disabled={erros.length > 0 || ocupado} onClick={() => exportar(true)}>Exportar no navegador mesmo assim</button>
+        <button type="button" className="button estudio__largo" disabled={erros.length > 0 || ocupado} onClick={() => exportar(true)}><TextoDaInterface mensagem={"Exportar no navegador mesmo assim"} /></button>
       )}
     </div>
   );
@@ -1363,9 +1353,7 @@ function CotaDoGratis() {
   // está à mão; cada exportação re-renderiza o painel e relê o contador.
   const restante = restanteHoje("gratis", "estudio") ?? porDia;
   return (
-    <p className="estudio__dica">
-      Grátis: {restante} de {porDia} exportações hoje · projetos até {duracaoLegivel(duracao)} ·
-      remoção de fundo em fotos, stickers e GIFs. <a href="/precos?origem=estudio">No Pro, sem limite e com fundo removido também em vídeo.</a>
+    <p className="estudio__dica"><TextoDaInterface mensagem={"Grátis: "} />{restante}<TextoDaInterface mensagem={" de "} />{porDia}<TextoDaInterface mensagem={" exportações hoje · projetos até "} />{duracaoLegivel(duracao)}<TextoDaInterface mensagem={" · remoção de fundo em fotos, stickers e GIFs. "} /><a href="/precos?origem=estudio"><TextoDaInterface mensagem={"No Pro, sem limite e com fundo removido também em vídeo."} /></a>
     </p>
   );
 }
@@ -1378,7 +1366,7 @@ function EscolherArquivos({ rotulo, aceita, multiplos = false, aoEscolher }: { r
   };
   return (
     <>
-      <button type="button" className="button button--primary estudio__largo" onClick={() => campo.current?.click()}>{rotulo}</button>
+      <button type="button" className="button button--primary estudio__largo" onClick={() => campo.current?.click()}><TextoDaInterface mensagem={rotulo} /></button>
       <input ref={campo} type="file" accept={aceita} multiple={multiplos} hidden onChange={escolhidos} />
     </>
   );
@@ -1387,7 +1375,7 @@ function EscolherArquivos({ rotulo, aceita, multiplos = false, aoEscolher }: { r
 function Controle({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
   return (
     <div className="estudio__controle">
-      <span>{rotulo}</span>
+      <span><TextoDaInterface mensagem={rotulo} /></span>
       {children}
     </div>
   );
@@ -1397,14 +1385,14 @@ function DialogoDeAndamento({ andamento }: { andamento: Andamento }) {
   const porcentagem = Math.floor(Math.max(0, Math.min(1, andamento.fracao)) * 100);
   const { restante } = andamento;
   return (
-    <div className="estudio__andamento" role="dialog" aria-modal="true" aria-label="Exportando">
+    <AtributosTraduzidos atributos={["aria-label"]}><div className="estudio__andamento" role="dialog" aria-modal="true" aria-label="Exportando">
       <div>
-        <strong>{andamento.etapa}…</strong>
+        <strong><TextoDaInterface mensagem={andamento.etapa} />…</strong>
         <div className="estudio__barra"><span style={{ width: `${porcentagem}%` }} /></div>
-        <span>{porcentagem}%{restante !== null ? ` · faltam cerca de ${duracaoLegivel(Math.max(1, restante))}` : ""}</span>
-        <button type="button" className="button" onClick={andamento.cancelar}>Cancelar</button>
+        <span>{porcentagem}%{(restante !== null ? <TextoDaInterface mensagem={" · faltam cerca de {0}"} partes={[String(duracaoLegivel(Math.max(1, restante)))]} /> : "")}</span>
+        <button type="button" className="button" onClick={andamento.cancelar}><TextoDaInterface mensagem={"Cancelar"} /></button>
       </div>
-    </div>
+    </div></AtributosTraduzidos>
   );
 }
 

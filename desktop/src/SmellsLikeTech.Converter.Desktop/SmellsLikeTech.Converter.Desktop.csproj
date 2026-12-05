@@ -20,6 +20,12 @@
     <PublishSingleFile>false</PublishSingleFile>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(RockPrecisionStudio)' == 'true'">
+    <AssemblyName>SLTRockPrecisionStudio</AssemblyName>
+    <Product>SLT Rock Precision Studio</Product>
+    <DefineConstants>$(DefineConstants);ROCK_PRECISION_STUDIO</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <!-- Injetada no build do instalador, nunca literal nos fontes públicos. -->
     <AssemblyMetadata Include="GiphyEditorApiKey" Value="$(GIPHY_WINDOWS_EDITOR_API_KEY)" Condition="'$(GIPHY_WINDOWS_EDITOR_API_KEY)' != ''" />

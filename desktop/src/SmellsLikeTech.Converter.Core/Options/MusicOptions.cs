@@ -24,21 +24,28 @@ public sealed record MusicSeparateOptions : JobOptions
 
     /// <summary>Refinar agudos: no RoFormer, o Wiener do núcleo; no Spleeter, a máscara refinada.</summary>
     public bool? RefineHighs { get; init; }
+    public int? DrumRecovery { get; init; }
+    public bool? SplitLeadBacking { get; init; }
+    public bool? SplitGuitar { get; init; }
+    public bool? UseVocalDuet { get; init; }
 
     public override void Validate()
     {
-        if (QualityProfile == "maximum" ? Mode != "6" : MusicSeparation.Mode(Mode) is null)
+        var rock = QualityProfile == "rock-precision-v1";
+        if (rock ? Mode != "rock-precision-v1" : QualityProfile == "maximum" ? Mode != "6" : MusicSeparation.Mode(Mode) is null)
             throw new ConversionException("invalid_mode", "O modo escolhido é incompatível com o perfil de separação.");
         if (!MusicRules.SampleRates.Contains(SampleRate)) throw new ConversionException("invalid_rate", "Taxa de amostragem não suportada (44,1, 48 ou 96 kHz).");
-        if (QualityProfile is not (null or "legacy" or "maximum"))
+        if (QualityProfile is not (null or "legacy" or "maximum" or "rock-precision-v1"))
             throw new ConversionException("invalid_profile", "O perfil de qualidade solicitado ainda não está disponível.");
         if (MaskProfile is not (null or "classica" or "refinada"))
             throw new ConversionException("invalid_mask", "Perfil de máscara desconhecido.");
-        if (QualityProfile == "maximum" && MaskProfile is not null)
+        if ((QualityProfile == "maximum" || rock) && MaskProfile is not null)
             throw new ConversionException("invalid_mask", "O RoFormer usa máscaras próprias.");
+        if (DrumRecovery is < 0 or > 3 || (!rock && (DrumRecovery is not null || SplitLeadBacking is not null || SplitGuitar is not null || UseVocalDuet is not null)))
+            throw new ConversionException("invalid_profile", "Opções de Rock Precision incompatíveis com a separação.");
     }
 
-    public override string Summary() => $"Separar em {Mode} faixas";
+    public override string Summary() => Mode == "rock-precision-v1" ? "Separar com Rock Precision" : $"Separar em {Mode} faixas";
 }
 
 /// <summary>

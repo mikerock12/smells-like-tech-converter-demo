@@ -1,3 +1,4 @@
+import { Texto } from "@/app/IdiomaDoSite";
 import Artigo, { PRECOS, metadadosDoArtigo } from "../Artigo";
 
 export const metadata = metadadosDoArtigo("comprimir-video-whatsapp");
@@ -8,32 +9,22 @@ export default function PaginaComprimirVideoWhatsapp() {
       slug="comprimir-video-whatsapp"
       abertura={
         <>
-          <p>
-            O vídeo ficou grande demais para o WhatsApp, ou chegou do outro lado todo borrado. Comprimir antes de mandar resolve os dois:
-            você escolhe o tamanho, e o arquivo sai leve sem passar por site nenhum — a compressão roda no seu navegador.
-          </p>
+          <p><Texto mensagem={"O vídeo ficou grande demais para o WhatsApp, ou chegou do outro lado todo borrado. Comprimir antes de mandar resolve os dois: você escolhe o tamanho, e o arquivo sai leve sem passar por site nenhum — a compressão roda no seu navegador."} /></p>
         </>
       }
       risco={{
         titulo: "Por que não usar um compressor de vídeo online",
         corpo: (
           <>
-            <p>
-              Vídeo é o arquivo mais pesado que existe no seu celular ou no seu computador. Subir 300 MB para um site leva minutos, gasta
-              franquia e deixa uma cópia do vídeo — com rostos, vozes e lugares — no servidor de alguém. Depois, você ainda baixa o resultado.
-            </p>
-            <p>Comprimindo aqui, não há upload nem download: o vídeo sai do seu disco e volta para ele, mais leve.</p>
+            <p><Texto mensagem={"Vídeo é o arquivo mais pesado que existe no seu celular ou no seu computador. Subir 300 MB para um site leva minutos, gasta franquia e deixa uma cópia do vídeo — com rostos, vozes e lugares — no servidor de alguém. Depois, você ainda baixa o resultado."} /></p>
+            <p><Texto mensagem={"Comprimindo aqui, não há upload nem download: o vídeo sai do seu disco e volta para ele, mais leve."} /></p>
           </>
         ),
       }}
       extra={
         <section className="artigo__secao">
-          <h2>Por que o WhatsApp estraga o vídeo</h2>
-          <p>
-            Quando o vídeo é grande, o WhatsApp reduz a resolução e a qualidade do jeito dele antes de enviar, para economizar dados. Texto na
-            tela e rosto em movimento são os primeiros a sofrer. Mandando o vídeo já no tamanho certo, você decide o que perde — por exemplo,
-            720p nítido em vez de 1080p borrado.
-          </p>
+          <h2><Texto mensagem={"Por que o WhatsApp estraga o vídeo"} /></h2>
+          <p><Texto mensagem={"Quando o vídeo é grande, o WhatsApp reduz a resolução e a qualidade do jeito dele antes de enviar, para economizar dados. Texto na tela e rosto em movimento são os primeiros a sofrer. Mandando o vídeo já no tamanho certo, você decide o que perde — por exemplo, 720p nítido em vez de 1080p borrado."} /></p>
         </section>
       }
       passos={{
@@ -41,24 +32,17 @@ export default function PaginaComprimirVideoWhatsapp() {
         conversao: "comprimir-video",
         itens: [
           <p key="1">
-            <strong>Abra “Comprimir vídeo” e solte o arquivo</strong> — MP4, MOV, MKV ou WEBM.
-          </p>,
+            <strong><Texto mensagem={"Abra “Comprimir vídeo” e solte o arquivo"} /></strong><Texto mensagem={" — MP4, MOV, MKV ou WEBM."} /></p>,
           <p key="2">
-            <strong>Em “Para onde vai”, escolha WhatsApp.</strong> O vídeo mira 16 MB e 720p. Vídeo longo demais para caber? Corte antes o
-            trecho que importa, em “Cortar vídeo”.
-          </p>,
+            <strong><Texto mensagem={"Em “Para onde vai”, escolha WhatsApp."} /></strong><Texto mensagem={" O vídeo mira 16 MB e 720p. Vídeo longo demais para caber? Corte antes o trecho que importa, em “Cortar vídeo”."} /></p>,
           <p key="3">
-            <strong>Baixe e mande.</strong> Para vídeo de gigabytes, converta pelo plugin, que usa a placa de vídeo do computador.
-          </p>,
+            <strong><Texto mensagem={"Baixe e mande."} /></strong><Texto mensagem={" Para vídeo de gigabytes, converta pelo plugin, que usa a placa de vídeo do computador."} /></p>,
         ],
         outras: ["cortar-video", "mov-para-mp4", "mp4-para-mp3", "mp4-para-gif"],
       }}
       planos={
-        <p>
-          No grátis, vídeo até {PRECOS.video} minutos por arquivo no navegador — cobre quase todo vídeo de WhatsApp. Vídeo mais longo ou lote
-          de vídeos pedem o <strong>Pro</strong> ({PRECOS.pro} por {PRECOS.diasDoPro} dias, sem limite de duração) ou o{" "}
-          <strong>aplicativo</strong> ({PRECOS.app}, vitalício), que converte com o FFmpeg da máquina.
-        </p>
+        <p><Texto mensagem={"No grátis, vídeo até "} />{PRECOS.video}<Texto mensagem={" minutos por arquivo no navegador — cobre quase todo vídeo de WhatsApp. Vídeo mais longo ou lote de vídeos pedem o "} /><strong><Texto mensagem={"Pro"} /></strong> ({PRECOS.pro}<Texto mensagem={" por "} />{PRECOS.diasDoPro}<Texto mensagem={" dias, sem limite de duração) ou o"} />{" "}
+          <strong><Texto mensagem={"aplicativo"} /></strong> ({PRECOS.app}<Texto mensagem={", vitalício), que converte com o FFmpeg da máquina."} /></p>
       }
       faq={[
         {

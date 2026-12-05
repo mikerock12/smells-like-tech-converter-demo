@@ -1,5 +1,6 @@
 "use client";
 
+import { Texto, AtributosTraduzidos } from "@/app/IdiomaDoSite";
 import { useMemo } from "react";
 
 import { formatBytes, type FormatId } from "@/packages/converter-core/index.mjs";
@@ -8,6 +9,7 @@ import { TIPOS, ferramentasPara, type Ferramenta, type TipoDeMidia } from "@/pac
 import { FERRAMENTAS_DE_LOTE } from "@/lib/converter/queue";
 import { camposVisiveis, type Opcoes } from "@/lib/converter/ferramentas";
 import type { Bloqueio, ItemParaConverter } from "@/lib/converter/limites";
+import type { Apresentacao } from "@/lib/plugin/protocolo";
 
 import CamposDeOpcoes from "./CamposDeOpcoes";
 import OpcoesDasFaixas from "./OpcoesDasFaixas";
@@ -44,6 +46,7 @@ export default function GrupoDeArquivos({
   plano,
   pluginLigado,
   operacoesDoPlugin,
+  apresentacaoDoPlugin,
   onChange,
   onRemoveItem,
   onMoveItem,
@@ -54,6 +57,7 @@ export default function GrupoDeArquivos({
   plano: "gratis" | "pro";
   pluginLigado: boolean;
   operacoesDoPlugin: readonly { id: string; saidas: string[] }[];
+  apresentacaoDoPlugin: Apresentacao | null;
   onChange: (mudanca: Partial<Grupo>) => void;
   onRemoveItem: (itemId: string) => void;
   onMoveItem: (itemId: string, direcao: -1 | 1) => void;
@@ -87,13 +91,11 @@ export default function GrupoDeArquivos({
       <header className="grupo__topo">
         <div>
           <p className="grupo__tipo">
-            {grupo.itens.length === 1 ? tipo.titulo : `${grupo.itens.length} ${tipo.plural}`}
+            {(grupo.itens.length === 1 ? <Texto mensagem={tipo.titulo} /> : `${grupo.itens.length} ${tipo.plural}`)}
             <small> · {formatBytes(total)}</small>
           </p>
         </div>
-        <button type="button" className="button button--ghost" onClick={onFechar} aria-label={`Remover ${tipo.plural}`}>
-          Remover todos
-        </button>
+        <button type="button" className="button button--ghost" onClick={onFechar} aria-label={`Remover ${tipo.plural}`}><Texto mensagem={"Remover todos"} /></button>
       </header>
 
       <ul className="grupo__itens">
@@ -104,16 +106,16 @@ export default function GrupoDeArquivos({
             </span>
             <small>
               {formatBytes(item.bytes)}
-              {item.caminho ? " · do disco, pelo plugin" : ""}
+              {(item.caminho ? <Texto mensagem={" · do disco, pelo plugin"} /> : "")}
             </small>
             {lote && grupo.itens.length > 1 && (
               <span className="grupo__ordem">
-                <button type="button" onClick={() => onMoveItem(item.id, -1)} disabled={indice === 0} aria-label="Mover para cima">
+                <AtributosTraduzidos atributos={["aria-label"]}><button type="button" onClick={() => onMoveItem(item.id, -1)} disabled={indice === 0} aria-label="Mover para cima">
                   ↑
-                </button>
-                <button type="button" onClick={() => onMoveItem(item.id, 1)} disabled={indice === grupo.itens.length - 1} aria-label="Mover para baixo">
+                </button></AtributosTraduzidos>
+                <AtributosTraduzidos atributos={["aria-label"]}><button type="button" onClick={() => onMoveItem(item.id, 1)} disabled={indice === grupo.itens.length - 1} aria-label="Mover para baixo">
                   ↓
-                </button>
+                </button></AtributosTraduzidos>
               </span>
             )}
             <button type="button" className="grupo__tirar" onClick={() => onRemoveItem(item.id)} aria-label={`Tirar ${item.nome}`}>
@@ -125,7 +127,7 @@ export default function GrupoDeArquivos({
 
       <div className="grupo__ferramenta">
         <label className="field field--wide">
-          <span className="field__label">O que fazer</span>
+          <span className="field__label"><Texto mensagem={"O que fazer"} /></span>
           <select
             value={ferramenta.id}
             onChange={(evento) => onChange({ ferramenta: evento.target.value, aviso: null })}
@@ -133,14 +135,14 @@ export default function GrupoDeArquivos({
           >
             {ferramentas.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.titulo}
-                {item.navegador ? "" : " — pelo plugin"}
-                {item.plano === "pro" ? " · Pro" : ""}
+                <Texto mensagem={item.titulo} />
+                {(item.navegador ? "" : <Texto mensagem={" — pelo plugin"} />)}
+                {(item.plano === "pro" ? <Texto mensagem={" · Pro"} /> : "")}
               </option>
             ))}
           </select>
         </label>
-        <p className="grupo__resumo">{ferramenta.resumo}</p>
+        <p className="grupo__resumo"><Texto mensagem={ferramenta.resumo} /></p>
       </div>
 
       {comPrevia && (
@@ -155,10 +157,11 @@ export default function GrupoDeArquivos({
       )}
 
       <CamposDeOpcoes ferramentaId={ferramenta.id} opcoes={grupo.opcoes} onChange={(opcoes) => onChange({ opcoes })} disabled={grupo.convertendo} aceitaSaidaJxl={aceitaSaidaJxl} />
-      {jxlIncompativel && <p role="status">O plugin conectado não aceita JPEG XL nesta operação. Use o navegador ou escolha um formato compatível.</p>}
+      {jxlIncompativel && <p role="status"><Texto mensagem={"O plugin conectado não aceita JPEG XL nesta operação. Use o navegador ou escolha um formato compatível."} /></p>}
 
       {(ferramenta.id === "audio.separar-faixas" || ferramenta.id === "video.voz") && (
-        <OpcoesDasFaixas key={ferramenta.id} ferramentaId={ferramenta.id} opcoes={grupo.opcoes} onChange={(opcoes) => onChange({ opcoes })} disabled={grupo.convertendo} />
+        <OpcoesDasFaixas key={ferramenta.id} ferramentaId={ferramenta.id} opcoes={grupo.opcoes} onChange={(opcoes) => onChange({ opcoes })}
+          disabled={grupo.convertendo} viaPlugin={viaPlugin} plugin={apresentacaoDoPlugin} />
       )}
 
       {ferramenta.id === "audio.restaurar" && (
@@ -168,30 +171,23 @@ export default function GrupoDeArquivos({
       {podeEscolherOnde && (
         <label className="field field--check grupo__onde">
           <input type="checkbox" checked={grupo.peloPlugin} onChange={(evento) => onChange({ peloPlugin: evento.target.checked })} disabled={grupo.convertendo} />
-          <span>Converter pelo plugin (usa a placa de vídeo e o FFmpeg da sua máquina; melhor para arquivos grandes)</span>
+          <span>{(ferramenta.id === "audio.separar-faixas" || ferramenta.id === "video.voz" ? <Texto mensagem={"Converter pelo plugin (usa os modelos instalados no Windows)"} /> : <Texto mensagem={"Converter pelo plugin (usa a placa de vídeo e o FFmpeg da sua máquina; melhor para arquivos grandes)"} />)}</span>
         </label>
       )}
 
       {lote && grupo.itens.length < 2 && ferramenta.id === "pdf.juntar" && (
-        <p className="notice">Para juntar, solte pelo menos dois PDFs neste cartão. A ordem da lista é a ordem do arquivo final.</p>
+        <p className="notice"><Texto mensagem={"Para juntar, solte pelo menos dois PDFs neste cartão. A ordem da lista é a ordem do arquivo final."} /></p>
       )}
 
       {bloqueado && (
         <p className="notice">
-          “{ferramenta.titulo}” roda pelo plugin, que não está ligado neste computador.{" "}
-          <a className="converter__link" href="/plugin">
-            Instale o plugin
-          </a>{" "}
-          (grátis, 64 MB) e volte aqui: a página reconhece sozinha.
-        </p>
+          “<Texto mensagem={ferramenta.titulo} /><Texto mensagem={"” roda pelo plugin, que não está ligado neste computador."} />{" "}
+          <a className="converter__link" href="/plugin"><Texto mensagem={"Instale o plugin"} /></a>{" "}<Texto mensagem={"(grátis, 64 MB) e volte aqui: a página reconhece sozinha."} /></p>
       )}
 
       {ehPro && plano !== "pro" && !bloqueado && ferramenta.limite === "pesado" && !grupo.bloqueio && (
-        <p className="notice">
-          Esta ferramenta faz parte do <strong>Pro</strong>.{" "}
-          <a className="converter__link" href="/precos?origem=ferramenta-pro">
-            Ver os planos
-          </a>
+        <p className="notice"><Texto mensagem={"Esta ferramenta faz parte do "} /><strong><Texto mensagem={"Pro"} /></strong>.{" "}
+          <a className="converter__link" href="/precos?origem=ferramenta-pro"><Texto mensagem={"Ver os planos"} /></a>
           .
         </p>
       )}
@@ -202,9 +198,9 @@ export default function GrupoDeArquivos({
 
       <div className="grupo__acoes">
         <button type="button" className="button button--primary" onClick={onConverter} disabled={grupo.convertendo || bloqueado || jxlIncompativel || (lote && ferramenta.id === "pdf.juntar" && grupo.itens.length < 2)}>
-          {grupo.convertendo ? "Preparando…" : `${ferramenta.acao} ${grupo.itens.length === 1 ? "" : `${grupo.itens.length} ${lote ? "em um" : "arquivos"}`}`.trim()}
+          {(grupo.convertendo ? <Texto mensagem={"Preparando…"} /> : `${ferramenta.acao} ${grupo.itens.length === 1 ? "" : `${grupo.itens.length} ${lote ? "em um" : "arquivos"}`}`.trim())}
         </button>
-        <span className="grupo__onde-roda">{viaPlugin ? "pelo plugin, na sua máquina" : "no seu navegador"}</span>
+        <span className="grupo__onde-roda">{(viaPlugin ? <Texto mensagem={"pelo plugin, na sua máquina"} /> : <Texto mensagem={"no seu navegador"} />)}</span>
       </div>
     </section>
   );

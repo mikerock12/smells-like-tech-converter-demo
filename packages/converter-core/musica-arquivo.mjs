@@ -16,7 +16,7 @@ export const EXTENSAO_DA_MUSICA = "sltmusic";
 export const LIMITES_DO_ARQUIVO = { total: 4 * 1024 ** 3, porMidia: 2 * 1024 ** 3, projeto: 16 * 1024 ** 2, entradas: 2048, razao: 200 };
 export const EXTENSOES_DE_AUDIO = ["wav", "flac", "mp3", "m4a", "aac", "ogg", "opus"];
 const COMPRIMIDOS = new Set(["flac", "mp3", "m4a", "aac", "ogg", "opus"]);
-const CAMINHO_DE_MIDIA = /^midias\/[a-z0-9][a-z0-9-]{0,63}\.(wav|flac|mp3|m4a|aac|ogg|opus)$/;
+const CAMINHO_DE_MIDIA = /^midias\/[a-z0-9][a-z0-9_-]{0,63}\.(wav|flac|mp3|m4a|aac|ogg|opus)$/;
 
 export function caminhoDaMidia(midia) {
   const extensao = (midia.formato ?? "wav").toLowerCase();

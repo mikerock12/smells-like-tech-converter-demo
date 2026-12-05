@@ -1,5 +1,6 @@
 "use client";
 
+import { Texto, AtributosTraduzidos } from "@/app/IdiomaDoSite";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { acompanharOffline, ouvirAtualizacaoOffline, tentarOffline, verificandoAtualizacaoOffline, type EstadoOffline } from "@/lib/pwa/app";
@@ -31,10 +32,10 @@ export default function StatusOffline() {
   return (
     <div className="offline-status" data-offline-pronto={pronto ? "true" : "false"}>
       <p role="status">
-        {!suportado ? "Este navegador não permite preparar o modo offline. Use um navegador compatível, fora do modo privado, ou mantenha a conexão." : pronto ? "Pronto para converter sem internet" : falhou ? "Modo offline ainda não está pronto. Verifique a conexão e o espaço disponível no navegador." : `Preparando uso sem internet${porcentagem === null ? "…" : ` — ${porcentagem}%`}. Aguarde antes de desconectar.`}
-        {" "}<a href="#nota-offline" aria-label="Condições do uso sem internet">*</a>
+        {(!suportado ? <Texto mensagem={"Este navegador não permite preparar o modo offline. Use um navegador compatível, fora do modo privado, ou mantenha a conexão."} /> : (pronto ? <Texto mensagem={"Pronto para converter sem internet"} /> : (falhou ? <Texto mensagem={"Modo offline ainda não está pronto. Verifique a conexão e o espaço disponível no navegador."} /> : <Texto mensagem={"Preparando uso sem internet{0}. Aguarde antes de desconectar."} partes={[String(porcentagem === null ? "…" : ` — ${porcentagem}%`)]} />)))}
+        {" "}<AtributosTraduzidos atributos={["aria-label"]}><a href="#nota-offline" aria-label="Condições do uso sem internet">*</a></AtributosTraduzidos>
       </p>
-      {falhou && <button className="button button--ghost" type="button" onClick={tentarOffline}>Tentar preparar novamente</button>}
+      {falhou && <button className="button button--ghost" type="button" onClick={tentarOffline}><Texto mensagem={"Tentar preparar novamente"} /></button>}
     </div>
   );
 }

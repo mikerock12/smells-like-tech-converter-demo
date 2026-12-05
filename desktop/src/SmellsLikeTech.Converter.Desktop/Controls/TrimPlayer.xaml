@@ -1,6 +1,7 @@
 <UserControl
     x:Class="SmellsLikeTech.Converter.Desktop.Controls.TrimPlayer"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:idiomas="using:SmellsLikeTech.Converter.Desktop"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- O player do corte: o mesmo controle no formulário e na tela cheia. Os controles ficam
@@ -28,20 +29,20 @@
             </Grid>
 
             <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button x:Name="FrameBackButton" Content="◀ Quadro" Click="OnFrameBack"
-                        ToolTipService.ToolTip="Volta um quadro (seta para a esquerda na tela cheia)" />
-                <Button x:Name="PlayButton" Content="Tocar" MinWidth="80" Click="OnPlayPause" />
-                <Button x:Name="FrameForwardButton" Content="Quadro ▶" Click="OnFrameForward"
-                        ToolTipService.ToolTip="Avança um quadro (seta para a direita na tela cheia)" />
+                <Button x:Name="FrameBackButton" Content="{idiomas:Traducao Original='◀ Quadro'}" Click="OnFrameBack"
+                        ToolTipService.ToolTip="{idiomas:Traducao Original='Volta um quadro (seta para a esquerda na tela cheia)'}" />
+                <Button x:Name="PlayButton" Content="{idiomas:Traducao Original='Tocar'}" MinWidth="80" Click="OnPlayPause" />
+                <Button x:Name="FrameForwardButton" Content="{idiomas:Traducao Original='Quadro ▶'}" Click="OnFrameForward"
+                        ToolTipService.ToolTip="{idiomas:Traducao Original='Avança um quadro (seta para a direita na tela cheia)'}" />
                 <ComboBox x:Name="SpeedCombo" MinWidth="96" SelectionChanged="OnSpeedChanged"
-                          ToolTipService.ToolTip="Velocidade da prévia" />
+                          ToolTipService.ToolTip="{idiomas:Traducao Original='Velocidade da prévia'}" />
             </StackPanel>
 
             <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Content="Início aqui" Click="OnMarkStart" />
-                <Button Content="Fim aqui" Click="OnMarkEnd" />
-                <Button Content="Tocar o trecho" Click="OnPlayTrim" />
-                <Button x:Name="FullscreenButton" Content="Tela cheia" Click="OnFullscreen" />
+                <Button Content="{idiomas:Traducao Original='Início aqui'}" Click="OnMarkStart" />
+                <Button Content="{idiomas:Traducao Original='Fim aqui'}" Click="OnMarkEnd" />
+                <Button Content="{idiomas:Traducao Original='Tocar o trecho'}" Click="OnPlayTrim" />
+                <Button x:Name="FullscreenButton" Content="{idiomas:Traducao Original='Tela cheia'}" Click="OnFullscreen" />
             </StackPanel>
 
             <TextBlock x:Name="TrimText" Opacity="0.75" FontFamily="Consolas" TextWrapping="Wrap" />

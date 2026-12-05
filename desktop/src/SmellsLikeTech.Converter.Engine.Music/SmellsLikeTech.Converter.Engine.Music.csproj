@@ -9,9 +9,14 @@
     <!-- NAudio (MIT): WASAPI para tocar e gravar com baixa latencia. -->
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.30.0" />
+    <PackageReference Include="MathNet.Numerics" Version="5.0.0" />
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="../../../packages/converter-core/musica-catalogo/roformer-*.json" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Models/slt-guitarra-base-solo-v1.json" LogicalName="slt-guitarra-base-solo-v1.json" />
+    <EmbeddedResource Include="Models/rock-specialists.json" LogicalName="rock-specialists.json" />
+    <EmbeddedResource Include="Models/rock-duality.json" LogicalName="rock-duality.json" />
     <ProjectReference Include="..\SmellsLikeTech.Converter.Core\SmellsLikeTech.Converter.Core.csproj" />
     <ProjectReference Include="..\SmellsLikeTech.Converter.Infrastructure\SmellsLikeTech.Converter.Infrastructure.csproj" />
     <ProjectReference Include="..\SmellsLikeTech.Converter.Engine.FFmpeg\SmellsLikeTech.Converter.Engine.FFmpeg.csproj" />

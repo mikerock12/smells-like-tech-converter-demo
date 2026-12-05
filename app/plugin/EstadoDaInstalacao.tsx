@@ -1,5 +1,6 @@
 "use client";
 
+import { Texto } from "@/app/IdiomaDoSite";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { PluginClient } from "@/lib/plugin/cliente";
@@ -73,25 +74,18 @@ export default function EstadoDaInstalacao() {
 
     return (
       <aside className="instalacao instalacao--pronta" aria-live="polite">
-        <span className="instalacao__selo">instalado e ligado</span>
-        <h2>Deu certo. O plugin está rodando aqui.</h2>
+        <span className="instalacao__selo"><Texto mensagem={"instalado e ligado"} /></span>
+        <h2><Texto mensagem={"Deu certo. O plugin está rodando aqui."} /></h2>
         <p className="instalacao__maquina">{resumirMaquina(maquina)}</p>
-        <p className="instalacao__detalhe">
-          Versão {versao} · {disponiveis} conversões liberadas
-          {maquina.modelosDeTranscricao.length > 0
-            ? ` · transcrição com ${maquina.modelosDeTranscricao.join(", ")}`
-            : " · nenhum modelo de transcrição instalado"}
+        <p className="instalacao__detalhe"><Texto mensagem={"Versão "} />{versao} · {disponiveis}<Texto mensagem={" conversões liberadas"} />{(maquina.modelosDeTranscricao.length > 0 ? <Texto mensagem={" · transcrição com {0}"} partes={[String(maquina.modelosDeTranscricao.join(", "))]} /> : <Texto mensagem={" · nenhum modelo de transcrição instalado"} />)}
         </p>
 
         {semFfmpeg && (
-          <p className="notice notice--warning">
-            O FFmpeg não foi encontrado no PATH. O plugin está ligado, mas vídeo, áudio e
-            transcrição só funcionam com ele instalado — <code>winget install Gyan.FFmpeg</code>.
+          <p className="notice notice--warning"><Texto mensagem={"O FFmpeg não foi encontrado no PATH. O plugin está ligado, mas vídeo, áudio e transcrição só funcionam com ele instalado — "} /><code>winget install Gyan.FFmpeg</code>.
           </p>
         )}
 
-        <a className="primary-action" href="/converter">
-          Ir para o conversor <span aria-hidden="true">→</span>
+        <a className="primary-action" href="/converter"><Texto mensagem={"Ir para o conversor "} /><span aria-hidden="true">→</span>
         </a>
       </aside>
     );
@@ -100,13 +94,13 @@ export default function EstadoDaInstalacao() {
   if (estado.situacao === "parear") {
     return (
       <aside className="instalacao">
-        <h2>Vincule este navegador ao plugin</h2>
-        <p className="instalacao__detalhe">No ícone do plugin ao lado do relógio do Windows, escolha “Copiar código para vincular navegador”. Cole o código abaixo.</p>
+        <h2><Texto mensagem={"Vincule este navegador ao plugin"} /></h2>
+        <p className="instalacao__detalhe"><Texto mensagem={"No ícone do plugin ao lado do relógio do Windows, escolha “Copiar código para vincular navegador”. Cole o código abaixo."} /></p>
         <form className="grid" onSubmit={parear}>
-          <label className="field"><span>Código de pareamento</span>
+          <label className="field"><span><Texto mensagem={"Código de pareamento"} /></span>
             <input autoComplete="off" spellCheck={false} maxLength={32} value={codigo} onChange={(evento) => setCodigo(evento.target.value)} />
           </label>
-          <button type="submit" className="button" disabled={procurando || codigo.trim().length !== 32}>Vincular navegador</button>
+          <button type="submit" className="button" disabled={procurando || codigo.trim().length !== 32}><Texto mensagem={"Vincular navegador"} /></button>
         </form>
         {aviso && <p role="status">{aviso}</p>}
       </aside>
@@ -116,24 +110,18 @@ export default function EstadoDaInstalacao() {
   if (estado.situacao === "desatualizado") {
     return (
       <aside className="instalacao instalacao--aviso" aria-live="polite">
-        <h2>Há um plugin aqui, mas de outra versão</h2>
-        <p className="instalacao__detalhe">
-          Ele fala a versão {estado.protocolo} do contrato e este site espera outra. Baixe acima e
-          instale por cima — não precisa desinstalar antes.
-        </p>
+        <h2><Texto mensagem={"Há um plugin aqui, mas de outra versão"} /></h2>
+        <p className="instalacao__detalhe"><Texto mensagem={"Ele fala a versão "} />{estado.protocolo}<Texto mensagem={" do contrato e este site espera outra. Baixe acima e instale por cima — não precisa desinstalar antes."} /></p>
       </aside>
     );
   }
 
   return (
     <aside className="instalacao" aria-live="polite">
-      <h2>Ainda não encontramos o plugin neste computador</h2>
-      <p className="instalacao__detalhe">
-        Esta página fica procurando sozinha. Assim que você instalar e ele ligar, o resultado
-        aparece aqui — não precisa recarregar.
-      </p>
+      <h2><Texto mensagem={"Ainda não encontramos o plugin neste computador"} /></h2>
+      <p className="instalacao__detalhe"><Texto mensagem={"Esta página fica procurando sozinha. Assim que você instalar e ele ligar, o resultado aparece aqui — não precisa recarregar."} /></p>
       <button type="button" className="button" onClick={() => void procurar()} disabled={procurando}>
-        {procurando ? "Procurando…" : "Procurar agora"}
+        {(procurando ? <Texto mensagem={"Procurando…"} /> : <Texto mensagem={"Procurar agora"} />)}
       </button>
     </aside>
   );

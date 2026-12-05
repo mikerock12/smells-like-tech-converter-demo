@@ -11,8 +11,10 @@ import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import br.com.smellsliketech.converter.IdiomaDoApp
 import br.com.smellsliketech.converter.MainActivity
 import br.com.smellsliketech.converter.R
+import br.com.smellsliketech.converter.traduz
 
 /**
  * Serviço em primeiro plano do tipo microfone enquanto a criação musical grava: a tomada
@@ -31,18 +33,20 @@ class ServicoDeGravacao : Service() {
             encerrar()
             return START_NOT_STICKY
         }
+        IdiomaDoApp.inicializar(this)
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CANAL, "Gravação da criação musical", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CANAL, traduz("Gravação da criação musical"), NotificationManager.IMPORTANCE_LOW),
         )
         val abrir = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val pararGravacao = PendingIntent.getService(this, 1, Intent(this, ServicoDeGravacao::class.java).setAction(PARAR), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notificacao = NotificationCompat.Builder(this, CANAL)
             .setSmallIcon(R.drawable.ic_conversao)
-            .setContentTitle("Gravando na criação musical")
-            .setContentText(intent?.getStringExtra(FAIXA)?.let { "Faixa: $it · a tomada vai direto para o armazenamento" } ?: "A tomada vai direto para o armazenamento")
+            .setContentTitle(traduz("Gravando na criação musical"))
+            .setContentText(intent?.getStringExtra(FAIXA)?.let { traduz("Faixa: {0} · a tomada vai direto para o armazenamento", it) }
+                ?: traduz("A tomada vai direto para o armazenamento"))
             .setContentIntent(abrir).setOngoing(true).setSilent(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .addAction(0, "Parar a gravação", pararGravacao).build()
+            .addAction(0, traduz("Parar a gravação"), pararGravacao).build()
         // O tipo só existe a partir do Android 10; o ServiceCompat ignora no 9 (minSdk 28).
         ServiceCompat.startForeground(this, NOTIFICACAO, notificacao, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         if (trava == null) {

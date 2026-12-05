@@ -1,5 +1,6 @@
 "use client";
 
+import { Texto } from "@/app/IdiomaDoSite";
 import { useEffect, useRef, useState } from "react";
 import type { CategoriaOpenverse, ResultadoOpenverse, ProvenienciaOpenverse } from "@/packages/converter-core/openverse.mjs";
 import { baixarAudioOpenverse, consultarBiblioteca, ErroOpenverse } from "@/lib/estudio/openverse-cliente";
@@ -101,43 +102,43 @@ export default function BibliotecaOpenverse({ adicionar, pararEstudio, podeAdici
       setAberto(visivel);
       if (!visivel) { cancelarDownload(); setPrevia(null); }
     }}>
-      <summary>Músicas grátis</summary>
+      <summary><Texto mensagem={"Músicas grátis"} /></summary>
       <div className="estudio__lista">
-        <p className="estudio__dica">Busca de músicas disponibilizada com o uso da API Openverse. O Smells Like Tech Converter é independente e não é endossado nem certificado pelo Openverse.</p>
-        <label>Categoria <select value={categoria} onChange={(e) => { setCategoria(e.target.value as CategoriaOpenverse); setPagina(1); setPrevia(null); }}>
-          <option value="music">Músicas</option><option value="sound_effect">Efeitos sonoros</option>
+        <p className="estudio__dica"><Texto mensagem={"Busca de músicas disponibilizada com o uso da API Openverse. O Smells Like Tech Converter é independente e não é endossado nem certificado pelo Openverse."} /></p>
+        <label><Texto mensagem={"Categoria "} /><select value={categoria} onChange={(e) => { setCategoria(e.target.value as CategoriaOpenverse); setPagina(1); setPrevia(null); }}>
+          <option value="music"><Texto mensagem={"Músicas"} /></option><option value="sound_effect"><Texto mensagem={"Efeitos sonoros"} /></option>
         </select></label>
-        <label>Pesquisar <input type="search" maxLength={200} value={termo} onChange={(e) => { setTermo(e.target.value); setPagina(1); }} /></label>
-        {carregando && <p role="status">Buscando faixas…</p>}
-        {erro && <div role="status">{erro} {!esperar && <button type="button" className="button" onClick={() => setTentativa((n) => n + 1)}>Tentar novamente</button>}</div>}
+        <label><Texto mensagem={"Pesquisar "} /><input type="search" maxLength={200} value={termo} onChange={(e) => { setTermo(e.target.value); setPagina(1); }} /></label>
+        {carregando && <p role="status"><Texto mensagem={"Buscando faixas…"} /></p>}
+        {erro && <div role="status">{erro} {!esperar && <button type="button" className="button" onClick={() => setTentativa((n) => n + 1)}><Texto mensagem={"Tentar novamente"} /></button>}</div>}
         {aviso && <p role="status">{aviso}</p>}
-        {download && <div role="status">{download} <button type="button" className="button" onClick={cancelarDownload}>Cancelar</button></div>}
+        {download && <div role="status">{download} <button type="button" className="button" onClick={cancelarDownload}><Texto mensagem={"Cancelar"} /></button></div>}
         {previa && <div>
-          <p>{previa.titulo}</p>
+          <p><Texto mensagem={previa.titulo} /></p>
           {/* eslint-disable-next-line jsx-a11y/media-has-caption -- Prévia de uma faixa, identificada pelo título. */}
           <audio controls src={previa.url} autoPlay onPlay={pararEstudio} aria-label={previa.titulo} />
-          <button type="button" className="button" onClick={() => setPrevia(null)}>Fechar prévia</button>
+          <button type="button" className="button" onClick={() => setPrevia(null)}><Texto mensagem={"Fechar prévia"} /></button>
         </div>}
-        {busca?.resultados.length === 0 && <p>Nenhuma faixa encontrada. Tente outro termo.</p>}
+        {busca?.resultados.length === 0 && <p><Texto mensagem={"Nenhuma faixa encontrada. Tente outro termo."} /></p>}
         {busca?.resultados.map((item) => (
           <article className="estudio__card" key={item.id}>
-            <strong>{item.titulo}</strong>
+            <strong><Texto mensagem={item.titulo} /></strong>
             <p>{[item.autor, item.fonte, item.duracaoMs ? `${Math.round(item.duracaoMs / 1000)} s` : null, ...item.generos].filter(Boolean).join(" · ")}</p>
             {item.estado === "APPROVED" && <div className="estudio__acoes">
-              <button type="button" className="button" disabled={!!download} onClick={() => void obter(item, "ouvir")}>Ouvir</button>
-              <button type="button" className="button" disabled={!podeAdicionar || !!download} onClick={() => void obter(item, "adicionar")}>Adicionar ao projeto</button>
-              <button type="button" className="button" disabled={!!download} onClick={() => void obter(item, "baixar")}>Baixar</button>
+              <button type="button" className="button" disabled={!!download} onClick={() => void obter(item, "ouvir")}><Texto mensagem={"Ouvir"} /></button>
+              <button type="button" className="button" disabled={!podeAdicionar || !!download} onClick={() => void obter(item, "adicionar")}><Texto mensagem={"Adicionar ao projeto"} /></button>
+              <button type="button" className="button" disabled={!!download} onClick={() => void obter(item, "baixar")}><Texto mensagem={"Baixar"} /></button>
             </div>}
             <details>
-              <summary>Créditos e licença · {estados[item.estado]}</summary>
-              <p><a href={item.origem} target="_blank" rel="noreferrer">Origem</a> · <a href={item.licenca} target="_blank" rel="noreferrer">CC0 1.0</a></p>
+              <summary><Texto mensagem={"Créditos e licença · "} />{estados[item.estado]}</summary>
+              <p><a href={item.origem} target="_blank" rel="noreferrer"><Texto mensagem={"Origem"} /></a> · <a href={item.licenca} target="_blank" rel="noreferrer"><Texto mensagem={"CC0 1.0"} /></a></p>
             </details>
           </article>
         ))}
         {busca && (pagina > 1 || busca.proxima) && <div className="estudio__acoes">
-          <button type="button" className="button" disabled={pagina === 1} onClick={() => setPagina(pagina - 1)}>Anterior</button>
-          <span>Página {pagina}</span>
-          <button type="button" className="button" disabled={!busca.proxima} onClick={() => setPagina(pagina + 1)}>Próxima</button>
+          <button type="button" className="button" disabled={pagina === 1} onClick={() => setPagina(pagina - 1)}><Texto mensagem={"Anterior"} /></button>
+          <span><Texto mensagem={"Página "} />{pagina}</span>
+          <button type="button" className="button" disabled={!busca.proxima} onClick={() => setPagina(pagina + 1)}><Texto mensagem={"Próxima"} /></button>
         </div>}
       </div>
     </details>

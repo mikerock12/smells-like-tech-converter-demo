@@ -416,7 +416,7 @@ public sealed partial class ConversionOptionsView : UserControl
 
         var items = tracks
             .Select((stream, index) => new Choice<int>(
-                $"Faixa {index + 1} · {stream.Codec}{(stream.Language is null ? string.Empty : $" ({stream.Language})")}",
+                Linguagem.T("Faixa {0} · {1}{2}", $"{index + 1}", $"{stream.Codec}", $"{(stream.Language is null ? string.Empty : $" ({stream.Language})")}"),
                 index))
             .ToList();
 
@@ -581,7 +581,7 @@ public sealed partial class ConversionOptionsView : UserControl
 
         var jxlProfiles = JpegXlProfiles.All
             .Select(p => new Choice<string>(p.Distance is null ? p.Label : $"{p.Label} (distância {p.Distance.Value.ToString("0.#", CultureInfo.CurrentCulture)})", p.Id))
-            .Append(new Choice<string>("JPEG reversível: o mesmo JPEG de volta, byte a byte (só JPEG de entrada)", JpegXlProfiles.ReversibleJpeg))
+            .Append(new Choice<string>(Linguagem.T("JPEG reversível: o mesmo JPEG de volta, byte a byte (só JPEG de entrada)"), JpegXlProfiles.ReversibleJpeg))
             .ToList();
         JxlProfileCombo.ItemsSource = jxlProfiles;
         JxlProfileCombo.SelectedIndex = 0;
@@ -599,7 +599,7 @@ public sealed partial class ConversionOptionsView : UserControl
         List<Choice<int?>> bitrates =
         [
             new("Automático", null),
-            .. AudioAllowlist.Bitrates.Select(bitrate => new Choice<int?>($"{bitrate} kbps", bitrate))
+            .. AudioAllowlist.Bitrates.Select(bitrate => new Choice<int?>(Linguagem.T("{0} kbps", $"{bitrate}"), bitrate))
         ];
         AudioBitrateCombo.ItemsSource = bitrates;
         AudioBitrateCombo.SelectedIndex = 0;
@@ -607,7 +607,7 @@ public sealed partial class ConversionOptionsView : UserControl
         List<Choice<int?>> sampleRates =
         [
             new("Original", null),
-            .. AudioAllowlist.SampleRates.Select(rate => new Choice<int?>($"{rate / 1000.0:0.###} kHz", rate))
+            .. AudioAllowlist.SampleRates.Select(rate => new Choice<int?>(Linguagem.T("{0} kHz", $"{rate / 1000.0:0.###}"), rate))
         ];
         SampleRateCombo.ItemsSource = sampleRates;
         SampleRateCombo.SelectedIndex = 0;
@@ -631,11 +631,11 @@ public sealed partial class ConversionOptionsView : UserControl
         ResizeModeCombo.SelectedIndex = 0;
 
         GifFpsCombo.ItemsSource = VideoToGifOptions.FrameRates
-            .Select(rate => new Choice<int>($"{rate} fps", rate)).ToList();
+            .Select(rate => new Choice<int>(Linguagem.T("{0} fps", $"{rate}"), rate)).ToList();
         GifFpsCombo.SelectedIndex = 2;
 
         GifWidthCombo.ItemsSource = VideoToGifOptions.Widths
-            .Select(width => new Choice<int>($"{width} px", width)).ToList();
+            .Select(width => new Choice<int>(Linguagem.T("{0} px", $"{width}"), width)).ToList();
         GifWidthCombo.SelectedIndex = 2;
 
         GifRepeatsCombo.ItemsSource = AnimationRepeats.Allowed
@@ -664,7 +664,7 @@ public sealed partial class ConversionOptionsView : UserControl
 
         if (idiomasOcr.Count == 0)
         {
-            idiomasOcr.Add(new Choice<string>("Português (Brasil)", "pt-BR"));
+            idiomasOcr.Add(new Choice<string>(Linguagem.T("Português (Brasil)"), "pt-BR"));
         }
 
         OcrLanguageCombo.ItemsSource = idiomasOcr;
@@ -677,7 +677,7 @@ public sealed partial class ConversionOptionsView : UserControl
             : "Nenhum pacote de reconhecimento instalado. Adicione em Configurações do Windows › Hora e idioma › Idioma.";
 
         PdfDpiCombo.ItemsSource = PdfToImageOptions.DpiOptions
-            .Select(dpi => new Choice<int>($"{dpi} DPI", dpi)).ToList();
+            .Select(dpi => new Choice<int>(Linguagem.T("{0} DPI", $"{dpi}"), dpi)).ToList();
         PdfDpiCombo.SelectedIndex = 2;
 
         RefreshModelChoices();
@@ -863,14 +863,14 @@ public sealed partial class ConversionOptionsView : UserControl
 
         if (!inicioValido || !fimValido)
         {
-            TrimSummaryText.Text = "Tempo inválido. Use 0:30, 1:05.135 ou 1:02:15.";
+            TrimSummaryText.Text = Linguagem.T("Tempo inválido. Use 0:30, 1:05.135 ou 1:02:15.");
             return;
         }
 
         var de = inicio ?? TimeSpan.Zero;
         if (fim is { } marcado && marcado <= de)
         {
-            TrimSummaryText.Text = "O fim do trecho deve ser maior que o início.";
+            TrimSummaryText.Text = Linguagem.T("O fim do trecho deve ser maior que o início.");
             return;
         }
 

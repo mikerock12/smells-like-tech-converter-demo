@@ -1,5 +1,7 @@
 package br.com.smellsliketech.converter.ui
 
+import br.com.smellsliketech.converter.traduz
+
 import android.content.Context
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -100,7 +102,7 @@ fun PreviaDoTrecho(uri: Uri, video: Boolean, opcoes: Opcoes, posicaoInicial: Dou
 
     key(uri) {
     if (telaCheia) {
-        Text("A prévia está em tela cheia.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+        Text(traduz("A prévia está em tela cheia."), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         Dialog(
             onDismissRequest = { telaCheia = false },
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -203,7 +205,7 @@ private fun Player(
         if (telaCheia) {
             // Em tela cheia a saída fica no alto, sempre à vista; os outros controles ficam embaixo.
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
-                OutlinedButton(onClick = { pausar(); alternarTelaCheia() }) { Text("Sair da tela cheia", fontSize = 12.sp) }
+                OutlinedButton(onClick = { pausar(); alternarTelaCheia() }) { Text(traduz("Sair da tela cheia"), fontSize = 12.sp) }
             }
         }
         if (video && !falhou) {
@@ -223,12 +225,12 @@ private fun Player(
         }
 
         if (falhou) {
-            Text("A prévia não abriu este arquivo; o corte continua funcionando pelos campos.", color = Cores.amarelo, fontSize = 13.sp)
-            if (telaCheia) OutlinedButton(onClick = alternarTelaCheia) { Text("Fechar") }
+            Text(traduz("A prévia não abriu este arquivo; o corte continua funcionando pelos campos."), color = Cores.amarelo, fontSize = 13.sp)
+            if (telaCheia) OutlinedButton(onClick = alternarTelaCheia) { Text(traduz("Fechar")) }
             return@Column
         }
         if (duracao <= 0) {
-            Text("Carregando a prévia…", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+            Text(traduz("Carregando a prévia…"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             return@Column
         }
 
@@ -243,9 +245,9 @@ private fun Player(
             )
             Slider(value = estado.posicao.toFloat(), onValueChange = { irPara(it.toDouble()) }, valueRange = 0f..duracao.toFloat())
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (video) OutlinedButton(onClick = { quadro(-1) }) { Text("◀ quadro", fontSize = 12.sp) }
+                if (video) OutlinedButton(onClick = { quadro(-1) }) { Text(traduz("◀ quadro"), fontSize = 12.sp) }
                 OutlinedButton(onClick = { if (tocando) pausar() else tocar() }) { Text(if (tocando) "Pausar" else "Tocar") }
-                if (video) OutlinedButton(onClick = { quadro(1) }) { Text("quadro ▶", fontSize = 12.sp) }
+                if (video) OutlinedButton(onClick = { quadro(1) }) { Text(traduz("quadro ▶"), fontSize = 12.sp) }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 VELOCIDADES.forEach { velocidade ->
@@ -260,7 +262,7 @@ private fun Player(
                 }
             }
             Text(
-                "Trecho: ${Relogio.completo(inicio)} até ${Relogio.completo(fim)} · ${Relogio.completo(fim - inicio)}",
+                traduz("Trecho: {0} até {1} · {2}", (Relogio.completo(inicio)).toString(), (Relogio.completo(fim)).toString(), (Relogio.completo(fim - inicio)).toString()),
                 color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
             )
             RangeSlider(
@@ -288,17 +290,17 @@ private fun Player(
                     val agora = Relogio.milesimo(estado.posicao)
                     // Início depois do fim marcado: o fim volta para o fim do arquivo.
                     mudar(opcoes.copy(inicioSegundos = agora, fimSegundos = if (opcoes.fimSegundos in 0.0..agora) 0.0 else opcoes.fimSegundos))
-                }) { Text("Início aqui", fontSize = 12.sp) }
+                }) { Text(traduz("Início aqui"), fontSize = 12.sp) }
                 OutlinedButton(onClick = {
                     val agora = Relogio.milesimo(estado.posicao)
                     if (agora > inicio) mudar(opcoes.copy(fimSegundos = agora))
-                }) { Text("Fim aqui", fontSize = 12.sp) }
+                }) { Text(traduz("Fim aqui"), fontSize = 12.sp) }
                 OutlinedButton(onClick = {
                     irPara(inicio)
                     pararEm = fim
                     tocar()
-                }) { Text("Tocar o trecho", fontSize = 12.sp) }
-                if (!telaCheia) OutlinedButton(onClick = { pausar(); alternarTelaCheia() }) { Text("Tela cheia", fontSize = 12.sp) }
+                }) { Text(traduz("Tocar o trecho"), fontSize = 12.sp) }
+                if (!telaCheia) OutlinedButton(onClick = { pausar(); alternarTelaCheia() }) { Text(traduz("Tela cheia"), fontSize = 12.sp) }
             }
         }
     }
@@ -327,7 +329,7 @@ private fun CampoDeTempoDoCorte(rotulo: String, valor: Double, minimo: Double, m
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         AcaoDoEditor(AcaoEditor.DIMINUIR, "Diminuir $rotulo do trecho", habilitada = valor > minimo) { ajustar(-1) }
-        OutlinedTextField(texto, { texto = it }, label = { Text("$rotulo do trecho") }, singleLine = true,
+        OutlinedTextField(texto, { texto = it }, label = { Text(traduz("$rotulo do trecho")) }, singleLine = true,
             trailingIcon = { AcaoDoEditor(AcaoEditor.SALVAR, "Aplicar $rotulo do trecho", habilitada = valido) { aplicar(); foco.clearFocus() } },
             supportingText = { Text(if (valido) "Tempo ou segundos, ex.: 0:05,125 ou 5.125" else "Informe um tempo entre ${Relogio.completo(minimo)} e ${Relogio.completo(maximo)}") },
             isError = !valido, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),

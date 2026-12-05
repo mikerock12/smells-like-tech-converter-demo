@@ -7,7 +7,7 @@
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
     <RootNamespace>SmellsLikeTech.Converter.Bridge</RootNamespace>
     <AssemblyName>SmellsLikeTechPlugin</AssemblyName>
-    <Version>0.9.27</Version>
+    <Version>0.9.29</Version>
     <ApplicationIcon>..\SmellsLikeTech.Converter.Desktop\Assets\icon.ico</ApplicationIcon>
 
     <!-- Somente para o icone da bandeja e o menu de contexto. -->

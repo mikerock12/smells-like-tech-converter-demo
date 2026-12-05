@@ -1,5 +1,6 @@
 "use client";
 
+import { Texto, AtributosTraduzidos } from "@/app/IdiomaDoSite";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent, type DragEvent } from "react";
 
 import { kindOf, getFormat } from "@/packages/converter-core/index.mjs";
@@ -380,8 +381,8 @@ export default function Oficina({
     <main className="converter">
       <header className="converter__header">
         <div className="converter__topo">
-          <p className="converter__eyebrow">{inicial ? inicial.titulo : "A oficina"}</p>
-          <span className={`plano-selo plano-selo--${plano}`}>{pro ? "Pro" : "plano grátis"}</span>
+          <p className="converter__eyebrow">{(inicial ? <Texto mensagem={inicial.titulo} /> : <Texto mensagem={"A oficina"} />)}</p>
+          <span className={`plano-selo plano-selo--${plano}`}>{(pro ? <Texto mensagem={"Pro"} /> : <Texto mensagem={"plano grátis"} />)}</span>
         </div>
         <h1>{titulo ?? (inicial ? tituloInicial(inicial, formatoInicial) : "Converta e edite qualquer arquivo sem enviar nada para lugar nenhum")}</h1>
         {privacidade ? (
@@ -389,9 +390,7 @@ export default function Oficina({
             <span aria-hidden="true">●</span> {privacidade}
           </p>
         ) : (
-          <p className="converter__lead">
-            Solte o arquivo, escolha o que fazer, baixe. Tudo acontece dentro do seu navegador, no seu computador. Sem
-            upload, sem cadastro, sem marca d&apos;água. <strong>Depois da preparação, pode desligar a internet e continuar convertendo.</strong>{" "}<a href="#nota-offline" aria-label="Condições do uso sem internet">*</a>
+          <p className="converter__lead"><Texto mensagem={"Solte o arquivo, escolha o que fazer, baixe. Tudo acontece dentro do seu navegador, no seu computador. Sem upload, sem cadastro, sem marca d'água. "} /><strong><Texto mensagem={"Depois da preparação, pode desligar a internet e continuar convertendo."} /></strong>{" "}<AtributosTraduzidos atributos={["aria-label"]}><a href="#nota-offline" aria-label="Condições do uso sem internet">*</a></AtributosTraduzidos>
           </p>
         )}
         <StatusOffline />
@@ -406,19 +405,16 @@ export default function Oficina({
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
       >
-        <p className="dropzone__title">Arraste seus arquivos aqui</p>
+        <p className="dropzone__title"><Texto mensagem={"Arraste seus arquivos aqui"} /></p>
         <p className="dropzone__hint">{dica}</p>
-        <button type="button" className="button button--primary" onClick={() => inputRef.current?.click()}>
-          Escolher arquivos
-        </button>
-        <input ref={inputRef} type="file" accept={ligado ? undefined : ACEITOS} multiple hidden onChange={onSelect} aria-label="Escolher arquivos para converter" />
+        <button type="button" className="button button--primary" onClick={() => inputRef.current?.click()}><Texto mensagem={"Escolher arquivos"} /></button>
+        <AtributosTraduzidos atributos={["aria-label"]}><input ref={inputRef} type="file" accept={ligado ? undefined : ACEITOS} multiple hidden onChange={onSelect} aria-label="Escolher arquivos para converter" /></AtributosTraduzidos>
       </div>
 
       {!pro && (
-        <p className="converter__limites">
-          Grátis: {linhaDoLimiteGratis(inicial)} · sem marca d&apos;água.{" "}
+        <p className="converter__limites"><Texto mensagem={"Grátis: "} />{linhaDoLimiteGratis(inicial)}<Texto mensagem={" · sem marca d'água."} />{" "}
           <a className="converter__link" href="/precos?origem=oficina">
-            {soAudio ? "Ver os planos" : "O Pro tira o teto"}
+            {(soAudio ? <Texto mensagem={"Ver os planos"} /> : <Texto mensagem={"O Pro tira o teto"} />)}
           </a>
           .
         </p>
@@ -436,6 +432,7 @@ export default function Oficina({
           plano={plano}
           pluginLigado={ligado}
           operacoesDoPlugin={apresentacao?.operacoes ?? []}
+          apresentacaoDoPlugin={apresentacao ?? null}
           onChange={(mudanca) => mudarGrupo(grupo.id, mudanca)}
           onRemoveItem={(itemId) => removerItem(grupo.id, itemId)}
           onMoveItem={(itemId, direcao) => moverItem(grupo.id, itemId, direcao)}
@@ -462,13 +459,8 @@ export default function Oficina({
 
       {aceitaTexto && (
         <section className="panel panel--texto" aria-labelledby="narrar-titulo">
-          <h2 id="narrar-titulo" className="panel__title">
-            Texto → narração
-          </h2>
-          <p className="panel__descricao">
-            Cole um texto e ele vira um áudio em português, com Kokoro-82M no seu aparelho. Nada do que você
-            escrever sai deste computador.
-          </p>
+          <h2 id="narrar-titulo" className="panel__title"><Texto mensagem={"Texto → narração"} /></h2>
+          <p className="panel__descricao"><Texto mensagem={"Cole um texto e ele vira um áudio em português, com Kokoro-82M no seu aparelho. Nada do que você escrever sai deste computador."} /></p>
           <textarea
             className="texto-para-narrar"
             value={texto}
@@ -478,10 +470,8 @@ export default function Oficina({
             aria-label="Texto para narrar"
           />
           <div className="panel__actions">
-            <button type="button" className="button button--primary" onClick={narrar} disabled={!texto.trim()}>
-              Preparar narração
-            </button>
-            <small className="panel__nota">{texto.length.toLocaleString("pt-BR")} caracteres</small>
+            <button type="button" className="button button--primary" onClick={narrar} disabled={!texto.trim()}><Texto mensagem={"Preparar narração"} /></button>
+            <small className="panel__nota">{texto.length.toLocaleString("pt-BR")}<Texto mensagem={" caracteres"} /></small>
           </div>
         </section>
       )}
@@ -490,17 +480,9 @@ export default function Oficina({
       <PluginPanel cliente={cliente} estado={estado} onArquivoDoDisco={doDisco} />
 
       <footer className="converter__footer">
-        <p>
-          Nenhum arquivo é enviado para servidor. Abra as ferramentas de desenvolvedor na aba Rede e confira: durante
-          a conversão seus arquivos ficam no aparelho. O preparo inicial baixa somente motores e modelos públicos.
-        </p>
-        <p>
-          Vídeo de gigabytes, transcrição ou PDF para Word? Isso roda pelo{" "}
-          <a className="converter__link" href="/plugin">
-            plugin para Windows
-          </a>
-          , também na sua máquina.
-        </p>
+        <p><Texto mensagem={"Nenhum arquivo é enviado para servidor. Abra as ferramentas de desenvolvedor na aba Rede e confira: durante a conversão seus arquivos ficam no aparelho. O preparo inicial baixa somente motores e modelos públicos."} /></p>
+        <p><Texto mensagem={"Vídeo de gigabytes, transcrição ou PDF para Word? Isso roda pelo"} />{" "}
+          <a className="converter__link" href="/plugin"><Texto mensagem={"plugin para Windows"} /></a><Texto mensagem={", também na sua máquina."} /></p>
       </footer>
     </main>
   );

@@ -123,6 +123,50 @@ Java_br_com_smellsliketech_converter_musica_InferenciaOnnx_executar(JNIEnv *jni,
     return saida;
 }
 
+static int tensor_direto(JNIEnv *jni, jobject buffer, jlongArray forma, const OrtMemoryInfo *memoria, OrtValue **tensor) {
+    const jsize n = (*jni)->GetArrayLength(jni, forma);
+    const jlong bytes = (*jni)->GetDirectBufferCapacity(jni, buffer);
+    float *dados = (*jni)->GetDirectBufferAddress(jni, buffer);
+    if (n < 1 || n > 4 || !dados || bytes <= 0 || bytes % sizeof(float)) return 0;
+    jlong dimensoes[4];
+    int64_t formato[4];
+    (*jni)->GetLongArrayRegion(jni, forma, 0, n, dimensoes);
+    uint64_t elementos = 1;
+    const uint64_t capacidade = (uint64_t) bytes / sizeof(float);
+    for (jsize i = 0; i < n; ++i) {
+        if (dimensoes[i] <= 0 || (uint64_t) dimensoes[i] > capacidade / elementos) return 0;
+        formato[i] = dimensoes[i];
+        elementos *= (uint64_t) dimensoes[i];
+    }
+    return !falhou(jni, api->CreateTensorWithDataAsOrtValue(memoria, dados, (size_t) elementos * sizeof(float),
+        formato, n, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, tensor));
+}
+
+JNIEXPORT jboolean JNICALL
+Java_br_com_smellsliketech_converter_musica_InferenciaOnnx_executarDireto(JNIEnv *jni, jclass classe, jlong ponteiro,
+    jobject entrada, jlongArray formaEntrada, jstring nomeEntrada, jobject saida, jlongArray formaSaida, jstring nomeSaida) {
+    (void) classe;
+    if (!ponteiro) return JNI_FALSE;
+    OrtMemoryInfo *memoria = NULL;
+    if (falhou(jni, api->CreateCpuMemoryInfo(OrtArenaAllocator, OrtMemTypeDefault, &memoria))) return JNI_FALSE;
+    OrtValue *tensorEntrada = NULL;
+    OrtValue *tensorSaida = NULL;
+    int ok = tensor_direto(jni, entrada, formaEntrada, memoria, &tensorEntrada) &&
+             tensor_direto(jni, saida, formaSaida, memoria, &tensorSaida);
+    if (ok) {
+        const char *entradaNome = (*jni)->GetStringUTFChars(jni, nomeEntrada, NULL);
+        const char *saidaNome = entradaNome ? (*jni)->GetStringUTFChars(jni, nomeSaida, NULL) : NULL;
+        ok = saidaNome && !falhou(jni, api->Run((OrtSession *) (intptr_t) ponteiro, NULL, &entradaNome,
+            (const OrtValue *const *) &tensorEntrada, 1, &saidaNome, 1, &tensorSaida));
+        if (saidaNome) (*jni)->ReleaseStringUTFChars(jni, nomeSaida, saidaNome);
+        if (entradaNome) (*jni)->ReleaseStringUTFChars(jni, nomeEntrada, entradaNome);
+    }
+    if (tensorSaida) api->ReleaseValue(tensorSaida);
+    if (tensorEntrada) api->ReleaseValue(tensorEntrada);
+    api->ReleaseMemoryInfo(memoria);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
 /* Uma entrada principal e até 4 escalares de forma [1] (o Apollo recebe o corte e a mistura). */
 JNIEXPORT jfloatArray JNICALL
 Java_br_com_smellsliketech_converter_musica_InferenciaOnnx_executarComEscalares(JNIEnv *jni, jclass classe, jlong ponteiro, jfloatArray entrada, jlongArray forma,

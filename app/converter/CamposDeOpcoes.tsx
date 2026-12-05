@@ -1,5 +1,6 @@
 "use client";
 
+import { Texto, AtributosTraduzidos } from "@/app/IdiomaDoSite";
 import { camposVisiveis, type Campo, type Opcoes } from "@/lib/converter/ferramentas";
 
 /**
@@ -51,11 +52,11 @@ function CampoDeOpcao({
     case "select":
       return (
         <label className={`field${campo.largo ? " field--wide" : ""}`}>
-          <span className="field__label">{campo.rotulo}</span>
+          <span className="field__label"><Texto mensagem={campo.rotulo} /></span>
           <select value={String(valor ?? campo.padrao)} onChange={(evento) => definir(campo.id, evento.target.value)} disabled={disabled}>
             {campo.opcoes.map((opcao) => (
               <option key={opcao.valor} value={opcao.valor}>
-                {opcao.rotulo}
+                <Texto mensagem={opcao.rotulo} />
               </option>
             ))}
           </select>
@@ -65,7 +66,7 @@ function CampoDeOpcao({
       return (
         <label className="field">
           <span className="field__label">
-            {campo.rotulo}
+            <Texto mensagem={campo.rotulo} />
             {campo.sufixo ? <small> ({campo.sufixo})</small> : null}
           </span>
           <input
@@ -83,7 +84,7 @@ function CampoDeOpcao({
       return (
         <label className="field field--wide">
           <span className="field__label">
-            {campo.rotulo}{" "}
+            <Texto mensagem={campo.rotulo} />{" "}
             <strong>
               {Number(valor ?? campo.padrao)}
               {campo.sufixo ?? ""}
@@ -104,28 +105,28 @@ function CampoDeOpcao({
       return (
         <label className="field field--check">
           <input type="checkbox" checked={Boolean(valor ?? campo.padrao)} onChange={(evento) => definir(campo.id, evento.target.checked)} disabled={disabled} />
-          <span>{campo.rotulo}</span>
+          <span><Texto mensagem={campo.rotulo} /></span>
         </label>
       );
     case "tempo":
       return (
         <label className="field">
-          <span className="field__label">{campo.rotulo}</span>
-          <input
+          <span className="field__label"><Texto mensagem={campo.rotulo} /></span>
+          <AtributosTraduzidos atributos={["placeholder"]}><input
             type="text"
             inputMode="numeric"
             placeholder="mm:ss"
             value={String(valor ?? campo.padrao)}
             onChange={(evento) => definir(campo.id, evento.target.value)}
             disabled={disabled}
-          />
+          /></AtributosTraduzidos>
           {campo.ajuda ? <small className="field__ajuda">{campo.ajuda}</small> : null}
         </label>
       );
     case "texto":
       return (
         <label className={`field${campo.largo ? " field--wide" : ""}`}>
-          <span className="field__label">{campo.rotulo}</span>
+          <span className="field__label"><Texto mensagem={campo.rotulo} /></span>
           <input type="text" value={String(valor ?? campo.padrao)} onChange={(evento) => definir(campo.id, evento.target.value)} disabled={disabled} />
           {campo.ajuda ? <small className="field__ajuda">{campo.ajuda}</small> : null}
         </label>
@@ -133,7 +134,7 @@ function CampoDeOpcao({
     case "cor":
       return (
         <label className="field">
-          <span className="field__label">{campo.rotulo}</span>
+          <span className="field__label"><Texto mensagem={campo.rotulo} /></span>
           <input type="color" value={String(valor ?? campo.padrao)} onChange={(evento) => definir(campo.id, evento.target.value)} disabled={disabled} />
         </label>
       );

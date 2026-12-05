@@ -41,14 +41,24 @@ public sealed class MusicEngine(MusicTools tools, Func<HttpClient> http) : IConv
         MusicStemTreatment? treatment = null)
     {
         treatment ??= new MusicStemTreatment();
+        var rock = model.Mode == MusicTools.RockProfile;
         var roformer = model.Id == "roformer";
         Report(context, "modelo", 0, roformer ? "Conferindo o RoFormer" : "Conferindo o modelo de separação", JobStage.PreparingInput);
-        if (!roformer || !MusicTools.HasExperimentalRoFormer || tools.ModelInstalled(true))
-            await tools.EnsureModelAsync(http(), new Progress<double>(f => Report(context, "modelo", f, "Baixando o modelo de separação (só na primeira vez)", JobStage.PreparingInput)),
-                token, roformer);
+        var download = new Progress<double>(f => Report(context, "modelo", f, "Baixando o modelo de separação (só na primeira vez)", JobStage.PreparingInput));
+        if (rock) await tools.EnsureRockAsync(http(), download, token);
+        else if (!roformer || !MusicTools.HasExperimentalRoFormer || tools.ModelInstalled(true))
+            await tools.EnsureModelAsync(http(), download, token, roformer);
         var progress = new Progress<(string Stage, double Fraction)>(p => Report(context, "separando", p.Fraction, $"{model.Label}: {p.Stage}"));
         var folder = Path.Combine(context.Workspace.WorkDirectory, "faixas");
-        var stems = roformer
+        var splitGuitar = model.Stems.Contains("guitarra_base");
+        if (rock && splitGuitar)
+            await tools.EnsureRockSpecialistAsync(http(), "guitarra",
+                new Progress<double>(f => Report(context, "modelo", f, "Baixando o modelo Dry Paint de guitarra (só na primeira vez)", JobStage.PreparingInput)), token);
+        if (splitGuitar && !MusicTools.HasDryPaintGuitar)
+            throw new ConversionException("model_missing", "Baixe o modelo de guitarra base e solo para ativar esta divisão.");
+        var stems = rock ? await tools.SeparateRockPrecisionAsync(input, folder, PackageRate, progress, token,
+            splitVoice: model.Stems.Contains("voz_principal"), refineHighs: treatment.RefineHighs,
+            splitGuitar: splitGuitar, useVocalDuet: MusicTools.HasRockDuet) : roformer
             ? await tools.SeparateRoFormerAsync(input, folder, PackageRate, progress, token, treatment.RefineHighs)
             : await tools.SeparateAsync(input, folder, model.Mode, PackageRate, progress, token, refined: treatment.RefineHighs);
         // A mesma qualidade do estúdio musical: ruído de cada faixa e restauração por instrumento.
@@ -206,7 +216,18 @@ public sealed class MusicEngine(MusicTools tools, Func<HttpClient> http) : IConv
             Percent = 0.1 + p.Fraction * 0.88, Stage = JobStage.SeparatingStems, Message = p.Stage,
         }));
         IReadOnlyList<(MusicStemDefinition Stem, string Path)> stems;
-        if (options.QualityProfile == "maximum")
+        if (options.QualityProfile == MusicTools.RockProfile)
+        {
+            await tools.EnsureRockAsync(http(), new Progress<double>(f => context.Progress.Report(new JobProgress
+            {
+                Percent = f * 0.1, Stage = JobStage.PreparingInput, Message = "Baixando o Rock Precision",
+            })), cancellationToken);
+            stems = await tools.SeparateRockPrecisionAsync(context.Job.InputPath, context.Workspace.WorkDirectory,
+                options.SampleRate, progress, cancellationToken, options.DrumRecovery ?? 2,
+                options.SplitLeadBacking ?? true, options.RefineHighs == true,
+                splitGuitar: options.SplitGuitar == true, useVocalDuet: options.UseVocalDuet == true);
+        }
+        else if (options.QualityProfile == "maximum")
         {
             if (!MusicTools.HasExperimentalRoFormer || tools.ModelInstalled(true))
                 await tools.EnsureModelAsync(http(), new Progress<double>(f => context.Progress.Report(new JobProgress

@@ -1,3 +1,4 @@
+import { Texto } from "@/app/IdiomaDoSite";
 import Artigo, { PRECOS, metadadosDoArtigo } from "../Artigo";
 
 export const metadata = metadadosDoArtigo("sem-upload");
@@ -8,15 +9,8 @@ export default function PaginaSemUpload() {
       slug="sem-upload"
       abertura={
         <>
-          <p>
-            Você procurou um conversor online, achou dez, e todos pedem a mesma coisa: “envie seu arquivo”. Para uma foto de gato, tanto
-            faz. Para o contrato, o exame, a foto do documento ou a gravação de uma reunião, é outra conversa: o arquivo sai do seu
-            computador, atravessa a internet e fica, por algum tempo, no servidor de alguém que você não conhece.
-          </p>
-          <p>
-            Dá para converter sem nada disso. Aqui a conversão roda no seu navegador, no seu computador. O arquivo não é enviado — e você
-            confere isso sozinho, em 15 segundos.
-          </p>
+          <p><Texto mensagem={"Você procurou um conversor online, achou dez, e todos pedem a mesma coisa: “envie seu arquivo”. Para uma foto de gato, tanto faz. Para o contrato, o exame, a foto do documento ou a gravação de uma reunião, é outra conversa: o arquivo sai do seu computador, atravessa a internet e fica, por algum tempo, no servidor de alguém que você não conhece."} /></p>
+          <p><Texto mensagem={"Dá para converter sem nada disso. Aqui a conversão roda no seu navegador, no seu computador. O arquivo não é enviado — e você confere isso sozinho, em 15 segundos."} /></p>
         </>
       }
       risco={{
@@ -25,25 +19,16 @@ export default function PaginaSemUpload() {
           <>
             <ul>
               <li>
-                <strong>O arquivo vira cópia.</strong> Depois do upload existem pelo menos duas: a sua e a do servidor. Às vezes mais, entre
-                cópias de segurança e o armazenamento de quem hospeda o serviço.
+                <strong><Texto mensagem={"O arquivo vira cópia."} /></strong><Texto mensagem={" Depois do upload existem pelo menos duas: a sua e a do servidor. Às vezes mais, entre cópias de segurança e o armazenamento de quem hospeda o serviço."} /></li>
+              <li>
+                <strong><Texto mensagem={"“Apagamos em 1 hora” é promessa, não prova."} /></strong><Texto mensagem={" Você não tem como conferir quando — nem se — o arquivo foi apagado, nem o que ficou nos registros: nome do arquivo, seu endereço IP, horário."} /></li>
+              <li>
+                <strong><Texto mensagem={"O servidor pode estar em outro país."} /></strong><Texto mensagem={" Aí o arquivo segue as leis de lá. Se o documento tem dado pessoal de outra pessoa, isso entra na conta da LGPD — veja "} /><a href="/lgpd-conversor"><Texto mensagem={"conversor de PDF e LGPD"} /></a>.
               </li>
               <li>
-                <strong>“Apagamos em 1 hora” é promessa, não prova.</strong> Você não tem como conferir quando — nem se — o arquivo foi
-                apagado, nem o que ficou nos registros: nome do arquivo, seu endereço IP, horário.
-              </li>
-              <li>
-                <strong>O servidor pode estar em outro país.</strong> Aí o arquivo segue as leis de lá. Se o documento tem dado pessoal de
-                outra pessoa, isso entra na conta da LGPD — veja <a href="/lgpd-conversor">conversor de PDF e LGPD</a>.
-              </li>
-              <li>
-                <strong>Todo servidor pode ser invadido.</strong> Arquivo que nunca foi enviado não vaza de servidor nenhum.
-              </li>
+                <strong><Texto mensagem={"Todo servidor pode ser invadido."} /></strong><Texto mensagem={" Arquivo que nunca foi enviado não vaza de servidor nenhum."} /></li>
             </ul>
-            <p className="artigo__nota">
-              Os bons serviços apagam mesmo e levam segurança a sério. O ponto não é desconfiar deles: é não precisar confiar em ninguém para
-              converter um arquivo.
-            </p>
+            <p className="artigo__nota"><Texto mensagem={"Os bons serviços apagam mesmo e levam segurança a sério. O ponto não é desconfiar deles: é não precisar confiar em ninguém para converter um arquivo."} /></p>
           </>
         ),
       }}
@@ -51,28 +36,17 @@ export default function PaginaSemUpload() {
         titulo: "Como converter sem enviar, em 3 passos",
         itens: [
           <p key="1">
-            <strong>Abra a conversão que você precisa.</strong> WEBP para PNG, HEIC para JPG, juntar PDF, MP4 para MP3: cada uma tem página
-            própria, que já abre pronta.
-          </p>,
+            <strong><Texto mensagem={"Abra a conversão que você precisa."} /></strong><Texto mensagem={" WEBP para PNG, HEIC para JPG, juntar PDF, MP4 para MP3: cada uma tem página própria, que já abre pronta."} /></p>,
           <p key="2">
-            <strong>Aperte F12 e deixe a aba Network aberta.</strong> Solte o arquivo e converta. Durante a conversão, nenhuma requisição sai:
-            zero upload.
-          </p>,
+            <strong><Texto mensagem={"Aperte F12 e deixe a aba Network aberta."} /></strong><Texto mensagem={" Solte o arquivo e converta. Durante a conversão, nenhuma requisição sai: zero upload."} /></p>,
           <p key="3">
-            <strong>Baixe o resultado.</strong> Para a prova final, desligue o Wi-Fi e converta de novo. Continua funcionando, porque nunca
-            dependeu de servidor.
-          </p>,
+            <strong><Texto mensagem={"Baixe o resultado."} /></strong><Texto mensagem={" Para a prova final, desligue o Wi-Fi e converta de novo. Continua funcionando, porque nunca dependeu de servidor."} /></p>,
         ],
         outras: ["webp-para-png", "heic-para-jpg", "juntar-pdf", "mp4-para-mp3", "comprimir-pdf", "comprimir-video"],
       }}
       planos={
-        <p>
-          Para o dia a dia, o grátis basta: {PRECOS.lote} arquivos por vez, vídeo até {PRECOS.video} minutos, PDF até {PRECOS.pdf} páginas,
-          sem marca d&apos;água e com a mesma qualidade do pago. O <strong>Pro</strong> ({PRECOS.pro} por {PRECOS.diasDoPro} dias, sem
-          renovação automática) tira esses tetos e libera transcrição e OCR sem contador. Se você converte todo dia e em lote, o{" "}
-          <strong>aplicativo para Windows</strong> ({PRECOS.app}, vitalício, até {PRECOS.maquinas} computadores) trabalha em fila, a partir
-          de pastas, e sem internet.
-        </p>
+        <p><Texto mensagem={"Para o dia a dia, o grátis basta: "} />{PRECOS.lote}<Texto mensagem={" arquivos por vez, vídeo até "} />{PRECOS.video}<Texto mensagem={" minutos, PDF até "} />{PRECOS.pdf}<Texto mensagem={" páginas, sem marca d'água e com a mesma qualidade do pago. O "} /><strong><Texto mensagem={"Pro"} /></strong> ({PRECOS.pro}<Texto mensagem={" por "} />{PRECOS.diasDoPro}<Texto mensagem={" dias, sem renovação automática) tira esses tetos e libera transcrição e OCR sem contador. Se você converte todo dia e em lote, o"} />{" "}
+          <strong><Texto mensagem={"aplicativo para Windows"} /></strong> ({PRECOS.app}<Texto mensagem={", vitalício, até "} />{PRECOS.maquinas}<Texto mensagem={" computadores) trabalha em fila, a partir de pastas, e sem internet."} /></p>
       }
       faq={[
         {

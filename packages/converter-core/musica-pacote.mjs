@@ -19,9 +19,13 @@ export const MAXIMO_DE_ARQUIVOS = 12;
 
 const FAIXA = {
   vozes: "Voz",
+  voz_principal: "Voz principal",
+  backing_vocal: "Backing vocal",
   bateria: "Bateria",
   baixo: "Baixo",
   guitarra: "Guitarra",
+  guitarra_base: "Guitarra base",
+  guitarra_solo: "Guitarra solo",
   piano: "Piano",
   outros: "Outros",
 };
@@ -41,6 +45,28 @@ export const MODELOS_DO_PACOTE = [
     modo: "6",
     faixas: ["vozes", "bateria", "baixo", "guitarra", "piano", "outros"],
   },
+  {
+    id: "rock-precision-v1",
+    rotulo: "Rock Precision · duas vozes · 7 faixas",
+    resumo: "Voz principal, backing, guitarra, baixo, bateria com recuperação, piano e resíduo.",
+    modo: "rock-precision-v1",
+    faixas: ["voz_principal", "backing_vocal", "guitarra", "baixo", "bateria", "piano", "outros"],
+  },
+  {
+    id: "rock-precision-v1-agrupado", rotulo: "Rock Precision · 6 faixas",
+    resumo: "Voz, guitarra, baixo, bateria, piano e resíduo.", modo: "rock-precision-v1",
+    faixas: ["vozes", "guitarra", "baixo", "bateria", "piano", "outros"],
+  },
+  {
+    id: "rock-precision-v1-guitarras", rotulo: "Rock Precision · base e solo · 7 faixas",
+    resumo: "Divide a guitarra extraída pelo RoFormer com o Mel-Band do Dry Paint.", modo: "rock-precision-v1",
+    faixas: ["vozes", "guitarra_base", "guitarra_solo", "baixo", "bateria", "piano", "outros"],
+  },
+  {
+    id: "rock-precision-v1-completo", rotulo: "Rock Precision · duas vozes, base e solo · 8 faixas",
+    resumo: "Divide vozes e guitarra após a extração das fontes com o RoFormer.", modo: "rock-precision-v1",
+    faixas: ["voz_principal", "backing_vocal", "guitarra_base", "guitarra_solo", "baixo", "bateria", "piano", "outros"],
+  },
 ];
 
 export function modeloDoPacote(id) {
@@ -56,6 +82,8 @@ function menos(modelo, ...tirar) {
   return modelo.faixas.filter((f) => !tirar.includes(f));
 }
 
+const vozesDoModelo = (modelo) => modelo.faixas.includes("voz_principal") ? ["voz_principal", "backing_vocal"] : ["vozes"];
+
 /**
  * Combinações prontas. Cada uma é uma lista de arquivos; cada arquivo junta as faixas dele.
  * A pessoa pode partir de uma e mudar à vontade.
@@ -63,21 +91,22 @@ function menos(modelo, ...tirar) {
 export function combinacoesProntas(modeloId) {
   const modelo = modeloDoPacote(modeloId);
   if (!modelo) return [];
-  const seis = modelo.faixas.includes("guitarra");
+  const guitarras = modelo.faixas.filter((f) => f === "guitarra" || f === "guitarra_base" || f === "guitarra_solo");
+  const vozes = vozesDoModelo(modelo);
   const lista = [
     { id: "separadas", rotulo: "Cada faixa num arquivo", grupos: modelo.faixas.map((f) => [f]) },
-    { id: "karaoke", rotulo: "Sem a voz (playback)", grupos: [menos(modelo, "vozes")] },
-    { id: "voz", rotulo: "Só a voz", grupos: [["vozes"]] },
-    { id: "voz-e-base", rotulo: "Voz num arquivo, o resto no outro", grupos: [["vozes"], menos(modelo, "vozes")] },
+    { id: "karaoke", rotulo: "Sem a voz (playback)", grupos: [menos(modelo, ...vozes)] },
+    { id: "voz", rotulo: "Só a voz", grupos: [vozes] },
+    { id: "voz-e-base", rotulo: "Voz num arquivo, o resto no outro", grupos: [vozes, menos(modelo, ...vozes)] },
     { id: "sem-bateria", rotulo: "Sem a bateria (para tocar junto)", grupos: [menos(modelo, "bateria")] },
     { id: "sem-baixo", rotulo: "Sem o baixo (para tocar junto)", grupos: [menos(modelo, "baixo")] },
-    { id: "voz-baixo-e-bateria", rotulo: "Voz e baixo juntos, bateria à parte", grupos: [["vozes", "baixo"], ["bateria"]] },
+    { id: "voz-baixo-e-bateria", rotulo: "Voz e baixo juntos, bateria à parte", grupos: [[...vozes, "baixo"], ["bateria"]] },
   ];
-  if (seis) {
+  if (guitarras.length) {
     lista.push(
-      { id: "sem-guitarra", rotulo: "Sem a guitarra (para tocar junto)", grupos: [menos(modelo, "guitarra")] },
+      { id: "sem-guitarra", rotulo: "Sem a guitarra (para tocar junto)", grupos: [menos(modelo, ...guitarras)] },
       { id: "sem-piano", rotulo: "Sem o piano (para tocar junto)", grupos: [menos(modelo, "piano")] },
-      { id: "cordas-e-ritmo", rotulo: "Guitarra e baixo juntos, voz e bateria no outro", grupos: [["guitarra", "baixo"], ["vozes", "bateria"]] },
+      { id: "cordas-e-ritmo", rotulo: "Guitarra e baixo juntos, voz e bateria no outro", grupos: [[...guitarras, "baixo"], [...vozes, "bateria"]] },
     );
   }
   return lista.map((c) => ({ ...c, grupos: c.grupos.map((faixas) => ({ nome: nomeDoGrupo(faixas, modelo), faixas })) }));
@@ -187,8 +216,8 @@ export const MODOS_DA_VOZ_NO_VIDEO = [
 export function grupoDoVideo(modeloId, manter) {
   const modelo = modeloDoPacote(modeloId);
   if (!modelo) throw new Error(`Modelo desconhecido: ${modeloId}`);
-  if (manter === "voz") return { nome: "Voz", faixas: ["vozes"] };
-  if (manter === "resto") return { nome: "Sem voz", faixas: menos(modelo, "vozes") };
+  if (manter === "voz") return { nome: "Voz", faixas: vozesDoModelo(modelo) };
+  if (manter === "resto") return { nome: "Sem voz", faixas: menos(modelo, ...vozesDoModelo(modelo)) };
   throw new Error(`Escolha o que manter no áudio: ${manter}`);
 }
 

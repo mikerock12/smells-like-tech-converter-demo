@@ -530,15 +530,60 @@ class MusicaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
 
     var revisaoDosModelos by mutableStateOf(0)
         private set
+
+    fun efeitoNoTrecho(faixa: FaixaMusical, clipe: ClipeMusical, de: Long, ate: Long, tipo: String) {
+        val p = projeto ?: return
+        if (andamento != null) return
+        val trecho = clipe.recortar(de, ate)
+        val id = novoId("efeito")
+        val destino = biblioteca.midia(p.id, id)
+        andamento = "Aplicando efeito ao trecho" to 0.0
+        trabalho = viewModelScope.launch {
+            var guardou = false
+            try {
+                val quadros = biblioteca.aplicarEfeitoAoTrecho(biblioteca.midia(p.id, clipe.midia), destino, p.taxa, trecho,
+                    DspDaMusica.novoEfeito(tipo, novoId("fx")))
+                val atual = projeto
+                if (atual?.id != p.id || atual.faixas.find { it.id == faixa.id }?.clipes?.contains(clipe) != true) return@launch
+                val partes = buildList {
+                    if (de > clipe.inicio) add(clipe.recortar(clipe.inicio, de, novoId("clipe")))
+                    add(trecho.copy(midia = id, inicioNaMidia = 0))
+                    if (ate < clipe.fim) add(clipe.recortar(ate, clipe.fim, novoId("clipe")))
+                }
+                val midia = MidiaMusical(id, "Trecho com efeito.wav", "wav", p.taxa, 2, quadros, origem = clipe.midia)
+                mudar { q -> q.copy(midias = q.midias + midia, faixas = q.faixas.map { f ->
+                    if (f.id == faixa.id) f.copy(clipes = f.clipes.flatMap { if (it.id == clipe.id) partes else listOf(it) }) else f
+                }) }
+                guardou = true
+                carregarMidia(p, midia)
+                mensagem = "Efeito aplicado ao trecho selecionado."
+            } catch (cancelado: kotlinx.coroutines.CancellationException) {
+                throw cancelado
+            } catch (erro: Exception) {
+                mensagem = erro.message ?: "Não foi possível aplicar o efeito."
+            } finally {
+                if (!guardou) destino.delete()
+                andamento = null
+            }
+        }
+    }
     var alvoDeEfeitos by mutableStateOf("master")
 
-    fun alterarModelo(roformer: Boolean, excluir: Boolean) {
+    fun alterarModelo(roformer: Boolean, excluir: Boolean, rock: Boolean = false, especialista: String? = null) {
         if (andamento != null) return
         andamento = (if (excluir) "Excluindo modelo" else "Baixando modelo") to 0.0
         trabalho = viewModelScope.launch {
             try {
-                if (excluir) biblioteca.excluirModelo(roformer)
-                else biblioteca.garantirModelo(roformer) { f -> viewModelScope.launch { if (andamento?.first == "Baixando modelo") andamento = "Baixando modelo" to f } }
+                val mostrar: (Double) -> Unit = { f ->
+                    viewModelScope.launch { if (andamento?.first == "Baixando modelo") andamento = "Baixando modelo" to f }
+                }
+                when {
+                    rock && excluir -> biblioteca.excluirRock(especialista)
+                    rock && especialista != null -> biblioteca.garantirEspecialistaRock(especialista, mostrar)
+                    rock -> biblioteca.garantirRock(mostrar)
+                    excluir -> biblioteca.excluirModelo(roformer)
+                    else -> biblioteca.garantirModelo(roformer, mostrar)
+                }
                 mensagem = if (excluir) "Modelo excluído." else "Modelo baixado e verificado."
             } catch (_: kotlinx.coroutines.CancellationException) {
                 mensagem = "Operação cancelada."
@@ -554,30 +599,48 @@ class MusicaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
     /** Separa o clipe em faixas novas (voz_, bateria_...). Com [reduzirRuido], cada faixa separada
      *  passa pela redução de ruído antes de entrar no projeto. */
     fun separar(faixaId: String, clipeId: String, modo: String, reduzirRuido: Boolean = false, refinada: Boolean = false,
-                intensidade: Int = 0) {
+                intensidade: Int = 0, intensidadeBateria: Int = 2, dividirVoz: Boolean = true, ocultarAusentes: Boolean = true,
+                dividirGuitarra: Boolean = false) {
         val p = projeto ?: return
         val faixa = p.faixas.first { it.id == faixaId }
         val clipe = faixa.clipes.first { it.id == clipeId }
-        val roformer = modo == RoFormer.modo.id
-        val idModelo = if (roformer) RoFormer.ID else SeparacaoDaMusica.MODELO_ID
+        val rock = modo == RoFormer.ROCK
+        val roformer = rock || modo == RoFormer.modo.id
+        val idModelo = if (rock) biblioteca.manifestoRock.id else if (roformer) RoFormer.ID else SeparacaoDaMusica.MODELO_ID
         if (andamento != null) return
         andamento = "Conferindo o modelo" to 0.0
         trabalho = viewModelScope.launch {
             try {
-                biblioteca.garantirModelo(roformer) { f -> viewModelScope.launch { andamento = "Baixando o modelo" to f } }
+                val mostrar: (Double) -> Unit = { f -> viewModelScope.launch { andamento = "Baixando o modelo" to f } }
+                if (rock) biblioteca.garantirRock(mostrar) else biblioteca.garantirModelo(roformer, mostrar)
                 // "Refinar agudos": no Spleeter é a máscara refinada; no RoFormer, o Wiener do núcleo.
-                val faixas = biblioteca.separar(biblioteca.midia(p.id, clipe.midia), File(biblioteca.pasta(p.id), "midias"), modo, p.taxa, refinada) { etapa, f -> viewModelScope.launch { andamento = etapa to f } }
+                val presenca = mutableMapOf<String, String>()
+                val faixas = biblioteca.separar(biblioteca.midia(p.id, clipe.midia), File(biblioteca.pasta(p.id), "midias"), modo,
+                    p.taxa, refinada, intensidadeBateria, dividirVoz, presenca.takeIf { rock }, dividirGuitarra) { etapa, f -> viewModelScope.launch { andamento = etapa to f } }
                 val brutas = mutableListOf<MidiaMusical>()
                 val novas = faixas.mapIndexed { k, (definicao, arquivo) ->
+                    val modeloDaFaixa = when (definicao.id) {
+                        "guitarra_base", "guitarra_solo" -> biblioteca.especialistasRock.getValue("guitarra").id
+                        "voz_principal", "backing_vocal" -> if (biblioteca.temEspecialistaRock("dueto")) biblioteca.especialistasRock.getValue("dueto").id else idModelo
+                        else -> idModelo
+                    }
                     val midiaId = novoId("stem")
                     val destino = biblioteca.midia(p.id, midiaId)
+                    var origem = clipe.midia
                     if (reduzirRuido) {
                         andamento = "Reduzindo o ruído: ${definicao.rotulo}" to (k + 0.5) / faixas.size
                         biblioteca.reduzirRuido(arquivo, destino, p.taxa)
-                        arquivo.delete()
+                        if (rock) {
+                            val originalId = novoId("stem-bruta")
+                            check(arquivo.renameTo(biblioteca.midia(p.id, originalId))) { "Não foi possível guardar a faixa bruta." }
+                            val quadrosBrutos = FonteWav(biblioteca.midia(p.id, originalId)).use { it.quadros }
+                            brutas += MidiaMusical(originalId, "${definicao.rotulo} bruta.wav", "wav", p.taxa, 2, quadrosBrutos,
+                                origem = origem, instrumento = definicao.id, modelo = modeloDaFaixa, versaoDoModelo = "1")
+                            origem = originalId
+                        } else arquivo.delete()
                     } else check(arquivo.renameTo(destino)) { "Não foi possível guardar a faixa ${definicao.rotulo}." }
                     val quadros = FonteWav(destino).use { it.quadros }
-                    val bruta = MidiaMusical(midiaId, "${definicao.rotulo}.wav", "wav", p.taxa, 2, quadros, origem = clipe.midia, instrumento = definicao.id, modelo = idModelo, versaoDoModelo = "1")
+                    val bruta = MidiaMusical(midiaId, "${definicao.rotulo}.wav", "wav", p.taxa, 2, quadros, origem = origem, instrumento = definicao.id, modelo = modeloDaFaixa, versaoDoModelo = "1")
                     if (intensidade <= 0) definicao to bruta else {
                         val derivada = novoId("restaurada")
                         andamento = "Restaurando ${definicao.rotulo}" to (k + 0.5) / faixas.size
@@ -587,17 +650,38 @@ class MusicaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
                             restauracao = RestauracaoDaMidia(intensidade))
                     }
                 }
+                val perfil = when {
+                    rock -> RoFormer.ROCK
+                    roformer -> "maximum"
+                    else -> "legacy"
+                }
+                val registro = RegistroDeSeparacao(
+                    novoId("sep"), clipe.midia, modo, idModelo, novas.map { it.second.id },
+                    perfil, if (roformer) null else if (refinada) "refinada" else "classica",
+                    true.takeIf { roformer && refinada },
+                    rockPrecision = if (rock) org.json.JSONObject().put("versao", 1).put("sha256", biblioteca.manifestoRock.sha256)
+                        .put("bateria", intensidadeBateria).put("dividirVoz", dividirVoz).put("dividirGuitarra", dividirGuitarra)
+                        .put("presenca", org.json.JSONObject(presenca)) else null,
+                )
                 mudar { q ->
                     val i = q.faixas.indexOfFirst { it.id == faixaId }
-                    val criadas = novas.mapIndexed { k, (d, m) -> Musica.novaFaixa(novoId("faixa"), Musica.nomeDaFaixaSeparada(d.rotulo, faixa.nome), i + k + 1).copy(clipes = listOf(clipe.copy(id = novoId("clipe"), midia = m.id, nome = d.rotulo))) }
-                    val faixas = q.faixas.toMutableList().apply { this[i] = this[i].copy(mudo = true); addAll(i + 1, criadas) }
-                    q.copy(midias = q.midias + brutas + novas.map { it.second }, faixas = faixas, separacoes = q.separacoes + RegistroDeSeparacao(novoId("sep"), clipe.midia, modo, idModelo, novas.map { it.second.id },
-                        if (roformer) "maximum" else "legacy", if (roformer) null else if (refinada) "refinada" else "classica",
-                        if (roformer && refinada) true else null))
+                    val criadas = novas.mapIndexed { k, (d, m) ->
+                        Musica.novaFaixa(novoId("faixa"), Musica.nomeDaFaixaSeparada(d.rotulo, faixa.nome), i + k + 1)
+                            .copy(clipes = listOf(clipe.copy(id = novoId("clipe"), midia = m.id, nome = d.rotulo)),
+                                oculta = true.takeIf { rock && ocultarAusentes && presenca[d.id] == "likely_absent" })
+                    }
+                    val faixas = q.faixas.toMutableList().apply {
+                        val original = this[i]
+                        this[i] = if (rock) original.copy(clipes = original.clipes.map { if (it.id == clipeId) it.copy(mudo = true) else it })
+                            else original.copy(mudo = true)
+                        addAll(i + 1, criadas)
+                    }
+                    q.copy(midias = q.midias + brutas + novas.map { it.second }, faixas = faixas, separacoes = q.separacoes + registro)
                 }
                 novas.forEach { carregarMidia(projeto!!, it.second) }
                 brutas.forEach { carregarMidia(projeto!!, it) }
-                mensagem = "Pronto: ${novas.size} faixas novas abaixo de “${faixa.nome}”, que ficou muda como referência.${if (reduzirRuido) " O ruído de fundo foi reduzido em cada uma." else ""}"
+                val referencia = if (rock) "O clipe original ficou mudo como referência." else "A faixa original ficou muda como referência."
+                mensagem = "Pronto: ${novas.size} faixas novas abaixo de “${faixa.nome}”. $referencia${if (reduzirRuido) " O ruído de fundo foi reduzido em cada uma." else ""}"
             } catch (e: kotlinx.coroutines.CancellationException) {
                 mensagem = "Separação cancelada."
             } catch (e: Exception) {

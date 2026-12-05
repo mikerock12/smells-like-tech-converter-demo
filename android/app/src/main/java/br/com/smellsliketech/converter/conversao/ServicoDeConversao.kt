@@ -1,5 +1,8 @@
 package br.com.smellsliketech.converter.conversao
 
+import br.com.smellsliketech.converter.IdiomaDoApp
+import br.com.smellsliketech.converter.traduz
+
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -41,9 +44,10 @@ class ServicoDeConversao : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        IdiomaDoApp.inicializar(this)
         fila = FilaDeConversoes.obter(this)
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CANAL, "Conversões e processamentos em andamento", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CANAL, traduz("Conversões e processamentos em andamento"), NotificationManager.IMPORTANCE_LOW),
         )
         fila.aoMudar = {
             if (fila.ativos().isEmpty()) atualizarNotificacao()
@@ -92,7 +96,7 @@ class ServicoDeConversao : Service() {
             // startForegroundService exige startForeground: sem ele o Android derruba o app
             // (ForegroundServiceDidNotStartInTimeException).
             if (!emPrimeiroPlano) primeiroPlano(NotificationCompat.Builder(this, CANAL).setSmallIcon(R.drawable.ic_conversao)
-                .setContentTitle("Concluído").setSilent(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build(),
+                .setContentTitle(traduz("Concluído")).setSilent(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build(),
                 if (tipos == 0) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else tipos)
             handler.removeCallbacks(encerrarSeVazio)
             handler.postDelayed(encerrarSeVazio, ESPERA_PARA_ENCERRAR_MS)
@@ -133,17 +137,17 @@ class ServicoDeConversao : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val cancelar = PendingIntent.getService(this, 1, Intent(this, ServicoDeConversao::class.java).setAction(CANCELAR),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val descricao = "${trabalho.etapa} · ${textoDoAndamento(trabalho.progresso, trabalho.restante)}"
+        val descricao = "${traduz(trabalho.etapa)} · ${textoDoAndamento(trabalho.progresso, trabalho.restante)}"
         return NotificationCompat.Builder(this, CANAL)
             .setSmallIcon(R.drawable.ic_conversao)
-            .setContentTitle(if (quantidade == 1) trabalho.titulo else "$quantidade tarefas · ${trabalho.titulo}")
-            .setSubText("Em segundo plano")
+            .setContentTitle(if (quantidade == 1) traduz(trabalho.titulo) else traduz("{0} tarefas · {1}", quantidade, traduz(trabalho.titulo)))
+            .setSubText(traduz("Em segundo plano"))
             .setContentText(descricao).setStyle(NotificationCompat.BigTextStyle().bigText(descricao))
             .setContentIntent(abrir).setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setProgress(100, trabalho.progresso, trabalho.progresso == 0)
-            .addAction(0, "Cancelar", cancelar).build()
+            .addAction(0, traduz("Cancelar"), cancelar).build()
     }
 
     private fun encerrar() {

@@ -1,5 +1,6 @@
 "use client";
 
+import { Texto } from "@/app/IdiomaDoSite";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { chaveLegivel } from "@/packages/licenca/index.mjs";
@@ -79,11 +80,8 @@ export default function ChaveDoPedido({ pedido }: { pedido: string }) {
 
   if (!pedido) {
     return (
-      <p className="notice notice--warning">
-        Esta página precisa do número do pedido. Se você acabou de pagar, use o link do Mercado Pago; se perdeu a chave,{" "}
-        <a className="converter__link" href="/chave">
-          recupere aqui
-        </a>
+      <p className="notice notice--warning"><Texto mensagem={"Esta página precisa do número do pedido. Se você acabou de pagar, use o link do Mercado Pago; se perdeu a chave,"} />{" "}
+        <a className="converter__link" href="/chave"><Texto mensagem={"recupere aqui"} /></a>
         .
       </p>
     );
@@ -94,7 +92,7 @@ export default function ChaveDoPedido({ pedido }: { pedido: string }) {
   if (!dados) {
     return (
       <aside className="instalacao" aria-live="polite">
-        <h2>Consultando o pedido…</h2>
+        <h2><Texto mensagem={"Consultando o pedido…"} /></h2>
       </aside>
     );
   }
@@ -102,13 +100,9 @@ export default function ChaveDoPedido({ pedido }: { pedido: string }) {
   if (dados.estado === "recusado") {
     return (
       <aside className="instalacao instalacao--aviso" aria-live="polite">
-        <h2>O pagamento não foi aprovado</h2>
-        <p className="instalacao__detalhe">
-          O Mercado Pago recusou este pagamento. Nada foi cobrado.{" "}
-          <a className="converter__link" href="/precos">
-            Tente de novo
-          </a>{" "}
-          com outro meio, ou fale conosco citando o pedido {dados.ref}.
+        <h2><Texto mensagem={"O pagamento não foi aprovado"} /></h2>
+        <p className="instalacao__detalhe"><Texto mensagem={"O Mercado Pago recusou este pagamento. Nada foi cobrado."} />{" "}
+          <a className="converter__link" href="/precos"><Texto mensagem={"Tente de novo"} /></a>{" "}<Texto mensagem={"com outro meio, ou fale conosco citando o pedido "} />{dados.ref}.
         </p>
       </aside>
     );
@@ -117,14 +111,10 @@ export default function ChaveDoPedido({ pedido }: { pedido: string }) {
   if (dados.estado === "estornado") {
     return (
       <aside className="instalacao instalacao--aviso" aria-live="polite">
-        <span className="instalacao__selo">estornado</span>
-        <h2>Este pedido foi estornado</h2>
-        <p className="instalacao__detalhe">
-          O valor do pedido {dados.ref} voltou para quem pagou, pelo Mercado Pago. A chave deste pedido não aparece
-          mais aqui nem em /chave. Se foi engano,{" "}
-          <a className="converter__link" href="/precos">
-            compre de novo
-          </a>
+        <span className="instalacao__selo"><Texto mensagem={"estornado"} /></span>
+        <h2><Texto mensagem={"Este pedido foi estornado"} /></h2>
+        <p className="instalacao__detalhe"><Texto mensagem={"O valor do pedido "} />{dados.ref}<Texto mensagem={" voltou para quem pagou, pelo Mercado Pago. A chave deste pedido não aparece mais aqui nem em /chave. Se foi engano,"} />{" "}
+          <a className="converter__link" href="/precos"><Texto mensagem={"compre de novo"} /></a>
           .
         </p>
       </aside>
@@ -134,19 +124,11 @@ export default function ChaveDoPedido({ pedido }: { pedido: string }) {
   if (!dados.chave && dados.estado === "pago") {
     return (
       <aside className="instalacao instalacao--pronta" aria-live="polite">
-        <span className="instalacao__selo">pago · chave emitida</span>
-        <h2>Pagamento confirmado. A chave foi para o seu e-mail</h2>
-        <p className="instalacao__detalhe">
-          Por segurança, a chave só aparece aqui no navegador que abriu o pagamento. Ela foi enviada ao e-mail da
-          compra e também fica na sua conta:{" "}
-          <a className="converter__link" href="/conta">
-            entre com o e-mail da compra
-          </a>{" "}
-          ou{" "}
-          <a className="converter__link" href="/chave">
-            recupere com o número do pedido
-          </a>
-          . Pedido {dados.ref}.
+        <span className="instalacao__selo"><Texto mensagem={"pago · chave emitida"} /></span>
+        <h2><Texto mensagem={"Pagamento confirmado. A chave foi para o seu e-mail"} /></h2>
+        <p className="instalacao__detalhe"><Texto mensagem={"Por segurança, a chave só aparece aqui no navegador que abriu o pagamento. Ela foi enviada ao e-mail da compra e também fica na sua conta:"} />{" "}
+          <a className="converter__link" href="/conta"><Texto mensagem={"entre com o e-mail da compra"} /></a>{" "}<Texto mensagem={"ou"} />{" "}
+          <a className="converter__link" href="/chave"><Texto mensagem={"recupere com o número do pedido"} /></a><Texto mensagem={". Pedido "} />{dados.ref}.
         </p>
       </aside>
     );
@@ -155,10 +137,9 @@ export default function ChaveDoPedido({ pedido }: { pedido: string }) {
   if (!dados.chave) {
     return (
       <aside className="instalacao" aria-live="polite">
-        <span className="instalacao__selo">aguardando o pagamento</span>
-        <h2>Esperando a confirmação do Mercado Pago</h2>
-        <p className="instalacao__detalhe">
-          Esta página confere sozinha a cada poucos segundos. Pedido {dados.ref} · {PLANOS[dados.plano as keyof typeof PLANOS]?.nome ?? dados.plano}.
+        <span className="instalacao__selo"><Texto mensagem={"aguardando o pagamento"} /></span>
+        <h2><Texto mensagem={"Esperando a confirmação do Mercado Pago"} /></h2>
+        <p className="instalacao__detalhe"><Texto mensagem={"Esta página confere sozinha a cada poucos segundos. Pedido "} />{dados.ref} · {PLANOS[dados.plano as keyof typeof PLANOS]?.nome ?? dados.plano}.
         </p>
       </aside>
     );
@@ -169,8 +150,8 @@ export default function ChaveDoPedido({ pedido }: { pedido: string }) {
 
   return (
     <aside className="instalacao instalacao--pronta" aria-live="polite">
-      <span className="instalacao__selo">pago · chave emitida</span>
-      <h2>{PLANOS[dados.plano as keyof typeof PLANOS]?.nome ?? dados.plano}: esta é a sua chave</h2>
+      <span className="instalacao__selo"><Texto mensagem={"pago · chave emitida"} /></span>
+      <h2>{PLANOS[dados.plano as keyof typeof PLANOS]?.nome ?? dados.plano}<Texto mensagem={": esta é a sua chave"} /></h2>
       <pre className="chave">{chaveLegivel(dados.chave)}</pre>
       <div className="plugin__acoes">
         <button
@@ -180,11 +161,11 @@ export default function ChaveDoPedido({ pedido }: { pedido: string }) {
             void navigator.clipboard.writeText(dados.chave ?? "").then(() => setCopiado(true));
           }}
         >
-          {copiado ? "Copiada" : "Copiar a chave"}
+          {(copiado ? <Texto mensagem={"Copiada"} /> : <Texto mensagem={"Copiar a chave"} />)}
         </button>
         {alcance.site && (
           <button type="button" className="button button--primary" onClick={() => void ativar(dados.chave ?? "")} disabled={ativa}>
-            {ativa ? "Ativada neste navegador" : "Ativar neste navegador"}
+            {(ativa ? <Texto mensagem={"Ativada neste navegador"} /> : <Texto mensagem={"Ativar neste navegador"} />)}
           </button>
         )}
       </div>
@@ -192,18 +173,12 @@ export default function ChaveDoPedido({ pedido }: { pedido: string }) {
         {alcance.site && "No site: a chave fica guardada neste navegador; em outro computador, cole em /chave. "}
         {alcance.app && "No aplicativo: Configurações → Licença → colar a chave. "}
         {alcance.android && "No app para Android: Licença → colar a chave. "}
-        {dados.expira ? `Vale até ${new Date(dados.expira).toLocaleDateString("pt-BR")}.` : "Não vence."} Guarde o número do pedido: {dados.ref}.
+        {(dados.expira ? <Texto mensagem={"Vale até {0}."} partes={[String(new Date(dados.expira).toLocaleDateString("pt-BR"))]} /> : <Texto mensagem={"Não vence."} />)}<Texto mensagem={" Guarde o número do pedido: "} />{dados.ref}.
       </p>
-      <p className="instalacao__detalhe">
-        A chave também fica na sua conta:{" "}
-        <a className="converter__link" href="/conta">
-          entre com o e-mail da compra
-        </a>{" "}
-        em qualquer navegador para levá-la junto.
-      </p>
+      <p className="instalacao__detalhe"><Texto mensagem={"A chave também fica na sua conta:"} />{" "}
+        <a className="converter__link" href="/conta"><Texto mensagem={"entre com o e-mail da compra"} /></a>{" "}<Texto mensagem={"em qualquer navegador para levá-la junto."} /></p>
       {voltarPara && ativa && (
-        <a className="primary-action" href={voltarPara}>
-          Voltar para a sua conversão <span aria-hidden="true">→</span>
+        <a className="primary-action" href={voltarPara}><Texto mensagem={"Voltar para a sua conversão "} /><span aria-hidden="true">→</span>
         </a>
       )}
     </aside>

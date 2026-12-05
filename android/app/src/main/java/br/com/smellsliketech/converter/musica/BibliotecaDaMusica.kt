@@ -32,10 +32,10 @@ class BibliotecaDaMusica(private val contexto: Context) {
     private fun tamanhoDoModelo(roformer: Boolean) = if (roformer) RoFormer.BYTES else SeparacaoDaMusica.BYTES
     private fun hashDoModelo(roformer: Boolean) = if (roformer) RoFormer.SHA256 else SeparacaoDaMusica.SHA256
     private val travaDaTransformacao = Mutex()
-    private val travaDoModelo = Mutex()
+    private companion object { val travaDoModelo = Mutex() }
 
     suspend fun restaurarFaixa(entrada: File, saida: File, taxa: Int, instrumento: String, intensidade: Int) = withContext(Dispatchers.IO) {
-        val perfil = when (instrumento) { "vozes" -> 0; "bateria" -> 1; "baixo" -> 2; else -> 3 }
+        val perfil = when (instrumento) { "vozes", "voz_principal", "backing_vocal" -> 0; "bateria" -> 1; "baixo" -> 2; else -> 3 }
         val temp = File.createTempFile("stem-", ".wav", temporaria)
         val e = FloatArray(65536)
         val d = FloatArray(e.size)
@@ -351,7 +351,7 @@ class BibliotecaDaMusica(private val contexto: Context) {
                         check(recebido <= bytes) { "O modelo baixado é maior que o esperado." }
                         saida.write(b, 0, n)
                         resumo.update(b, 0, n)
-                        progresso(recebido.toDouble() / total)
+                        progresso((recebido.toDouble() / total).coerceAtMost(1.0))
                     }
                 }
             }
@@ -369,22 +369,122 @@ class BibliotecaDaMusica(private val contexto: Context) {
      * limitada), escreve uma faixa por WAV e volta para a taxa do projeto. Devolve os arquivos
      * na ordem do modo.
      */
+    internal val manifestoRock by lazy { ManifestoRoFormer(contexto, true) }
+    private val manifestoRoFormer by lazy { ManifestoRoFormer(contexto, false) }
+    internal val especialistasRock by lazy { DryPaint.carregar(contexto) }
+
+    suspend fun aplicarEfeitoAoTrecho(entrada: File, saida: File, taxa: Int, clipe: ClipeMusical,
+                                    efeito: EfeitoMusical): Long = withContext(Dispatchers.IO) {
+        val comprimento = maxOf(1, Musica.arredondar(clipe.duracao * (clipe.velocidade ?: 1.0)))
+        val cadeia = CadeiaMusical(taxa).apply { sincronizar(listOf(efeito)) }
+        val pcm = List(2) { FloatArray(8192) }
+        FonteWav(entrada).use { fonte ->
+            EscritorDeWav(saida, 2, taxa).use { escritor ->
+                var inicio = 0L
+                while (inicio < comprimento) {
+                    coroutineContext.ensureActive()
+                    val n = minOf(pcm[0].size.toLong(), comprimento - inicio).toInt()
+                    for (c in 0..1) fonte.copiar(minOf(c, fonte.canais - 1), clipe.inicioNaMidia + inicio, n, pcm[c])
+                    cadeia.processar(pcm[0], pcm[1], n)
+                    escritor.escreverCanais(pcm, n)
+                    inicio += n
+                }
+            }
+        }
+        comprimento
+    }
+    private fun localRock(nome: String): File {
+        val importado = File(modelo.parentFile, nome)
+        return if (importado.isFile) importado else File(contexto.getExternalFilesDir(null) ?: contexto.filesDir, nome)
+    }
+    private fun modeloRockLocal() = localRock(manifestoRock.arquivo)
+    val rockPrecisionLocal get() = RoFormer.disponivel && modeloRockLocal().length() == manifestoRock.bytes
+    internal val suportaDryPaint by lazy {
+        val sistema = contexto.getSystemService(android.app.ActivityManager::class.java)
+        val memoria = android.app.ActivityManager.MemoryInfo()
+        sistema?.getMemoryInfo(memoria)
+        memoria.totalMem >= 5L * 1024 * 1024 * 1024
+    }
+    internal fun temEspecialistaRock(chave: String): Boolean =
+        suportaDryPaint && rockPrecisionLocal && especialistaRockInstalado(chave)
+
+    internal fun especialistaRockInstalado(chave: String): Boolean {
+        val dados = especialistasRock.getValue(chave)
+        return localRock(dados.arquivo).length() == dados.bytes
+    }
+
+    internal suspend fun garantirRock(progresso: (Double) -> Unit) = withContext(Dispatchers.IO) {
+        travaDoModelo.withLock {
+            check(RoFormer.disponivel) { "O núcleo deste aparelho não oferece suporte ao RoFormer." }
+            val instalado = modeloRockLocal()
+            if (instalado.length() == manifestoRock.bytes && hashDe(instalado) == manifestoRock.sha256) return@withLock
+            baixar(File(modelo.parentFile, manifestoRock.arquivo), manifestoRock.bytes, manifestoRock.sha256,
+                "https://converter.smellsliketech.com.br/modelos/${manifestoRock.arquivo}", progresso)
+        }
+    }
+
+    /** Baixa um modelo Dry Paint (vozes ou guitarra) do R2 e confere o SHA-256, como os demais. */
+    internal suspend fun garantirEspecialistaRock(chave: String, progresso: (Double) -> Unit) = withContext(Dispatchers.IO) {
+        travaDoModelo.withLock {
+            check(suportaDryPaint) { "Os modelos Dry Paint deste perfil precisam de mais memória neste aparelho." }
+            val dados = especialistasRock.getValue(chave)
+            val instalado = localRock(dados.arquivo)
+            if (instalado.length() == dados.bytes && hashDe(instalado) == dados.hash) return@withLock
+            baixar(File(modelo.parentFile, dados.arquivo), dados.bytes, dados.hash,
+                "https://converter.smellsliketech.com.br/modelos/${dados.arquivo}", progresso)
+        }
+    }
+
+    internal suspend fun excluirRock(especialista: String? = null) = withContext(Dispatchers.IO) {
+        travaDoModelo.withLock {
+            val nome = especialista?.let { especialistasRock.getValue(it).arquivo } ?: manifestoRock.arquivo
+            val arquivos = listOf(File(modelo.parentFile, nome), File(contexto.getExternalFilesDir(null) ?: contexto.filesDir, nome))
+            arquivos.distinct().forEach { arquivo ->
+                check(!arquivo.exists() || arquivo.delete()) { "Não foi possível excluir o modelo baixado." }
+            }
+        }
+    }
+
+    internal var prefereRockPrecision: Boolean
+        get() = contexto.getSharedPreferences("criacao-musical", Context.MODE_PRIVATE).getBoolean("rock-precision", false)
+        set(valor) { contexto.getSharedPreferences("criacao-musical", Context.MODE_PRIVATE).edit().putBoolean("rock-precision", valor).apply() }
+
     suspend fun separar(entrada: File, saida: File, modo: String, taxa: Int, refinada: Boolean = false,
+                        intensidadeBateria: Int = 2, dividirVoz: Boolean = true, presenca: MutableMap<String, String>? = null,
+                        dividirGuitarra: Boolean = false,
                         progresso: (String, Double) -> Unit): List<Pair<FaixaDoModo, File>> = withContext(Dispatchers.Default) {
-        val roformer = modo == RoFormer.modo.id
+        val rock = modo == RoFormer.ROCK
+        val roformer = rock || modo == RoFormer.modo.id
+        check(!rock || !dividirGuitarra || temEspecialistaRock("guitarra")) {
+            if (suportaDryPaint) "Baixe o modelo de guitarra base e solo para ativar esta divisão."
+            else "Os modelos Dry Paint deste perfil precisam de mais memória neste aparelho."
+        }
+        val manifesto = if (rock) manifestoRock else if (roformer) manifestoRoFormer else null
         check(!roformer || RoFormer.disponivel) { "O núcleo deste aparelho não oferece suporte ao RoFormer." }
-        check(withContext(Dispatchers.IO) { conferirModelo(roformer) }) { "O modelo de separação está ausente ou não confere." }
+        val arquivo = if (rock) modeloRockLocal() else arquivoDoModelo(roformer)
+        check(withContext(Dispatchers.IO) {
+            if (rock) rockPrecisionLocal && hashDe(arquivo) == manifestoRock.sha256 else conferirModelo(roformer)
+        }) { "O modelo de separação está ausente ou não confere." }
         val trabalhoAtual = coroutineContext[kotlinx.coroutines.Job]
         val trabalho = File(temporaria, "separacao-${System.nanoTime()}").apply { mkdirs() }
+        val gerados = mutableListOf<File>()
         try {
             progresso("Preparando o áudio", 0.0)
             val a44 = File(trabalho, "entrada.wav")
             ffmpeg(listOf("-i", entrada.absolutePath, "-ac", "2", "-ar", "44100", "-c:a", "pcm_f32le", a44.absolutePath))
-            val definicao = if (roformer) RoFormer.modo else SeparacaoDaMusica.modo(modo) ?: error("Modo de separação desconhecido.")
+            val definicao = when {
+                rock -> RoFormer.modoRock(dividirVoz)
+                roformer -> RoFormer.modo
+                else -> SeparacaoDaMusica.modo(modo) ?: error("Modo de separação desconhecido.")
+            }
+            val dueto = rock && dividirVoz && temEspecialistaRock("dueto")
+            val guitarra = rock && dividirGuitarra
+            val etapas = listOfNotNull("dueto".takeIf { dueto }, "guitarra".takeIf { guitarra })
+            val fimDaSeparacao = if (etapas.isEmpty()) 1.0 else 0.55
             // Só os núcleos rápidos: em big.LITTLE os econômicos atrasariam o modelo inteiro.
             val threads = br.com.smellsliketech.converter.conversao.Processadores.paraInferencia()
             val acelerar = br.com.smellsliketech.converter.conversao.Processadores.aceleradorLigado(contexto)
-            InferenciaOnnx(arquivoDoModelo(roformer).absolutePath, if (roformer) minOf(2, threads) else threads, roformer, acelerar && !roformer).use { sessao ->
+            InferenciaOnnx(arquivo.absolutePath, if (roformer) minOf(2, threads) else threads, roformer, acelerar && !roformer).use { sessao ->
                 if (acelerar) progresso(if (sessao.usandoAcelerador) "Usando o acelerador de IA do aparelho" else "Acelerador recusou o modelo: usando a CPU", 0.0)
                 /** Uma passada do modelo: [wav] (44,1 kHz) vira uma faixa por WAV em [pasta]. */
                 suspend fun passada(wav: File, pasta: File, de: Double, peso: Double, etapa: String?) {
@@ -394,7 +494,9 @@ class BibliotecaDaMusica(private val contexto: Context) {
                     val forma = longArrayOf(1, 2, SeparacaoDaMusica.QUADROS_POR_TRECHO.toLong(), SeparacaoDaMusica.BANDAS.toLong())
                     try {
                         FonteWav(wav).use { fonte ->
-                            if (roformer) RoFormer.separar(fonte, sessao, escritores) { progresso(etapa ?: "Separando com o RoFormer", de + peso * it) }
+                            if (manifesto != null) RoFormer.separar(fonte, sessao, escritores, manifesto, definicao, if (rock) intensidadeBateria else 0) {
+                                progresso(if (rock) "Separando com Rock Precision · CPU" else "Separando com o RoFormer", de + peso * it)
+                            }
                             else SeparacaoDaMusica.separar(
                                 fonte.quadros, fonte.canais,
                                 { c, inicio, n, destino -> fonte.copiar(c, inicio, n, destino) },
@@ -414,22 +516,74 @@ class BibliotecaDaMusica(private val contexto: Context) {
                         escritores.forEach { it.close() }
                     }
                 }
-                passada(a44, trabalho, 0.0, 1.0, null)
+                passada(a44, trabalho, 0.0, fimDaSeparacao, null)
             }
             if (roformer && refinada && NucleoNativo.temRefinoDeAgudos) {
-                progresso("Refinando os agudos", 1.0)
+                progresso("Refinando os agudos", fimDaSeparacao)
                 TratamentosDaSeparacao.refinarAgudos(definicao.faixas.map { File(trabalho, "${it.id}-44k.wav") }, SeparacaoDaMusica.TAXA)
             }
+            for ((indice, chave) in etapas.withIndex()) {
+                val especialista = especialistasRock.getValue(chave)
+                val pesos = localRock(especialista.arquivo)
+                check(pesos.length() == especialista.bytes && withContext(Dispatchers.IO) { hashDe(pesos) } == especialista.hash) {
+                    "O modelo local do Dry Paint está ausente ou não confere."
+                }
+                val voz = chave == "dueto"
+                val etapa = if (voz) "Separando as duas vozes com Dry Paint" else "Separando guitarra base e solo com Dry Paint"
+                val pai = File(trabalho, if (voz) "voz_principal-44k.wav" else "guitarra-44k.wav")
+                val apoio = if (voz) File(trabalho, "backing_vocal-44k.wav") else null
+                val a = File(trabalho, if (voz) "principal-dry.wav" else "guitarra_solo-44k.wav")
+                val b = File(trabalho, if (voz) "backing-dry.wav" else "guitarra_base-44k.wav")
+                DryPaint.separar(pesos, especialista, pai, apoio, a, b) { f ->
+                    progresso(etapa, fimDaSeparacao + (1 - fimDaSeparacao) * (indice + f) / etapas.size)
+                }
+                if (apoio != null) {
+                    java.nio.file.Files.move(a.toPath(), pai.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                    java.nio.file.Files.move(b.toPath(), apoio.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                }
+            }
+            if (rock && presenca != null) {
+                FonteWav(a44).use { referencia ->
+                    for (f in definicao.faixas.filter { it.id == "piano" || it.id == "backing_vocal" }) {
+                        FonteWav(File(trabalho, "${f.id}-44k.wav")).use { faixa -> presenca[f.id] = presencaRock(referencia, faixa) }
+                    }
+                }
+            }
             saida.mkdirs()
-            definicao.faixas.map { faixa ->
+            (if (guitarra) RoFormer.modoRock(dividirVoz, true) else definicao).faixas.map { faixa ->
                 progresso("Voltando ${faixa.rotulo} à taxa do projeto", 1.0)
                 val destino = File(saida, "${faixa.id}-${System.nanoTime()}.wav")
+                gerados.add(destino)
                 ffmpeg(listOf("-i", File(trabalho, "${faixa.id}-44k.wav").absolutePath, "-ar", "$taxa", "-c:a", "pcm_f32le", destino.absolutePath))
                 faixa to destino
             }
+        } catch (erro: Throwable) {
+            gerados.forEach { it.delete() }
+            throw erro
         } finally {
             trabalho.deleteRecursively()
         }
+    }
+
+    private suspend fun presencaRock(referencia: FonteWav, faixa: FonteWav): String {
+        require(referencia.quadros == faixa.quadros)
+        val n = 44100 / 4
+        val pcm = FloatArray(n)
+        val diretos = List(4) { NucleoNativo.plano(n) }
+        var i = 0L
+        var estado = 0
+        while (i < faixa.quadros && estado < 2) {
+            coroutineContext.ensureActive()
+            val quadros = minOf(n.toLong(), faixa.quadros - i).toInt()
+            for (c in diretos.indices) {
+                val fonte = if (c < 2) referencia else faixa
+                fonte.copiar(c % 2, i, quadros, pcm)
+                diretos[c].asFloatBuffer().put(pcm, 0, quadros)
+            }
+            estado = maxOf(estado, NucleoNativo.presencaRock(diretos[0], diretos[1], diretos[2], diretos[3], quadros))
+            i += quadros
+        }
+        return listOf("likely_absent", "uncertain", "present")[estado]
     }
 
     /**

@@ -1,0 +1,28 @@
+{
+  "drums": {
+    "id": "scnet-demixr-v0.1.2",
+    "file": "scnet_cpu.onnx",
+    "bytes": 52271228,
+    "sha256": "f2c050b7264d2b2401497beb712c26a50e6162dfb951041060f23f84929d600e",
+    "window": 4096,
+    "bins": 2049,
+    "frames": 338,
+    "samples": 343980,
+    "compensation": 1,
+    "scNet": true,
+    "removeLowestBins": false
+  },
+  "vocals": {
+    "id": "uvr-mdxnet-karaoke",
+    "file": "UVR_MDXNET_KARA.onnx",
+    "bytes": 29704436,
+    "sha256": "e3167c87333a48548413e972a286bf40bf5694001d2853861eb1435953f02d63",
+    "window": 6144,
+    "bins": 2048,
+    "frames": 256,
+    "samples": 261120,
+    "compensation": 1.035,
+    "scNet": false,
+    "removeLowestBins": true
+  }
+}

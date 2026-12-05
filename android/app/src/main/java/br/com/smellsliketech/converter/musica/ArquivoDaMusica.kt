@@ -24,7 +24,7 @@ object ArquivoDaMusica {
     const val RAZAO_MAXIMA = 200.0
     val EXTENSOES = listOf("wav", "flac", "mp3", "m4a", "aac", "ogg", "opus")
     private val COMPRIMIDOS = setOf("flac", "mp3", "m4a", "aac", "ogg", "opus")
-    private val CAMINHO = Regex("^midias/[a-z0-9][a-z0-9-]{0,63}\\.(wav|flac|mp3|m4a|aac|ogg|opus)$")
+    private val CAMINHO = Regex("^midias/[a-z0-9][a-z0-9_-]{0,63}\\.(wav|flac|mp3|m4a|aac|ogg|opus)$")
 
     fun caminhoDaMidia(m: MidiaMusical): String {
         val ext = m.formato.lowercase()

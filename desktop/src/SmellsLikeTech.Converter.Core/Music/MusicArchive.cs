@@ -20,7 +20,7 @@ public static partial class MusicArchive
     public static readonly string[] AudioExtensions = ["wav", "flac", "mp3", "m4a", "aac", "ogg", "opus"];
     private static readonly HashSet<string> Compressed = ["flac", "mp3", "m4a", "aac", "ogg", "opus"];
 
-    [GeneratedRegex("^midias/[a-z0-9][a-z0-9-]{0,63}\\.(wav|flac|mp3|m4a|aac|ogg|opus)$")] private static partial Regex MediaPath();
+    [GeneratedRegex("^midias/[a-z0-9][a-z0-9_-]{0,63}\\.(wav|flac|mp3|m4a|aac|ogg|opus)$")] private static partial Regex MediaPath();
 
     public static string PathOf(MusicMedia media)
     {

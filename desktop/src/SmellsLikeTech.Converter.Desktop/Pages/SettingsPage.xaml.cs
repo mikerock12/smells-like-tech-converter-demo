@@ -19,18 +19,22 @@ namespace SmellsLikeTech.Converter.Desktop.Pages;
 public sealed partial class SettingsPage : Page
 {
     private CancellationTokenSource? downloadCancellation;
+    private CancellationTokenSource? idiomaEmDownload;
 
     public SettingsPage()
     {
         InitializeComponent();
         Loaded += OnLoaded;
-        Unloaded += (_, _) => downloadCancellation?.Cancel();
+        Unloaded += (_, _) => { downloadCancellation?.Cancel(); idiomaEmDownload?.Cancel(); };
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         var services = App.Services;
         var settings = services.Settings;
+        IdiomaCombo.ItemsSource = PacotesDeIdioma.Disponiveis;
+        IdiomaCombo.SelectedItem = PacotesDeIdioma.Disponiveis.First(i => i.Id == Linguagem.Pacotes.Preferido);
+        AtualizarBotoesDeIdioma();
 
         RootBox.Text = services.Paths.Root;
         OutputBox.Text = services.OutputDirectory;
@@ -57,8 +61,8 @@ public sealed partial class SettingsPage : Page
         AccelerationCombo.SelectedIndex = (int)settings.Acceleration;
 
         AboutIcon.Source = new BitmapImage(BrandInfo.AssetUri("icon-256.png"));
-        VersionText.Text = $"Versão {BrandInfo.Version} · aplicativo local para Windows";
-        ModelsFolderText.Text = $"Os modelos ficam em {services.Models.ModelsDirectory} e são baixados sob demanda.";
+        VersionText.Text = Linguagem.T("Versão {0} · aplicativo local para Windows", $"{BrandInfo.Version}");
+        ModelsFolderText.Text = Linguagem.T("Os modelos ficam em {0} e são baixados sob demanda.", $"{services.Models.ModelsDirectory}");
 
         UpdateEngineStatus();
         UpdateHardware();
@@ -126,7 +130,7 @@ public sealed partial class SettingsPage : Page
         var services = App.Services;
         var ffmpeg = services.FfmpegAvailable ? "encontrado" : "NÃO encontrado";
         var ffprobe = services.FfprobeAvailable ? "encontrado" : "NÃO encontrado";
-        EngineStatusText.Text = $"FFmpeg: {ffmpeg} · FFprobe: {ffprobe} · Imagens: ImageMagick (embutido) · Voz: {services.TtsEngine.Name}";
+        EngineStatusText.Text = Linguagem.T("FFmpeg: {0} · FFprobe: {1} · Imagens: ImageMagick (embutido) · Voz: {2}", $"{ffmpeg}", $"{ffprobe}", $"{services.TtsEngine.Name}");
 
         var tools = DocumentToolset.Detect();
         DocumentToolsText.Text = "Marcos 6 e 7 — " + string.Join(" · ", tools.Select(tool =>
@@ -192,7 +196,7 @@ public sealed partial class SettingsPage : Page
         }
         catch (Exception exception)
         {
-            App.Services.Log.Error("folder_picker_failed", "A escolha de pasta falhou.", exception);
+            App.Services.Log.Error(Linguagem.T("folder_picker_failed"), Linguagem.T("A escolha de pasta falhou."), exception);
             Show("Não foi possível abrir a escolha de pasta.", InfoBarSeverity.Error);
         }
     }
@@ -261,11 +265,11 @@ public sealed partial class SettingsPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = $"Baixar modelo {descriptor.DisplayName}",
+            Title = Linguagem.T("Baixar modelo {0}", $"{descriptor.DisplayName}"),
             Content = $"Serão baixados aproximadamente {MediaInfo.FormatBytes(descriptor.ApproximateBytes)} " +
                       $"de {new Uri(descriptor.DownloadUrl).Host} para {App.Services.Models.ModelsDirectory}.",
-            PrimaryButtonText = "Baixar",
-            CloseButtonText = "Cancelar",
+            PrimaryButtonText = Linguagem.T("Baixar"),
+            CloseButtonText = Linguagem.T("Cancelar"),
             DefaultButton = ContentDialogButton.Close
         };
 
@@ -312,10 +316,10 @@ public sealed partial class SettingsPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "Remover modelo",
-            Content = "O arquivo do modelo será apagado do disco. Você poderá baixá-lo novamente quando quiser.",
-            PrimaryButtonText = "Remover",
-            CloseButtonText = "Cancelar",
+            Title = Linguagem.T("Remover modelo"),
+            Content = Linguagem.T("O arquivo do modelo será apagado do disco. Você poderá baixá-lo novamente quando quiser."),
+            PrimaryButtonText = Linguagem.T("Remover"),
+            CloseButtonText = Linguagem.T("Cancelar"),
             DefaultButton = ContentDialogButton.Close
         };
 

@@ -70,7 +70,9 @@ public static class MusicStemPackage
     private static readonly Dictionary<string, string> StemLabels = new()
     {
         ["vozes"] = "Voz", ["bateria"] = "Bateria", ["baixo"] = "Baixo",
+        ["voz_principal"] = "Voz principal", ["backing_vocal"] = "Backing vocal",
         ["guitarra"] = "Guitarra", ["piano"] = "Piano", ["outros"] = "Outros",
+        ["guitarra_base"] = "Guitarra base", ["guitarra_solo"] = "Guitarra solo",
     };
 
     public static IReadOnlyList<MusicStemPackageModel> Models { get; } =
@@ -79,6 +81,14 @@ public static class MusicStemPackage
             ["vozes", "bateria", "baixo", "outros"]),
         new("roformer", "RoFormer · 6 faixas (experimental)", "Voz, bateria, baixo, guitarra, piano e resíduo. Bem mais lento e pede mais memória.", "6",
             ["vozes", "bateria", "baixo", "guitarra", "piano", "outros"]),
+        new("rock-precision-v1", "Rock Precision · duas vozes · 7 faixas", "Voz principal, backing, guitarra, baixo, bateria com recuperação, piano e resíduo.", "rock-precision-v1",
+            ["voz_principal", "backing_vocal", "guitarra", "baixo", "bateria", "piano", "outros"]),
+        new("rock-precision-v1-agrupado", "Rock Precision · 6 faixas", "Voz, guitarra, baixo, bateria, piano e resíduo.", "rock-precision-v1",
+            ["vozes", "guitarra", "baixo", "bateria", "piano", "outros"]),
+        new("rock-precision-v1-guitarras", "Rock Precision · base e solo · 7 faixas", "Divide a guitarra extraída pelo RoFormer com o Mel-Band do Dry Paint.", "rock-precision-v1",
+            ["vozes", "guitarra_base", "guitarra_solo", "baixo", "bateria", "piano", "outros"]),
+        new("rock-precision-v1-completo", "Rock Precision · duas vozes, base e solo · 8 faixas", "Divide vozes e guitarra após a extração das fontes com o RoFormer.", "rock-precision-v1",
+            ["voz_principal", "backing_vocal", "guitarra_base", "guitarra_solo", "baixo", "bateria", "piano", "outros"]),
     ];
 
     public static MusicStemPackageModel? Model(string? id) => Models.FirstOrDefault(m => m.Id == id);
@@ -86,26 +96,29 @@ public static class MusicStemPackage
     public static string StemLabel(string id) => StemLabels.TryGetValue(id, out var label) ? label : id;
 
     private static List<string> Without(MusicStemPackageModel model, params string[] remove) => [.. model.Stems.Where(s => !remove.Contains(s))];
+    private static string[] Voices(MusicStemPackageModel model) => model.Stems.Contains("voz_principal") ? ["voz_principal", "backing_vocal"] : ["vozes"];
 
     public static IReadOnlyList<MusicStemCombination> Combinations(string modelId)
     {
         var model = Model(modelId);
         if (model is null) return [];
+        var voices = Voices(model);
         var list = new List<(string Id, string Label, List<List<string>> Groups)>
         {
             ("separadas", "Cada faixa num arquivo", [.. model.Stems.Select(s => new List<string> { s })]),
-            ("karaoke", "Sem a voz (playback)", [Without(model, "vozes")]),
-            ("voz", "Só a voz", [["vozes"]]),
-            ("voz-e-base", "Voz num arquivo, o resto no outro", [["vozes"], Without(model, "vozes")]),
+            ("karaoke", "Sem a voz (playback)", [Without(model, voices)]),
+            ("voz", "Só a voz", [[.. voices]]),
+            ("voz-e-base", "Voz num arquivo, o resto no outro", [[.. voices], Without(model, voices)]),
             ("sem-bateria", "Sem a bateria (para tocar junto)", [Without(model, "bateria")]),
             ("sem-baixo", "Sem o baixo (para tocar junto)", [Without(model, "baixo")]),
-            ("voz-baixo-e-bateria", "Voz e baixo juntos, bateria à parte", [["vozes", "baixo"], ["bateria"]]),
+            ("voz-baixo-e-bateria", "Voz e baixo juntos, bateria à parte", [[.. voices, "baixo"], ["bateria"]]),
         };
-        if (model.Stems.Contains("guitarra"))
+        var guitars = model.Stems.Where(s => s is "guitarra" or "guitarra_base" or "guitarra_solo").ToArray();
+        if (guitars.Length > 0)
         {
-            list.Add(("sem-guitarra", "Sem a guitarra (para tocar junto)", [Without(model, "guitarra")]));
+            list.Add(("sem-guitarra", "Sem a guitarra (para tocar junto)", [Without(model, guitars)]));
             list.Add(("sem-piano", "Sem o piano (para tocar junto)", [Without(model, "piano")]));
-            list.Add(("cordas-e-ritmo", "Guitarra e baixo juntos, voz e bateria no outro", [["guitarra", "baixo"], ["vozes", "bateria"]]));
+            list.Add(("cordas-e-ritmo", "Guitarra e baixo juntos, voz e bateria no outro", [[.. guitars, "baixo"], [.. voices, "bateria"]]));
         }
 
         return [.. list.Select(c => new MusicStemCombination(c.Id, c.Label,
@@ -223,8 +236,8 @@ public static class MusicStemPackage
         var model = Model(modelId) ?? throw new ConversionException("invalid_model", $"Modelo desconhecido: {modelId}");
         return keep switch
         {
-            "voz" => new MusicStemGroup { Name = "Voz", Stems = ["vozes"] },
-            "resto" => new MusicStemGroup { Name = "Sem voz", Stems = Without(model, "vozes") },
+            "voz" => new MusicStemGroup { Name = "Voz", Stems = [.. Voices(model)] },
+            "resto" => new MusicStemGroup { Name = "Sem voz", Stems = Without(model, Voices(model)) },
             _ => throw new ConversionException("invalid_keep", $"Escolha o que manter no áudio: {keep}")
         };
     }

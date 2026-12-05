@@ -1,5 +1,7 @@
 package br.com.smellsliketech.converter.ui
 
+import br.com.smellsliketech.converter.traduz
+
 import br.com.smellsliketech.converter.conversao.Repeticoes
 import android.content.ComponentName
 import android.content.Intent
@@ -132,23 +134,23 @@ fun TelaDoEstudio(modelo: EstudioViewModel, podeExportar: Boolean, abrirLicenca:
         modelo.erro?.let { mensagem ->
             AlertDialog(
                 onDismissRequest = { modelo.erro = null },
-                confirmButton = { TextButton(onClick = { modelo.erro = null }) { Text("Ok") } },
-                title = { Text("Não deu certo") },
-                text = { Text(mensagem) },
+                confirmButton = { TextButton(onClick = { modelo.erro = null }) { Text(traduz("Ok")) } },
+                title = { Text(traduz("Não deu certo")) },
+                text = { Text(traduz(mensagem)) },
             )
         }
         if (confirmarSaida) AlertDialog(
             onDismissRequest = { confirmarSaida = false },
-            title = { Text("O que fazer com o projeto?") },
-            text = { Text("Salve uma cópia portátil antes de sair, descarte o projeto atual ou comece outro sem salvar.") },
+            title = { Text(traduz("O que fazer com o projeto?")) },
+            text = { Text(traduz("Salve uma cópia portátil antes de sair, descarte o projeto atual ou comece outro sem salvar.")) },
             confirmButton = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { salvarESair.launch("projeto.sltstudio") }) { Text("Salvar projeto e sair") }
-                    TextButton(onClick = { confirmarSaida = false; modelo.novoProjeto(); voltar() }) { Text("Sair sem salvar") }
-                    TextButton(onClick = { confirmarSaida = false; modelo.novoProjeto() }) { Text("Começar um novo sem salvar") }
+                    Button(onClick = { salvarESair.launch("projeto.sltstudio") }) { Text(traduz("Salvar projeto e sair")) }
+                    TextButton(onClick = { confirmarSaida = false; modelo.novoProjeto(); voltar() }) { Text(traduz("Sair sem salvar")) }
+                    TextButton(onClick = { confirmarSaida = false; modelo.novoProjeto() }) { Text(traduz("Começar um novo sem salvar")) }
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmarSaida = false }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { confirmarSaida = false }) { Text(traduz("Cancelar")) } },
         )
     }
 }
@@ -161,11 +163,11 @@ private fun EscolhaDoDestino(modelo: EstudioViewModel, voltar: () -> Unit) {
     var personalizado by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            TextButton(onClick = voltar) { Text("← Voltar") }
+            TextButton(onClick = voltar) { Text(traduz("← Voltar")) }
             ProjetosDoEstudio(modelo)
-            Text("Para onde é?", fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+            Text(traduz("Para onde é?"), fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                "Escolha a rede e o formato: o estúdio já ajusta o tamanho do quadro e avisa se passar do tempo que ela costuma aceitar.",
+                traduz("Escolha a rede e o formato: o estúdio já ajusta o tamanho do quadro e avisa se passar do tempo que ela costuma aceitar."),
                 color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp,
             )
         }
@@ -181,8 +183,8 @@ private fun EscolhaDoDestino(modelo: EstudioViewModel, voltar: () -> Unit) {
             }
         }
         item {
-            OutlinedButton(onClick = { personalizado = true }, modifier = Modifier.fillMaxWidth()) { Text("Tamanho personalizado…") }
-            Text("Os limites das redes mudam; o estúdio só avisa, não impede.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            OutlinedButton(onClick = { personalizado = true }, modifier = Modifier.fillMaxWidth()) { Text(traduz("Tamanho personalizado…")) }
+            Text(traduz("Os limites das redes mudam; o estúdio só avisa, não impede."), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
         }
     }
     if (personalizado) {
@@ -193,18 +195,18 @@ private fun EscolhaDoDestino(modelo: EstudioViewModel, voltar: () -> Unit) {
         val valido = l != null && a != null && l in 16..4096 && a in 16..4096
         AlertDialog(
             onDismissRequest = { personalizado = false },
-            title = { Text("Tamanho do quadro") },
+            title = { Text(traduz("Tamanho do quadro")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(largura, { largura = it.filter(Char::isDigit).take(4) }, label = { Text("Largura (px)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                    OutlinedTextField(altura, { altura = it.filter(Char::isDigit).take(4) }, label = { Text("Altura (px)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                    Text("Entre 16 e 4096 pixels; números ímpares viram pares.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(largura, { largura = it.filter(Char::isDigit).take(4) }, label = { Text(traduz("Largura (px)")) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    OutlinedTextField(altura, { altura = it.filter(Char::isDigit).take(4) }, label = { Text(traduz("Altura (px)")) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    Text(traduz("Entre 16 e 4096 pixels; números ímpares viram pares."), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
             confirmButton = {
-                TextButton(enabled = valido, onClick = { personalizado = false; modelo.escolherDestino("personalizado", l, a) }) { Text("Usar") }
+                TextButton(enabled = valido, onClick = { personalizado = false; modelo.escolherDestino("personalizado", l, a) }) { Text(traduz("Usar")) }
             },
-            dismissButton = { TextButton(onClick = { personalizado = false }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { personalizado = false }) { Text(traduz("Cancelar")) } },
         )
     }
 }
@@ -227,7 +229,7 @@ private fun CartaoDoPreset(preset: Preset, selecionado: Boolean, escolher: () ->
             Column {
                 Text(preset.nome, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 val limite = preset.duracaoMaxima?.let { " · até ${Estudio.duracaoLegivel(it)}" } ?: ""
-                Text("${preset.largura}×${preset.altura}$limite", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(traduz("{0}×{1}\$limite", (preset.largura).toString(), (preset.altura).toString()), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -237,8 +239,8 @@ private fun CartaoDoPreset(preset: Preset, selecionado: Boolean, escolher: () ->
 private fun EscolhaDaSaida(atual: String?, escolher: (String) -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            Text("O que você quer no fim?", fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
-            Text("Dá para trocar depois, na aba Exportar.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            Text(traduz("O que você quer no fim?"), fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+            Text(traduz("Dá para trocar depois, na aba Exportar."), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         }
         items(Estudio.SAIDAS, key = { it.id }) { saida ->
             Card(
@@ -249,7 +251,7 @@ private fun EscolhaDaSaida(atual: String?, escolher: (String) -> Unit) {
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("${saida.titulo} · ${saida.extensao.uppercase(Locale.ROOT)}", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    Text(saida.descricao, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(traduz(saida.descricao), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -281,7 +283,7 @@ private fun Editor(modelo: EstudioViewModel, podeExportar: Boolean, abrirLicenca
                 AcaoDoEditor(AcaoEditor.CANCELAR, "Fechar ou salvar o projeto") { voltar() }
                 Column(Modifier.weight(1f).clickable { modelo.etapa = EstudioViewModel.Etapa.DESTINO }, horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(if (preset == null || preset.id == "personalizado") "Personalizado" else preset.titulo, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                    Text("${projeto.largura}×${projeto.altura} · trocar", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(traduz("{0}×{1} · trocar", (projeto.largura).toString(), (projeto.altura).toString()), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 AcaoDoEditor(AcaoEditor.ADICIONAR, "Começar novo projeto") { confirmarNovo = true }
             }
@@ -310,15 +312,15 @@ private fun Editor(modelo: EstudioViewModel, podeExportar: Boolean, abrirLicenca
         when (aba) {
             AbaDoEstudio.CLIPES -> {
                 item {
-                    Button(onClick = { adicionarMidias.launch(arrayOf("video/*", "image/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Adicionar vídeos ou fotos") }
-                    if (projeto.clipes.isEmpty()) Dica("Os clipes tocam um depois do outro, na ordem da lista. Toque num clipe para cortar, enquadrar e ajustar o som.")
+                    Button(onClick = { adicionarMidias.launch(arrayOf("video/*", "image/*")) }, modifier = Modifier.fillMaxWidth()) { Text(traduz("Adicionar vídeos ou fotos")) }
+                    if (projeto.clipes.isEmpty()) Dica(traduz("Os clipes tocam um depois do outro, na ordem da lista. Toque num clipe para cortar, enquadrar e ajustar o som."))
                 }
                 items(projeto.clipes, key = { it.id }) { clipe -> CartaoDoClipe(modelo, projeto, clipe) }
             }
             AbaDoEstudio.TEXTOS -> {
                 item {
                     ControlesDeLegendas(modelo,podeExportar,abrirLicenca,abrirModelos)
-                    Button(onClick = { modelo.adicionarTexto() }, enabled = projeto.clipes.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Adicionar texto") }
+                    Button(onClick = { modelo.adicionarTexto() }, enabled = projeto.clipes.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text(traduz("Adicionar texto")) }
                     FlowRow {
                         listOf("😀", "❤️", "🔥", "✨", "🎉", "👍").forEach { emoji ->
                             TextButton(enabled = projeto.clipes.isNotEmpty(), onClick = {
@@ -327,7 +329,7 @@ private fun Editor(modelo: EstudioViewModel, podeExportar: Boolean, abrirLicenca
                             }) { Text(emoji) }
                         }
                     }
-                    if (projeto.clipes.isEmpty()) Dica("Adicione um vídeo ou foto antes: o texto aparece por cima deles.")
+                    if (projeto.clipes.isEmpty()) Dica(traduz("Adicione um vídeo ou foto antes: o texto aparece por cima deles."))
                 }
                 items(projeto.textos, key = { it.id }) { texto -> CartaoDoTexto(modelo, texto) }
             }
@@ -346,8 +348,8 @@ private fun Editor(modelo: EstudioViewModel, podeExportar: Boolean, abrirLicenca
             Box {
                 AcaoDoEditor(AcaoEditor.SALVAR, "Salvar ou exportar", habilitada = projeto.clipes.isNotEmpty() || projeto.camadas.isNotEmpty() || projeto.textos.isNotEmpty() || projeto.audios.isNotEmpty()) { menuSalvar = true }
                 DropdownMenu(expanded = menuSalvar, onDismissRequest = { menuSalvar = false }) {
-                    DropdownMenuItem(text = { Text("Salvar projeto com mídias") }, onClick = { menuSalvar = false; salvarProjeto.launch("projeto.sltstudio") })
-                    DropdownMenuItem(text = { Text("Exportar vídeo…") }, onClick = { menuSalvar = false; aba = AbaDoEstudio.EXPORTAR })
+                    DropdownMenuItem(text = { Text(traduz("Salvar projeto com mídias")) }, onClick = { menuSalvar = false; salvarProjeto.launch("projeto.sltstudio") })
+                    DropdownMenuItem(text = { Text(traduz("Exportar vídeo…")) }, onClick = { menuSalvar = false; aba = AbaDoEstudio.EXPORTAR })
                 }
             }
         }
@@ -356,10 +358,10 @@ private fun Editor(modelo: EstudioViewModel, podeExportar: Boolean, abrirLicenca
     if (confirmarNovo) {
         AlertDialog(
             onDismissRequest = { confirmarNovo = false },
-            title = { Text("Começar outro projeto?") },
-            text = { Text("O projeto atual e as cópias das mídias dentro do app serão apagados. Os arquivos originais e o que já foi exportado continuam onde estão.") },
-            confirmButton = { TextButton(onClick = { confirmarNovo = false; modelo.novoProjeto() }) { Text("Começar outro") } },
-            dismissButton = { TextButton(onClick = { confirmarNovo = false }) { Text("Cancelar") } },
+            title = { Text(traduz("Começar outro projeto?")) },
+            text = { Text(traduz("O projeto atual e as cópias das mídias dentro do app serão apagados. Os arquivos originais e o que já foi exportado continuam onde estão.")) },
+            confirmButton = { TextButton(onClick = { confirmarNovo = false; modelo.novoProjeto() }) { Text(traduz("Começar outro")) } },
+            dismissButton = { TextButton(onClick = { confirmarNovo = false }) { Text(traduz("Cancelar")) } },
         )
     }
 }
@@ -412,13 +414,13 @@ private fun Previa(modelo: EstudioViewModel, projeto: Projeto, altura: Dp, secao
             contentAlignment = Alignment.Center,
         ) {
             val quadro = modelo.previa
-            if (projeto.clipes.isEmpty()) Text("Adicione vídeos ou fotos", color = Cores.textoApagado, fontSize = 13.sp)
+            if (projeto.clipes.isEmpty()) Text(traduz("Adicione vídeos ou fotos"), color = Cores.textoApagado, fontSize = 13.sp)
             else if (modelo.previaDireta) PlayerImediatoDoEstudio(modelo, projeto,
                 Modifier.aspectRatio(projeto.largura.toFloat() / projeto.altura, matchHeightConstraintsFirst = projeto.altura > projeto.largura))
             else if (modelo.tocandoPrevia && modelo.previaMontada) modelo.videoDaPrevia?.let { video ->
                 PlayerDaPreviaNaTela(modelo, video, Modifier.aspectRatio(projeto.largura.toFloat() / projeto.altura, matchHeightConstraintsFirst = projeto.altura > projeto.largura))
             }
-            else if (quadro != null) Image(quadro.asImageBitmap(), contentDescription = "Prévia do projeto", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+            else if (quadro != null) Image(quadro.asImageBitmap(), contentDescription = traduz("Prévia do projeto"), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
             GuiasNaPrevia(modelo, projeto)
         }
         val total = modelo.total
@@ -427,7 +429,7 @@ private fun Previa(modelo: EstudioViewModel, projeto: Projeto, altura: Dp, secao
                 Text(tempo(modelo.instante), fontSize = 12.sp, modifier = Modifier.weight(1f))
                 Text(tempo(total), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            DeslizanteComAjusteFino(valor = modelo.instante.toFloat(), mudar = { modelo.irPara(it.toDouble()) }, limites = 0f..total.toFloat(), passo = .1f, descricao = "Instante do projeto")
+            DeslizanteComAjusteFino(valor = modelo.instante.toFloat(), mudar = { modelo.irPara(it.toDouble()) }, limites = 0f..total.toFloat(), passo = .1f, descricao = traduz("Instante do projeto"))
             // Player sempre à vista: início, −5 s, quadro anterior, tocar/pausar, próximo quadro, +5 s e
             // fim. Botões compactos (sem a largura mínima de 58 dp) para caber os sete num celular.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -513,55 +515,55 @@ private fun CartaoDoClipe(modelo: EstudioViewModel, projeto: Projeto, clipe: Cli
         if (!aberto) return@Painel
         TextButton({ runCatching {
             modelo.mudarProjeto { br.com.smellsliketech.converter.estudio.Criacao.dividirClipe(it, clipe.id, modelo.instante, java.util.UUID.randomUUID().toString()) }
-        }.onFailure { modelo.erro = it.message } }) { Text("Dividir clipe no cursor") }
+        }.onFailure { modelo.erro = it.message } }) { Text(traduz("Dividir clipe no cursor")) }
         ControlesDeTransformacao(clipe.transformacao, duracao=Estudio.duracaoDoClipe(clipe), medidas = modelo.medidasDoQuadro,
             enquadrar = { ajuste -> modelo.mudarClipe(clipe.id) { it.copy(ajuste = ajuste) } },
             mostrarGuias = { modelo.mostrarGuias(modelo.medidasDoQuadro, it) }) { valor -> modelo.mudarClipe(clipe.id) { it.copy(transformacao = valor) } }
         if (clipe.ehImagem) {
-            Text("Na tela por ${decimal1(clipe.duracao ?: Estudio.DURACAO_PADRAO_DA_IMAGEM)} s", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(traduz("Na tela por {0} s", (decimal1(clipe.duracao ?: Estudio.DURACAO_PADRAO_DA_IMAGEM)).toString()), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             DeslizanteComAjusteFino(valor = (clipe.duracao ?: Estudio.DURACAO_PADRAO_DA_IMAGEM).toFloat(), limites = 0.5f..15f,
-                mudar = { valor -> modelo.mudarClipe(clipe.id) { it.copy(duracao = Math.round(valor * 10) / 10.0) } }, passo = .1f, descricao = "Duração do clipe")
+                mudar = { valor -> modelo.mudarClipe(clipe.id) { it.copy(duracao = Math.round(valor * 10) / 10.0) } }, passo = .1f, descricao = traduz("Duração do clipe"))
         } else {
-            Text("Trecho do vídeo", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(traduz("Trecho do vídeo"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             PreviaDoTrecho(Uri.fromFile(File(clipe.arquivo)), video = true, opcoes = Opcoes("mp4", inicioSegundos = clipe.inicio ?: 0.0, fimSegundos = clipe.fim ?: info?.duracao ?: 0.0),
                 aoEscolherInstante = { modelo.mostrarInstanteDoClipe(clipe.id, it) }) { opcoes ->
                 val fim = if (opcoes.fimSegundos > opcoes.inicioSegundos) opcoes.fimSegundos else (info?.duracao ?: opcoes.inicioSegundos + 1)
                 modelo.mudarClipe(clipe.id) { it.copy(inicio = opcoes.inicioSegundos, fim = fim) }
             }
         }
-        Text("Enquadramento", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(traduz("Enquadramento"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Estudio.AJUSTES.forEach { ajuste ->
-                FilterChip(selected = clipe.ajuste == ajuste.id, onClick = { modelo.mudarClipe(clipe.id) { it.copy(ajuste = ajuste.id) } }, label = { Text(ajuste.titulo, fontSize = 12.sp) })
+                FilterChip(selected = clipe.ajuste == ajuste.id, onClick = { modelo.mudarClipe(clipe.id) { it.copy(ajuste = ajuste.id) } }, label = { Text(traduz(ajuste.titulo), fontSize = 12.sp) })
             }
         }
-        Text(Estudio.AJUSTES.first { it.id == clipe.ajuste }.descricao, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(traduz(Estudio.AJUSTES.first { it.id == clipe.ajuste }.descricao), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if(!clipe.ehImagem) {
-            Text("Velocidade: ${String.format(Locale.ROOT,"%.2f",clipe.velocidade)}×",fontSize=12.sp)
-            DeslizanteComAjusteFino(valor =clipe.velocidade.toFloat(),limites =.25f..4f,mudar ={v->modelo.mudarClipe(clipe.id) {it.copy(velocidade=Math.round(v*100)/100.0)}}, passo = .01f, descricao = "Velocidade")
+            Text(traduz("Velocidade: {0}×", (String.format(Locale.ROOT,"%.2f",clipe.velocidade)).toString()),fontSize=12.sp)
+            DeslizanteComAjusteFino(valor =clipe.velocidade.toFloat(),limites =.25f..4f,mudar ={v->modelo.mudarClipe(clipe.id) {it.copy(velocidade=Math.round(v*100)/100.0)}}, passo = .01f, descricao = traduz("Velocidade"))
         }
         if(projeto.clipes.lastOrNull()?.id!=clipe.id) {
-            Text("Transição para o próximo clipe",fontSize=12.sp)
+            Text(traduz("Transição para o próximo clipe"),fontSize=12.sp)
             FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 listOf("corte" to "Corte seco","fade" to "Fade pelo preto","dissolver" to "Dissolver","deslizar" to "Deslizar","zoom" to "Zoom").forEach {(id,titulo)->
-                    FilterChip(selected=(clipe.transicao?.tipo?:"corte")==id,onClick={modelo.mudarClipe(clipe.id) {it.copy(transicao=br.com.smellsliketech.converter.estudio.Transicao(id,it.transicao?.duracao?:.5))}},label={Text(titulo,fontSize=12.sp)})
+                    FilterChip(selected=(clipe.transicao?.tipo?:"corte")==id,onClick={modelo.mudarClipe(clipe.id) {it.copy(transicao=br.com.smellsliketech.converter.estudio.Transicao(id,it.transicao?.duracao?:.5))}},label={Text(traduz(titulo),fontSize=12.sp)})
                 }
             }
             clipe.transicao?.takeIf {it.tipo!="corte"}?.let {t->
-                Text("Duração da transição: ${t.duracao} s",fontSize=12.sp)
-                DeslizanteComAjusteFino(valor =t.duracao.toFloat(),limites =.1f..5f,mudar ={v->modelo.mudarClipe(clipe.id) {it.copy(transicao=t.copy(duracao=Math.round(v*10)/10.0))}}, passo = .1f, descricao = "Duração da transição")
-                Dica("Limitada à metade dos clipes vizinhos. O áudio acompanha a transição.")
+                Text(traduz("Duração da transição: {0} s", (t.duracao).toString()),fontSize=12.sp)
+                DeslizanteComAjusteFino(valor =t.duracao.toFloat(),limites =.1f..5f,mudar ={v->modelo.mudarClipe(clipe.id) {it.copy(transicao=t.copy(duracao=Math.round(v*10)/10.0))}}, passo = .1f, descricao = traduz("Duração da transição"))
+                Dica(traduz("Limitada à metade dos clipes vizinhos. O áudio acompanha a transição."))
             }
         }
 
         if (!clipe.ehImagem) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Som do vídeo", fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text(traduz("Som do vídeo"), fontSize = 13.sp, modifier = Modifier.weight(1f))
                 Switch(checked = clipe.mudo != true, onCheckedChange = { ligado -> modelo.mudarClipe(clipe.id) { it.copy(mudo = !ligado) } })
             }
             if (clipe.mudo != true) {
-                Text("Volume: ${((clipe.volume ?: 1.0) * 100).toInt()}%", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                DeslizanteComAjusteFino(valor = (clipe.volume ?: 1.0).toFloat(), limites = 0f..2f, mudar = { v -> modelo.mudarClipe(clipe.id) { it.copy(volume = Math.round(v * 100) / 100.0) } }, passo = .01f, descricao = "Volume do clipe")
+                Text(traduz("Volume: {0}%", (((clipe.volume ?: 1.0) * 100).toInt()).toString()), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                DeslizanteComAjusteFino(valor = (clipe.volume ?: 1.0).toFloat(), limites = 0f..2f, mudar = { v -> modelo.mudarClipe(clipe.id) { it.copy(volume = Math.round(v * 100) / 100.0) } }, passo = .01f, descricao = traduz("Volume do clipe"))
             }
         }
     }
@@ -583,12 +585,12 @@ private fun CartaoDoTexto(modelo: EstudioViewModel, texto: Texto) {
             TextButton(onClick = { modelo.removerTexto(texto.id) }) { Text("✕") }
         }
         if (!aberto) return@Painel
-        OutlinedTextField(texto.texto, { valor -> modelo.mudarTexto(texto.id) { it.copy(texto = valor.take(300)) } }, label = { Text("Texto") }, modifier = Modifier.fillMaxWidth())
-        Text("Fonte", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedTextField(texto.texto, { valor -> modelo.mudarTexto(texto.id) { it.copy(texto = valor.take(300)) } }, label = { Text(traduz("Texto")) }, modifier = Modifier.fillMaxWidth())
+        Text(traduz("Fonte"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Estudio.FONTES.forEach { fonte -> FilterChip(selected = texto.fonte == fonte.id, onClick = { modelo.mudarTexto(texto.id) { it.copy(fonte = fonte.id) } }, label = { Text(fonte.nome, fontSize = 12.sp) }) }
         }
-        Text("Cor", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(traduz("Cor"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             CORES_DO_TEXTO.forEach { cor ->
                 Box(
@@ -599,35 +601,35 @@ private fun CartaoDoTexto(modelo: EstudioViewModel, texto: Texto) {
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Contorno", fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text(traduz("Contorno"), fontSize = 13.sp, modifier = Modifier.weight(1f))
             Switch(checked = texto.contorno != null, onCheckedChange = { ligado -> modelo.mudarTexto(texto.id) { it.copy(contorno = if (ligado) (if (it.cor.equals("#000000", true)) "#FFFFFF" else "#000000") else null) } })
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Caixa de fundo", fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text(traduz("Caixa de fundo"), fontSize = 13.sp, modifier = Modifier.weight(1f))
             Switch(checked = texto.caixa != null, onCheckedChange = { ligado -> modelo.mudarTexto(texto.id) { it.copy(caixa = if (ligado) "#000000AA" else null) } })
         }
-        Text("Tamanho", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        DeslizanteComAjusteFino(valor = texto.tamanho.toFloat(), limites = 0.03f..0.16f, mudar = { v -> modelo.mudarTexto(texto.id) { it.copy(tamanho = Math.round(v * 1000) / 1000.0) } }, passo = .001f, descricao = "Tamanho do texto")
-        Text("Posição", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(traduz("Tamanho"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        DeslizanteComAjusteFino(valor = texto.tamanho.toFloat(), limites = 0.03f..0.16f, mudar = { v -> modelo.mudarTexto(texto.id) { it.copy(tamanho = Math.round(v * 1000) / 1000.0) } }, passo = .001f, descricao = traduz("Tamanho do texto"))
+        Text(traduz("Posição"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("Em cima" to 0.15, "No meio" to 0.5, "Embaixo" to 0.85).forEach { (rotulo, y) ->
-                FilterChip(selected = kotlin.math.abs(texto.y - y) < 0.01, onClick = { modelo.mudarTexto(texto.id) { it.copy(y = y, x = 0.5) } }, label = { Text(rotulo, fontSize = 12.sp) })
+                FilterChip(selected = kotlin.math.abs(texto.y - y) < 0.01, onClick = { modelo.mudarTexto(texto.id) { it.copy(y = y, x = 0.5) } }, label = { Text(traduz(rotulo), fontSize = 12.sp) })
             }
         }
-        Text("Altura: ${(texto.y * 100).toInt()}%", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        DeslizanteComAjusteFino(valor = texto.y.toFloat(), limites = 0f..1f, mudar = { v -> modelo.mudarTexto(texto.id) { it.copy(y = Math.round(v * 100) / 100.0) } }, passo = .01f, descricao = "Posição vertical do texto")
+        Text(traduz("Altura: {0}%", ((texto.y * 100).toInt()).toString()), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        DeslizanteComAjusteFino(valor = texto.y.toFloat(), limites = 0f..1f, mudar = { v -> modelo.mudarTexto(texto.id) { it.copy(y = Math.round(v * 100) / 100.0) } }, passo = .01f, descricao = traduz("Posição vertical do texto"))
         ControlesDeTransformacao(texto.transformacao, permitirRecorte = false, duracao=texto.fim-texto.inicio, medidas = modelo.medidasDoQuadro,
             mostrarGuias = { modelo.mostrarGuias(modelo.medidasDoQuadro, it) }) { valor -> modelo.mudarTexto(texto.id) { it.copy(transformacao = valor) } }
         if (total > 0) {
-            Text("Aparece de ${tempo(texto.inicio)} até ${tempo(texto.fim)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(traduz("Aparece de {0} até {1}", (tempo(texto.inicio)).toString(), (tempo(texto.fim)).toString()), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             RangeSlider(
                 value = texto.inicio.toFloat().coerceIn(0f, total.toFloat())..texto.fim.toFloat().coerceIn(0f, total.toFloat()),
                 valueRange = 0f..total.toFloat(),
                 onValueChange = { faixa -> modelo.mudarTexto(texto.id) { it.copy(inicio = Math.round(faixa.start * 10) / 10.0, fim = Math.round(faixa.endInclusive * 10) / 10.0) } },
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { modelo.mudarTexto(texto.id) { it.copy(inicio = modelo.instante, fim = maxOf(it.fim, modelo.instante + 0.5)) } }) { Text("Começa aqui", fontSize = 12.sp) }
-                OutlinedButton(onClick = { modelo.mudarTexto(texto.id) { it.copy(fim = maxOf(modelo.instante, it.inicio + 0.5)) } }) { Text("Termina aqui", fontSize = 12.sp) }
+                OutlinedButton(onClick = { modelo.mudarTexto(texto.id) { it.copy(inicio = modelo.instante, fim = maxOf(it.fim, modelo.instante + 0.5)) } }) { Text(traduz("Começa aqui"), fontSize = 12.sp) }
+                OutlinedButton(onClick = { modelo.mudarTexto(texto.id) { it.copy(fim = maxOf(modelo.instante, it.inicio + 0.5)) } }) { Text(traduz("Termina aqui"), fontSize = 12.sp) }
             }
         }
     }
@@ -636,8 +638,8 @@ private fun CartaoDoTexto(modelo: EstudioViewModel, texto: Texto) {
 @Composable
 private fun BotaoDeAudio(modelo: EstudioViewModel) {
     val adicionar = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) modelo.adicionarAudio(uri) }
-    Button(onClick = { adicionar.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Adicionar música ou áudio") }
-    if (modelo.projeto?.audios.isNullOrEmpty()) Dica("A música toca por cima do som dos vídeos. Escolha o trecho, onde ela entra, o volume e o fade.")
+    Button(onClick = { adicionar.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth()) { Text(traduz("Adicionar música ou áudio")) }
+    if (modelo.projeto?.audios.isNullOrEmpty()) Dica(traduz("A música toca por cima do som dos vídeos. Escolha o trecho, onde ela entra, o volume e o fade."))
 }
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
@@ -651,18 +653,18 @@ private fun CartaoDoAudio(modelo: EstudioViewModel, audio: AudioExtra) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { modelo.audioAberto = if (aberto) null else audio.id }) {
             Column(Modifier.weight(1f)) {
                 Text(info?.nome ?: "Áudio", fontSize = 14.sp, maxLines = 1)
-                Text("Trecho ${tempo(audio.inicio)}–${tempo(audio.fim)} · entra em ${tempo(audio.entrada ?: 0.0)} · ${((audio.volume ?: 1.0) * 100).toInt()}%", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(traduz("Trecho {0}–{1} · entra em {2} · {3}%", (tempo(audio.inicio)).toString(), (tempo(audio.fim)).toString(), (tempo(audio.entrada ?: 0.0)).toString(), (((audio.volume ?: 1.0) * 100).toInt()).toString()), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             TextButton(onClick = { modelo.removerAudio(audio.id) }) { Text("✕") }
         }
         if (!aberto) return@Painel
-        Text("Trecho da música: ${tempo(audio.inicio)} até ${tempo(audio.fim)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(traduz("Trecho da música: {0} até {1}", (tempo(audio.inicio)).toString(), (tempo(audio.fim)).toString()), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val entrada = audio.entrada ?: 0.0
         val fim = entrada + audio.fim - audio.inicio
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(audio.mudo, { modelo.mudarAudio(audio.id) { it.copy(mudo = !it.mudo) } }, { Text("Silenciar") })
-            TextButton({ modelo.editarTrechoDeAudio(audio.id, true) }, enabled = modelo.instante - entrada >= .05 && fim - modelo.instante >= .05) { Text("Dividir no cursor") }
-            TextButton({ modelo.editarTrechoDeAudio(audio.id, false) }, enabled = fim < total) { Text("Repetir após o trecho") }
+            FilterChip(audio.mudo, { modelo.mudarAudio(audio.id) { it.copy(mudo = !it.mudo) } }, { Text(traduz("Silenciar")) })
+            TextButton({ modelo.editarTrechoDeAudio(audio.id, true) }, enabled = modelo.instante - entrada >= .05 && fim - modelo.instante >= .05) { Text(traduz("Dividir no cursor")) }
+            TextButton({ modelo.editarTrechoDeAudio(audio.id, false) }, enabled = fim < total) { Text(traduz("Repetir após o trecho")) }
         }
         RangeSlider(
             value = audio.inicio.toFloat()..audio.fim.toFloat().coerceAtMost(duracaoDoArquivo.toFloat()),
@@ -670,17 +672,17 @@ private fun CartaoDoAudio(modelo: EstudioViewModel, audio: AudioExtra) {
             onValueChange = { faixa -> modelo.mudarAudio(audio.id) { it.copy(inicio = Math.round(faixa.start * 10) / 10.0, fim = Math.round(faixa.endInclusive * 10) / 10.0) } },
         )
         if (total > 0) {
-            Text("Entra no vídeo em ${tempo(audio.entrada ?: 0.0)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            DeslizanteComAjusteFino(valor = (audio.entrada ?: 0.0).toFloat().coerceIn(0f, total.toFloat()), limites = 0f..total.toFloat(), mudar = { v -> modelo.mudarAudio(audio.id) { it.copy(entrada = Math.round(v * 10) / 10.0) } }, passo = .1f, descricao = "Entrada do áudio")
+            Text(traduz("Entra no vídeo em {0}", (tempo(audio.entrada ?: 0.0)).toString()), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            DeslizanteComAjusteFino(valor = (audio.entrada ?: 0.0).toFloat().coerceIn(0f, total.toFloat()), limites = 0f..total.toFloat(), mudar = { v -> modelo.mudarAudio(audio.id) { it.copy(entrada = Math.round(v * 10) / 10.0) } }, passo = .1f, descricao = traduz("Entrada do áudio"))
         }
-        Text("Volume: ${((audio.volume ?: 1.0) * 100).toInt()}%", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        DeslizanteComAjusteFino(valor = (audio.volume ?: 1.0).toFloat(), limites = 0f..2f, mudar = { v -> modelo.mudarAudio(audio.id) { it.copy(volume = Math.round(v * 100) / 100.0) } }, passo = .01f, descricao = "Volume do áudio")
-        Text("Fade de entrada e de saída", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(traduz("Volume: {0}%", (((audio.volume ?: 1.0) * 100).toInt()).toString()), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        DeslizanteComAjusteFino(valor = (audio.volume ?: 1.0).toFloat(), limites = 0f..2f, mudar = { v -> modelo.mudarAudio(audio.id) { it.copy(volume = Math.round(v * 100) / 100.0) } }, passo = .01f, descricao = traduz("Volume do áudio"))
+        Text(traduz("Fade de entrada e de saída"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(0.0, 1.0, 2.0, 3.0).forEach { s -> FilterChip(selected = (audio.fadeEntrada ?: 0.0) == s, onClick = { modelo.mudarAudio(audio.id) { it.copy(fadeEntrada = s) } }, label = { Text("Entra ${decimal1(s)} s", fontSize = 12.sp) }) }
+            listOf(0.0, 1.0, 2.0, 3.0).forEach { s -> FilterChip(selected = (audio.fadeEntrada ?: 0.0) == s, onClick = { modelo.mudarAudio(audio.id) { it.copy(fadeEntrada = s) } }, label = { Text(traduz("Entra {0} s", (decimal1(s)).toString()), fontSize = 12.sp) }) }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(0.0, 1.0, 2.0, 3.0).forEach { s -> FilterChip(selected = (audio.fadeSaida ?: 0.0) == s, onClick = { modelo.mudarAudio(audio.id) { it.copy(fadeSaida = s) } }, label = { Text("Sai ${decimal1(s)} s", fontSize = 12.sp) }) }
+            listOf(0.0, 1.0, 2.0, 3.0).forEach { s -> FilterChip(selected = (audio.fadeSaida ?: 0.0) == s, onClick = { modelo.mudarAudio(audio.id) { it.copy(fadeSaida = s) } }, label = { Text(traduz("Sai {0} s", (decimal1(s)).toString()), fontSize = 12.sp) }) }
         }
     }
 }
@@ -695,29 +697,29 @@ private fun PainelDeExportar(modelo: EstudioViewModel, projeto: Projeto, podeExp
     var modeloWhisper by rememberSaveable { mutableStateOf<String?>(null) }
     val escolhido = modeloWhisper?.takeIf { id -> instalados.any { it.id == id } } ?: instalados.firstOrNull { it.id == "small" }?.id ?: instalados.firstOrNull()?.id
     Painel {
-        Text("Exportar como", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(traduz("Exportar como"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Estudio.SAIDAS.forEach { saida -> FilterChip(selected = projeto.saida == saida.id, onClick = { modelo.mudarProjeto { it.copy(saida = saida.id) } }, label = { Text(saida.titulo, fontSize = 12.sp) }) }
+            Estudio.SAIDAS.forEach { saida -> FilterChip(selected = projeto.saida == saida.id, onClick = { modelo.mudarProjeto { it.copy(saida = saida.id) } }, label = { Text(traduz(saida.titulo), fontSize = 12.sp) }) }
         }
         Text(Estudio.saida(projeto.saida)?.descricao ?: "", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("${projeto.largura}×${projeto.altura} · ${Estudio.duracaoLegivel(modelo.total)}", fontSize = 13.sp)
         if (projeto.saida == "imagem") {
-            Text("Quadro em ${tempo(projeto.quadro)}", fontSize = 13.sp)
-            OutlinedButton(onClick = { modelo.mudarProjeto { it.copy(quadro = modelo.instante) } }) { Text("Usar o ponto da prévia (${tempo(modelo.instante)})") }
+            Text(traduz("Quadro em {0}", (tempo(projeto.quadro)).toString()), fontSize = 13.sp)
+            OutlinedButton(onClick = { modelo.mudarProjeto { it.copy(quadro = modelo.instante) } }) { Text(traduz("Usar o ponto da prévia ({0})", (tempo(modelo.instante)).toString())) }
         }
         if (projeto.saida == "texto") {
             if (instalados.isEmpty()) {
-                Text("Para transcrever, baixe um modelo do Whisper uma vez.", fontSize = 13.sp, color = Cores.amarelo)
-                OutlinedButton(onClick = abrirModelos) { Text("Modelos de transcrição") }
+                Text(traduz("Para transcrever, baixe um modelo do Whisper uma vez."), fontSize = 13.sp, color = Cores.amarelo)
+                OutlinedButton(onClick = abrirModelos) { Text(traduz("Modelos de transcrição")) }
             } else {
-                Text("Modelo de transcrição", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(traduz("Modelo de transcrição"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    instalados.forEach { m -> FilterChip(selected = escolhido == m.id, onClick = { modeloWhisper = m.id }, label = { Text(m.rotulo, fontSize = 12.sp) }) }
+                    instalados.forEach { m -> FilterChip(selected = escolhido == m.id, onClick = { modeloWhisper = m.id }, label = { Text(traduz(m.rotulo), fontSize = 12.sp) }) }
                 }
             }
         }
         if (projeto.saida == "gif") {
-            Text("Repetições", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(traduz("Repetições"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Repeticoes.TODAS.forEach { vezes ->
                     FilterChip(selected = projeto.repeticoes == vezes, onClick = { modelo.mudarProjeto { it.copy(repeticoes = vezes) } }, label = { Text(Repeticoes.rotulo(vezes), fontSize = 12.sp) })
@@ -726,31 +728,31 @@ private fun PainelDeExportar(modelo: EstudioViewModel, projeto: Projeto, podeExp
         }
         if (projeto.saida in listOf("video", "gif", "imagem")) {
             // Cada qualidade com o tamanho final e o tempo estimado neste celular.
-            Text("Qualidade", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(traduz("Qualidade"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Qualidade.TODAS.forEach { q -> FilterChip(selected = modelo.qualidade == q.id, onClick = { modelo.qualidade = q.id }, label = { Text(q.titulo, fontSize = 12.sp) }) }
+                Qualidade.TODAS.forEach { q -> FilterChip(selected = modelo.qualidade == q.id, onClick = { modelo.qualidade = q.id }, label = { Text(traduz(q.titulo), fontSize = 12.sp) }) }
             }
             Qualidade.TODAS.forEach { q ->
                 val final = q.aplicar(projeto)
-                Text("${q.titulo}: ${final.largura}×${final.altura} · ${q.descricao} Tempo estimado: ${Estimativa.legivel(Estimativa.segundos(projeto, q, modelo.velocidade))}.",
+                Text(traduz("{0}: {1}×{2} · {3} Tempo estimado: {4}.", (q.titulo).toString(), (final.largura).toString(), (final.altura).toString(), (q.descricao).toString(), (Estimativa.legivel(Estimativa.segundos(projeto, q, modelo.velocidade))).toString()),
                     fontSize = 12.sp, color = if (modelo.qualidade == q.id) Cores.amarelo else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        problemas.forEach { Text("• $it", fontSize = 13.sp, color = Cores.amarelo) }
-        avisos.forEach { Text("• $it", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        problemas.forEach { Text(traduz("• $it"), fontSize = 13.sp, color = Cores.amarelo) }
+        avisos.forEach { Text(traduz("• $it"), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         val pronto = problemas.isEmpty() && (projeto.saida != "texto" || escolhido != null)
         Button(
             onClick = { if (podeExportar) modelo.exportar(escolhido ?: "small") else abrirLicenca() },
             enabled = pronto,
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("Exportar ${Estudio.saida(projeto.saida)?.titulo?.lowercase(Locale.ROOT) ?: ""}") }
-        Dica("O resultado vai para a pasta Downloads/SmellsLikeTech.")
+        ) { Text(traduz("Exportar {0}", (Estudio.saida(projeto.saida)?.titulo?.lowercase(Locale.ROOT) ?: "").toString())) }
+        Dica(traduz("O resultado vai para a pasta Downloads/SmellsLikeTech."))
     }
     modelo.resultado?.let { resultado ->
         // Abre sozinho ao terminar a exportação; depois de fechar, o botão reabre.
         var aberto by remember(resultado.uri) { mutableStateOf(true) }
         if (aberto) ResultadoFinal(resultado, Estudio.preset(modelo.presets, projeto.destino)) { aberto = false }
-        else OutlinedButton(onClick = { aberto = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Ver o resultado de novo") }
+        else OutlinedButton(onClick = { aberto = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text(traduz("Ver o resultado de novo")) }
     }
 }
 
@@ -761,15 +763,15 @@ private fun ControlesDeLegendas(modelo: EstudioViewModel,podeExportar: Boolean,a
     val instalados=ModeloWhisper.entries.filter {ModelosWhisper.instalado(contexto,it)}
     var escolhido by rememberSaveable {mutableStateOf("small")}
     val atual=instalados.firstOrNull {it.id==escolhido}?:instalados.firstOrNull()
-    Dica("Legendas automáticas do áudio final. Após alterar cortes, velocidade ou transições, gere novamente. Revise textos e estilo antes de exportar.")
-    if(instalados.isEmpty()) OutlinedButton(onClick=abrirModelos) {Text("Baixar modelo para legendar")}
+    Dica(traduz("Legendas automáticas do áudio final. Após alterar cortes, velocidade ou transições, gere novamente. Revise textos e estilo antes de exportar."))
+    if(instalados.isEmpty()) OutlinedButton(onClick=abrirModelos) {Text(traduz("Baixar modelo para legendar"))}
     else FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        instalados.forEach {m->FilterChip(selected=atual?.id==m.id,onClick={escolhido=m.id},label={Text(m.rotulo,fontSize=12.sp)})}
+        instalados.forEach {m->FilterChip(selected=atual?.id==m.id,onClick={escolhido=m.id},label={Text(traduz(m.rotulo),fontSize=12.sp)})}
     }
-    OutlinedButton(enabled=atual!=null && modelo.projeto?.clipes?.isNotEmpty()==true,onClick={if(podeExportar) modelo.gerarLegendas(atual!!.id) else abrirLicenca()}) {Text("Gerar legendas automáticas")}
-    Text("Estilo de todas as legendas",fontSize=12.sp)
+    OutlinedButton(enabled=atual!=null && modelo.projeto?.clipes?.isNotEmpty()==true,onClick={if(podeExportar) modelo.gerarLegendas(atual!!.id) else abrirLicenca()}) {Text(traduz("Gerar legendas automáticas"))}
+    Text(traduz("Estilo de todas as legendas"),fontSize=12.sp)
     FlowRow {
-        listOf("Branca","Amarela","Com caixa").forEachIndexed {i,titulo->TextButton(onClick={modelo.mudarProjeto {p->p.copy(textos=p.textos.map {t->if(t.id.startsWith("legenda-")) t.copy(cor=if(i==1) "#FFD54A" else "#FFFFFF",contorno="#000000",caixa=if(i==2) "#000000B3" else null) else t})}}) {Text(titulo)}}
+        listOf("Branca","Amarela","Com caixa").forEachIndexed {i,titulo->TextButton(onClick={modelo.mudarProjeto {p->p.copy(textos=p.textos.map {t->if(t.id.startsWith("legenda-")) t.copy(cor=if(i==1) "#FFD54A" else "#FFFFFF",contorno="#000000",caixa=if(i==2) "#000000B3" else null) else t})}}) {Text(traduz(titulo))}}
     }
 }
 
@@ -777,13 +779,13 @@ private fun ControlesDeLegendas(modelo: EstudioViewModel,podeExportar: Boolean,a
 
 @Composable
 private fun Ocupado(texto: String, progresso: Int?, restante: Int?, cancelar: () -> Unit) {
-    val suave by animateFloatAsState((progresso ?: 0) / 100f, animationSpec = tween(400), label = "progresso")
+    val suave by animateFloatAsState((progresso ?: 0) / 100f, animationSpec = tween(400), label = traduz("progresso"))
     AlertDialog(
         onDismissRequest = {},
-        confirmButton = { TextButton(onClick = cancelar) { Text("Cancelar") } },
+        confirmButton = { TextButton(onClick = cancelar) { Text(traduz("Cancelar")) } },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(texto)
+                Text(traduz(texto))
                 if (progresso != null) {
                     LinearProgressIndicator(progress = { suave }, modifier = Modifier.fillMaxWidth())
                     Text(textoDoAndamento(progresso, restante), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -800,7 +802,7 @@ private fun Ocupado(texto: String, progresso: Int?, restante: Int?, cancelar: ()
 @Composable
 private fun BotaoDoPlayer(texto: String, descricao: String, acao: () -> Unit) =
     TextButton(acao, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
-        modifier = Modifier.defaultMinSize(minWidth = 1.dp, minHeight = 36.dp).semantics { contentDescription = descricao }) { Text(texto, fontSize = 14.sp) }
+        modifier = Modifier.defaultMinSize(minWidth = 1.dp, minHeight = 36.dp).semantics { contentDescription = descricao }) { Text(traduz(texto), fontSize = 14.sp) }
 
 /**
  * A prévia leve tocando no lugar do quadro, a partir do instante do projeto; os controles
@@ -843,7 +845,7 @@ private fun Painel(conteudo: @Composable androidx.compose.foundation.layout.Colu
 }
 
 @Composable
-private fun Rotulo(texto: String) = Text(texto, color = MaterialTheme.colorScheme.secondary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+private fun Rotulo(texto: String) = Text(traduz(texto), color = MaterialTheme.colorScheme.secondary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
 
 
 /** "01:05,3": minutos, segundos e décimos, como no player do corte. */

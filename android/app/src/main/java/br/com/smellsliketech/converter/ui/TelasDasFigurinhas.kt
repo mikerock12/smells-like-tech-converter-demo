@@ -1,5 +1,7 @@
 package br.com.smellsliketech.converter.ui
 
+import br.com.smellsliketech.converter.traduz
+
 import br.com.smellsliketech.converter.conversao.Repeticoes
 import android.app.Activity
 import android.graphics.BitmapFactory
@@ -156,8 +158,8 @@ fun TelaDasFigurinhas(modelo: FigurinhasViewModel, podeCriar: Boolean, abrirLice
             modelo.aviso?.let { texto ->
                 AlertDialog(
                     onDismissRequest = { modelo.aviso = null },
-                    confirmButton = { TextButton(onClick = { modelo.aviso = null }) { Text("Ok") } },
-                    text = { Text(texto) },
+                    confirmButton = { TextButton(onClick = { modelo.aviso = null }) { Text(traduz("Ok")) } },
+                    text = { Text(traduz(texto)) },
                 )
             }
         }
@@ -170,13 +172,13 @@ fun TelaDasFigurinhas(modelo: FigurinhasViewModel, podeCriar: Boolean, abrirLice
  */
 @Composable
 private fun Ocupado(texto: String, progresso: Int?, restante: Int?, cancelar: () -> Unit) {
-    val suave by animateFloatAsState((progresso ?: 0) / 100f, animationSpec = tween(400), label = "progresso")
+    val suave by animateFloatAsState((progresso ?: 0) / 100f, animationSpec = tween(400), label = traduz("progresso"))
     AlertDialog(
         onDismissRequest = {},
-        confirmButton = { TextButton(onClick = cancelar) { Text("Cancelar") } },
+        confirmButton = { TextButton(onClick = cancelar) { Text(traduz("Cancelar")) } },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(texto)
+                Text(traduz(texto))
                 if (progresso != null) {
                     LinearProgressIndicator(progress = { suave }, modifier = Modifier.fillMaxWidth())
                     Text(textoDoAndamento(progresso, restante), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -192,16 +194,16 @@ private fun Ocupado(texto: String, progresso: Int?, restante: Int?, cancelar: ()
 private fun ListaDePacotes(modelo: FigurinhasViewModel, novaFigurinha: () -> Unit, voltar: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Figurinhas", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            TextButton(onClick = voltar) { Text("Voltar") }
+            Text(traduz("Figurinhas"), fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            TextButton(onClick = voltar) { Text(traduz("Voltar")) }
         }
         Text(
-            "Transforme imagens, GIFs e vídeos em figurinhas do WhatsApp, com recorte, remoção de fundo, filtros, texto e contorno. Tudo no celular, sem anúncios.",
+            traduz("Transforme imagens, GIFs e vídeos em figurinhas do WhatsApp, com recorte, remoção de fundo, filtros, texto e contorno. Tudo no celular, sem anúncios."),
             color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp,
         )
-        Button(onClick = novaFigurinha, modifier = Modifier.fillMaxWidth()) { Text("Nova figurinha") }
+        Button(onClick = novaFigurinha, modifier = Modifier.fillMaxWidth()) { Text(traduz("Nova figurinha")) }
         if (modelo.lista.isEmpty()) {
-            Text("Nenhum pacote ainda. A primeira figurinha cria o pacote.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+            Text(traduz("Nenhum pacote ainda. A primeira figurinha cria o pacote."), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
         }
         modelo.lista.forEach { pacote ->
             Surface(
@@ -222,7 +224,7 @@ private fun ListaDePacotes(modelo: FigurinhasViewModel, novaFigurinha: () -> Uni
                 }
             }
         }
-        Dica("Pode ser uma figurinha só: quando o pacote tem menos de ${Regras.MINIMO}, o app completa com cópias, que é o mínimo do WhatsApp. Até ${Regras.MAXIMO} por pacote, todas estáticas ou todas animadas. Depois de adicionado, o pacote atualiza no WhatsApp quando você põe ou tira figurinhas.")
+        Dica(traduz("Pode ser uma figurinha só: quando o pacote tem menos de {0}, o app completa com cópias, que é o mínimo do WhatsApp. Até {1} por pacote, todas estáticas ou todas animadas. Depois de adicionado, o pacote atualiza no WhatsApp quando você põe ou tira figurinhas.", (Regras.MINIMO).toString(), (Regras.MAXIMO).toString()))
     }
 }
 
@@ -261,10 +263,10 @@ private fun DetalheDoPacote(
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(pacote.nome, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            TextButton(onClick = { modelo.pacoteAberto = null }) { Text("Pacotes") }
+            TextButton(onClick = { modelo.pacoteAberto = null }) { Text(traduz("Pacotes")) }
         }
         Text(
-            "${pacote.figurinhas.size}/${Regras.MAXIMO} figurinhas ${if (pacote.animado) "animadas" else "estáticas"}",
+            traduz("{0}/{1} figurinhas {2}", (pacote.figurinhas.size).toString(), (Regras.MAXIMO).toString(), (if (pacote.animado) "animadas" else "estáticas").toString()),
             color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -274,7 +276,7 @@ private fun DetalheDoPacote(
                 }
                 val editavel = remember(pacote.id, pacote.versao, figurinha.arquivo) { modelo.podeEditar(pacote, figurinha) }
                 Box(Modifier.size(96.dp).clip(RoundedCornerShape(8.dp)).fundoXadrez().clickable { editar(pacote, figurinha) }) {
-                    if (imagem != null) Image(imagem.asImageBitmap(), contentDescription = "Editar figurinha ${figurinha.emojis.joinToString(" ")}", modifier = Modifier.fillMaxSize())
+                    if (imagem != null) Image(imagem.asImageBitmap(), contentDescription = traduz("Editar figurinha {0}", (figurinha.emojis.joinToString(" ")).toString()), modifier = Modifier.fillMaxSize())
                     if (editavel) {
                         Text(
                             "✎", color = Color.White, fontSize = 13.sp,
@@ -296,11 +298,11 @@ private fun DetalheDoPacote(
             }
         }
         if (instalados.isEmpty()) {
-            Aviso("O WhatsApp não está instalado neste celular.")
+            Aviso(traduz("O WhatsApp não está instalado neste celular."))
         } else if (!pacote.prontoParaWhatsApp) {
-            Text("Crie a primeira figurinha para mandar ao WhatsApp.", color = Cores.amarelo, fontSize = 13.sp)
+            Text(traduz("Crie a primeira figurinha para mandar ao WhatsApp."), color = Cores.amarelo, fontSize = 13.sp)
         } else if (pacote.copiasParaOMinimo > 0) {
-            Text("O WhatsApp pede ${Regras.MINIMO} por pacote: o app completa com ${if (pacote.copiasParaOMinimo == 1) "uma cópia" else "${pacote.copiasParaOMinimo} cópias"}.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+            Text(traduz("O WhatsApp pede {0} por pacote: o app completa com {1}.", (Regras.MINIMO).toString(), (if (pacote.copiasParaOMinimo == 1) "uma cópia" else "${pacote.copiasParaOMinimo} cópias").toString()), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
         }
         val enviarUma = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { resultado ->
             if (resultado.resultCode == Activity.RESULT_OK) modelo.aviso = "Figurinha enviada ao WhatsApp."
@@ -309,7 +311,7 @@ private fun DetalheDoPacote(
             if (remember(whatsapp) { WhatsApp.aceitaUma(contexto, whatsapp) }) OutlinedButton(
                 onClick = { modelo.enviarUmaAoWhatsApp(pacote, pacote.figurinhas.first(), whatsapp) { enviarUma.launch(it) } },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Mandar só esta figurinha ao ${if (whatsapp == WhatsApp.BUSINESS) "WhatsApp Business" else "WhatsApp"}") }
+            ) { Text(traduz("Mandar só esta figurinha ao {0}", (if (whatsapp == WhatsApp.BUSINESS) "WhatsApp Business" else "WhatsApp").toString())) }
         }
         instalados.forEach { whatsapp ->
             val jaEsta = remember(pacote.versao, whatsapp) { WhatsApp.jaAdicionado(contexto, whatsapp, pacote) }
@@ -322,11 +324,11 @@ private fun DetalheDoPacote(
                 Text(if (jaEsta) "Já está no $nome (atualizado sozinho)" else "Adicionar ao $nome")
             }
         }
-        if (pacote.figurinhas.isNotEmpty()) Dica("Toque numa figurinha para editar de novo.")
+        if (pacote.figurinhas.isNotEmpty()) Dica(traduz("Toque numa figurinha para editar de novo."))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = novaFigurinha, enabled = !pacote.cheio) { Text("Nova figurinha") }
-            OutlinedButton(onClick = { renomeando = true }) { Text("Renomear") }
-            OutlinedButton(onClick = { excluindo = true }) { Text("Excluir") }
+            OutlinedButton(onClick = novaFigurinha, enabled = !pacote.cheio) { Text(traduz("Nova figurinha")) }
+            OutlinedButton(onClick = { renomeando = true }) { Text(traduz("Renomear")) }
+            OutlinedButton(onClick = { excluindo = true }) { Text(traduz("Excluir")) }
         }
     }
 
@@ -334,18 +336,18 @@ private fun DetalheDoPacote(
         var nome by remember { mutableStateOf(pacote.nome) }
         AlertDialog(
             onDismissRequest = { renomeando = false },
-            confirmButton = { TextButton(onClick = { modelo.renomear(pacote, nome); renomeando = false }) { Text("Salvar") } },
-            dismissButton = { TextButton(onClick = { renomeando = false }) { Text("Cancelar") } },
-            title = { Text("Nome do pacote") },
+            confirmButton = { TextButton(onClick = { modelo.renomear(pacote, nome); renomeando = false }) { Text(traduz("Salvar")) } },
+            dismissButton = { TextButton(onClick = { renomeando = false }) { Text(traduz("Cancelar")) } },
+            title = { Text(traduz("Nome do pacote")) },
             text = { OutlinedTextField(nome, { nome = it.take(Regras.NOME_MAX) }, singleLine = true) },
         )
     }
     if (excluindo) {
         AlertDialog(
             onDismissRequest = { excluindo = false },
-            confirmButton = { TextButton(onClick = { modelo.excluir(pacote); excluindo = false }) { Text("Excluir") } },
-            dismissButton = { TextButton(onClick = { excluindo = false }) { Text("Cancelar") } },
-            text = { Text("Excluir o pacote “${pacote.nome}” e as ${pacote.figurinhas.size} figurinhas dele? Se ele estiver no WhatsApp, some de lá também.") },
+            confirmButton = { TextButton(onClick = { modelo.excluir(pacote); excluindo = false }) { Text(traduz("Excluir")) } },
+            dismissButton = { TextButton(onClick = { excluindo = false }) { Text(traduz("Cancelar")) } },
+            text = { Text(traduz("Excluir o pacote “{0}” e as {1} figurinhas dele? Se ele estiver no WhatsApp, some de lá também.", (pacote.nome).toString(), (pacote.figurinhas.size).toString())) },
         )
     }
 }
@@ -407,13 +409,13 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, pedirSaida: () -> Uni
                 when (aba) {
                     Aba.CAMADAS -> {
                         AcaoDoEditor(AcaoEditor.EMOJI, "Stickers e GIF stickers") { catalogoAberto = true }
-                        Dica("Selecione uma camada para ajustar posição, giro, filtro ou recorte sem alterar as outras.")
+                        Dica(traduz("Selecione uma camada para ajustar posição, giro, filtro ou recorte sem alterar as outras."))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             AcaoDoEditor(AcaoEditor.ADICIONAR, "Adicionar mídia, sticker ou GIF") { importarComoFundo = false; adicionarMidia.launch(arrayOf("image/*", "video/*")) }
                             AcaoDoEditor(AcaoEditor.TEXTO, "Adicionar texto") { modelo.adicionarTexto(); aba = Aba.TEXTO }
                             AcaoDoEditor(AcaoEditor.EMOJI, "Adicionar emoji") { aba = Aba.EMOJI }
                         }
-                        FilterChip(selected = modelo.camadaSelecionada == null, onClick = { modelo.selecionarCamada(null) }, label = { Text("Mídia principal") })
+                        FilterChip(selected = modelo.camadaSelecionada == null, onClick = { modelo.selecionarCamada(null) }, label = { Text(traduz("Mídia principal")) })
                         modelo.camadas.sortedByDescending { it.ordem }.forEach { camada ->
                             Column {
                                 FilterChip(selected = modelo.camadaSelecionada == camada.id, onClick = { modelo.selecionarCamada(camada.id) },
@@ -427,32 +429,32 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, pedirSaida: () -> Uni
                             }
                         }
                         Rotulado("Opacidade: ${(edicao.opacidade * 100).roundToInt()}%") {
-                            DeslizanteComAjusteFino(edicao.opacidade, { modelo.mudar(edicao.copy(opacidade = it)) }, passo = .01f, descricao = "Opacidade")
+                            DeslizanteComAjusteFino(edicao.opacidade, { modelo.mudar(edicao.copy(opacidade = it)) }, passo = .01f, descricao = traduz("Opacidade"))
                         }
                         FlowRow {
                             Mescla.entries.forEach { mescla ->
-                                FilterChip(selected = edicao.mescla == mescla, onClick = { modelo.mudar(edicao.copy(mescla = mescla)) }, label = { Text(mescla.rotulo) })
+                                FilterChip(selected = edicao.mescla == mescla, onClick = { modelo.mudar(edicao.copy(mescla = mescla)) }, label = { Text(traduz(mescla.rotulo)) })
                             }
                         }
                     }
                     Aba.ENQUADRAR -> {
-                        Dica("Um dedo move. Dois toques e arraste no segundo inclinam frente/trás ou esquerda/direita. Pinça com dois dedos aproxima; torção gira no plano. As guias piscam quando a imagem fica no centro, encosta na borda ou se alinha com a camada de trás.")
+                        Dica(traduz("Um dedo move. Dois toques e arraste no segundo inclinam frente/trás ou esquerda/direita. Pinça com dois dedos aproxima; torção gira no plano. As guias piscam quando a imagem fica no centro, encosta na borda ou se alinha com a camada de trás."))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AcaoDoEditor(AcaoEditor.ENQUADRAR, "Preencher (1×1)") { modelo.preencher() }
                             AcaoDoEditor(AcaoEditor.CONTORNO, "Caber inteira") { modelo.ajustar(edicao.copy(zoom = 1f, deslocamentoX = 0f, deslocamentoY = 0f)) }
                             AcaoDoEditor(AcaoEditor.CENTRALIZAR, "Centralizar") { modelo.ajustar(edicao.copy(deslocamentoX = 0f, deslocamentoY = 0f)) }
                         }
-                        Rotulado("Zoom: ${"%.2f".format(edicao.zoom)}×") { DeslizanteComAjusteFino(edicao.zoom.coerceIn(0.3f, 6f), { modelo.ajustar(edicao.copy(zoom = it)) }, limites = 0.3f..6f, passo = .01f, descricao = "Zoom") }
-                        Rotulado("Horizontal") { DeslizanteComAjusteFino(edicao.deslocamentoX, { modelo.ajustar(edicao.copy(deslocamentoX = it)) }, limites = -1f..1f, passo = .01f, descricao = "Horizontal") }
-                        Rotulado("Vertical") { DeslizanteComAjusteFino(edicao.deslocamentoY, { modelo.ajustar(edicao.copy(deslocamentoY = it)) }, limites = -1f..1f, passo = .01f, descricao = "Vertical") }
+                        Rotulado("Zoom: ${"%.2f".format(edicao.zoom)}×") { DeslizanteComAjusteFino(edicao.zoom.coerceIn(0.3f, 6f), { modelo.ajustar(edicao.copy(zoom = it)) }, limites = 0.3f..6f, passo = .01f, descricao = traduz("Zoom")) }
+                        Rotulado("Horizontal") { DeslizanteComAjusteFino(edicao.deslocamentoX, { modelo.ajustar(edicao.copy(deslocamentoX = it)) }, limites = -1f..1f, passo = .01f, descricao = traduz("Horizontal")) }
+                        Rotulado("Vertical") { DeslizanteComAjusteFino(edicao.deslocamentoY, { modelo.ajustar(edicao.copy(deslocamentoY = it)) }, limites = -1f..1f, passo = .01f, descricao = traduz("Vertical")) }
                         Rotulado("Giro no plano (Z): $giroVisivel°") {
-                            DeslizanteComAjusteFino(giroVisivel.toFloat(), { modelo.ajustar(edicao.copy(giro = it.roundToInt())) }, limites = -180f..180f, passo = 1f, descricao = "Giro Z")
+                            DeslizanteComAjusteFino(giroVisivel.toFloat(), { modelo.ajustar(edicao.copy(giro = it.roundToInt())) }, limites = -180f..180f, passo = 1f, descricao = traduz("Giro Z"))
                         }
                         Rotulado("Inclinar para frente / trás (X): ${edicao.inclinacaoX.roundToInt()}°") {
-                            DeslizanteComAjusteFino(edicao.inclinacaoX, { modelo.mudar(edicao.copy(inclinacaoX = it)) }, limites = -180f..180f, passo = 1f, descricao = "Inclinação X")
+                            DeslizanteComAjusteFino(edicao.inclinacaoX, { modelo.mudar(edicao.copy(inclinacaoX = it)) }, limites = -180f..180f, passo = 1f, descricao = traduz("Inclinação X"))
                         }
                         Rotulado("Inclinar para esquerda / direita (Y): ${edicao.inclinacaoY.roundToInt()}°") {
-                            DeslizanteComAjusteFino(edicao.inclinacaoY, { modelo.mudar(edicao.copy(inclinacaoY = it)) }, limites = -180f..180f, passo = 1f, descricao = "Inclinação Y")
+                            DeslizanteComAjusteFino(edicao.inclinacaoY, { modelo.mudar(edicao.copy(inclinacaoY = it)) }, limites = -180f..180f, passo = 1f, descricao = traduz("Inclinação Y"))
                         }
                         Rotulado("Girar e espelhar") {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -466,7 +468,7 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, pedirSaida: () -> Uni
                     }
                     Aba.RECORTAR -> {
                         if (imagemDoRecorte == null) {
-                            Dica("O recorte vale para imagens e vídeos. Selecione uma mídia em Camadas; o texto se ajusta em Texto e Enquadrar.")
+                            Dica(traduz("O recorte vale para imagens e vídeos. Selecione uma mídia em Camadas; o texto se ajusta em Texto e Enquadrar."))
                         } else {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 FormaDoRecorte.entries.forEach { forma ->
@@ -474,7 +476,7 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, pedirSaida: () -> Uni
                                         formaDoRecorte = forma
                                         rascunhoDoRecorte = edicao.recorte?.takeIf { it.forma == forma }
                                             ?: recortePadrao(forma, imagemDoRecorte.width, imagemDoRecorte.height)
-                                    }, label = { Text(forma.rotulo) })
+                                    }, label = { Text(traduz(forma.rotulo)) })
                                 }
                             }
                             Dica(when (formaDoRecorte) {
@@ -483,19 +485,19 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, pedirSaida: () -> Uni
                             } + if (origemSelecionada?.tipo == TipoDaOrigem.VIDEO) " No vídeo, o recorte vale para todos os quadros." else "")
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 // Depois de aplicar, a prévia volta a mostrar a figurinha, já com o pedaço recortado.
-                                Button(onClick = { modelo.recortar(rascunhoDoRecorte); aba = Aba.ENQUADRAR }, enabled = rascunhoDoRecorte?.valido == true) { Text("Aplicar recorte") }
+                                Button(onClick = { modelo.recortar(rascunhoDoRecorte); aba = Aba.ENQUADRAR }, enabled = rascunhoDoRecorte?.valido == true) { Text(traduz("Aplicar recorte")) }
                                 OutlinedButton(onClick = {
                                     modelo.recortar(null)
                                     rascunhoDoRecorte = recortePadrao(formaDoRecorte, imagemDoRecorte.width, imagemDoRecorte.height)
-                                }, enabled = edicao.recorte != null) { Text("Tirar recorte") }
+                                }, enabled = edicao.recorte != null) { Text(traduz("Tirar recorte")) }
                             }
-                            if (edicao.recorte != null) Dica("Recorte aplicado: só esse pedaço vira figura. Em Enquadrar, ele se move, aproxima e gira como a mídia inteira.")
+                            if (edicao.recorte != null) Dica(traduz("Recorte aplicado: só esse pedaço vira figura. Em Enquadrar, ele se move, aproxima e gira como a mídia inteira."))
                         }
                     }
                     Aba.FUNDO -> {
                         Linha("Remover o fundo automaticamente", edicao.removerFundo) { modelo.mudar(edicao.copy(removerFundo = it)) }
                         if (modelo.animada && origemSelecionada?.tipo in listOf(TipoDaOrigem.VIDEO, TipoDaOrigem.GIF)) {
-                            Dica("Na figurinha animada o fundo é removido em cada quadro ao salvar (leva um pouco mais).")
+                            Dica(traduz("Na figurinha animada o fundo é removido em cada quadro ao salvar (leva um pouco mais)."))
                         } else {
                             Linha("Pincel (ajuste à mão)", pincel) { pincel = it }
                             if (pincel) {
@@ -503,15 +505,15 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, pedirSaida: () -> Uni
                                     AcaoDoEditor(AcaoEditor.APAGAR, "Apagar com o pincel", selecionada = apagar) { apagar = true }
                                     AcaoDoEditor(AcaoEditor.PINCEL, "Restaurar com o pincel", selecionada = !apagar) { apagar = false }
                                 }
-                                Dica("Toque e arraste para posicionar o pincel acima do dedo. Dê dois toques e arraste no segundo para apagar ou restaurar. Use caixas de zoom para trabalhar nos detalhes; dois dedos movem a área ampliada.")
-                                Rotulado("Tamanho do pincel") { DeslizanteComAjusteFino(tamanhoDoPincel, { tamanhoDoPincel = it }, limites = 0.01f..0.15f, passo = .001f, descricao = "Tamanho do pincel") }
+                                Dica(traduz("Toque e arraste para posicionar o pincel acima do dedo. Dê dois toques e arraste no segundo para apagar ou restaurar. Use caixas de zoom para trabalhar nos detalhes; dois dedos movem a área ampliada."))
+                                Rotulado("Tamanho do pincel") { DeslizanteComAjusteFino(tamanhoDoPincel, { tamanhoDoPincel = it }, limites = 0.01f..0.15f, passo = .001f, descricao = traduz("Tamanho do pincel")) }
                             }
                         }
-                        Text("Cor do fundo", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(traduz("Cor do fundo"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         SeletorDeCor(listOf(CorAndroid.TRANSPARENT) + CORES, modelo.corDeFundo) { modelo.mudarFundo(it, modelo.corFinalDoFundo) }
                         Linha("Fundo em gradiente", modelo.corFinalDoFundo != null) { modelo.mudarFundo(modelo.corDeFundo, if (it) CORES[2] else null) }
                         modelo.corFinalDoFundo?.let { cor ->
-                            Text("Segunda cor")
+                            Text(traduz("Segunda cor"))
                             SeletorDeCor(CORES, cor) { modelo.mudarFundo(modelo.corDeFundo, it) }
                         }
                         AcaoDoEditor(AcaoEditor.FUNDO, "Usar mídia como fundo") { importarComoFundo = true; adicionarMidia.launch(arrayOf("image/*", "video/*")) }
@@ -519,19 +521,19 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, pedirSaida: () -> Uni
                     Aba.FILTRO -> {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Filtro.entries.forEach { filtro ->
-                                FilterChip(selected = edicao.filtro == filtro, onClick = { modelo.mudar(edicao.copy(filtro = filtro)) }, label = { Text(filtro.rotulo, fontSize = 12.sp) })
+                                FilterChip(selected = edicao.filtro == filtro, onClick = { modelo.mudar(edicao.copy(filtro = filtro)) }, label = { Text(traduz(filtro.rotulo), fontSize = 12.sp) })
                             }
                         }
-                        Rotulado("Brilho") { DeslizanteComAjusteFino(edicao.brilho, { modelo.mudar(edicao.copy(brilho = it)) }, limites = -1f..1f, passo = .01f, descricao = "Brilho") }
-                        Rotulado("Contraste") { DeslizanteComAjusteFino(edicao.contraste, { modelo.mudar(edicao.copy(contraste = it)) }, limites = -0.8f..1f, passo = .01f, descricao = "Contraste") }
-                        Rotulado("Saturação") { DeslizanteComAjusteFino(edicao.saturacao, { modelo.mudar(edicao.copy(saturacao = it)) }, limites = -1f..1f, passo = .01f, descricao = "Saturação") }
+                        Rotulado("Brilho") { DeslizanteComAjusteFino(edicao.brilho, { modelo.mudar(edicao.copy(brilho = it)) }, limites = -1f..1f, passo = .01f, descricao = traduz("Brilho")) }
+                        Rotulado("Contraste") { DeslizanteComAjusteFino(edicao.contraste, { modelo.mudar(edicao.copy(contraste = it)) }, limites = -0.8f..1f, passo = .01f, descricao = traduz("Contraste")) }
+                        Rotulado("Saturação") { DeslizanteComAjusteFino(edicao.saturacao, { modelo.mudar(edicao.copy(saturacao = it)) }, limites = -1f..1f, passo = .01f, descricao = traduz("Saturação")) }
                     }
                     Aba.TEXTO -> if (!modelo.textoSelecionado) {
-                        Dica("O texto é um objeto: depois de criado, arraste na prévia para mover; pinça aproxima, torção gira e dois toques com arraste inclinam, como nas imagens.")
+                        Dica(traduz("O texto é um objeto: depois de criado, arraste na prévia para mover; pinça aproxima, torção gira e dois toques com arraste inclinam, como nas imagens."))
                         AcaoDoEditor(AcaoEditor.TEXTO, "Adicionar texto") { modelo.adicionarTexto() }
                         val textos = modelo.camadas.filter { it.texto }
                         if (textos.isNotEmpty()) {
-                            Text("Textos desta figurinha", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(traduz("Textos desta figurinha"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 textos.forEach { camada ->
                                     FilterChip(selected = false, onClick = { modelo.selecionarCamada(camada.id) },
@@ -540,47 +542,47 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, pedirSaida: () -> Uni
                             }
                         }
                         if (modelo.temTextoAntigo) {
-                            Dica("Esta figurinha tem um texto fixo, de antes desta versão. Transforme em objeto para mover, girar e inclinar.")
-                            OutlinedButton(onClick = { modelo.transformarTextoEmObjeto() }) { Text("Transformar o texto em objeto") }
+                            Dica(traduz("Esta figurinha tem um texto fixo, de antes desta versão. Transforme em objeto para mover, girar e inclinar."))
+                            OutlinedButton(onClick = { modelo.transformarTextoEmObjeto() }) { Text(traduz("Transformar o texto em objeto")) }
                         }
                     } else {
-                        OutlinedTextField(edicao.texto, { modelo.mudar(edicao.copy(texto = it.take(60))) }, label = { Text("Texto") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(edicao.texto, { modelo.mudar(edicao.copy(texto = it.take(60))) }, label = { Text(traduz("Texto")) }, modifier = Modifier.fillMaxWidth())
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Fonte.entries.forEach { fonte ->
-                                FilterChip(selected = edicao.fonte == fonte, onClick = { modelo.mudar(edicao.copy(fonte = fonte)) }, label = { Text(fonte.rotulo, fontSize = 12.sp) })
+                                FilterChip(selected = edicao.fonte == fonte, onClick = { modelo.mudar(edicao.copy(fonte = fonte)) }, label = { Text(traduz(fonte.rotulo), fontSize = 12.sp) })
                             }
                         }
-                        Text("Cor do texto", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(traduz("Cor do texto"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         SeletorDeCor(CORES, edicao.corDoTexto) { modelo.mudar(edicao.copy(corDoTexto = it)) }
-                        Text("Contorno do texto", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(traduz("Contorno do texto"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         SeletorDeCor(listOf(CorAndroid.TRANSPARENT) + CORES, edicao.corDoContornoDoTexto) { modelo.mudar(edicao.copy(corDoContornoDoTexto = it)) }
-                        Rotulado("Tamanho da letra") { DeslizanteComAjusteFino(edicao.tamanhoDoTexto, { modelo.mudar(edicao.copy(tamanhoDoTexto = it)) }, limites = 28f..120f, passo = 1f, descricao = "Tamanho do texto") }
+                        Rotulado("Tamanho da letra") { DeslizanteComAjusteFino(edicao.tamanhoDoTexto, { modelo.mudar(edicao.copy(tamanhoDoTexto = it)) }, limites = 28f..120f, passo = 1f, descricao = traduz("Tamanho do texto")) }
                         Rotulado("Letras") {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 DisposicaoDoTexto.entries.forEach { disposicao ->
                                     FilterChip(selected = edicao.disposicaoDoTexto == disposicao, onClick = { modelo.mudar(edicao.copy(disposicaoDoTexto = disposicao)) },
-                                        label = { Text(disposicao.rotulo, fontSize = 12.sp) })
+                                        label = { Text(traduz(disposicao.rotulo), fontSize = 12.sp) })
                                 }
                             }
                         }
                         Rotulado("Levar para") {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 PosicaoDoTexto.entries.forEach { posicao ->
-                                    FilterChip(selected = false, onClick = { modelo.posicionarTexto(posicao) }, label = { Text(posicao.rotulo, fontSize = 12.sp) })
+                                    FilterChip(selected = false, onClick = { modelo.posicionarTexto(posicao) }, label = { Text(traduz(posicao.rotulo), fontSize = 12.sp) })
                                 }
                             }
                         }
-                        Dica("Arraste o texto na prévia para mover; pinça aproxima e torção gira. Zoom, giro e inclinação finos ficam em Enquadrar.")
+                        Dica(traduz("Arraste o texto na prévia para mover; pinça aproxima e torção gira. Zoom, giro e inclinação finos ficam em Enquadrar."))
                     }
                     Aba.SOM -> AbaDoSom(modelo)
                     Aba.EFEITOS -> if (!modelo.podeUsarEfeitos) {
-                        Dica("Efeitos precisam de figurinha animada, e esta está num pacote de estáticas: o WhatsApp não mistura os dois tipos. Crie uma figurinha nova para usar efeitos.")
+                        Dica(traduz("Efeitos precisam de figurinha animada, e esta está num pacote de estáticas: o WhatsApp não mistura os dois tipos. Crie uma figurinha nova para usar efeitos."))
                     } else {
                         Dica(if (modelo.textoSelecionado) "Para o texto entrar, sair ou se mexer sozinho. Cada camada tem os seus efeitos."
                             else "Para a mídia entrar, sair ou se mexer sozinha. Fica ainda mais divertido com o fundo removido, num rosto ou personagem. Cada camada tem os seus efeitos.")
                         // No topo: a lista de efeitos é longa, e o botão precisa estar à mão.
                         if (modelo.temEfeitos) {
-                            if (!modelo.animada) Dica("Os efeitos só aparecem na figurinha animada. Escolha Animada no fim desta aba.")
+                            if (!modelo.animada) Dica(traduz("Os efeitos só aparecem na figurinha animada. Escolha Animada no fim desta aba."))
                             else OutlinedButton(onClick = { if (modelo.tocandoEfeito) modelo.pararEfeito() else modelo.tocarEfeito() }) {
                                 Text(if (modelo.tocandoEfeito) "Parar a prévia" else "Tocar na prévia")
                             }
@@ -594,7 +596,7 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, pedirSaida: () -> Uni
                             }
                         }
                         if (edicao.efeitoEntrada != "nenhum") Rotulado("Duração da entrada: ${"%.1f".format(edicao.duracaoEntrada)} s") {
-                            DeslizanteComAjusteFino(edicao.duracaoEntrada, { modelo.mudarEfeito(edicao.copy(duracaoEntrada = it)) }, limites = .1f..10f, passo = .1f, descricao = "Duração da entrada")
+                            DeslizanteComAjusteFino(edicao.duracaoEntrada, { modelo.mudarEfeito(edicao.copy(duracaoEntrada = it)) }, limites = .1f..10f, passo = .1f, descricao = traduz("Duração da entrada"))
                         }
                         Rotulado("Saída") {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -604,7 +606,7 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, pedirSaida: () -> Uni
                             }
                         }
                         if (edicao.efeitoSaida != "nenhum") Rotulado("Duração da saída: ${"%.1f".format(edicao.duracaoSaida)} s") {
-                            DeslizanteComAjusteFino(edicao.duracaoSaida, { modelo.mudarEfeito(edicao.copy(duracaoSaida = it)) }, limites = .1f..10f, passo = .1f, descricao = "Duração da saída")
+                            DeslizanteComAjusteFino(edicao.duracaoSaida, { modelo.mudarEfeito(edicao.copy(duracaoSaida = it)) }, limites = .1f..10f, passo = .1f, descricao = traduz("Duração da saída"))
                         }
                         Rotulado("Enquanto aparece") {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -613,22 +615,22 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, pedirSaida: () -> Uni
                                 }
                             }
                         }
-                        if (modelo.temEfeitos) Dica("Com efeito, a figurinha vira animada. A prévia toca no ritmo que o celular conseguir; Ver como vai ficar mostra a figurinha de verdade.")
+                        if (modelo.temEfeitos) Dica(traduz("Com efeito, a figurinha vira animada. A prévia toca no ritmo que o celular conseguir; Ver como vai ficar mostra a figurinha de verdade."))
                     }
                     Aba.CONTORNO -> {
                         Linha("Contorno de figurinha", edicao.contorno) { modelo.mudar(edicao.copy(contorno = it)) }
                         if (edicao.contorno) {
                             SeletorDeCor(CORES, edicao.corDoContorno) { modelo.mudar(edicao.copy(corDoContorno = it)) }
-                            Rotulado("Largura") { DeslizanteComAjusteFino(edicao.larguraDoContorno, { modelo.mudar(edicao.copy(larguraDoContorno = it)) }, limites = 4f..24f, passo = 1f, descricao = "Largura do contorno") }
-                            if (!edicao.removerFundo) Dica("Com o fundo removido, o contorno acompanha a figura; sem remover, ele contorna o quadro.")
+                            Rotulado("Largura") { DeslizanteComAjusteFino(edicao.larguraDoContorno, { modelo.mudar(edicao.copy(larguraDoContorno = it)) }, limites = 4f..24f, passo = 1f, descricao = traduz("Largura do contorno")) }
+                            if (!edicao.removerFundo) Dica(traduz("Com o fundo removido, o contorno acompanha a figura; sem remover, ele contorna o quadro."))
                         }
                     }
                     Aba.EMOJI -> {
-                        Dica("Toque para desenhar um emoji como camada.")
+                        Dica(traduz("Toque para desenhar um emoji como camada."))
                         FlowRow {
                             EMOJIS.forEach { emoji -> TextButton(onClick = { modelo.adicionarTexto(emoji, emoji = true) }) { Text(emoji, fontSize = 24.sp) } }
                         }
-                        Dica("O WhatsApp usa os emojis para sugerir a figurinha. Escolha até ${Regras.EMOJIS_MAX}.")
+                        Dica(traduz("O WhatsApp usa os emojis para sugerir a figurinha. Escolha até {0}.", (Regras.EMOJIS_MAX).toString()))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             EMOJIS.forEach { emoji ->
                                 val marcado = emoji in modelo.emojis
@@ -652,8 +654,8 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, pedirSaida: () -> Uni
                 if (modelo.temAnimacao) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         // Reeditando, o tipo segue o do pacote (o WhatsApp não mistura estática e animada).
-                        FilterChip(selected = !modelo.animada, onClick = { modelo.mudarAnimada(false) }, enabled = modelo.editando == null, label = { Text("Estática (um quadro)") })
-                        FilterChip(selected = modelo.animada, onClick = { modelo.mudarAnimada(true) }, enabled = modelo.editando == null, label = { Text("Animada (até 10 s)") })
+                        FilterChip(selected = !modelo.animada, onClick = { modelo.mudarAnimada(false) }, enabled = modelo.editando == null, label = { Text(traduz("Estática (um quadro)")) })
+                        FilterChip(selected = modelo.animada, onClick = { modelo.mudarAnimada(true) }, enabled = modelo.editando == null, label = { Text(traduz("Animada (até 10 s)")) })
                     }
                     if (origemSelecionada?.tipo == TipoDaOrigem.VIDEO) {
                         val opcoes = Opcoes(formato = "mp4", inicioSegundos = modelo.inicioSelecionado, fimSegundos = modelo.fimSelecionado)
@@ -676,7 +678,7 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, pedirSaida: () -> Uni
                         Rotulado("Quadros por segundo") {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Regras.QUADROS_POR_SEGUNDO.forEach { valor ->
-                                    FilterChip(selected = modelo.quadrosPorSegundo == valor, onClick = { modelo.mudarQuadrosPorSegundo(valor) }, label = { Text("$valor") })
+                                    FilterChip(selected = modelo.quadrosPorSegundo == valor, onClick = { modelo.mudarQuadrosPorSegundo(valor) }, label = { Text(traduz("$valor")) })
                                 }
                             }
                         }
@@ -687,17 +689,17 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, pedirSaida: () -> Uni
                                 }
                             }
                         }
-                        if (modelo.repeticoes != 0) Dica("A escolha fica gravada na figurinha, mas quem decide quantas vezes ela toca é o WhatsApp: ele pode repetir do jeito dele.")
-                        Dica("Toda figurinha anima nessa velocidade, sem pular quadros. Se a animação tiver movimento demais para os 500 KB do WhatsApp, ela fica mais curta. Mais quadros: mais suave e mais curta.")
+                        if (modelo.repeticoes != 0) Dica(traduz("A escolha fica gravada na figurinha, mas quem decide quantas vezes ela toca é o WhatsApp: ele pode repetir do jeito dele."))
+                        Dica(traduz("Toda figurinha anima nessa velocidade, sem pular quadros. Se a animação tiver movimento demais para os 500 KB do WhatsApp, ela fica mais curta. Mais quadros: mais suave e mais curta."))
                         Rotulado("Duração da composição: ${"%.1f".format(modelo.duracaoDaComposicao)} s de ${"%.1f".format(modelo.duracaoDisponivel)} s disponíveis") {
                             DeslizanteComAjusteFino(modelo.duracaoDaComposicao.toFloat(),
-                                modelo::mudarDuracao, limites = 0.2f..modelo.duracaoDisponivel.toFloat().coerceAtLeast(0.2f), passo = .1f, descricao = "Duração")
+                                modelo::mudarDuracao, limites = 0.2f..modelo.duracaoDisponivel.toFloat().coerceAtLeast(0.2f), passo = .1f, descricao = traduz("Duração"))
                         }
                         Rotulado("Prévia: ${"%.1f".format(modelo.tempoDaPrevia)} s") {
                             DeslizanteComAjusteFino(modelo.tempoDaPrevia.coerceIn(0f, modelo.duracaoDaComposicao.toFloat()),
-                                modelo::mostrarInstante, limites = 0f..modelo.duracaoDaComposicao.toFloat(), passo = 1f / modelo.quadrosPorSegundo, descricao = "Instante da prévia")
+                                modelo::mostrarInstante, limites = 0f..modelo.duracaoDaComposicao.toFloat(), passo = 1f / modelo.quadrosPorSegundo, descricao = traduz("Instante da prévia"))
                         }
-                        Dica("A barra da composição avança todas as camadas juntas. O player de cada camada ajusta apenas seu próprio vídeo.")
+                        Dica(traduz("A barra da composição avança todas as camadas juntas. O player de cada camada ajusta apenas seu próprio vídeo."))
                     }
                 }
 
@@ -731,9 +733,9 @@ internal fun GuiasDoEnquadramento(modelo: FigurinhasViewModel) {
     val vibrar = LocalHapticFeedback.current
     val quantas = modelo.guias.size + if (modelo.giroReto) 1 else 0
     LaunchedEffect(quantas) { if (quantas > 0) vibrar.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
-    val pisca by rememberInfiniteTransition(label = "guias").animateFloat(
+    val pisca by rememberInfiniteTransition(label = traduz("guias")).animateFloat(
         initialValue = 1f, targetValue = 0.35f,
-        animationSpec = infiniteRepeatable(tween(260), RepeatMode.Reverse), label = "pisca",
+        animationSpec = infiniteRepeatable(tween(260), RepeatMode.Reverse), label = traduz("pisca"),
     )
     val guias = modelo.guias
     Canvas(Modifier.fillMaxSize()) {
@@ -760,7 +762,7 @@ internal fun GuiasDoEnquadramento(modelo: FigurinhasViewModel) {
     if (modelo.giroReto) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Text(
-                "Reta ✓", color = Color.White.copy(alpha = pisca), fontSize = 12.sp,
+                traduz("Reta ✓"), color = Color.White.copy(alpha = pisca), fontSize = 12.sp,
                 modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 2.dp),
             )
         }
@@ -776,7 +778,7 @@ private fun PreviaFinal(modelo: FigurinhasViewModel, salvar: () -> Unit) {
     val previa = modelo.previaFinal ?: return
     AlertDialog(
         onDismissRequest = { modelo.exibindoPreviaFinal = false },
-        title = { Text("Assim vai ficar") },
+        title = { Text(traduz("Assim vai ficar")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)).fundoXadrez()) {
@@ -807,7 +809,7 @@ private fun PreviaFinal(modelo: FigurinhasViewModel, salvar: () -> Unit) {
             }
         },
         confirmButton = { TextButton(onClick = salvar) { Text(if (modelo.editando != null) "Salvar alterações" else "Salvar no pacote") } },
-        dismissButton = { TextButton(onClick = { modelo.exibindoPreviaFinal = false }) { Text("Ajustar mais") } },
+        dismissButton = { TextButton(onClick = { modelo.exibindoPreviaFinal = false }) { Text(traduz("Ajustar mais")) } },
     )
 }
 
@@ -819,7 +821,7 @@ private fun EscolherPacote(modelo: FigurinhasViewModel, fechar: () -> Unit) {
     var nome by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = fechar,
-        title = { Text("Salvar no pacote") },
+        title = { Text(traduz("Salvar no pacote")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 compativeis.forEach { pacote ->
@@ -830,24 +832,24 @@ private fun EscolherPacote(modelo: FigurinhasViewModel, fechar: () -> Unit) {
                 }
                 Row(Modifier.fillMaxWidth().clickable { escolhido = null }, verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(selected = escolhido == null, onClick = { escolhido = null })
-                    Text("Novo pacote")
+                    Text(traduz("Novo pacote"))
                 }
                 if (escolhido == null) {
-                    OutlinedTextField(nome, { nome = it.take(Regras.NOME_MAX) }, label = { Text("Nome do pacote") }, singleLine = true)
+                    OutlinedTextField(nome, { nome = it.take(Regras.NOME_MAX) }, label = { Text(traduz("Nome do pacote")) }, singleLine = true)
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { modelo.salvar(escolhido, nome); fechar() }, enabled = escolhido != null || nome.isNotBlank()) { Text("Salvar") }
+            TextButton(onClick = { modelo.salvar(escolhido, nome); fechar() }, enabled = escolhido != null || nome.isNotBlank()) { Text(traduz("Salvar")) }
         },
-        dismissButton = { TextButton(onClick = fechar) { Text("Cancelar") } },
+        dismissButton = { TextButton(onClick = fechar) { Text(traduz("Cancelar")) } },
     )
 }
 
 @Composable
 private fun Rotulado(rotulo: String, conteudo: @Composable () -> Unit) {
     Column {
-        Text(rotulo, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(traduz(rotulo), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         conteudo()
     }
 }
@@ -855,7 +857,7 @@ private fun Rotulado(rotulo: String, conteudo: @Composable () -> Unit) {
 @Composable
 private fun Linha(rotulo: String, ligado: Boolean, mudar: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(rotulo, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(traduz(rotulo), fontSize = 14.sp, modifier = Modifier.weight(1f))
         Switch(checked = ligado, onCheckedChange = mudar, modifier = Modifier.semantics { contentDescription = rotulo })
     }
 }
@@ -904,17 +906,17 @@ private fun AbaDoSom(modelo: FigurinhasViewModel) {
     val microfone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) modelo.alternarGravacaoDoSom() else modelo.aviso = "Sem a permissão do microfone não dá para gravar o som."
     }
-    Dica("O WhatsApp acabou de lançar as figurinhas com som, mas ainda não liberou para outros apps. O som fica guardado nesta figurinha e vai junto assim que liberar; por enquanto ela vai ao WhatsApp sem som.")
+    Dica(traduz("O WhatsApp acabou de lançar as figurinhas com som, mas ainda não liberou para outros apps. O som fica guardado nesta figurinha e vai junto assim que liberar; por enquanto ela vai ao WhatsApp sem som."))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { galeria.launch("audio/*") }, enabled = modelo.trabalhandoNoSom == null && !modelo.gravandoSom) { Text("Da galeria") }
-        OutlinedButton(onClick = modelo::somAleatorio, enabled = modelo.trabalhandoNoSom == null && !modelo.gravandoSom) { Text("Som aleatório livre") }
+        OutlinedButton(onClick = { galeria.launch("audio/*") }, enabled = modelo.trabalhandoNoSom == null && !modelo.gravandoSom) { Text(traduz("Da galeria")) }
+        OutlinedButton(onClick = modelo::somAleatorio, enabled = modelo.trabalhandoNoSom == null && !modelo.gravandoSom) { Text(traduz("Som aleatório livre")) }
         Button(onClick = {
             if (modelo.gravandoSom || contexto.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) modelo.alternarGravacaoDoSom()
             else microfone.launch(android.Manifest.permission.RECORD_AUDIO)
         }, enabled = modelo.trabalhandoNoSom == null) { Text(if (modelo.gravandoSom) "Parar a gravação" else "Gravar agora") }
     }
     modelo.trabalhandoNoSom?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp) }
-    if (modelo.gravandoSom) Text("Gravando… até ${SomDaFigurinha.DURACAO_MAX_ESTATICA.toInt()} s.", color = Cores.amarelo, fontSize = 13.sp)
+    if (modelo.gravandoSom) Text(traduz("Gravando… até {0} s.", (SomDaFigurinha.DURACAO_MAX_ESTATICA.toInt()).toString()), color = Cores.amarelo, fontSize = 13.sp)
     val som = modelo.som ?: return
     val total = modelo.brutoDoSom?.segundos ?: som.duracao
     Text(
@@ -924,8 +926,8 @@ private fun AbaDoSom(modelo: FigurinhasViewModel) {
     )
     som.credito?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = modelo::ouvirSom, enabled = modelo.trabalhandoNoSom == null) { Text("Ouvir") }
-        OutlinedButton(onClick = modelo::removerSom) { Text("Tirar o som") }
+        Button(onClick = modelo::ouvirSom, enabled = modelo.trabalhandoNoSom == null) { Text(traduz("Ouvir")) }
+        OutlinedButton(onClick = modelo::removerSom) { Text(traduz("Tirar o som")) }
     }
     Rotulado("Começo do trecho") {
         Slider(value = som.inicio.toFloat(), onValueChange = { v -> modelo.mudarSom { it.copy(inicio = v.toDouble()) } },
@@ -938,7 +940,7 @@ private fun AbaDoSom(modelo: FigurinhasViewModel) {
     Rotulado("Efeitos prontos") {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             PresetDoSom.entries.forEach { preset ->
-                FilterChip(som.efeitos == preset.efeitos, { modelo.mudarSom { it.copy(efeitos = preset.efeitos) } }, { Text(preset.rotulo) })
+                FilterChip(som.efeitos == preset.efeitos, { modelo.mudarSom { it.copy(efeitos = preset.efeitos) } }, { Text(traduz(preset.rotulo)) })
             }
         }
     }
@@ -952,7 +954,7 @@ private fun AbaDoSom(modelo: FigurinhasViewModel) {
     }
     Rotulado("Timbre") {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Timbre.entries.forEach { t -> FilterChip(e.timbre == t, { mudar(e.copy(timbre = t)) }, { Text(t.rotulo) }) }
+            Timbre.entries.forEach { t -> FilterChip(e.timbre == t, { mudar(e.copy(timbre = t)) }, { Text(traduz(t.rotulo)) }) }
         }
     }
     Rotulado("Reverb") { Slider(value = e.reverb.toFloat(), onValueChange = { mudar(e.copy(reverb = it.toDouble())) }) }
@@ -960,8 +962,8 @@ private fun AbaDoSom(modelo: FigurinhasViewModel) {
     Rotulado("Tremolo") { Slider(value = e.tremolo.toFloat(), onValueChange = { mudar(e.copy(tremolo = it.toDouble())) }) }
     Rotulado("Volume: ${(e.volume * 100).toInt()}%") { Slider(value = e.volume.toFloat(), onValueChange = { mudar(e.copy(volume = it.toDouble())) }, valueRange = 0f..2f) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(e.reduzirRuido, { mudar(e.copy(reduzirRuido = it)) }); Text("Reduzir ruído")
+        Checkbox(e.reduzirRuido, { mudar(e.copy(reduzirRuido = it)) }); Text(traduz("Reduzir ruído"))
         Spacer(Modifier.width(12.dp))
-        Checkbox(e.robotico, { mudar(e.copy(robotico = it)) }); Text("Robótico")
+        Checkbox(e.robotico, { mudar(e.copy(robotico = it)) }); Text(traduz("Robótico"))
     }
 }

@@ -1,5 +1,7 @@
 package br.com.smellsliketech.converter.ui
 
+import br.com.smellsliketech.converter.traduz
+
 import android.media.MediaPlayer
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -48,7 +50,7 @@ import java.io.File
 @Composable
 internal fun BibliotecaOpenverse(modelo: EstudioViewModel) {
     var aberta by rememberSaveable { mutableStateOf(false) }
-    Button(onClick = { aberta = true }, modifier = Modifier.fillMaxWidth()) { Text("Músicas grátis") }
+    Button(onClick = { aberta = true }, modifier = Modifier.fillMaxWidth()) { Text(traduz("Músicas grátis")) }
     if (aberta) CatalogoOpenverse(modelo) { aberta = false }
 }
 
@@ -73,7 +75,7 @@ internal fun CreditosOpenverse(modelo: EstudioViewModel, projeto: Projeto) {
             }
         }
     }
-    TextButton({ salvar.launch("creditos-openverse.json") }) { Text("Salvar créditos do Openverse") }
+    TextButton({ salvar.launch("creditos-openverse.json") }) { Text(traduz("Salvar créditos do Openverse")) }
 }
 
 @Composable
@@ -199,29 +201,29 @@ private fun CatalogoOpenverse(modelo: EstudioViewModel, fechar: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = fechar,
-        title = { Text("Músicas grátis") },
-        confirmButton = { TextButton(onClick = fechar) { Text("Fechar") } },
+        title = { Text(traduz("Músicas grátis")) },
+        confirmButton = { TextButton(onClick = fechar) { Text(traduz("Fechar")) } },
         text = {
             LazyColumn(Modifier.heightIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
-                    Text("Busca de músicas disponibilizada com o uso da API Openverse. O Smells Like Tech Converter é independente e não é endossado nem certificado pelo Openverse.")
+                    Text(traduz("Busca de músicas disponibilizada com o uso da API Openverse. O Smells Like Tech Converter é independente e não é endossado nem certificado pelo Openverse."))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(categoria == "music", { categoria = "music"; pagina = 1; previa = null }, { Text("Músicas") }, enabled = download.isEmpty())
-                        FilterChip(categoria == "sound_effect", { categoria = "sound_effect"; pagina = 1; previa = null }, { Text("Efeitos sonoros") }, enabled = download.isEmpty())
+                        FilterChip(categoria == "music", { categoria = "music"; pagina = 1; previa = null }, { Text(traduz("Músicas")) }, enabled = download.isEmpty())
+                        FilterChip(categoria == "sound_effect", { categoria = "sound_effect"; pagina = 1; previa = null }, { Text(traduz("Efeitos sonoros")) }, enabled = download.isEmpty())
                     }
-                    OutlinedTextField(termo, { termo = it.take(200); pagina = 1 }, label = { Text("Pesquisar") }, singleLine = true, enabled = download.isEmpty())
-                    if (buscando) Text("Buscando faixas…")
+                    OutlinedTextField(termo, { termo = it.take(200); pagina = 1 }, label = { Text(traduz("Pesquisar")) }, singleLine = true, enabled = download.isEmpty())
+                    if (buscando) Text(traduz("Buscando faixas…"))
                     if (aviso.isNotEmpty()) Text(aviso)
                     if (erro.isNotEmpty()) {
                         Text(erro)
-                        TextButton({ tentativa++ }) { Text("Tentar novamente") }
+                        TextButton({ tentativa++ }) { Text(traduz("Tentar novamente")) }
                     }
-                    if (!buscando && erro.isEmpty() && itens.isEmpty()) Text("Nenhuma faixa encontrada. Tente outro termo.")
+                    if (!buscando && erro.isEmpty() && itens.isEmpty()) Text(traduz("Nenhuma faixa encontrada. Tente outro termo."))
                     if (download.isNotEmpty()) {
                         Text(download)
-                        TextButton({ operacao?.cancel() }) { Text("Cancelar download") }
+                        TextButton({ operacao?.cancel() }) { Text(traduz("Cancelar download")) }
                     }
-                    if (previa != null) TextButton({ previa = null }) { Text("Parar prévia") }
+                    if (previa != null) TextButton({ previa = null }) { Text(traduz("Parar prévia")) }
                 }
                 items(itens, key = { it.getString("id") }) { item ->
                     Column {
@@ -236,9 +238,9 @@ private fun CatalogoOpenverse(modelo: EstudioViewModel, fechar: () -> Unit) {
                         }
                         Text(listOfNotNull(item.optString("autor").takeUnless { it.isEmpty() || it == "null" }, item.optString("fonte"), duracao, status).joinToString(" · "))
                         if (estado == "APPROVED") {
-                            Button({ obter(item, true) }, enabled = download.isEmpty() && modelo.projeto != null && modelo.ocupado == null) { Text("Adicionar ao projeto") }
+                            Button({ obter(item, true) }, enabled = download.isEmpty() && modelo.projeto != null && modelo.ocupado == null) { Text(traduz("Adicionar ao projeto")) }
                             Row {
-                                TextButton({ obter(item, false) }, enabled = download.isEmpty()) { Text("Ouvir") }
+                                TextButton({ obter(item, false) }, enabled = download.isEmpty()) { Text(traduz("Ouvir")) }
                                 TextButton({
                                     val formato = item.optString("midia").substringBefore('?').substringAfterLast('.').lowercase()
                                     val ext = formato.takeIf { it in setOf("mp3", "wav", "ogg", "oga") } ?: "ogg"
@@ -248,21 +250,21 @@ private fun CatalogoOpenverse(modelo: EstudioViewModel, fechar: () -> Unit) {
                                     salvarItem = item.toString()
                                     try { salvar.launch("$nome.$ext") }
                                     catch (e: Exception) { salvarItem = null; erro = "Não foi possível abrir a opção de salvar áudio." }
-                                }, enabled = download.isEmpty() && salvarItem == null) { Text("Baixar") }
+                                }, enabled = download.isEmpty() && salvarItem == null) { Text(traduz("Baixar")) }
                             }
                         }
                         var creditos by remember { mutableStateOf(false) }
-                        TextButton({ creditos = !creditos }) { Text("Créditos e licença") }
+                        TextButton({ creditos = !creditos }) { Text(traduz("Créditos e licença")) }
                         if (creditos) Row {
-                            TextButton({ runCatching { links.openUri(item.getString("origem")) }.onFailure { erro = "Não foi possível abrir a origem." } }) { Text("Origem") }
-                            TextButton({ runCatching { links.openUri(item.getString("licenca")) }.onFailure { erro = "Não foi possível abrir a licença." } }) { Text("CC0 1.0") }
+                            TextButton({ runCatching { links.openUri(item.getString("origem")) }.onFailure { erro = "Não foi possível abrir a origem." } }) { Text(traduz("Origem")) }
+                            TextButton({ runCatching { links.openUri(item.getString("licenca")) }.onFailure { erro = "Não foi possível abrir a licença." } }) { Text(traduz("CC0 1.0")) }
                         }
                     }
                 }
                 if (pagina > 1 || proxima) item {
                     Row {
-                        TextButton({ pagina-- }, enabled = pagina > 1 && download.isEmpty()) { Text("Anterior") }
-                        TextButton({ pagina++ }, enabled = proxima && download.isEmpty()) { Text("Próxima") }
+                        TextButton({ pagina-- }, enabled = pagina > 1 && download.isEmpty()) { Text(traduz("Anterior")) }
+                        TextButton({ pagina++ }, enabled = proxima && download.isEmpty()) { Text(traduz("Próxima")) }
                     }
                 }
             }

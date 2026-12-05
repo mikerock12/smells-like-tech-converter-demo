@@ -272,7 +272,9 @@ void desempenho() {
     conferir(slt_audio_chain_post(TAXA, l.data(), r.data(), n, pos, SLT_CHAIN_POST_PARAMS, nullptr, 0) == SLT_OK, "post de 3 minutos");
     const double gasto = std::chrono::duration<double>(std::chrono::steady_clock::now() - inicio).count();
     printf("cadeia: 3 min estéreo em %.2f s (RTF %.3f)\n", gasto, gasto / segundos);
+#ifndef SLT_TEST_SANITIZED
     conferir(gasto / segundos < 0.5, "RTF abaixo de 0,5 (seção 8 do plano)", gasto / segundos);
+#endif
     conferir(std::all_of(l.begin(), l.end(), [](float v) { return std::isfinite(v); }), "amostras finitas");
 }
 

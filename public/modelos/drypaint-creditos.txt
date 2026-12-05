@@ -1,0 +1,24 @@
+Modelos Dry Paint · SLT Rock Precision
+Mel-Band RoFormer Duet (primeira e segunda voz) e Mel-Band RoFormer Lead/Rhythm Guitar (guitarra base e solo)
+
+Autor dos pesos: Dry Paint Dealer Undr.
+Exportações ONNX da Smells Like Tech, sem alteração dos pesos treinados.
+Distribuição aprovada pelo titular da Smells Like Tech em 05/12/2026, com crédito ao autor.
+Os pesos continuam pertencendo ao autor. Se ele pedir a retirada, os arquivos saem do serviço de download.
+
+Origem dos pesos
+- Duet: https://huggingface.co/noblebarkrr/mvsepless_resources/blob/main/models.json
+- Lead/Rhythm Guitar (checkpoint publicado por listra92): https://huggingface.co/listra92/MyModels/blob/main/misc/model_mel_band_roformer_ep_72_sdr_3.2232.ckpt
+- Configuração do Lead/Rhythm Guitar: https://huggingface.co/listra92/MyModels/blob/main/misc/config_mel_band_roformer_Lead_Rhythm_Guitar.yaml
+- Atribuição no espelho: https://huggingface.co/dshdaaf/separation-models/tree/main/GUITAR
+- Pergunta pública sobre os direitos: https://huggingface.co/listra92/MyModels/discussions/1
+
+Arquitetura Mel-Band RoFormer: https://github.com/ZFTurbo/Music-Source-Separation-Training
+
+Arquivos distribuídos
+- https://converter.smellsliketech.com.br/modelos/drypaint-dueto-t801.onnx
+  633.490.167 bytes · SHA-256 d1484907326bb12dbf44edc2c04e80dffb0fdd77cca74d39eac9118428db5bcf
+- https://converter.smellsliketech.com.br/modelos/drypaint-guitarra-t301.onnx
+  338.225.886 bytes · SHA-256 4b7f3712196ffee8811ce06f55e891258d7487fde5c2b21d97d310c574a9b140
+
+Contato sobre estes pesos: contato@smellsliketech.com.br

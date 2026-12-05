@@ -1,3 +1,4 @@
+import { Texto, AtributosTraduzidos } from "@/app/IdiomaDoSite";
 import { CATEGORIAS, contagem, ferramentasDaCategoria } from "@/packages/converter-core/catalogo.mjs";
 import { ATALHOS_DA_HOME, contagemDePaginas } from "@/packages/converter-core/paginas.mjs";
 import { DIAS_DE_TESTE_DO_APP, MAQUINAS_POR_LICENCA, formatarReais, produto } from "@/packages/converter-core/precos.mjs";
@@ -7,7 +8,7 @@ import { DEPOIMENTOS } from "@/packages/conteudo/depoimentos.mjs";
 import BotaoGooglePlay from "./BotaoGooglePlay";
 import PluginBadge from "./PluginBadge";
 import { SiteFooter, SiteHeader } from "./SiteChrome";
-
+
 /** A home declara o próprio canonical (auditoria SEO-01); o layout não, para não valer em todas. */
 export const metadata = { alternates: { canonical: "/" } };
 
@@ -124,32 +125,27 @@ export default function Home() {
         <div className="hero-figure">
           <picture>
             <source type="image/jxl" srcSet="/marca/mascote.jxl" />
-          <img
+          <AtributosTraduzidos atributos={["alt"]}><img
             src="/marca/mascote.webp"
             alt="O guaxinim da Smells Like Tech, de moletom preto, sobre um fundo de placa de circuito."
             width={760}
             height={1247}
             fetchPriority="high"
-          />
+          /></AtributosTraduzidos>
           </picture>
         </div>
 
         <div className="hero-copy">
           <img className="hero-wordmark" src="/marca/titulo.webp" alt="Smells Like Tech Converter" width={420} height={155} fetchPriority="high" />
           <div className="hero-kicker">
-            <span aria-hidden="true">●</span> Nenhum arquivo sai do seu computador
-          </div>
-          <h1>
-            Converta arquivo
-            <em>sem enviar para ninguém.</em>
+            <span aria-hidden="true">●</span><Texto mensagem={" Nenhum arquivo sai do seu computador"} /></div>
+          <h1><Texto mensagem={"Converta arquivo"} /><em><Texto mensagem={"sem enviar para ninguém."} /></em>
           </h1>
-          <p>Imagem, áudio, vídeo, PDF e texto. No seu computador. Sem cadastro, sem marca d&apos;água, sem servidor no meio.</p>
+          <p><Texto mensagem={"Imagem, áudio, vídeo, PDF e texto. No seu computador. Sem cadastro, sem marca d'água, sem servidor no meio."} /></p>
           <div className="hero-actions">
-            <a className="primary-action" href="/converter">
-              Converter uma mídia <span aria-hidden="true">→</span>
+            <a className="primary-action" href="/converter"><Texto mensagem={"Converter uma mídia "} /><span aria-hidden="true">→</span>
             </a>
-            <a className="primary-action primary-action--secundaria" href="/estudio">
-              Criar no estúdio <span aria-hidden="true">→</span>
+            <a className="primary-action primary-action--secundaria" href="/estudio"><Texto mensagem={"Criar no estúdio "} /><span aria-hidden="true">→</span>
             </a>
           </div>
         </div>
@@ -158,8 +154,8 @@ export default function Home() {
       <section className="caminhos" aria-labelledby="caminhos-titulo">
         <div className="section-heading section-heading--compacta">
           <div>
-            <span>Comece por aqui</span>
-            <h2 id="caminhos-titulo">O que você quer fazer?</h2>
+            <span><Texto mensagem={"Comece por aqui"} /></span>
+            <h2 id="caminhos-titulo"><Texto mensagem={"O que você quer fazer?"} /></h2>
           </div>
         </div>
         <ul className="caminhos__grade">
@@ -167,8 +163,8 @@ export default function Home() {
             <li key={caminho.destino} className={caminho.destaque ? "caminhos__item caminhos__item--destaque" : "caminhos__item"}>
               <a href={caminho.destino}>
                 <span className="caminhos__icone" aria-hidden="true">{caminho.icone}</span>
-                <strong>{caminho.titulo}</strong>
-                <p>{caminho.descricao}</p>
+                <strong><Texto mensagem={caminho.titulo} /></strong>
+                <p><Texto mensagem={caminho.descricao} /></p>
                 <span className="caminhos__ir">{caminho.acao} <span aria-hidden="true">→</span></span>
               </a>
             </li>
@@ -179,61 +175,47 @@ export default function Home() {
       {ANDROID_NA_PLAY && (
         <section className="app-android" aria-labelledby="app-android-titulo">
           <div className="app-android__topo">
-            <span className="section-label">App para Android · Google Play</span>
-            <h2 id="app-android-titulo">
-              O conversor inteiro no celular. <em>Sem enviar nada para ninguém.</em>
+            <span className="section-label"><Texto mensagem={"App para Android · Google Play"} /></span>
+            <h2 id="app-android-titulo"><Texto mensagem={"O conversor inteiro no celular. "} /><em><Texto mensagem={"Sem enviar nada para ninguém."} /></em>
             </h2>
-            <p>
-              Tudo acontece no próprio aparelho, mesmo sem internet: o arquivo não sai do celular. Escolha na galeria ou
-              compartilhe do WhatsApp e de qualquer app, sem cadastro, sem anúncios e sem marca d&apos;água.
-            </p>
+            <p><Texto mensagem={"Tudo acontece no próprio aparelho, mesmo sem internet: o arquivo não sai do celular. Escolha na galeria ou compartilhe do WhatsApp e de qualquer app, sem cadastro, sem anúncios e sem marca d'água."} /></p>
           </div>
           <ul className="app-android__grade">
             {NO_ANDROID.map((item) => (
               <li key={item.titulo}>
                 <span className="caminhos__icone" aria-hidden="true">{item.icone}</span>
-                <strong>{item.titulo}</strong>
-                <p>{item.texto}</p>
+                <strong><Texto mensagem={item.titulo} /></strong>
+                <p><Texto mensagem={item.texto} /></p>
               </li>
             ))}
           </ul>
           <div className="app-android__teste">
             <div>
-              <strong>{DIAS_DE_TESTE_DO_APP} dias grátis, com tudo liberado.</strong>
-              <p>
-                Instale e use todas as funções por {DIAS_DE_TESTE_DO_APP} dias, sem cartão e sem cadastro. Depois, se quiser
-                continuar, escolha dentro do app: a assinatura de {formatarReais(androidMensal.centavos)} por mês, que você
-                cancela na própria Google Play, ou a licença vitalícia de {formatarReais(android.centavos)}, paga uma vez.
-                Quem leva o pacote completo ({formatarReais(completo.centavos)}) usa o Android, o Windows e o Pro do site com
-                uma chave só.
-              </p>
+              <strong>{DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias grátis, com tudo liberado."} /></strong>
+              <p><Texto mensagem={"Instale e use todas as funções por "} />{DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias, sem cartão e sem cadastro. Depois, se quiser continuar, escolha dentro do app: a assinatura de "} />{formatarReais(androidMensal.centavos)}<Texto mensagem={" por mês, que você cancela na própria Google Play, ou a licença vitalícia de "} />{formatarReais(android.centavos)}<Texto mensagem={", paga uma vez. Quem leva o pacote completo ("} />{formatarReais(completo.centavos)}<Texto mensagem={") usa o Android, o Windows e o Pro do site com uma chave só."} /></p>
             </div>
             <div className="app-android__acoes">
               <BotaoGooglePlay />
-              <a className="button button--ghost" href="/precos#android">
-                Ver os preços e os pacotes
-              </a>
+              <a className="button button--ghost" href="/precos#android"><Texto mensagem={"Ver os preços e os pacotes"} /></a>
             </div>
           </div>
         </section>
       )}
 
       <section className="prova-rapida" aria-labelledby="prova-titulo">
-        <h2 id="prova-titulo" className="section-label">
-          A prova, em 15 segundos
-        </h2>
+        <h2 id="prova-titulo" className="section-label"><Texto mensagem={"A prova, em 15 segundos"} /></h2>
         <ol className="prova-rapida__lista">
           <li>
-            <strong>Nada sai do seu computador.</strong>
-            <p>O arquivo é lido direto do seu disco e convertido ali mesmo. Não existe botão de enviar porque não existe para onde enviar.</p>
+            <strong><Texto mensagem={"Nada sai do seu computador."} /></strong>
+            <p><Texto mensagem={"O arquivo é lido direto do seu disco e convertido ali mesmo. Não existe botão de enviar porque não existe para onde enviar."} /></p>
           </li>
           <li>
-            <strong>Abra o DevTools → aba Network enquanto converte.</strong>
-            <p>F12 no navegador. Depois de preparar os motores, a conversão é local: zero upload. Dá para desligar a internet.<a href="#nota-offline" aria-label="Condições do uso sem internet"> *</a></p>
+            <strong><Texto mensagem={"Abra o DevTools → aba Network enquanto converte."} /></strong>
+            <p><Texto mensagem={"F12 no navegador. Depois de preparar os motores, a conversão é local: zero upload. Dá para desligar a internet."} /><AtributosTraduzidos atributos={["aria-label"]}><a href="#nota-offline" aria-label="Condições do uso sem internet"> *</a></AtributosTraduzidos></p>
           </li>
           <li>
-            <strong>Sem conta. Sem marca d&apos;água.</strong>
-            <p>Grátis de verdade para o uso do dia a dia, com a mesma qualidade do plano pago.</p>
+            <strong><Texto mensagem={"Sem conta. Sem marca d'água."} /></strong>
+            <p><Texto mensagem={"Grátis de verdade para o uso do dia a dia, com a mesma qualidade do plano pago."} /></p>
           </li>
         </ol>
       </section>
@@ -241,54 +223,46 @@ export default function Home() {
       <section className="atalhos" aria-labelledby="atalhos-titulo">
         <div className="section-heading section-heading--compacta">
           <div>
-            <span>Direto ao ponto</span>
-            <h2 id="atalhos-titulo">O que você veio fazer</h2>
+            <span><Texto mensagem={"Direto ao ponto"} /></span>
+            <h2 id="atalhos-titulo"><Texto mensagem={"O que você veio fazer"} /></h2>
           </div>
         </div>
         <ul className="atalhos__grade">
           {ATALHOS_DA_HOME.map((atalho) => (
             <li key={atalho.slug}>
               <a href={`/converter/${atalho.slug}`}>
-                {atalho.rotulo} <span aria-hidden="true">→</span>
+                <Texto mensagem={atalho.rotulo} /> <span aria-hidden="true">→</span>
               </a>
             </li>
           ))}
         </ul>
         <p className="atalhos__mais">
-          <a className="converter__link" href="/ferramentas">
-            Ver as {total} ferramentas e as {paginas} páginas de conversão
-          </a>
+          <a className="converter__link" href="/ferramentas"><Texto mensagem={"Ver as "} />{total}<Texto mensagem={" ferramentas e as "} />{paginas}<Texto mensagem={" páginas de conversão"} /></a>
         </p>
       </section>
 
       <section className="para-quem" aria-labelledby="para-quem-titulo">
         <div className="section-heading section-heading--compacta">
           <div>
-            <span>Para quem isso importa</span>
-            <h2 id="para-quem-titulo">Quando o arquivo não é só seu.</h2>
+            <span><Texto mensagem={"Para quem isso importa"} /></span>
+            <h2 id="para-quem-titulo"><Texto mensagem={"Quando o arquivo não é só seu."} /></h2>
           </div>
         </div>
         <ul className="para-quem__lista">
           <li>
-            <strong>Arquivo de cliente</strong>
-            <p>Contrato, exame, holerite, gravação de atendimento. Juntar, comprimir ou passar para Word sem entregar o documento a um site.</p>
-            <a className="converter__link" href="/pdf-cliente">
-              Converter arquivo de cliente sem vazar
-            </a>
+            <strong><Texto mensagem={"Arquivo de cliente"} /></strong>
+            <p><Texto mensagem={"Contrato, exame, holerite, gravação de atendimento. Juntar, comprimir ou passar para Word sem entregar o documento a um site."} /></p>
+            <a className="converter__link" href="/pdf-cliente"><Texto mensagem={"Converter arquivo de cliente sem vazar"} /></a>
           </li>
           <li>
-            <strong>Foto e vídeo pessoais</strong>
-            <p>O que você não quer na nuvem de um site desconhecido, mesmo que ele prometa apagar em uma hora.</p>
-            <a className="converter__link" href="/sem-upload">
-              Por que não enviar arquivo para conversor online
-            </a>
+            <strong><Texto mensagem={"Foto e vídeo pessoais"} /></strong>
+            <p><Texto mensagem={"O que você não quer na nuvem de um site desconhecido, mesmo que ele prometa apagar em uma hora."} /></p>
+            <a className="converter__link" href="/sem-upload"><Texto mensagem={"Por que não enviar arquivo para conversor online"} /></a>
           </li>
           <li>
-            <strong>Lote e arquivo grande</strong>
-            <p>Centenas de arquivos, vídeo de gigabytes, transcrição de reunião: o plugin ou o aplicativo, ainda no seu computador.</p>
-            <a className="converter__link" href="/plugin">
-              Conhecer o plugin
-            </a>
+            <strong><Texto mensagem={"Lote e arquivo grande"} /></strong>
+            <p><Texto mensagem={"Centenas de arquivos, vídeo de gigabytes, transcrição de reunião: o plugin ou o aplicativo, ainda no seu computador."} /></p>
+            <a className="converter__link" href="/plugin"><Texto mensagem={"Conhecer o plugin"} /></a>
           </li>
         </ul>
       </section>
@@ -296,38 +270,33 @@ export default function Home() {
       <section className="planos-curtos" aria-labelledby="planos-titulo">
         <div className="section-heading section-heading--compacta">
           <div>
-            <span>Planos</span>
-            <h2 id="planos-titulo">Uma frase cada.</h2>
+            <span><Texto mensagem={"Planos"} /></span>
+            <h2 id="planos-titulo"><Texto mensagem={"Uma frase cada."} /></h2>
           </div>
         </div>
         <dl className="planos-curtos__lista">
           <div>
-            <dt>Grátis</dt>
-            <dd>
-              No navegador, {noNavegador} ferramentas, limites de volume, mesma qualidade.
-            </dd>
+            <dt><Texto mensagem={"Grátis"} /></dt>
+            <dd><Texto mensagem={"No navegador, "} />{noNavegador}<Texto mensagem={" ferramentas, limites de volume, mesma qualidade."} /></dd>
           </div>
           <div className="planos-curtos__destaque">
-            <dt>
-              Pro · {formatarReais(mensal.centavos)}/mês ou {formatarReais(anual.centavos)}/ano
-            </dt>
-            <dd>Sem teto, sem renovação automática. Você decide renovar.</dd>
+            <dt><Texto mensagem={"Pro · "} />{formatarReais(mensal.centavos)}<Texto mensagem={"/mês ou "} />{formatarReais(anual.centavos)}<Texto mensagem={"/ano"} /></dt>
+            <dd><Texto mensagem={"Sem teto, sem renovação automática. Você decide renovar."} /></dd>
           </div>
           <div>
-            <dt>Aplicativo Windows · {formatarReais(app.centavos)} vitalício</dt>
-            <dd>Lote, fila, offline, até {MAQUINAS_POR_LICENCA} PCs.</dd>
+            <dt><Texto mensagem={"Aplicativo Windows · "} />{formatarReais(app.centavos)}<Texto mensagem={" vitalício"} /></dt>
+            <dd><Texto mensagem={"Lote, fila, offline, até "} />{MAQUINAS_POR_LICENCA}<Texto mensagem={" PCs."} /></dd>
           </div>
           <div>
-            <dt>App para Android · {formatarReais(androidMensal.centavos)}/mês ou {formatarReais(android.centavos)} vitalício</dt>
-            <dd>{DIAS_DE_TESTE_DO_APP} dias grátis, depois pela Google Play.</dd>
+            <dt><Texto mensagem={"App para Android · "} />{formatarReais(androidMensal.centavos)}<Texto mensagem={"/mês ou "} />{formatarReais(android.centavos)}<Texto mensagem={" vitalício"} /></dt>
+            <dd>{DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias grátis, depois pela Google Play."} /></dd>
           </div>
           <div>
-            <dt>Tudo, para sempre · {formatarReais(completo.centavos)}</dt>
-            <dd>Windows, Android e Pro no site e no plugin, uma vez só.</dd>
+            <dt><Texto mensagem={"Tudo, para sempre · "} />{formatarReais(completo.centavos)}</dt>
+            <dd><Texto mensagem={"Windows, Android e Pro no site e no plugin, uma vez só."} /></dd>
           </div>
         </dl>
-        <a className="primary-action" href="/precos">
-          Ver os planos <span aria-hidden="true">→</span>
+        <a className="primary-action" href="/precos"><Texto mensagem={"Ver os planos "} /><span aria-hidden="true">→</span>
         </a>
       </section>
 
@@ -335,14 +304,14 @@ export default function Home() {
         <section className="depoimentos" aria-labelledby="depoimentos-titulo">
           <div className="section-heading section-heading--compacta">
             <div>
-              <span>Quem usa</span>
-              <h2 id="depoimentos-titulo">Nas palavras de quem converte aqui.</h2>
+              <span><Texto mensagem={"Quem usa"} /></span>
+              <h2 id="depoimentos-titulo"><Texto mensagem={"Nas palavras de quem converte aqui."} /></h2>
             </div>
           </div>
           <ul className="depoimentos__lista">
             {DEPOIMENTOS.map((item) => (
               <li key={item.texto}>
-                <blockquote>“{item.texto}”</blockquote>
+                <blockquote>“<Texto mensagem={item.texto} />”</blockquote>
                 <p>
                   — {item.autor}
                   {item.local ? `, ${item.local}` : ""}
@@ -355,12 +324,9 @@ export default function Home() {
 
       <section className="features" id="o-que-converte">
         <div className="section-heading">
-          <span>Tudo o que dá para fazer</span>
+          <span><Texto mensagem={"Tudo o que dá para fazer"} /></span>
           <h2>
-            {total} ferramentas,
-            <br />
-            um lugar só.
-          </h2>
+            {total}<Texto mensagem={" ferramentas,"} /><br /><Texto mensagem={"um lugar só."} /></h2>
         </div>
         <div className="capability-grid">
           {CATEGORIAS.map((categoria) => {
@@ -369,31 +335,31 @@ export default function Home() {
             return (
               <article key={categoria.id} className={`capability${noNav === ferramentas.length ? " capability--pronto" : ""}`}>
                 <div className="capability__top">
-                  <small>{categoria.titulo}</small>
-                  <span className="capability__state">{ferramentas.length} ferramentas</span>
+                  <small><Texto mensagem={categoria.titulo} /></small>
+                  <span className="capability__state">{ferramentas.length}<Texto mensagem={" ferramentas"} /></span>
                 </div>
-                <h3>{categoria.chamada}</h3>
-                <p>{categoria.resumo}</p>
+                <h3><Texto mensagem={categoria.chamada} /></h3>
+                <p><Texto mensagem={categoria.resumo} /></p>
                 <ul className="capability__lista">
                   {ferramentas.slice(0, 5).map((item) => (
                     <li key={item.id}>
-                      <a href={`/converter/${item.slug}`}>{item.titulo}</a>
+                      <a href={`/converter/${item.slug}`}><Texto mensagem={item.titulo} /></a>
                     </li>
                   ))}
                   {ferramentas.length > 5 && (
                     <li>
-                      <a href={`/ferramentas#${categoria.id}`}>e mais {ferramentas.length - 5}…</a>
+                      <a href={`/ferramentas#${categoria.id}`}><Texto mensagem={"e mais "} />{ferramentas.length - 5}…</a>
                     </li>
                   )}
                 </ul>
                 <dl className="onde">
                   <div className={`onde__linha onde__linha--${noNav > 0 ? "sim" : "ainda"}`}>
-                    <dt>No navegador</dt>
-                    <dd>{noNav === ferramentas.length ? "pronto" : noNav > 0 ? `${noNav} de ${ferramentas.length}` : "precisa do plugin"}</dd>
+                    <dt><Texto mensagem={"No navegador"} /></dt>
+                    <dd>{(noNav === ferramentas.length ? <Texto mensagem={"pronto"} /> : (noNav > 0 ? <Texto mensagem={"{0} de {1}"} partes={[String(noNav), String(ferramentas.length)]} /> : <Texto mensagem={"precisa do plugin"} />))}</dd>
                   </div>
                   <div className="onde__linha onde__linha--sim">
-                    <dt>Com o plugin</dt>
-                    <dd>pronto</dd>
+                    <dt><Texto mensagem={"Com o plugin"} /></dt>
+                    <dd><Texto mensagem={"pronto"} /></dd>
                   </div>
                 </dl>
               </article>
@@ -401,68 +367,52 @@ export default function Home() {
           })}
         </div>
         <p className="capability-note">
-          <strong>No navegador</strong> é o que a página faz sozinha, sem instalar nada: {noNavegador} das {total} ferramentas.{" "}
-          <strong>Com o plugin</strong> é tudo, porque ali quem converte é o motor completo rodando na sua máquina. Em nenhum dos
-          dois o arquivo sai do seu computador.
-        </p>
+          <strong><Texto mensagem={"No navegador"} /></strong><Texto mensagem={" é o que a página faz sozinha, sem instalar nada: "} />{noNavegador}<Texto mensagem={" das "} />{total}<Texto mensagem={" ferramentas."} />{" "}
+          <strong><Texto mensagem={"Com o plugin"} /></strong><Texto mensagem={" é tudo, porque ali quem converte é o motor completo rodando na sua máquina. Em nenhum dos dois o arquivo sai do seu computador."} /></p>
       </section>
 
       <section className="privacy-section" id="privacidade">
         <div className="privacy-copy">
-          <span className="section-label">Privacidade de verdade</span>
-          <h2>
-            Não peça
-            <br />
-            para confiar.
-            <br />
-            <em>Confira.</em>
+          <span className="section-label"><Texto mensagem={"Privacidade de verdade"} /></span>
+          <h2><Texto mensagem={"Não peça"} /><br /><Texto mensagem={"para confiar."} /><br />
+            <em><Texto mensagem={"Confira."} /></em>
           </h2>
-          <p>
-            Toda promessa de privacidade na internet termina em &ldquo;prometemos apagar depois&rdquo;. Esta você testa sozinho, em dois
-            minutos, sem acreditar em nada do que está escrito aqui.{" "}
-            <a className="converter__link" href="/como-funciona">
-              Como a conversão local funciona
-            </a>
+          <p><Texto mensagem={"Toda promessa de privacidade na internet termina em “prometemos apagar depois”. Esta você testa sozinho, em dois minutos, sem acreditar em nada do que está escrito aqui."} />{" "}
+            <a className="converter__link" href="/como-funciona"><Texto mensagem={"Como a conversão local funciona"} /></a>
             .
           </p>
         </div>
         <ol className="privacy-tests">
           <li>
-            <strong>Abra a aba Network</strong>
-            <p>Nas ferramentas do desenvolvedor do navegador (F12). Converta um arquivo e olhe a lista: nenhuma requisição sai enquanto a conversão acontece.</p>
+            <strong><Texto mensagem={"Abra a aba Network"} /></strong>
+            <p><Texto mensagem={"Nas ferramentas do desenvolvedor do navegador (F12). Converta um arquivo e olhe a lista: nenhuma requisição sai enquanto a conversão acontece."} /></p>
           </li>
           <li>
-            <strong>Desligue a internet</strong>
-            <p>Abra a oficina e aguarde “Pronto para converter sem internet”. Depois, tire o computador da rede e converta — inclusive com ferramentas que ainda não usou.<a href="#nota-offline" aria-label="Condições do uso sem internet"> *</a></p>
+            <strong><Texto mensagem={"Desligue a internet"} /></strong>
+            <p><Texto mensagem={"Abra a oficina e aguarde “Pronto para converter sem internet”. Depois, tire o computador da rede e converta — inclusive com ferramentas que ainda não usou."} /><AtributosTraduzidos atributos={["aria-label"]}><a href="#nota-offline" aria-label="Condições do uso sem internet"> *</a></AtributosTraduzidos></p>
           </li>
           <li>
-            <strong>Pergunte por que os outros não fazem</strong>
-            <p>Porque o modelo deles é o servidor: o arquivo precisa subir para ser convertido lá. Aqui quem converte é o seu computador.</p>
+            <strong><Texto mensagem={"Pergunte por que os outros não fazem"} /></strong>
+            <p><Texto mensagem={"Porque o modelo deles é o servidor: o arquivo precisa subir para ser convertido lá. Aqui quem converte é o seu computador."} /></p>
           </li>
         </ol>
       </section>
 
       <section className="lugares" id="onde-converter">
         <div className="section-heading">
-          <span>Onde a conversão acontece</span>
-          <h2>
-            Quatro formas.
-            <br />
-            Nenhuma manda seu
-            <br />
-            arquivo para longe.
-          </h2>
+          <span><Texto mensagem={"Onde a conversão acontece"} /></span>
+          <h2><Texto mensagem={"Quatro formas."} /><br /><Texto mensagem={"Nenhuma manda seu"} /><br /><Texto mensagem={"arquivo para longe."} /></h2>
         </div>
 
         <div className="lugares__grade">
           {lugares.map((lugar) => (
             <article key={lugar.nome} className={`lugar${lugar.destaque ? " lugar--destaque" : ""}`}>
-              {lugar.destaque && <span className="lugar__fita">recomendado</span>}
+              {lugar.destaque && <span className="lugar__fita"><Texto mensagem={"recomendado"} /></span>}
               <h3>{lugar.nome}</h3>
-              <p className="lugar__resumo">{lugar.resumo}</p>
+              <p className="lugar__resumo"><Texto mensagem={lugar.resumo} /></p>
               <p>{lugar.detalhe}</p>
               <a className={`button lugar__acao ${lugar.destaque ? "button--primary" : "button--ghost"}`} href={lugar.acao.destino}>
-                {lugar.acao.texto}
+                <Texto mensagem={lugar.acao.texto} />
               </a>
             </article>
           ))}

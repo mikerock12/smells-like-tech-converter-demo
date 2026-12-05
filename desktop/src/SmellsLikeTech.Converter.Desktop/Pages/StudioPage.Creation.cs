@@ -85,7 +85,7 @@ public sealed partial class StudioPage
             button.PointerPressed+=(_,args)=>{if(grid.ActualWidth>0) clicked=args.GetCurrentPoint(grid).Position.X/grid.ActualWidth*Total;};
             button.Click+=(_,_)=>{TimeSlider.Value=Math.Clamp(clicked??item.Start,0,Total);clicked=null;openId=item.Id;EditorPivot.SelectedIndex=item.Kind=="camadas"?1:item.Kind=="audio"?3:0;RefreshPanels();};grid.Children.Add(button);row.Children.Add(grid);panel.Children.Add(row);
         }
-        return new Expander {Header="Linha do tempo e faixas",Content=panel,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch};
+        return new Expander {Header=Linguagem.T("Linha do tempo e faixas"),Content=panel,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch};
     }
 
     private FrameworkElement CreationControls()
@@ -99,24 +99,24 @@ public sealed partial class StudioPage
             try {ChangeAndRefresh(p=>StudioCreation.Apply(p,id));}catch(Exception e) {ShowStatus(e.Message,InfoBarSeverity.Error);}
         }));
         panel.Children.Add(Muted("Contagem regressiva adiciona números editáveis, um por segundo, a partir do cursor. Posicione o cursor antes de adicionar."));
-        var count=new NumberBox {Header="Contagem regressiva (1–10 segundos)",Minimum=1,Maximum=10,SmallChange=1,Value=3};panel.Children.Add(count);
+        var count=new NumberBox {Header=Linguagem.T("Contagem regressiva (1–10 segundos)"),Minimum=1,Maximum=10,SmallChange=1,Value=3};panel.Children.Add(count);
         var countdown=Action("Adicionar contagem no cursor");countdown.IsEnabled=project.Clips.Count>0;
         countdown.Click+=(_,_)=>{
             try {if(!double.IsFinite(count.Value)||count.Value!=Math.Truncate(count.Value))throw new InvalidOperationException("Escolha uma quantidade inteira de segundos.");
                 var updated=StudioCreation.Countdown(project!,TimeSlider.Value,(int)count.Value);ChangeAndRefresh(_=>updated);
             }catch(Exception e){ShowStatus(e.Message,InfoBarSeverity.Warning);}
         };panel.Children.Add(countdown);
-        return new Expander {Header="Projetos, modelos e contagem",Content=panel,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch};
+        return new Expander {Header=Linguagem.T("Projetos, modelos e contagem"),Content=panel,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch};
     }
 
     private FrameworkElement NarrationControls()
     {
         var panel=new StackPanel {Spacing=8};
-        var text=new TextBox {Header="Texto da narração",AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,MaxLength=50000,MinHeight=90};panel.Children.Add(text);
-        var voice=new ComboBox {Header="Voz",HorizontalAlignment=HorizontalAlignment.Stretch};
+        var text=new TextBox {Header=Linguagem.T("Texto da narração"),AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,MaxLength=50000,MinHeight=90};panel.Children.Add(text);
+        var voice=new ComboBox {Header=Linguagem.T("Voz"),HorizontalAlignment=HorizontalAlignment.Stretch};
         foreach(var (id,name) in new[]{("pf_dora","Dora"),("pm_alex","Alex"),("pm_santa","Santa")}) voice.Items.Add(new ComboBoxItem {Content=name,Tag=id});
         voice.SelectedIndex=0;panel.Children.Add(voice);
-        var speed=new Slider {Header="Velocidade da fala",Minimum=-10,Maximum=10,StepFrequency=1,Value=0};panel.Children.Add(speed);
+        var speed=new Slider {Header=Linguagem.T("Velocidade da fala"),Minimum=-10,Maximum=10,StepFrequency=1,Value=0};panel.Children.Add(speed);
         panel.Children.Add(Muted("A narração entra no cursor e pode ser cortada, movida e mixada na aba Áudio."));
         var button=Action("Gerar e adicionar narração");button.IsEnabled=project!.Clips.Count>0;panel.Children.Add(button);
         button.Click+=async(_,_)=>{
@@ -125,8 +125,8 @@ public sealed partial class StudioPage
             var start=TimeSlider.Value;var content=text.Text;var selected=(voice.SelectedItem as ComboBoxItem)?.Tag as string??"pf_dora";var rate=(int)speed.Value;
             var folder=Path.Combine(App.Services.Paths.Root,"estudio","narracoes");Directory.CreateDirectory(folder);var file=Path.Combine(folder,$"narracao-{Guid.NewGuid():N}.wav");
             using var cancellation=new CancellationTokenSource();
-            var status=new TextBlock {Text="Gerando narração Kokoro…",TextWrapping=TextWrapping.Wrap};
-            var dialog=new ContentDialog {Title="Narração na linha do tempo",Content=status,CloseButtonText="Cancelar",XamlRoot=XamlRoot};
+            var status=new TextBlock {Text=Linguagem.T("Gerando narração Kokoro…"),TextWrapping=TextWrapping.Wrap};
+            var dialog=new ContentDialog {Title=Linguagem.T("Narração na linha do tempo"),Content=status,CloseButtonText=Linguagem.T("Cancelar"),XamlRoot=XamlRoot};
             dialog.CloseButtonClick+=(_,_)=>cancellation.Cancel();_=dialog.ShowAsync();button.IsEnabled=false;
             try {
                 await App.Services.TtsEngine.SynthesizeToWaveAsync(content,selected,rate,100,file,null,cancellation.Token);
@@ -138,6 +138,6 @@ public sealed partial class StudioPage
             }catch(OperationCanceledException){File.Delete(file);}catch(Exception e){File.Delete(file);ShowStatus(e.Message,InfoBarSeverity.Error);}
             finally {dialog.Hide();button.IsEnabled=true;}
         };
-        return new Expander {Header="Narrar com Kokoro na linha do tempo",Content=panel,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch};
+        return new Expander {Header=Linguagem.T("Narrar com Kokoro na linha do tempo"),Content=panel,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch};
     }
 }

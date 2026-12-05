@@ -9,7 +9,7 @@ import type { ProjetoMusical } from "@/packages/converter-core/musica.mjs";
 import { MENSAGEM_DE_FALHA_DO_AUDIO, conferirSaida, correlacao, detalhesDosProblemas, picoDb, rmsDb } from "@/packages/converter-core/validacao-de-saida.mjs";
 import { codificar } from "@/lib/musica/exportar";
 import { garantirAac } from "../aac";
-import { SeparadorNoNavegador, garantirModelo, restaurarFaixa, type FaixaSeparada } from "@/lib/musica/separacao";
+import { SeparadorNoNavegador, garantirModelo, modeloBaixado, restaurarFaixa, type FaixaSeparada } from "@/lib/musica/separacao";
 import { reduzirRuido } from "@/packages/converter-core/musica-separacao.mjs";
 import { perfilDeRestauracaoDaFaixa } from "@/packages/converter-core/nativo.mjs";
 
@@ -37,7 +37,8 @@ function avisos(contexto: ContextoDoMotor) {
 async function separarAqui(contexto: ContextoDoMotor, pedido: PedidoDoPacote, canais: Float32Array[], taxa: number): Promise<FaixaSeparada[]> {
   const avisar = avisos(contexto);
   const modelo = modeloDoPacote(pedido.modelo)!;
-  const roformer = modelo.id === "roformer";
+  const rock = modelo.modo === "rock-precision-v1";
+  const roformer = rock || modelo.id === "roformer";
   const controle = new AbortController();
   const separador = new SeparadorNoNavegador();
   const vigia = setInterval(() => {
@@ -46,14 +47,18 @@ async function separarAqui(contexto: ContextoDoMotor, pedido: PedidoDoPacote, ca
     separador.cancelar();
   }, 300);
   try {
-    avisar("modelo", roformer ? "Conferindo o RoFormer (97 MB na primeira vez)" : "Conferindo o modelo (78 MB na primeira vez)", 0);
-    await garantirModelo((f) => avisar("modelo", "Baixando o modelo de separação", f), controle.signal, roformer);
+    avisar("modelo", rock ? "Conferindo o Rock Precision" : roformer ? "Conferindo o RoFormer (97 MB na primeira vez)" : "Conferindo o modelo (78 MB na primeira vez)", 0);
+    await garantirModelo((f) => avisar("modelo", "Baixando o modelo de separação", f), controle.signal, rock ? "rock-precision-v1" : roformer);
+    const dividirVoz = rock && modelo.faixas.includes("voz_principal");
+    const dividirGuitarra = rock && modelo.faixas.includes("guitarra_base");
+    const usarDueto = dividirVoz && await modeloBaixado("dueto");
+    if (dividirGuitarra) await garantirModelo((f) => avisar("modelo", "Baixando o modelo Dry Paint de guitarra", f), controle.signal, "guitarra");
     const estereo = canais.length === 1 ? [canais[0], canais[0].slice()] : canais.slice(0, 2);
     const t = pedido.tratamento;
     const faixas = await separador.separar(estereo.map((c) => c.slice()), taxa, modelo.modo,
       (etapa, f) => avisar("separando", etapa === "Separando as faixas" ? `Separando com o ${modelo.rotulo}` : etapa, f),
       !roformer && t?.refinarAgudos ? "refinada" : "classica",
-      { refinarAgudos: roformer && t?.refinarAgudos === true, gpu: !roformer && t?.aceleracao === true });
+      { refinarAgudos: roformer && t?.refinarAgudos === true, gpu: !roformer && t?.aceleracao === true, dividirVoz, dividirGuitarra, usarDueto });
     return await tratarFaixas(faixas, taxa, pedido, contexto);
   } catch (erro) {
     if (contexto.cancelado()) throw new ConversionError("cancelado", "Cancelado.");

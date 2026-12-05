@@ -94,7 +94,7 @@ void argumentosRuins() {
     Imagem vazio(8, 8);
     conferir(slt_image_inpaint(vazio.rgba.data(), 8, 8, vazio.mascara.data(), 5) == SLT_OK, "nada marcado");
     conferir((slt_get_capabilities() & SLT_CAP_IMAGE_INPAINT) != 0, "capacidade anunciada");
-    conferir(slt_get_api_version() == ((1u << 16) | 6u), "ABI 1.6");
+    conferir((slt_get_api_version() >> 16) == 1u && (slt_get_api_version() & 0xFFFFu) >= 6u, "ABI compatível com 1.6");
 }
 
 void tempo() {

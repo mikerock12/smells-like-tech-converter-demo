@@ -1,5 +1,6 @@
 "use client";
 
+import { Texto } from "@/app/IdiomaDoSite";
 /**
  * Um controle deslizante com − e + ao lado, para o ajuste fino que o dedo e o mouse não acertam:
  * cada toque anda um passo. É o DeslizanteComAjusteFino do Android.
@@ -24,7 +25,7 @@ export function CampoDeTempo({ rotulo, valor, min, max, fps, mudar }: {
 }) {
   const quadro = 1 / Math.max(1, fps);
   const limitar = (v: number) => Math.round(Math.max(min, Math.min(max, v)) * 1000) / 1000;
-  return <label className="estudio__campo">{rotulo}
+  return <label className="estudio__campo"><Texto mensagem={rotulo} />
     <span className="estudio__deslizante">
       <button type="button" className="estudio__fino" onClick={() => mudar(limitar(valor - quadro))} disabled={valor <= min} aria-label={`${rotulo}: um quadro antes`}>−</button>
       <input type="number" inputMode="decimal" min={min} max={max} step={0.001} value={Number(valor.toFixed(3))}

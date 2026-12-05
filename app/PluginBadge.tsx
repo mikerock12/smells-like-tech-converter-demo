@@ -1,5 +1,6 @@
 "use client";
 
+import { Texto } from "@/app/IdiomaDoSite";
 import { useEffect, useMemo, useState } from "react";
 
 import { PluginClient } from "@/lib/plugin/cliente";
@@ -37,16 +38,13 @@ export default function PluginBadge() {
 
     return (
       <aside className="plugin-badge plugin-badge--ligado" aria-live="polite">
-        <span className="plugin-badge__selo">plugin ligado</span>
+        <span className="plugin-badge__selo"><Texto mensagem={"plugin ligado"} /></span>
         <div>
-          <p className="plugin-badge__titulo">Reconhecemos o seu computador</p>
+          <p className="plugin-badge__titulo"><Texto mensagem={"Reconhecemos o seu computador"} /></p>
           <p className="plugin-badge__detalhe">
-            {resumirMaquina(maquina)} — {disponiveis} conversões liberadas nesta máquina.
-          </p>
+            {resumirMaquina(maquina)} — {disponiveis}<Texto mensagem={" conversões liberadas nesta máquina."} /></p>
         </div>
-        <a className="button button--primary" href="/converter">
-          Usar agora
-        </a>
+        <a className="button button--primary" href="/converter"><Texto mensagem={"Usar agora"} /></a>
       </aside>
     );
   }
@@ -54,10 +52,7 @@ export default function PluginBadge() {
   if (estado.situacao === "desatualizado") {
     return (
       <aside className="plugin-badge plugin-badge--aviso" aria-live="polite">
-        <p className="plugin-badge__detalhe">
-          Há um plugin instalado aqui, mas de uma versão que este site não sabe conversar. Reinstale
-          para voltar a usar as conversões pesadas.
-        </p>
+        <p className="plugin-badge__detalhe"><Texto mensagem={"Há um plugin instalado aqui, mas de uma versão que este site não sabe conversar. Reinstale para voltar a usar as conversões pesadas."} /></p>
       </aside>
     );
   }
@@ -65,15 +60,9 @@ export default function PluginBadge() {
   return (
     <aside className="plugin-badge">
       <div>
-        <p className="plugin-badge__detalhe">
-          O plugin não está ligado neste computador. Sem ele a página converte imagem, áudio, vídeo e
-          PDF normalmente; com ele, vídeo de gigabytes, transcrição, narração, PDF escaneado inteiro e
-          PDF para Word passam a rodar aqui também — e continuam sem sair da sua máquina.
-        </p>
+        <p className="plugin-badge__detalhe"><Texto mensagem={"O plugin não está ligado neste computador. Sem ele a página converte imagem, áudio, vídeo e PDF normalmente; com ele, vídeo de gigabytes, transcrição, narração, PDF escaneado inteiro e PDF para Word passam a rodar aqui também — e continuam sem sair da sua máquina."} /></p>
       </div>
-      <a className="button" href="/plugin">
-        Ver o plugin
-      </a>
+      <a className="button" href="/plugin"><Texto mensagem={"Ver o plugin"} /></a>
     </aside>
   );
 }
