@@ -12,8 +12,8 @@ public sealed partial class StudioPage
     {
         using var lifetime=new CancellationTokenSource();
         CancellationTokenSource? search=null;
-        var query=new TextBox {PlaceholderText="Buscar stickers",Header="Stickers e GIF stickers",MaxLength=100};
-        var animated=new ToggleSwitch {Header="Importar como GIF animado",IsOn=true};
+        var query=new TextBox {PlaceholderText=Linguagem.T("Buscar stickers"),Header=Linguagem.T("Stickers e GIF stickers"),MaxLength=100};
+        var animated=new ToggleSwitch {Header=Linguagem.T("Importar como GIF animado"),IsOn=true};
         var provider=Muted("Abrindo catálogo…"); var notice=Muted("");
         var grid=new GridView {SelectionMode=ListViewSelectionMode.None,IsItemClickEnabled=false,MaxHeight=400};
         var pages=new StackPanel {Orientation=Orientation.Horizontal,Spacing=10};
@@ -21,14 +21,14 @@ public sealed partial class StudioPage
         previous.IsEnabled=false;next.IsEnabled=false;
         var content=new StackPanel {Spacing=10,Width=480};
         foreach(var element in new UIElement[]{query,animated,provider,notice,grid,pages}) content.Children.Add(element);
-        var dialog=new ContentDialog {XamlRoot=XamlRoot,Title="Adicionar sticker",Content=new ScrollViewer {Content=content,VerticalScrollBarVisibility=ScrollBarVisibility.Auto},CloseButtonText="Fechar"};
+        var dialog=new ContentDialog {XamlRoot=XamlRoot,Title=Linguagem.T("Adicionar sticker"),Content=new ScrollViewer {Content=content,VerticalScrollBarVisibility=ScrollBarVisibility.Auto},CloseButtonText=Linguagem.T("Fechar")};
         var page=0; var importing=false; var revision=0;
         async Task RefreshAsync()
         {
             search?.Cancel();search?.Dispose();search=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
             var token=search.Token; var current=++revision;
             try {
-                grid.Items.Clear();provider.Text="Buscando…";next.IsEnabled=false;
+                grid.Items.Clear();provider.Text=Linguagem.T("Buscando…");next.IsEnabled=false;
                 await Task.Delay(550,token);
                 do {
                     var result=await StickerCatalog.Instance.SearchAsync(query.Text,page,token);
@@ -44,22 +44,22 @@ public sealed partial class StudioPage
                         button.Click+=async(_,_)=> {
                             if(importing) return;
                             importing=true;grid.IsHitTestVisible=false;query.IsEnabled=false;previous.IsEnabled=false;next.IsEnabled=false;
-                            notice.Text="Adicionando sticker…";
+                            notice.Text=Linguagem.T("Adicionando sticker…");
                             try {
                                 var path=await StickerCatalog.ImportAsync(item,animated.IsOn,lifetime.Token);
                                 await AddLayerAsync(path);dialog.Hide();
                             } catch(OperationCanceledException) when(lifetime.IsCancellationRequested) {}
-                            catch(Exception) {notice.Text="Não foi possível adicionar o sticker. Tente novamente.";}
+                            catch(Exception) {notice.Text=Linguagem.T("Não foi possível adicionar o sticker. Tente novamente.");}
                             finally {importing=false;grid.IsHitTestVisible=true;query.IsEnabled=true;}
                         };
                         grid.Items.Add(button);
                     }
-                    if(result.Items.Count==0) notice.Text="Nenhum sticker encontrado. Tente outro termo.";
+                    if(result.Items.Count==0) notice.Text=Linguagem.T("Nenhum sticker encontrado. Tente outro termo.");
                     if(result.RetryAt<=0) break;
                     await Task.Delay(TimeSpan.FromMilliseconds(Math.Max(1000,result.RetryAt-DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())),token);
                 } while(!token.IsCancellationRequested);
             } catch(OperationCanceledException) when(token.IsCancellationRequested) {}
-            catch(Exception) {if(current==revision) notice.Text="Não foi possível abrir o catálogo. Tente novamente.";}
+            catch(Exception) {if(current==revision) notice.Text=Linguagem.T("Não foi possível abrir o catálogo. Tente novamente.");}
         }
         query.TextChanged+=async(_,_)=>{page=0;await RefreshAsync();};
         previous.Click+=async(_,_)=>{page=Math.Max(0,page-1);await RefreshAsync();};

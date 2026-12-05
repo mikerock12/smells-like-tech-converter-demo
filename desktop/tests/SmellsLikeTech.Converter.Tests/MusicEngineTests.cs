@@ -12,6 +12,7 @@ namespace SmellsLikeTech.Converter.Tests;
 /// modelo real de separacao (quando SLT_MODELO_SEPARACAO aponta para o .onnx) e o WASAPI de
 /// verdade, gravando o som do computador (loopback) enquanto o projeto toca.
 /// </summary>
+[Collection("Rock Precision CPU")]
 public sealed class MusicEngineTests(ITestOutputHelper output) : IDisposable
 {
     private readonly string folder = Directory.CreateTempSubdirectory("musica-teste").FullName;
@@ -22,6 +23,26 @@ public sealed class MusicEngineTests(ITestOutputHelper output) : IDisposable
     }
 
     private MusicTools Tools() => new(() => "ffmpeg", new ProcessRunner(), Path.Combine(folder, "temp"), Path.Combine(folder, "modelos"));
+
+    [Fact]
+    public void RecorteDeClipePreservaPosicaoNaMidiaEFadesDasBordas()
+    {
+        var clip = new MusicClip { Id = "orig", Media = "midia", Start = 100, SourceStart = 200, Duration = 100, Speed = 1.5, FadeIn = 12, FadeOut = 20 };
+        var front = clip.Slice(100, 130, "antes");
+        var selected = clip.Slice(130, 175, "trecho");
+        var back = clip.Slice(175, 200, "depois");
+        Assert.Equal(100, front.Start);
+        Assert.Equal(12, front.FadeIn);
+        Assert.Equal(0, front.FadeOut);
+        Assert.Equal(245, selected.SourceStart);
+        Assert.Equal(45, selected.Duration);
+        Assert.Equal("midia", selected.Media);
+        Assert.Equal(0, selected.FadeIn);
+        Assert.Equal(0, selected.FadeOut);
+        Assert.Equal(20, back.FadeOut);
+        Assert.Equal(200, back.End);
+        Assert.Equal(100, clip.Duration);
+    }
 
     private static float[] Sine(double frequency, int frames, int rate, double amplitude = 0.4)
     {
@@ -123,6 +144,67 @@ public sealed class MusicEngineTests(ITestOutputHelper output) : IDisposable
         output.WriteLine($"Soma das faixas contra a mistura: {snr:0.0} dB; energias {string.Join(", ", energies.Select(e => $"{e.Key} {e.Value:0}"))}");
         Assert.True(snr > 25, $"as faixas não somam a mistura ({snr:0.0} dB)");
         Assert.True(energies["baixo"] > energies["bateria"], "o grave de 55 Hz devia ir para o baixo");
+    }
+
+    [Fact]
+    public async Task RockPrecisionSeparaMusicaRealEReabreProjeto()
+    {
+        var input = Environment.GetEnvironmentVariable("SLT_MUSIC_ROCK_PRECISION_WAV");
+        if (string.IsNullOrEmpty(input)) { output.WriteLine("Sem entrada musical de bancada."); return; }
+        Assert.True(File.Exists(input) && MusicTools.HasLocalRockPrecision && HasFfmpeg());
+        var tools = Tools();
+        var presence = new Dictionary<string, string>();
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        var stems = await tools.SeparateRockPrecisionAsync(input, folder, 44100, null, CancellationToken.None, presence: presence);
+        Assert.Equal(["voz_principal", "backing_vocal", "guitarra", "baixo", "bateria", "piano", "outros"], stems.Select(s => s.Stem.Id));
+        var reference = MusicMastering.ReadWav(File.ReadAllBytes(input));
+        var pcm = stems.Select(s => MusicMastering.ReadWav(File.ReadAllBytes(s.Path))).ToArray();
+        var n = reference.Channels[0].Length;
+        Assert.All(pcm, s => Assert.All(s.Channels, x => Assert.Equal(n, x.Length)));
+        double erro = 0, energia = 0, pico = 0;
+        for (int c = 0; c < 2; c++) for (int i = 0; i < n; i++)
+        {
+            double amostra = reference.Channels[c][i];
+            double delta = amostra - pcm.Sum(f => (double)f.Channels[c][i]);
+            energia += amostra * amostra;
+            erro += delta * delta;
+            pico = Math.Max(pico, Math.Abs(delta));
+        }
+        Assert.True(Math.Sqrt(erro / energia) <= 1e-5 && pico <= 1e-4);
+        Assert.All(new[] { 0, 2, 3, 4 }, i => Assert.Contains(pcm[i].Channels[0], v => Math.Abs(v) > 1e-4));
+        output.WriteLine($"Pico das folhas: {string.Join(", ", stems.Zip(pcm).Select(f => $"{f.First.Stem.Id} {f.Second.Channels[0].Max(v => Math.Abs(v)):G4}"))}");
+        Assert.Equal(2, presence.Count);
+        var projeto = MusicRules.NewProject("rock-qa", "Rock Precision", 44100);
+        projeto.Media.Add(new MusicMedia { Id = "referencia", SampleRate = 44100, Channels = 2, Frames = n });
+        var original = MusicRules.NewTrack("original", "Mistura original");
+        original.Mute = true;
+        original.Clips.Add(new MusicClip { Id = "orig", Media = "referencia", Duration = n });
+        projeto.Tracks.Add(original);
+        var arquivos = stems.ToDictionary(f => f.Stem.Id, f => f.Path);
+        arquivos.Add("referencia", input);
+        foreach (var (stem, _) in stems)
+        {
+            projeto.Media.Add(new MusicMedia { Id = stem.Id, SampleRate = 44100, Channels = 2, Frames = n, Origin = "referencia", Instrument = stem.Id, Model = MusicTools.RockModelId });
+            var track = MusicRules.NewTrack(stem.Id, stem.Label, projeto.Tracks.Count);
+            track.Solo = stem.Id is "baixo" or "bateria";
+            track.Hidden = presence.GetValueOrDefault(stem.Id) == "likely_absent";
+            track.Clips.Add(new MusicClip { Id = "clipe-" + stem.Id, Media = stem.Id, Duration = n });
+            projeto.Tracks.Add(track);
+        }
+        projeto.Separations.Add(new MusicSeparationRecord { Id = "rock", Media = "referencia", Mode = MusicTools.RockProfile, Model = MusicTools.RockModelId,
+            Tracks = [.. stems.Select(f => f.Stem.Id)], QualityProfile = MusicTools.RockProfile,
+            RockPrecision = new(1, MusicTools.RockModelSha256, 2, true, presence) });
+        var arquivo = Path.Combine(folder, "rock.sltmusic");
+        MusicArchive.Save(projeto, m => arquivos[m.Id], arquivo);
+        var reaberto = MusicArchive.Open(arquivo, Path.Combine(folder, "reaberto"));
+        Assert.Equal(projeto.ToJson(), reaberto.ToJson());
+        foreach (var formato in new[] { "wav-32f", "flac" })
+        {
+            var mix = Assert.Single(await tools.ExportAsync(reaberto, m => arquivos[m.Id], new MusicExportRequest(formato, "sem-alvo", false, false, false),
+                Path.Combine(folder, "solo"), null, CancellationToken.None));
+            Assert.True(new FileInfo(mix.Path).Length > 1000);
+        }
+        output.WriteLine($"Rock Precision FP32, {n / 44100.0:F2} s, tempo {timer.Elapsed.TotalSeconds:F2} s, RMS relativo {Math.Sqrt(erro / energia):G3}, pico {pico:G3}.");
     }
 
     [Fact]

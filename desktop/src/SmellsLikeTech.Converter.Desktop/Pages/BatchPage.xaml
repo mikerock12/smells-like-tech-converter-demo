@@ -1,6 +1,7 @@
 <Page
     x:Class="SmellsLikeTech.Converter.Desktop.Pages.BatchPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:idiomas="using:SmellsLikeTech.Converter.Desktop"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Background="{StaticResource BrandBackgroundBrush}">
 
@@ -49,18 +50,18 @@
                     Foreground="{StaticResource BrandOrangeBrush}" />
 
                 <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                    <TextBlock Text="Vários arquivos de uma vez" FontSize="16" FontWeight="SemiBold" />
+                    <TextBlock Text="{idiomas:Traducao Original='Vários arquivos de uma vez'}" FontSize="16" FontWeight="SemiBold" />
                     <TextBlock
                         x:Name="SummaryText"
-                        Text="Arraste os arquivos aqui. Eles são agrupados por tipo, e cada grupo escolhe o que fazer."
+                        Text="{idiomas:Traducao Original='Arraste os arquivos aqui. Eles são agrupados por tipo, e cada grupo escolhe o que fazer.'}"
                         FontSize="12"
                         TextWrapping="Wrap"
                         Foreground="{StaticResource BrandTextMutedBrush}" />
                 </StackPanel>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                    <Button Content="Adicionar arquivos" Click="OnPickFiles" />
-                    <Button x:Name="ClearButton" Content="Limpar" Click="OnClear" IsEnabled="False" />
+                    <Button Content="{idiomas:Traducao Original='Adicionar arquivos'}" Click="OnPickFiles" />
+                    <Button x:Name="ClearButton" Content="{idiomas:Traducao Original='Limpar'}" Click="OnClear" IsEnabled="False" />
                 </StackPanel>
             </Grid>
         </Border>
@@ -77,14 +78,14 @@
 
                 <Border x:Name="EmptyCard" Style="{StaticResource CardBorderStyle}">
                     <StackPanel Spacing="10">
-                        <TextBlock Text="COMO FUNCIONA" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock Text="{idiomas:Traducao Original='COMO FUNCIONA'}" Style="{StaticResource SectionTitleStyle}" />
                         <TextBlock
-                            Text="Solte quantos arquivos quiser. O programa separa por tipo e pergunta uma vez para cada grupo: todas as músicas para o mesmo formato, com o volume normalizado; todos os PDFs para DOCX; e assim por diante."
+                            Text="{idiomas:Traducao Original='Solte quantos arquivos quiser. O programa separa por tipo e pergunta uma vez para cada grupo: todas as músicas para o mesmo formato, com o volume normalizado; todos os PDFs para DOCX; e assim por diante.'}"
                             FontSize="13"
                             TextWrapping="Wrap"
                             Foreground="{StaticResource BrandTextMutedBrush}" />
                         <TextBlock
-                            Text="Se um arquivo do grupo precisar de algo diferente, escolha “Configurar um por um” naquele grupo — o resto continua junto."
+                            Text="{idiomas:Traducao Original='Se um arquivo do grupo precisar de algo diferente, escolha “Configurar um por um” naquele grupo — o resto continua junto.'}"
                             FontSize="13"
                             TextWrapping="Wrap"
                             Foreground="{StaticResource BrandTextMutedBrush}" />
@@ -104,9 +105,9 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Column="0" Spacing="8">
-                    <TextBlock Text="SAÍDA" Style="{StaticResource SectionTitleStyle}" />
+                    <TextBlock Text="{idiomas:Traducao Original='SAÍDA'}" Style="{StaticResource SectionTitleStyle}" />
                     <StackPanel Orientation="Horizontal" Spacing="12">
-                        <Button Content="Escolher pasta de saída" Click="OnPickOutputFolder" />
+                        <Button Content="{idiomas:Traducao Original='Escolher pasta de saída'}" Click="OnPickOutputFolder" />
                         <TextBlock
                             x:Name="OutputFolderText"
                             FontSize="11"
@@ -123,10 +124,10 @@
                     VerticalAlignment="Bottom"
                     Style="{StaticResource BrandActionButtonStyle}"
                     Click="OnConvertAll"
-                    AutomationProperties.Name="Converter todos os arquivos do lote"
+                    AutomationProperties.Name="{idiomas:Traducao Original='Converter todos os arquivos do lote'}"
                     IsEnabled="False">
                     <StackPanel Orientation="Horizontal" Spacing="10">
-                        <TextBlock x:Name="ConvertButtonText" Text="CONVERTER TUDO" FontWeight="Bold" CharacterSpacing="100" />
+                        <TextBlock x:Name="ConvertButtonText" Text="{idiomas:Traducao Original='CONVERTER TUDO'}" FontWeight="Bold" CharacterSpacing="100" />
                         <FontIcon Glyph="&#xE72A;" FontSize="15" />
                     </StackPanel>
                 </Button>

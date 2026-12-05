@@ -1,5 +1,7 @@
 package br.com.smellsliketech.converter.conversao
 
+import br.com.smellsliketech.converter.traduz
+
 import android.content.Context
 import br.com.smellsliketech.converter.conversao.ffmpeg.Ffmpeg
 import br.com.smellsliketech.converter.musica.BibliotecaDaMusica
@@ -36,14 +38,17 @@ object FaixasNoConversor {
         context: Context, biblioteca: BibliotecaDaMusica, entrada: File, pedido: PedidoDoPacote, projeto: String, aoAvancar: (Int) -> Unit,
     ): Pair<List<Pair<FaixaDoModo, File>>, Long> {
         val modelo = PacoteDeFaixas.modelo(pedido.modelo)!!
-        val roformer = modelo.id == "roformer"
+        val rock = modelo.modo == RoFormer.ROCK
+        val roformer = rock || modelo.id == "roformer"
         if (roformer && !RoFormer.disponivel) throw ErroDeConversao("O RoFormer não roda neste aparelho. Escolha o Spleeter.")
         aoAvancar(pct("modelo", 0.0))
-        biblioteca.garantirModelo(roformer) { f -> aoAvancar(pct("modelo", f)) }
+        val mostrarModelo: (Double) -> Unit = { f -> aoAvancar(pct("modelo", f)) }
+        if (rock) biblioteca.garantirRock(mostrarModelo) else biblioteca.garantirModelo(roformer, mostrarModelo)
         val pasta = File(biblioteca.pasta(projeto), "separadas").apply { mkdirs() }
         val t = pedido.tratamento
         if (t.aceleracao && !roformer) Processadores.ligarAcelerador(context, true)
-        val faixas = biblioteca.separar(entrada, pasta, modelo.modo, TAXA, t.refinarAgudos) { _, f -> aoAvancar(pct("separando", f)) }
+        val faixas = biblioteca.separar(entrada, pasta, modelo.modo, TAXA, t.refinarAgudos,
+            dividirVoz = "voz_principal" in modelo.faixas, dividirGuitarra = "guitarra_base" in modelo.faixas) { _, f -> aoAvancar(pct("separando", f)) }
         // A mistura lê as mídias do projeto pelo id: cada faixa vira a mídia com o id dela.
         val guardadas = faixas.map { (definicao, arquivo) ->
             val destino = biblioteca.midia(projeto, definicao.id).apply { parentFile?.mkdirs() }
@@ -76,7 +81,7 @@ object FaixasNoConversor {
         biblioteca: BibliotecaDaMusica, pedido: PedidoDoPacote, projeto: String, indice: Int, total: Int, quadros: Long,
         formato: String, cauda: Boolean, pasta: File, aoAvancar: (Int) -> Unit,
     ): File {
-        val configuracao = pedido.configuracao.copy(id = projeto, titulo = "arquivo-${indice + 1}", taxa = TAXA)
+        val configuracao = pedido.configuracao.copy(id = projeto, titulo = traduz("arquivo-{0}", (indice + 1).toString()), taxa = TAXA)
         val p = PacoteDeFaixas.projetoDoArquivo(configuracao, pedido.grupos[indice], quadros)
         return biblioteca.exportar(p, formato, pedido.master, false, false, cauda, null, pasta) { _, f ->
             aoAvancar(pct("mixando", (indice + f) / total))

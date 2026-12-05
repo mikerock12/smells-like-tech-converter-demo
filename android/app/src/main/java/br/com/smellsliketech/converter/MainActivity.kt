@@ -10,6 +10,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import br.com.smellsliketech.converter.conversao.Saida
 import br.com.smellsliketech.converter.ui.Oficina
 import br.com.smellsliketech.converter.ui.OficinaViewModel
@@ -26,6 +29,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        IdiomaDoApp.inicializar(this)
         // O app é sempre escuro: ícones claros nas barras, mesmo com o celular no tema claro.
         JanelaDoApp.preparar(window)
         if (savedInstanceState == null) receber(intent)
@@ -41,7 +45,9 @@ class MainActivity : ComponentActivity() {
             TemaDoConverter {
                 // "*/*" para converter (documentos vêm com dezenas de tipos, e o app recusa o que
                 // não converte); áudio e vídeo para transcrever.
-                Oficina(modelo) { tipos -> escolher.launch(tipos) }
+                CompositionLocalProvider(LocalLayoutDirection provides if (IdiomaDoApp.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                    Oficina(modelo) { tipos -> escolher.launch(tipos) }
+                }
             }
         }
     }

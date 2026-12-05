@@ -1,5 +1,7 @@
 package br.com.smellsliketech.converter.ui
 
+import br.com.smellsliketech.converter.traduz
+
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.Drawable
 import android.widget.ImageView
@@ -100,9 +102,9 @@ fun SeletorDeStickers(secao: String, fechar: () -> Unit, adicionar: (File) -> Un
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (pagina > 0) OutlinedButton(onClick = { pagina-- }, enabled = !buscando && !importando) { Text("Anterior") }
+                    if (pagina > 0) OutlinedButton(onClick = { pagina-- }, enabled = !buscando && !importando) { Text(traduz("Anterior")) }
                     resultado?.proximaPagina?.let { proxima ->
-                        OutlinedButton(onClick = { pagina = proxima }, enabled = !buscando && !importando) { Text("Próxima") }
+                        OutlinedButton(onClick = { pagina = proxima }, enabled = !buscando && !importando) { Text(traduz("Próxima")) }
                     }
                 }
             }

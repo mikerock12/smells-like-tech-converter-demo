@@ -18,14 +18,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.com.smellsliketech.converter.conversao.Opcoes
+import br.com.smellsliketech.converter.musica.BibliotecaDaMusica
 import br.com.smellsliketech.converter.musica.GrupoDoPacote
 import br.com.smellsliketech.converter.musica.MasterDaMusica
 import br.com.smellsliketech.converter.musica.PacoteDeFaixas
@@ -33,6 +36,8 @@ import br.com.smellsliketech.converter.musica.PedidoDoPacote
 import br.com.smellsliketech.converter.musica.ProblemaNoPacote
 import br.com.smellsliketech.converter.musica.RoFormer
 import br.com.smellsliketech.converter.musica.SeparacaoDaMusica
+import br.com.smellsliketech.converter.traduz
+import kotlinx.coroutines.launch
 
 /**
  * O que gerar e como soar, antes de separar (ferramentas experimentais do conversor): o
@@ -42,6 +47,32 @@ import br.com.smellsliketech.converter.musica.SeparacaoDaMusica
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AjustesDasFaixas(video: Boolean, opcoes: Opcoes, mudar: (Opcoes) -> Unit) {
+    val contexto = LocalContext.current
+    val biblioteca = remember(contexto) { BibliotecaDaMusica(contexto.applicationContext) }
+    var revisao by remember { mutableStateOf(0) }
+    val rockLocal = remember(revisao) { biblioteca.rockPrecisionLocal }
+    val guitarraLocal = remember(revisao) { biblioteca.temEspecialistaRock("guitarra") }
+    var avisoModelo by remember { mutableStateOf("") }
+    var operando by remember { mutableStateOf(false) }
+    var progresso by remember { mutableStateOf(0.0) }
+    val escopo = rememberCoroutineScope()
+    fun alterarModelo(excluir: Boolean, especialista: String? = null) {
+        if (operando) return
+        operando = true
+        progresso = 0.0
+        avisoModelo = ""
+        escopo.launch {
+            try {
+                val mostrar: (Double) -> Unit = { fracao -> escopo.launch { if (operando) progresso = fracao } }
+                if (excluir) biblioteca.excluirRock(especialista)
+                else if (especialista != null) biblioteca.garantirEspecialistaRock(especialista, mostrar)
+                else biblioteca.garantirRock(mostrar)
+                avisoModelo = if (excluir) "Modelo excluído." else "Modelo baixado e verificado."
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { avisoModelo = e.message ?: "Não foi possível instalar o modelo." }
+            finally { revisao++; operando = false }
+        }
+    }
     val pedido = remember(opcoes.pacote) {
         try { PacoteDeFaixas.lerPedido(opcoes.pacote, manterPadrao = if (video) "resto" else null) }
         catch (_: ProblemaNoPacote) { PacoteDeFaixas.lerPedido(null, manterPadrao = if (video) "resto" else null) }
@@ -62,17 +93,28 @@ internal fun AjustesDasFaixas(video: Boolean, opcoes: Opcoes, mudar: (Opcoes) ->
             color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         Text("Modelo de separação", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PacoteDeFaixas.MODELOS.forEach { m ->
+            PacoteDeFaixas.MODELOS.filter { it.modo != RoFormer.ROCK ||
+                (!video || it.id == RoFormer.ROCK) && RoFormer.disponivel && ("guitarra_base" !in it.faixas || guitarraLocal) }.forEach { m ->
                 val pode = m.id != "roformer" || RoFormer.disponivel
                 FilterChip(selected = m.id == pedido.modelo, enabled = pode, onClick = {
                     val configuracao = PacoteDeFaixas.configuracao(m.id).let { base ->
                         base.copy(faixas = base.faixas.map { f -> pedido.configuracao.faixas.firstOrNull { it.id == f.id } ?: f }, master = pedido.configuracao.master)
                     }
                     val novos = if (video) listOf(PacoteDeFaixas.grupoDoVideo(m.id, pedido.manter ?: "resto"))
+                        else if (m.modo == RoFormer.ROCK || modelo.modo == RoFormer.ROCK) PacoteDeFaixas.combinacoes(m.id)[0].grupos
                         else grupos.map { g -> g.copy(faixas = g.faixas.filter { it in m.faixas }) }.filter { it.faixas.isNotEmpty() }.ifEmpty { PacoteDeFaixas.combinacoes(m.id)[0].grupos }
                     gravar(pedido.copy(modelo = m.id, configuracao = configuracao, grupos = novos))
                 }, label = { Text(m.rotulo, fontSize = 12.sp) })
             }
+        }
+        if (modelo.modo == RoFormer.ROCK && RoFormer.disponivel) {
+            OutlinedButton(onClick = { alterarModelo(rockLocal) }, enabled = !operando) {
+                Text(traduz(if (rockLocal) "Excluir modelo baixado" else "Baixar e instalar Rock Precision"))
+            }
+            if (operando) Text(traduz("Baixando · {0}", "${(progresso * 100).toInt()}%"))
+            if (avisoModelo.isNotEmpty()) Dica(traduz(avisoModelo))
+            if (!video && !guitarraLocal) Dica(traduz("Baixe o modelo de guitarra base e solo para ativar esta divisão."))
+            if (!video) EspecialistasRock(biblioteca, revisao, operando) { chave, excluir -> alterarModelo(excluir, chave) }
         }
         Dica(modelo.resumo + if (!RoFormer.disponivel) " O RoFormer precisa de um celular de 64 bits." else "")
         TratamentoDasFaixas(pedido.modelo, pedido.tratamento) { t -> gravar(pedido.copy(tratamento = t)) }
@@ -135,7 +177,7 @@ internal fun AjustesDasFaixas(video: Boolean, opcoes: Opcoes, mudar: (Opcoes) ->
                 else "Cada faixa leva os próprios efeitos para todos os arquivos em que entra. O Master vale para todos os arquivos.")
             EditorDeEfeitosMusicais(pedido.configuracao, alvo, { alvo = it }, rolar = false) { _, f -> gravar(pedido.copy(configuracao = f(pedido.configuracao))) }
         }
-        Dica(if (pedido.modelo == "roformer") "Pode haver vazamento entre as faixas. Comece por um trecho curto." else SeparacaoDaMusica.AVISO)
+        Dica(if (pedido.modelo != "spleeter") "Pode haver vazamento entre as faixas. Comece por um trecho curto." else SeparacaoDaMusica.AVISO)
         Dica("Separar músicas de outras pessoas não muda os direitos autorais delas: use em gravações suas ou que você tem direito de usar.")
     }
 }
@@ -159,7 +201,7 @@ private fun TratamentoDasFaixas(modelo: String, t: br.com.smellsliketech.convert
             androidx.compose.material3.Switch(checked = ligado && habilitado, onCheckedChange = aoMudar, enabled = habilitado)
         }
     }
-    val roformer = modelo == "roformer"
+    val roformer = modelo != "spleeter"
     Chave("Refinar agudos (experimental)", if (roformer) "Refaz os agudos de cada faixa pela energia de todas: menos pratos e chiado vazando na voz." else "Divide a oitava de cima pela energia da mistura.",
         t.refinarAgudos, !roformer || br.com.smellsliketech.converter.musica.NucleoNativo.temRefinoDeAgudos) { mudar(t.copy(refinarAgudos = it)) }
     Chave("Reduzir ruído", "Em cada faixa separada: chiado e ruído constante que a separação deixa.", t.reduzirRuido) { mudar(t.copy(reduzirRuido = it)) }
@@ -193,4 +235,22 @@ internal fun AceleradorDoAparelho() {
             br.com.smellsliketech.converter.conversao.Processadores.ligarAcelerador(contexto, it)
         })
     }
+}
+
+
+@Composable
+internal fun EspecialistasRock(biblioteca: BibliotecaDaMusica, revisao: Int, operando: Boolean, alterar: (String, Boolean) -> Unit) {
+    if (!biblioteca.suportaDryPaint) return
+    val modelos = remember(biblioteca, revisao) {
+        listOf("dueto" to "Dry Paint · vozes", "guitarra" to "Dry Paint · guitarra").map { (chave, rotulo) ->
+            Triple(chave, "$rotulo · ${biblioteca.especialistasRock.getValue(chave).bytes / 1_000_000} MB", biblioteca.especialistaRockInstalado(chave))
+        }
+    }
+    for ((chave, rotulo, instalado) in modelos) {
+        OutlinedButton(onClick = { alterar(chave, instalado) }, enabled = !operando) {
+            Text(traduz(if (instalado) "Excluir {0}" else "Baixar {0}", rotulo))
+        }
+    }
+    Text(traduz("Modelos Dry Paint por Dry Paint Dealer Undr, distribuídos com crédito ao autor."), fontSize = 12.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

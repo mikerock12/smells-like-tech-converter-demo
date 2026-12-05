@@ -1,3 +1,4 @@
+import { Texto } from "@/app/IdiomaDoSite";
 import type { ParaBaixar } from "@/lib/baixar";
 
 import CopiarTexto from "./CopiarTexto";
@@ -11,21 +12,18 @@ export default function ConferenciaDoInstalador({ download }: { download: ParaBa
   return (
     <div className="conferencia">
       <div className="conferencia__aviso">
-        <strong>O Windows vai avisar. É esperado.</strong>
-        <p>
-          O instalador ainda não tem assinatura digital, então aparece a tela azul “O Windows protegeu o computador”. Clique em{" "}
-          <kbd>Mais informações</kbd> <span aria-hidden="true">→</span> <kbd>Executar assim mesmo</kbd>.
+        <strong><Texto mensagem={"O Windows vai avisar. É esperado."} /></strong>
+        <p><Texto mensagem={"O instalador ainda não tem assinatura digital, então aparece a tela azul “O Windows protegeu o computador”. Clique em"} />{" "}
+          <kbd><Texto mensagem={"Mais informações"} /></kbd> <span aria-hidden="true">→</span> <kbd><Texto mensagem={"Executar assim mesmo"} /></kbd>.
         </p>
       </div>
       <div className="conferencia__hash">
-        <span className="conferencia__rotulo">SHA-256 de {download.arquivo}</span>
+        <span className="conferencia__rotulo"><Texto mensagem={"SHA-256 de "} />{download.arquivo}</span>
         <code>{download.sha256}</code>
         <CopiarTexto texto={download.sha256} rotulo="Copiar o SHA-256" />
       </div>
-      <p className="conferencia__como">
-        Para conferir antes de executar, rode no PowerShell, na pasta Downloads:{" "}
-        <code>Get-FileHash .\{download.arquivo} -Algorithm SHA256</code>. Número igual quer dizer arquivo idêntico ao que publicamos.
-      </p>
+      <p className="conferencia__como"><Texto mensagem={"Para conferir antes de executar, rode no PowerShell, na pasta Downloads:"} />{" "}
+        <code>Get-FileHash .\{download.arquivo} -Algorithm SHA256</code><Texto mensagem={". Número igual quer dizer arquivo idêntico ao que publicamos."} /></p>
     </div>
   );
 }

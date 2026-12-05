@@ -1,5 +1,6 @@
 "use client";
 
+import { Texto, AtributosTraduzidos } from "@/app/IdiomaDoSite";
 import { useEffect, useRef, useState } from "react";
 import { CatalogoDeStickers, estadoDoCatalogo, type ResultadoDoCatalogo, type ItemDoCatalogo } from "@/packages/converter-core/catalogo-stickers.mjs";
 import noto from "@/packages/converter-core/stickers-noto.json";
@@ -93,16 +94,15 @@ export default function SeletorDeStickers({ adicionar, fechar }: { adicionar: (a
     finally { download.current = null; if (!controle.signal.aborted) setOcupado(false); }
   };
 
-  return <section className="estudio__detalhe" aria-label="Catálogo de stickers">
-    <div className="estudio__linha"><strong>Stickers e GIF stickers</strong><button type="button" className="button" onClick={() => { download.current?.abort(); fechar(); }}>Fechar</button></div>
-    <label className="estudio__campo">Procurar
-      <input maxLength={50} value={consulta} onChange={e => { setConsulta(e.target.value); setPagina(0); setResultado(null); }} />
+  return <AtributosTraduzidos atributos={["aria-label"]}><section className="estudio__detalhe" aria-label="Catálogo de stickers">
+    <div className="estudio__linha"><strong><Texto mensagem={"Stickers e GIF stickers"} /></strong><button type="button" className="button" onClick={() => { download.current?.abort(); fechar(); }}><Texto mensagem={"Fechar"} /></button></div>
+    <label className="estudio__campo"><Texto mensagem={"Procurar"} /><input maxLength={50} value={consulta} onChange={e => { setConsulta(e.target.value); setPagina(0); setResultado(null); }} />
     </label>
-    <label><input type="checkbox" checked={animado} onChange={e => setAnimado(e.target.checked)} /> Adicionar com animação</label>
-    <p>{resultado?.fonte === "giphy" ? "Powered by GIPHY" : "Google Noto · CC BY 4.0"}</p>
+    <label><input type="checkbox" checked={animado} onChange={e => setAnimado(e.target.checked)} /><Texto mensagem={" Adicionar com animação"} /></label>
+    <p>{(resultado?.fonte === "giphy" ? <Texto mensagem={"Powered by GIPHY"} /> : <Texto mensagem={"Google Noto · CC BY 4.0"} />)}</p>
     {resultado?.aviso && <p role="status">{resultado.aviso}</p>}
-    {!resultado && <p role="status">Procurando…</p>}
-    {resultado?.itens.length === 0 && <p>Nenhum sticker encontrado. Tente outro termo.</p>}
+    {!resultado && <p role="status"><Texto mensagem={"Procurando…"} /></p>}
+    {resultado?.itens.length === 0 && <p><Texto mensagem={"Nenhum sticker encontrado. Tente outro termo."} /></p>}
     {erro && <p role="alert">{erro}</p>}
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(90px,1fr))", gap: 8 }}>
       {resultado?.itens.map(item => <button className="button" type="button" key={item.id} disabled={ocupado} onClick={() => void escolher(item)} title={item.nome}>
@@ -112,8 +112,8 @@ export default function SeletorDeStickers({ adicionar, fechar }: { adicionar: (a
       </button>)}
     </div>
     <div className="estudio__linha">
-      {pagina > 0 && <button className="button" type="button" onClick={() => { setPagina(pagina - 1); setResultado(null); }}>Anterior</button>}
-      {resultado?.proximaPagina != null && <button className="button" type="button" onClick={() => { setPagina(resultado.proximaPagina!); setResultado(null); }}>Próxima</button>}
+      {pagina > 0 && <button className="button" type="button" onClick={() => { setPagina(pagina - 1); setResultado(null); }}><Texto mensagem={"Anterior"} /></button>}
+      {resultado?.proximaPagina != null && <button className="button" type="button" onClick={() => { setPagina(resultado.proximaPagina!); setResultado(null); }}><Texto mensagem={"Próxima"} /></button>}
     </div>
-  </section>;
+  </section></AtributosTraduzidos>;
 }

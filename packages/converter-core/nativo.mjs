@@ -13,7 +13,7 @@ import { CAMPOS_DA_MEDIDA, PARAMETROS_DA_CADEIA_POS, PARAMETROS_DA_CADEIA_PRE, R
 
 export const VERSAO_MAIOR_DA_ABI = 1;
 export const CAPACIDADES = { motor: 1, separador: 2, mascaraRefinada: 4, restaurador: 8, consistencia: 16, stftComplexa: 256, refinoDeAgudos: 512, diagnostico: 1024, reparo: 2048,
-  delimitar: 4096, chiado: 8192, cadeia: 16384, preenchimento: 32768 };
+  delimitar: 4096, chiado: 8192, cadeia: 16384, preenchimento: 32768, rockPrecision: 65536 };
 
 /** Ordem dos valores do diagnóstico (SLT_DIAG_* em slt_media_api.h). */
 export const CAMPOS_DO_DIAGNOSTICO = ["duracao", "picoDb", "rmsDb", "cristaDb", "dc", "recorte", "pisoDeRuidoDb", "zumbidoHz", "zumbidoDb", "bandaHz", "estalosPorMinuto", "correlacao", "silencio", "agudosDb", "dinamicaDb", "taxa", "planuraDoRuido",
@@ -44,7 +44,7 @@ function conferir(codigo, onde) {
 
 /** Perfil de restauração da faixa separada: pelo id da faixa do modo de separação. */
 export function perfilDeRestauracaoDaFaixa(idDaFaixa) {
-  if (idDaFaixa === "vozes" || idDaFaixa === "voz") return "voz";
+  if (idDaFaixa === "vozes" || idDaFaixa === "voz" || idDaFaixa === "voz_principal" || idDaFaixa === "backing_vocal") return "voz";
   if (idDaFaixa === "bateria") return "bateria";
   if (idDaFaixa === "baixo") return "baixo";
   return "outros";
@@ -102,6 +102,8 @@ export class NucleoNativo {
     const espectro = direita + comprimento * 4;
     const mascara = espectro + tamanho * 4;
     let analisado = false;
+    let tensor = 0;
+    let cabecas = 0;
     const conferirAberto = () => {
       if (!memoria) throw new Error("STFT complexa encerrada.");
     };
@@ -113,7 +115,26 @@ export class NucleoNativo {
         this.f32(direita, comprimento).set(direito);
         conferir(x.slt_complex_stft_analyze(handle, memoria, direita, comprimento, espectro, tamanho), "STFT complexa");
         analisado = true;
+        cabecas = 0;
         return this.f32(espectro, tamanho).slice();
+      },
+      reconciliarRock: (ganhos, intensidade) => {
+        conferirAberto();
+        if (!this.tem("rockPrecision") || !analisado || ganhos.length % tamanho !== 0 ||
+            ganhos.length < 7 * tamanho || ganhos.length > 11 * tamanho || ![0, 1, 2, 3].includes(intensidade)) {
+          throw new Error("Máscaras Rock Precision incompatíveis.");
+        }
+        tensor ||= this.alocar(44 * tamanho);
+        this.f32(tensor, ganhos.length).set(ganhos);
+        conferir(x.slt_rock_precision_masks(handle, espectro, tamanho, tensor, ganhos.length, intensidade), "Rock Precision");
+        cabecas = ganhos.length / tamanho;
+      },
+      sintetizarCabeca: (indice, zerarDc) => {
+        conferirAberto();
+        if (!Number.isInteger(indice) || indice < 0 || indice >= cabecas) throw new Error("Cabeça RoFormer inválida.");
+        conferir(x.slt_complex_stft_synthesize(handle, espectro, tensor + indice * tamanho * 4, tamanho, Number(zerarDc),
+          memoria, direita, comprimento), "síntese espectral");
+        return [this.f32(memoria, comprimento).slice(), this.f32(direita, comprimento).slice()];
       },
       sintetizar: (ganhos, zerarDc = false) => {
         conferirAberto();
@@ -125,6 +146,7 @@ export class NucleoNativo {
       },
       fechar: () => {
         if (!memoria) return;
+        this.liberar(tensor);
         this.liberar(memoria);
         x.slt_complex_stft_destroy(handle);
         memoria = 0;
@@ -144,6 +166,25 @@ export class NucleoNativo {
     } finally {
       this.liberar(p);
     }
+  }
+
+  presencaRock(referencia, faixa, taxa) {
+    if (!this.tem("rockPrecision") || ![44100, 48000, 96000].includes(taxa) || !referencia[0]?.length ||
+        !faixa[0] || faixa[0].length !== referencia[0].length) throw new Error("Áudio inválido para analisar presença.");
+    const n = Math.floor(taxa / 4);
+    const buffer = this.alocar(16 * n + 4);
+    const status = buffer + n * 16;
+    const canais = [referencia[0], referencia[1] ?? referencia[0], faixa[0], faixa[1] ?? faixa[0]];
+    let estado = 0;
+    try {
+      for (let i = 0; i < faixa[0].length && estado < 2; i += n) {
+        const tamanho = Math.min(n, faixa[0].length - i);
+        for (let c = 0; c < 4; c++) this.f32(buffer + c * n * 4, tamanho).set(canais[c].subarray(i, i + tamanho));
+        conferir(this.x.slt_rock_presence(buffer, buffer + 4 * n, buffer + 8 * n, buffer + 12 * n, tamanho, status), "presença da faixa");
+        estado = Math.max(estado, this.u32(status, 1)[0]);
+      }
+      return ["likely_absent", "uncertain", "present"][estado];
+    } finally { this.liberar(buffer); }
   }
 
   /**

@@ -94,16 +94,16 @@ public sealed partial class StudioPage
 
         if (!directFailed && StudioImmediatePreview.Accept(project))
         {
-            PlayerInfoText.Text = "Reprodução direta do vídeo, sem esperar.";
+            PlayerInfoText.Text = Linguagem.T("Reprodução direta do vídeo, sem esperar.");
         }
         else if (PreviewReady)
         {
-            PlayerInfoText.Text = "Prévia leve pronta (baixa resolução): é só reproduzir.";
+            PlayerInfoText.Text = Linguagem.T("Prévia leve pronta (baixa resolução): é só reproduzir.");
         }
         else
         {
             var estimativa = StudioEstimate.Estimate(project!, StudioQuality.Preview, App.Services.Studio.Speed);
-            PlayerInfoText.Text = $"Com efeitos, o play monta antes uma prévia leve (baixa resolução): {StudioEstimate.Readable(estimativa)}.";
+            PlayerInfoText.Text = Linguagem.T("Com efeitos, o play monta antes uma prévia leve (baixa resolução): {0}.", $"{StudioEstimate.Readable(estimativa)}");
         }
     }
 
@@ -386,9 +386,9 @@ public sealed partial class StudioPage
         var relogio = Stopwatch.StartNew();
         PreviewProgressBar.Value = 0;
         PreviewProgressBar.IsIndeterminate = false;
-        PreviewProgressText.Text = $"Montando a prévia leve… {StudioEstimate.Readable(estimativa)}";
+        PreviewProgressText.Text = Linguagem.T("Montando a prévia leve… {0}", $"{StudioEstimate.Readable(estimativa)}");
         PreviewProgressPanel.Visibility = Visibility.Visible;
-        PlayerInfoText.Text = "A prévia é em baixa resolução, só para ver como os efeitos ficam. A exportação sai na qualidade escolhida.";
+        PlayerInfoText.Text = Linguagem.T("A prévia é em baixa resolução, só para ver como os efeitos ficam. A exportação sai na qualidade escolhida.");
         UpdatePlayerInfo();
         try
         {

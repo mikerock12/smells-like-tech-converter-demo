@@ -1,5 +1,6 @@
 "use client";
 
+import { Texto, AtributosTraduzidos } from "@/app/IdiomaDoSite";
 import { useState } from "react";
 
 import { EMAIL_LEMBRADO } from "@/packages/conta/index.mjs";
@@ -97,7 +98,7 @@ export default function BotaoDeCompra({
   if (!aberto) {
     return (
       <button type="button" className={`button ${destaque ? "button--primary" : ""}`} onClick={abrir}>
-        {rotulo}
+        <Texto mensagem={rotulo} />
       </button>
     );
   }
@@ -105,8 +106,8 @@ export default function BotaoDeCompra({
   return (
     <form className="compra" onSubmit={comprar}>
       <label className="field">
-        <span className="field__label">Seu e-mail (para receber a chave)</span>
-        <input
+        <span className="field__label"><Texto mensagem={"Seu e-mail (para receber a chave)"} /></span>
+        <AtributosTraduzidos atributos={["placeholder"]}><input
           type="email"
           value={email}
           onChange={(evento) => setEmail(evento.target.value)}
@@ -114,23 +115,21 @@ export default function BotaoDeCompra({
           autoComplete="email"
           required
           disabled={enviando}
-        />
+        /></AtributosTraduzidos>
       </label>
       <div className="compra__acoes">
         <button type="submit" className="button button--primary" disabled={enviando}>
-          {enviando ? "Abrindo o Mercado Pago…" : "Ir para o pagamento"}
+          {(enviando ? <Texto mensagem={"Abrindo o Mercado Pago…"} /> : <Texto mensagem={"Ir para o pagamento"} />)}
         </button>
-        <button type="button" className="button button--ghost" onClick={() => setAberto(false)} disabled={enviando}>
-          Voltar
-        </button>
+        <button type="button" className="button button--ghost" onClick={() => setAberto(false)} disabled={enviando}><Texto mensagem={"Voltar"} /></button>
       </div>
       {erro && <p className="notice notice--warning">{erro}</p>}
       <p className="compra__processado">
-        <span>Pagamento processado pelo</span>
+        <span><Texto mensagem={"Pagamento processado pelo"} /></span>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/marca/mercado-pago-branco.svg" alt="Mercado Pago" width={99} height={40} />
+        <AtributosTraduzidos atributos={["alt"]}><img src="/marca/mercado-pago-branco.svg" alt="Mercado Pago" width={99} height={40} /></AtributosTraduzidos>
       </p>
-      <small className="compra__nota">Pix, cartão ou boleto, no site do Mercado Pago. Sem assinatura automática.</small>
+      <small className="compra__nota"><Texto mensagem={"Pix, cartão ou boleto, no site do Mercado Pago. Sem assinatura automática."} /></small>
     </form>
   );
 }

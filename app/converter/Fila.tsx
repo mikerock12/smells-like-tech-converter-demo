@@ -1,5 +1,6 @@
 "use client";
 
+import { Texto } from "@/app/IdiomaDoSite";
 import { formatBytes, savingsPercent } from "@/packages/converter-core/index.mjs";
 
 import type { Job, Resultado } from "@/lib/converter/queue";
@@ -60,25 +61,19 @@ export default function Fila({
   return (
     <section className="panel" aria-labelledby="fila-titulo">
       <div className="panel__head">
-        <h2 id="fila-titulo" className="panel__title">
-          Conversões
-        </h2>
+        <h2 id="fila-titulo" className="panel__title"><Texto mensagem={"Conversões"} /></h2>
         <div className="panel__actions">
           {resultados.length > 1 && (
-            <button type="button" className="button" onClick={() => baixarTodos(resultados)}>
-              Baixar {resultados.length} arquivos
-            </button>
+            <button type="button" className="button" onClick={() => baixarTodos(resultados)}><Texto mensagem={"Baixar "} />{resultados.length}<Texto mensagem={" arquivos"} /></button>
           )}
-          <button type="button" className="button" onClick={onClear}>
-            Limpar encerrados
-          </button>
+          <button type="button" className="button" onClick={onClear}><Texto mensagem={"Limpar encerrados"} /></button>
         </div>
       </div>
 
       {prontos.length > 0 && totalOut > 0 && (
         <p className="summary">
-          {prontos.length} pronto(s): {formatBytes(totalIn)} → {formatBytes(totalOut)}{" "}
-          {totalOut < totalIn && <strong>({savingsPercent(totalIn, totalOut)}% menor)</strong>}
+          {prontos.length}<Texto mensagem={" pronto(s): "} />{formatBytes(totalIn)} → {formatBytes(totalOut)}{" "}
+          {totalOut < totalIn && <strong>({savingsPercent(totalIn, totalOut)}<Texto mensagem={"% menor)"} /></strong>}
         </p>
       )}
 
@@ -92,10 +87,10 @@ export default function Fila({
       </ul>
 
       {rodando > 0 && (
-        <p className="summary summary--muted">Processando no seu computador — {rodando} em andamento. Nada está sendo enviado.</p>
+        <p className="summary summary--muted"><Texto mensagem={"Processando no seu computador — "} />{rodando}<Texto mensagem={" em andamento. Nada está sendo enviado."} /></p>
       )}
       {jobs.some((job) => job.status === "running") && (
-        <p className="summary summary--muted">Mantenha esta aba aberta: a tela fica acesa enquanto converte, e o andamento aparece no título da aba e nas notificações quando você troca de aba ou de app. O navegador pode desacelerar ou pausar a página em segundo plano e congela tudo com a tela bloqueada. Para converter com a tela desligada, use o app Android, o aplicativo do Windows ou o plugin.</p>
+        <p className="summary summary--muted"><Texto mensagem={"Mantenha esta aba aberta: a tela fica acesa enquanto converte, e o andamento aparece no título da aba e nas notificações quando você troca de aba ou de app. O navegador pode desacelerar ou pausar a página em segundo plano e congela tudo com a tela bloqueada. Para converter com a tela desligada, use o app Android, o aplicativo do Windows ou o plugin."} /></p>
       )}
     </section>
   );
@@ -113,9 +108,9 @@ function JobRow({ job, onCancel, onRemove, onRetry }: { job: Job; onCancel: () =
           {nome}
         </p>
         <p className="job__meta">
-          <span className="job__ferramenta">{job.titulo}</span> · {formatBytes(job.inputSize)}
+          <span className="job__ferramenta"><Texto mensagem={job.titulo} /></span> · {formatBytes(job.inputSize)}
           {job.resultados && job.resultados.length === 1 && <ResumoDoResultado resultado={job.resultados[0]} entrada={job.inputSize} />}
-          {job.resultados && job.resultados.length > 1 && <> → {job.resultados.length} arquivos</>}
+          {job.resultados && job.resultados.length > 1 && <> → {job.resultados.length}<Texto mensagem={" arquivos"} /></>}
           {job.nota ? <> · {job.nota}</> : null}
         </p>
 
@@ -123,7 +118,7 @@ function JobRow({ job, onCancel, onRemove, onRetry }: { job: Job; onCancel: () =
           <div className="progress" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
             <div className="progress__bar" style={{ width: `${percent}%` }} />
             <span className="progress__label">
-              {job.status === "pending" ? "na fila" : job.etapa} {job.status === "running" ? `${percent}%` : ""}
+              {(job.status === "pending" ? <Texto mensagem={"na fila"} /> : <Texto mensagem={job.etapa} />)} {job.status === "running" ? `${percent}%` : ""}
               {job.status === "running" && job.segundosRestantes !== null ? <> · {tempoRestante(job.segundosRestantes)}</> : null}
             </span>
           </div>
@@ -132,33 +127,26 @@ function JobRow({ job, onCancel, onRemove, onRetry }: { job: Job; onCancel: () =
         {job.status === "failed" && <p className="job__error">{job.error}</p>}
         {job.status === "failed" && job.erroDetalhes && (
           <details className="job__detalhes">
-            <summary>Detalhes</summary>
+            <summary><Texto mensagem={"Detalhes"} /></summary>
             <pre>{job.erroDetalhes}</pre>
           </details>
         )}
-        {job.status === "cancelled" && <p className="job__meta">Cancelado.</p>}
+        {job.status === "cancelled" && <p className="job__meta"><Texto mensagem={"Cancelado."} /></p>}
       </div>
 
       <div className="job__actions">
         {job.resultados?.map((resultado) => (
-          <a key={resultado.url} className="button button--primary" href={resultado.url} download={resultado.nome}>
-            Baixar{job.resultados && job.resultados.length > 1 ? ` ${resultado.nome.split(".").pop()?.toUpperCase()}` : ""}
+          <a key={resultado.url} className="button button--primary" href={resultado.url} download={resultado.nome}><Texto mensagem={"Baixar"} />{job.resultados && job.resultados.length > 1 ? ` ${resultado.nome.split(".").pop()?.toUpperCase()}` : ""}
           </a>
         ))}
         {ativo && (
-          <button type="button" className="button" onClick={onCancel}>
-            Cancelar
-          </button>
+          <button type="button" className="button" onClick={onCancel}><Texto mensagem={"Cancelar"} /></button>
         )}
         {job.status === "failed" && (
-          <button type="button" className="button" onClick={onRetry}>
-            Tentar de novo
-          </button>
+          <button type="button" className="button" onClick={onRetry}><Texto mensagem={"Tentar de novo"} /></button>
         )}
         {!ativo && (
-          <button type="button" className="button button--ghost" onClick={onRemove} aria-label={`Remover ${nome}`}>
-            Remover
-          </button>
+          <button type="button" className="button button--ghost" onClick={onRemove} aria-label={`Remover ${nome}`}><Texto mensagem={"Remover"} /></button>
         )}
       </div>
     </li>
@@ -198,7 +186,7 @@ function PluginRow({ item, cliente, onCancel, onRemove }: { item: TrabalhoDoPlug
           {item.nome}
         </p>
         <p className="job__meta">
-          <span className="job__ferramenta">{item.titulo}</span> · {formatBytes(item.bytes)} · <span className="job__origem">pelo plugin</span>
+          <span className="job__ferramenta"><Texto mensagem={item.titulo} /></span> · {formatBytes(item.bytes)} · <span className="job__origem"><Texto mensagem={"pelo plugin"} /></span>
           {trabalho && trabalho.bytesDeSaida > 0 && <> → {formatBytes(trabalho.bytesDeSaida)}</>}
         </p>
 
@@ -206,32 +194,27 @@ function PluginRow({ item, cliente, onCancel, onRemove }: { item: TrabalhoDoPlug
           <div className="progress" role="progressbar" aria-valuenow={porcento} aria-valuemin={0} aria-valuemax={100}>
             <div className="progress__bar" style={{ width: `${porcento}%` }} />
             <span className="progress__label">
-              {trabalho ? `${trabalho.etapa} ${porcento}%` : "enviando ao plugin"}
+              {(trabalho ? `${trabalho.etapa} ${porcento}%` : <Texto mensagem={"enviando ao plugin"} />)}
               {trabalho?.velocidade ? ` · ${trabalho.velocidade.toFixed(1)}×` : ""}
               {tempoRestante(trabalho?.segundosRestantes) ? ` · ${tempoRestante(trabalho?.segundosRestantes)}` : ""}
             </span>
           </div>
         )}
 
-        {trabalho?.mensagem && !falhou && <p className="job__meta">{trabalho.mensagem}</p>}
+        {trabalho?.mensagem && !falhou && <p className="job__meta"><Texto mensagem={trabalho.mensagem} /></p>}
         {falhou && <p className="job__error">{item.erro ?? trabalho?.erro}</p>}
       </div>
 
       <div className="job__actions">
         {trabalho?.arquivos.map((produzido) => (
-          <a key={produzido.indice} className="button button--primary" href={cliente.enderecoDoArquivo(trabalho.id, produzido.indice, trabalho.chaveDoArquivo)} download={produzido.nome}>
-            Baixar {trabalho.arquivos.length > 1 ? produzido.nome.split(".").pop()?.toUpperCase() : ""}
+          <a key={produzido.indice} className="button button--primary" href={cliente.enderecoDoArquivo(trabalho.id, produzido.indice, trabalho.chaveDoArquivo)} download={produzido.nome}><Texto mensagem={"Baixar "} />{trabalho.arquivos.length > 1 ? produzido.nome.split(".").pop()?.toUpperCase() : ""}
           </a>
         ))}
         {emAndamento && (
-          <button type="button" className="button" onClick={onCancel}>
-            Cancelar
-          </button>
+          <button type="button" className="button" onClick={onCancel}><Texto mensagem={"Cancelar"} /></button>
         )}
         {!emAndamento && (
-          <button type="button" className="button button--ghost" onClick={onRemove}>
-            Remover
-          </button>
+          <button type="button" className="button button--ghost" onClick={onRemove}><Texto mensagem={"Remover"} /></button>
         )}
       </div>
     </li>

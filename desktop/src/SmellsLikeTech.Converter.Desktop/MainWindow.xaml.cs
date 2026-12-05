@@ -19,6 +19,8 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        if (Content is FrameworkElement raiz && Linguagem.Pacotes.DaDireitaParaEsquerda)
+            raiz.FlowDirection = FlowDirection.RightToLeft;
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
@@ -31,7 +33,15 @@ public sealed partial class MainWindow : Window
         }
 
         TitleIcon.Source = new BitmapImage(BrandInfo.AssetUri("icon-128.png"));
-        TitleWordmark.Source = new BitmapImage(BrandInfo.AssetUri("title.png"));
+        if (App.IsRockPrecisionStudio)
+        {
+            Title = Linguagem.T("SLT Rock Precision · Estúdio Musical");
+            TitleWordmark.Visibility = DesktopBadge.Visibility = Visibility.Collapsed;
+            StudioWordmark.Visibility = Visibility.Visible;
+            Navigation.IsPaneVisible = false;
+            Navigation.MenuItems.Clear();
+        }
+        else TitleWordmark.Source = new BitmapImage(BrandInfo.AssetUri("title.png"));
 
         // Maximizada na primeira abertura; depois, como o usuário deixou. O tamanho de
         // restauração sai da área útil do monitor, não de uma medida fixa.
@@ -40,7 +50,7 @@ public sealed partial class MainWindow : Window
         // Trabalho longo: o PC não dorme e o ícone na barra de tarefas mostra o andamento.
         var originalTitle = AppWindow.Title;
         BackgroundWork.Attach(WinRT.Interop.WindowNative.GetWindowHandle(this), text => AppWindow.Title = text is null ? originalTitle : $"{text} — {originalTitle}");
-        BackgroundWork.Follow(App.Services.Queue);
+        if (!App.IsRockPrecisionStudio) BackgroundWork.Follow(App.Services.Queue);
 
         RootGrid.Loaded += OnLoaded;
         AppWindow.Closing += OnClosing;
@@ -66,6 +76,12 @@ public sealed partial class MainWindow : Window
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        if (App.IsRockPrecisionStudio)
+        {
+            ContentFrame.Navigate(typeof(MusicPage));
+            return;
+        }
+
         App.CreateQueueViewModel(DispatcherQueue);
         ContentFrame.Navigate(typeof(StartPage));
 
@@ -92,7 +108,7 @@ public sealed partial class MainWindow : Window
 
     private void OnNavigationSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        if (!App.IsReady || args.SelectedItem is not NavigationViewItem item)
+        if (App.IsRockPrecisionStudio || !App.IsReady || args.SelectedItem is not NavigationViewItem item)
         {
             return;
         }
@@ -188,6 +204,7 @@ public sealed partial class MainWindow : Window
     /// </summary>
     public void Open(string destino)
     {
+        if (App.IsRockPrecisionStudio) return;
         if (destino == "transcribe")
         {
             ContentFrame.Navigate(typeof(HomePage), HomePage.Transcrever);
@@ -208,6 +225,7 @@ public sealed partial class MainWindow : Window
     /// </summary>
     public void ShowBatch(IReadOnlyList<string> paths)
     {
+        if (App.IsRockPrecisionStudio) return;
         ContentFrame.Navigate(typeof(BatchPage), paths);
         Select("batch");
     }

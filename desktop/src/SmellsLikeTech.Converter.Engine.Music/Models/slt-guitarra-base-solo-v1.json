@@ -1,0 +1,10 @@
+{
+  "id": "slt-guitarra-base-solo-v1",
+  "file": "slt-guitarra-base-solo-v1.onnx",
+  "bytes": 1548397,
+  "sha256": "29e639c9799fb78eb33d662bc6f6ec98d908fa05d3871d56c204f211c8cb6122",
+  "sampleRate": 44100,
+  "window": 1024,
+  "hop": 256,
+  "frames": 257
+}

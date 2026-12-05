@@ -91,7 +91,7 @@ public sealed class MusicLibrary(string root)
 }
 
 /// <summary>Importacao, exportacao, separacao e limpeza da criacao musical (FFmpeg + nucleo comum).</summary>
-public sealed partial class MusicTools(Func<string> ffmpegPath, ProcessRunner runner, string tempRoot, string modelsRoot)
+public sealed partial class MusicTools(Func<string> ffmpegPath, ProcessRunner runner, string tempRoot, string modelsRoot, bool useLegacyRockPath = false)
 {
     private async Task FfmpegAsync(IReadOnlyList<string> arguments, CancellationToken token)
     {
@@ -280,12 +280,105 @@ public sealed partial class MusicTools(Func<string> ffmpegPath, ProcessRunner ru
     private static readonly SemaphoreSlim ModelDownloads = new(1, 1);
 
     private static string? ExperimentalModelPath => Environment.GetEnvironmentVariable("SLT_MUSIC_ROFORMER_ONNX");
+    private static string OldRockInstallPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "SmellsLikeTechConverter", "Modelos", "musica", RoFormerManifest.Rock.FileName);
+    private string RockInstallPath => Path.Combine(modelsRoot, "musica", RoFormerManifest.Rock.FileName);
+    private static string? DeveloperRockPath => Environment.GetEnvironmentVariable("SLT_MUSIC_ROCK_PRECISION_ONNX");
+    private string RockModelPath => DeveloperRockPath is { Length: > 0 } custom && Ready(custom, RoFormerManifest.Rock.Bytes)
+        ? custom : !useLegacyRockPath || Ready(RockInstallPath, RoFormerManifest.Rock.Bytes) ? RockInstallPath : OldRockInstallPath;
     private static readonly SemaphoreSlim RoFormerSlot = new(1, 1);
     public static bool HasExperimentalRoFormer => MusicNative.HasComplexStft &&
         ExperimentalModelPath is { Length: > 0 } path && File.Exists(path);
     public static string ExperimentalRoFormerId => MusicRoFormer.Id;
     public static IReadOnlyList<MusicStemDefinition> ExperimentalRoFormerStems => MusicRoFormer.Stems;
     public static bool SupportsRoFormer => MusicNative.HasComplexStft;
+    public static bool SupportsRockPrecision => MusicNative.HasRockPrecision && Environment.Is64BitProcess;
+    public bool RockDownloaded => Ready(RockInstallPath, RoFormerManifest.Rock.Bytes) ||
+        useLegacyRockPath && Ready(OldRockInstallPath, RoFormerManifest.Rock.Bytes);
+    public bool RockReady => SupportsRockPrecision && Ready(RockModelPath, RoFormerManifest.Rock.Bytes);
+    public static bool HasLocalRockPrecision => SupportsRockPrecision &&
+        Ready(DeveloperRockPath ?? OldRockInstallPath, RoFormerManifest.Rock.Bytes);
+    public const string RockProfile = "rock-precision-v1";
+    public static string RockModelId => RoFormerManifest.Rock.Id;
+    public static string RockModelSha256 => RoFormerManifest.Rock.Sha256;
+    public static bool HasLocalRockGuitar => MusicRockGuitar.IsInstalled;
+    public const string RockGuitarModelId = MusicRockGuitar.Id;
+    public static bool HasRockDrumSpecialist => MusicRockSpecialists.Drums.IsInstalled;
+    public static bool HasRockBackingSpecialist => MusicRockSpecialists.Vocals.IsInstalled;
+    public static bool HasRockDuality => MusicRockDuality.IsInstalled;
+    public static bool HasRockDuet => MusicRockDuet.IsInstalled;
+    public static bool HasDryPaintGuitar => MusicRockDuet.Guitar.IsInstalled;
+    public static string DryPaintGuitarId => MusicRockDuet.Guitar.Id;
+    public const string RockDualityId = MusicRockDuality.Id;
+    public const string RockDuetId = MusicRockDuet.Id;
+    public static IReadOnlyList<MusicStemDefinition> RockDualityStems => MusicRockDuality.Stems;
+    public static IReadOnlyList<MusicStemDefinition> RockGroupedVoiceStems => MusicRockDuality.GroupedStems;
+    public static string RockDrumSpecialistId => MusicRockSpecialists.Drums.Id;
+    public static string RockBackingSpecialistId => MusicRockSpecialists.Vocals.Id;
+    public static IReadOnlyList<MusicStemDefinition> RockStems(bool splitVoice, bool splitGuitar = false) =>
+        RockGuitarStems(RoFormerManifest.Rock.Stems(splitVoice), splitGuitar);
+
+    public static long RockDownloadBytes => RoFormerManifest.Rock.Bytes;
+
+    public Task DownloadRockAsync(HttpClient http, IProgress<double>? progress, CancellationToken token)
+    {
+        if (!SupportsRockPrecision)
+            throw new ConversionException("model_missing", "O núcleo deste computador não oferece suporte ao Rock Precision.");
+        var model = RoFormerManifest.Rock;
+        return DownloadVerifiedAsync(http, RockInstallPath, model.Bytes, model.Sha256,
+            $"https://converter.smellsliketech.com.br/modelos/{model.FileName}", progress, token);
+    }
+
+    public Task EnsureRockAsync(HttpClient http, IProgress<double>? progress, CancellationToken token) =>
+        RockModelPath != RockInstallPath && RockReady
+            ? Task.CompletedTask : DownloadRockAsync(http, progress, token);
+
+    /// <summary>Baixa um modelo Dry Paint (vozes ou guitarra) do R2, conferindo tamanho e SHA-256.</summary>
+    public Task DownloadRockSpecialistAsync(HttpClient http, string key, IProgress<double>? progress, CancellationToken token)
+    {
+        if (!SupportsRockPrecision)
+            throw new ConversionException("model_missing", "O núcleo deste computador não oferece suporte ao Rock Precision.");
+        var model = RockSpecialist(key) ?? throw new ArgumentOutOfRangeException(nameof(key));
+        return DownloadVerifiedAsync(http, model.InstallPath, model.Bytes, model.Hash,
+            $"https://converter.smellsliketech.com.br/modelos/{model.File}", progress, token);
+    }
+
+    /// <summary>Baixa o modelo Dry Paint só se ele ainda não estiver instalado em nenhuma das pastas conhecidas.</summary>
+    public Task EnsureRockSpecialistAsync(HttpClient http, string key, IProgress<double>? progress, CancellationToken token) =>
+        (RockSpecialist(key) ?? throw new ArgumentOutOfRangeException(nameof(key))).IsInstalled
+            ? Task.CompletedTask : DownloadRockSpecialistAsync(http, key, progress, token);
+
+    /// <summary>O modelo está instalado fora da pasta do Converter (Estúdio experimental ou variável de ambiente) e não é excluído daqui.</summary>
+    public static bool HasRockSpecialistElsewhere(string key) =>
+        RockSpecialist(key) is { IsInstalled: true } model && !Ready(model.InstallPath, model.Bytes);
+
+    public static long RockSpecialistBytes(string key) => RockSpecialist(key)?.Bytes ?? 0;
+
+    public static bool RockSpecialistDownloaded(string key) =>
+        RockSpecialist(key) is { } specialist && Ready(specialist.InstallPath, specialist.Bytes);
+
+    public async Task DeleteRockAsync(CancellationToken token, string? key = null)
+    {
+        var path = key is null ? RockInstallPath : (RockSpecialist(key) ??
+            throw new ArgumentOutOfRangeException(nameof(key))).InstallPath;
+        await ModelDownloads.WaitAsync(token);
+        try
+        {
+            File.Delete(path);
+            if (key is null && useLegacyRockPath) File.Delete(OldRockInstallPath);
+        }
+        finally { ModelDownloads.Release(); }
+    }
+
+    private static MusicRockDuet.Model? RockSpecialist(string key) => key switch
+    {
+        "dueto" => MusicRockDuet.Duet,
+        "guitarra" => MusicRockDuet.Guitar,
+        _ => null
+    };
+
+    private static IReadOnlyList<MusicStemDefinition> RockGuitarStems(IReadOnlyList<MusicStemDefinition> stems, bool splitGuitar) =>
+        splitGuitar ? stems.SelectMany(stem => stem.Id == "guitarra" ? MusicRockGuitar.Stems : [stem]).ToArray() : stems;
     public bool ModelInstalled(bool roformer) => Ready(roformer ? RoFormerPath : ModelPath,
         roformer ? MusicRoFormer.Bytes : MusicSeparation.ModelBytes);
 
@@ -296,19 +389,151 @@ public sealed partial class MusicTools(Func<string> ffmpegPath, ProcessRunner ru
         finally { ModelDownloads.Release(); }
     }
 
-    public async Task<IReadOnlyList<(MusicStemDefinition Stem, string Path)>> SeparateRoFormerAsync(
+    public Task<IReadOnlyList<(MusicStemDefinition Stem, string Path)>> SeparateRoFormerAsync(
         string input, string outputFolder, int rate, IProgress<(string Stage, double Fraction)>? progress, CancellationToken token,
-        bool refineHighs = false)
+        bool refineHighs = false) => SeparateRoFormerModelAsync(input, outputFolder, rate, progress, token, refineHighs,
+            RoFormerManifest.Legacy, ModelInstalled(true) ? RoFormerPath : ExperimentalModelPath, false, 0, null);
+
+    public Task<IReadOnlyList<(MusicStemDefinition Stem, string Path)>> SeparateRockDualityAsync(
+        string input, string outputFolder, int rate, IProgress<(string Stage, double Fraction)>? progress, CancellationToken token) =>
+        SeparateRockDualityAsync(input, outputFolder, rate, progress, token, splitVoice: true);
+
+    public async Task<IReadOnlyList<(MusicStemDefinition Stem, string Path)>> SeparateRockDualityAsync(
+        string input, string outputFolder, int rate, IProgress<(string Stage, double Fraction)>? progress, CancellationToken token,
+        bool splitVoice)
     {
-        string? model = ModelInstalled(true) ? RoFormerPath : ExperimentalModelPath;
+        var stems = splitVoice ? RockDualityStems : RockGroupedVoiceStems;
+        var work = Path.Combine(tempRoot, $"duality-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(work);
+        var results = new List<(MusicStemDefinition Stem, string Path)>();
+        try
+        {
+            progress?.Report(("Preparando o áudio", 0));
+            var at44 = Path.Combine(work, "entrada.wav");
+            await FfmpegAsync(["-hide_banner", "-nostdin", "-y", "-i", input, "-vn", "-ac", "2", "-ar", "44100", "-c:a", "pcm_f32le", at44], token);
+            await RoFormerSlot.WaitAsync(token);
+            try
+            {
+                progress?.Report(("Conferindo os pesos Duality", 0));
+                using var session = await MusicRockDuality.OpenAsync(token);
+                await Task.Run(() =>
+                {
+                    using var source = new MappedWavSource(at44);
+                    var writers = new List<StreamingWavWriter>();
+                    try
+                    {
+                        foreach (var stem in stems)
+                            writers.Add(new StreamingWavWriter(Path.Combine(work, $"{stem.Id}.wav"), 2, MusicSeparation.ModelRate));
+                        MusicRockDuality.Separate(source, session, writers, progress, token, splitVoice);
+                    }
+                    finally
+                    {
+                        foreach (var writer in writers) writer.Dispose();
+                    }
+                }, token);
+            }
+            finally { RoFormerSlot.Release(); }
+
+            Directory.CreateDirectory(outputFolder);
+            foreach (var stem in stems)
+            {
+                var output = Path.Combine(outputFolder, $"{stem.Id}-{Guid.NewGuid():N}.wav");
+                results.Add((stem, output));
+                await ResampleAsync(Path.Combine(work, $"{stem.Id}.wav"), output, rate, token);
+            }
+            return results;
+        }
+        catch
+        {
+            foreach (var (_, path) in results) File.Delete(path);
+            throw;
+        }
+        finally
+        {
+            try { Directory.Delete(work, true); } catch (IOException) { }
+        }
+    }
+
+    private sealed class VoiceProgress(IProgress<(string Stage, double Fraction)>? sink, double start, double finish)
+        : IProgress<(string Stage, double Fraction)>
+    {
+        public void Report((string Stage, double Fraction) value) =>
+            sink?.Report((value.Stage, start + (finish - start) * value.Fraction));
+    }
+
+    private static void SumVocalPair(string leadPath, string backingPath, string output, CancellationToken token)
+    {
+        using var lead = new MappedWavSource(leadPath);
+        using var backing = new MappedWavSource(backingPath);
+        using var writer = new StreamingWavWriter(output, 2, MusicSeparation.ModelRate);
+        const int block = 16384;
+        float[][] pair = [new float[block], new float[block]];
+        var extra = new float[block];
+        for (long start = 0; start < lead.Frames; start += block)
+        {
+            token.ThrowIfCancellationRequested();
+            int count = (int)Math.Min(block, lead.Frames - start);
+            for (int c = 0; c < 2; ++c)
+            {
+                lead.Copy(c, start, count, pair[c]);
+                backing.Copy(c, start, count, extra);
+                for (int i = 0; i < count; ++i) pair[c][i] += extra[i];
+            }
+            writer.Write(pair, 0, count);
+        }
+    }
+
+    private static void SplitDuetPair(string work, CancellationToken token,
+        IProgress<(string Stage, double Fraction)>? progress)
+    {
+        var guide = Path.Combine(work, "voz_principal-44k.wav");
+        var originalBacking = Path.Combine(work, "backing_vocal-44k.wav");
+        var grouped = Path.Combine(work, "vozes-dueto.wav");
+        var lead = Path.Combine(work, "lead-dueto.wav");
+        var backing = Path.Combine(work, "backing-dueto.wav");
+        SumVocalPair(guide, originalBacking, grouped, token);
+        MusicRockDuet.Separate(grouped, guide, lead, backing, token, progress);
+        File.Move(lead, guide, true);
+        File.Move(backing, originalBacking, true);
+    }
+
+    public Task<IReadOnlyList<(MusicStemDefinition Stem, string Path)>> SeparateRockPrecisionAsync(
+        string input, string outputFolder, int rate, IProgress<(string Stage, double Fraction)>? progress, CancellationToken token,
+        int strength = 2, bool splitVoice = true, bool refineHighs = false, IDictionary<string, string>? presence = null,
+        bool splitGuitar = false, bool useDrumSpecialist = false, bool useBackingSpecialist = false, bool useVocalDuet = false)
+    {
+        if (!RockReady)
+            throw new ConversionException("model_missing", "Configure os pesos verificados do Rock Precision para o ensaio local.");
+        if (strength is < 0 or > 3)
+            throw new ConversionException("invalid_profile", "Intensidade da recuperação de bateria inválida.");
+        return SeparateRoFormerModelAsync(input, outputFolder, rate, progress, token, refineHighs,
+            RoFormerManifest.Rock, RockModelPath, splitVoice, strength, presence, splitGuitar, useDrumSpecialist, useBackingSpecialist, useVocalDuet);
+    }
+
+    private async Task<IReadOnlyList<(MusicStemDefinition Stem, string Path)>> SeparateRoFormerModelAsync(
+        string input, string outputFolder, int rate, IProgress<(string Stage, double Fraction)>? progress, CancellationToken token,
+        bool refineHighs, RoFormerManifest manifest, string? model, bool splitVoice, int strength, IDictionary<string, string>? presence,
+        bool splitGuitar = false, bool useDrumSpecialist = false, bool useBackingSpecialist = false, bool useVocalDuet = false)
+    {
         if (!MusicNative.HasComplexStft || string.IsNullOrEmpty(model) || !File.Exists(model))
             throw new ConversionException("model_missing", "O RoFormer experimental não está instalado.");
         progress?.Report(("Conferindo o modelo RoFormer", 0));
         await using var modelFile = File.OpenRead(model);
-        if (modelFile.Length != MusicRoFormer.Bytes ||
-            Convert.ToHexStringLower(await SHA256.HashDataAsync(modelFile, token)) != MusicRoFormer.Sha256)
+        if (modelFile.Length != manifest.Bytes ||
+            Convert.ToHexStringLower(await SHA256.HashDataAsync(modelFile, token)) != manifest.Sha256)
             throw new ConversionException("model_mismatch", "O arquivo do RoFormer não confere com o SHA-256 esperado.");
+        var dryPaintGuitar = splitGuitar && HasDryPaintGuitar;
+        var guitarModel = splitGuitar && !dryPaintGuitar ? await MusicRockGuitar.LoadAsync(token) : null;
+        var drumModel = useDrumSpecialist && strength > 0 ? await MusicRockSpecialists.Drums.LoadAsync(token) : null;
+        useVocalDuet &= splitVoice;
+        var backingModel = useBackingSpecialist && splitVoice && !useVocalDuet
+            ? await MusicRockSpecialists.Vocals.LoadAsync(token) : null;
+        var roformerEnd = useVocalDuet || dryPaintGuitar ? .55 : 1;
+        var voiceEnd = dryPaintGuitar && useVocalDuet ? .8 : dryPaintGuitar ? roformerEnd : 1;
 
+        var stems = manifest.Stems(splitVoice);
+        var firstStems = backingModel is null ? stems : manifest.Stems(false);
+        var initialDrumRecovery = useDrumSpecialist ? 0 : strength;
         var work = Path.Combine(tempRoot, $"separacao-{Guid.NewGuid():N}");
         Directory.CreateDirectory(work);
         var results = new List<(MusicStemDefinition Stem, string Path)>();
@@ -321,37 +546,71 @@ public sealed partial class MusicTools(Func<string> ffmpegPath, ProcessRunner ru
             progress?.Report(("Aguardando o motor RoFormer", 0));
             await RoFormerSlot.WaitAsync(token);
             entered = true;
-            void Pass(string wav, string folder, double from, double span, string? stage)
-            {
-                Directory.CreateDirectory(folder);
-                using var source = new MappedWavSource(wav);
-                var writers = new List<StreamingWavWriter>();
-                try
-                {
-                    foreach (var stem in MusicRoFormer.Stems)
-                        writers.Add(new StreamingWavWriter(Path.Combine(folder, $"{stem.Id}-44k.wav"), 2, MusicSeparation.ModelRate));
-                    MusicRoFormer.Separate(source, model, writers,
-                        new DirectProgress<(string Stage, double Fraction)>(p => progress?.Report((stage ?? p.Stage, from + span * p.Fraction))), token);
-                }
-                finally
-                {
-                    foreach (var writer in writers) writer.Dispose();
-                }
-            }
             await Task.Run(() =>
             {
-                Pass(at44, work, 0, 1, null);
+                using (var source = new MappedWavSource(at44))
+                {
+                    var writers = new List<StreamingWavWriter>();
+                    try
+                    {
+                        foreach (var stem in firstStems)
+                            writers.Add(new StreamingWavWriter(Path.Combine(work, $"{stem.Id}-44k.wav"), 2, MusicSeparation.ModelRate));
+                        MusicRoFormer.Separate(source, model, writers, firstStems, manifest, initialDrumRecovery,
+                            new VoiceProgress(progress, 0, roformerEnd), token);
+                    }
+                    finally
+                    {
+                        foreach (var writer in writers) writer.Dispose();
+                    }
+                }
                 if (refineHighs)
                 {
-                    progress?.Report(("Refinando os agudos", 1));
-                    RefineHighs(MusicRoFormer.Stems.Select(st => Path.Combine(work, $"{st.Id}-44k.wav")).ToList(), MusicSeparation.ModelRate, token);
+                    progress?.Report(("Refinando os agudos", roformerEnd));
+                    RefineHighs(firstStems.Select(st => Path.Combine(work, $"{st.Id}-44k.wav")).ToList(), MusicSeparation.ModelRate, token);
                 }
+                if (drumModel is not null)
+                {
+                    progress?.Report(("Separando bateria da mistura com SCNet", roformerEnd));
+                    var prediction = Path.Combine(work, "bateria-scnet.wav");
+                    MusicRockSpecialists.Extract(at44, prediction, MusicRockSpecialists.Drums, drumModel, token);
+                    var blend = strength switch { 1 => 0.5f, 2 => 0.75f, _ => 1f };
+                    MusicRockSpecialists.ReplaceDrums(Path.Combine(work, "bateria-44k.wav"), Path.Combine(work, "outros-44k.wav"),
+                        prediction, blend, token);
+                }
+                if (backingModel is not null)
+                {
+                    progress?.Report(("Separando vozes com UVR Karaoke", 1));
+                    var vocals = Path.Combine(work, "vozes-44k.wav");
+                    var lead = Path.Combine(work, "voz_principal-44k.wav");
+                    MusicRockSpecialists.Extract(vocals, lead, MusicRockSpecialists.Vocals, backingModel, token);
+                    MusicRockSpecialists.Complement(vocals, lead, Path.Combine(work, "backing_vocal-44k.wav"), token);
+                }
+                if (useVocalDuet)
+                    SplitDuetPair(work, token, new VoiceProgress(progress, roformerEnd, voiceEnd));
+                if (presence is not null)
+                {
+                    using var reference = new MappedWavSource(at44);
+                    foreach (var stem in stems.Where(s => s.Id is "piano" or "backing_vocal"))
+                    {
+                        using var leaf = new MappedWavSource(Path.Combine(work, $"{stem.Id}-44k.wav"));
+                        presence[stem.Id] = ClassifyRockPresence(reference, leaf, token);
+                    }
+                }
+                if (guitarModel is not null)
+                {
+                    progress?.Report(("Dividindo guitarra base e solo · experimental", 1));
+                    MusicRockGuitar.Separate(Path.Combine(work, "guitarra-44k.wav"),
+                        Path.Combine(work, "guitarra_base-44k.wav"), Path.Combine(work, "guitarra_solo-44k.wav"), guitarModel, token);
+                }
+                if (dryPaintGuitar)
+                    MusicRockDuet.SeparateGuitar(Path.Combine(work, "guitarra-44k.wav"), Path.Combine(work, "guitarra_base-44k.wav"),
+                        Path.Combine(work, "guitarra_solo-44k.wav"), token, new VoiceProgress(progress, voiceEnd, 1));
             }, token);
             RoFormerSlot.Release();
             entered = false;
 
             Directory.CreateDirectory(outputFolder);
-            foreach (var stem in MusicRoFormer.Stems)
+            foreach (var stem in RockGuitarStems(stems, splitGuitar))
             {
                 progress?.Report(($"Voltando {stem.Label} à taxa do projeto", 1));
                 var output = Path.Combine(outputFolder, $"{stem.Id}-{Guid.NewGuid():N}.wav");
@@ -370,6 +629,24 @@ public sealed partial class MusicTools(Func<string> ffmpegPath, ProcessRunner ru
             if (entered) RoFormerSlot.Release();
             try { Directory.Delete(work, true); } catch (IOException) { }
         }
+    }
+
+    private static string ClassifyRockPresence(MappedWavSource reference, MappedWavSource leaf, CancellationToken token)
+    {
+        const int window = 44100 / 4;
+        var buffers = Enumerable.Range(0, 4).Select(_ => new float[window]).ToArray();
+        if (reference.Frames != leaf.Frames) throw new InvalidDataException("Faixa separada com duração divergente.");
+        uint state = 0;
+        for (long start = 0; start < leaf.Frames && state < 2; start += window)
+        {
+            token.ThrowIfCancellationRequested();
+            var n = (int)Math.Min(window, leaf.Frames - start);
+            reference.Copy(0, start, n, buffers[0]); reference.Copy(1, start, n, buffers[1]);
+            leaf.Copy(0, start, n, buffers[2]); leaf.Copy(1, start, n, buffers[3]);
+            state = Math.Max(state, MusicNative.ClassifyRockPresence(buffers[0].AsSpan(0, n), buffers[1].AsSpan(0, n),
+                buffers[2].AsSpan(0, n), buffers[3].AsSpan(0, n)));
+        }
+        return state switch { 0 => "likely_absent", 1 => "uncertain", _ => "present" };
     }
 
     public bool ModelReady => ModelInstalled(false);

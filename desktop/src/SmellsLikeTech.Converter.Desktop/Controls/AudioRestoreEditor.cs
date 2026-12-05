@@ -57,13 +57,13 @@ public sealed class AudioRestoreEditor : UserControl
         root.Children.Clear();
         root.Children.Add(new InfoBar
         {
-            IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Informational, Title = "Experimental",
-            Message = "Processado neste computador. A restauração estima e limpa; não recria o master original nem devolve o que a compressão ou a gravação cortaram. O original não muda.",
+            IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Informational, Title = Linguagem.T("Experimental"),
+            Message = Linguagem.T("Processado neste computador. A restauração estima e limpa; não recria o master original nem devolve o que a compressão ou a gravação cortaram. O original não muda."),
         });
         if (!MusicNative.HasAudioRestoration)
-            root.Children.Add(new InfoBar { IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Warning, Title = "Núcleo de áudio ausente", Message = "Reinstale o aplicativo para usar o restaurador." });
+            root.Children.Add(new InfoBar { IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Warning, Title = Linguagem.T("Núcleo de áudio ausente"), Message = Linguagem.T("Reinstale o aplicativo para usar o restaurador.") });
 
-        var profiles = new RadioButtons { Header = "Tipo de gravação" };
+        var profiles = new RadioButtons { Header = Linguagem.T("Tipo de gravação") };
         foreach (var p in AudioRestoration.Profiles) profiles.Items.Add(new RadioButton { Content = $"{p.Label} — {p.Summary}", Tag = p.Id });
         profiles.SelectedIndex = AudioRestoration.Profiles.ToList().FindIndex(p => p.Id == options.Profile);
         profiles.SelectionChanged += (_, _) =>
@@ -94,20 +94,20 @@ public sealed class AudioRestoreEditor : UserControl
         }
         else
         {
-            var intensity = new Slider { Header = $"Intensidade ({options.Intensity}%)", Minimum = 0, Maximum = 100, StepFrequency = 5, Value = options.Intensity, MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Stretch };
-            intensity.ValueChanged += (_, e) => { options = options with { Intensity = (int)e.NewValue }; intensity.Header = $"Intensidade ({options.Intensity}%)"; };
+            var intensity = new Slider { Header = Linguagem.T("Intensidade ({0}%)", $"{options.Intensity}"), Minimum = 0, Maximum = 100, StepFrequency = 5, Value = options.Intensity, MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Stretch };
+            intensity.ValueChanged += (_, e) => { options = options with { Intensity = (int)e.NewValue }; intensity.Header = Linguagem.T("Intensidade ({0}%)", $"{options.Intensity}"); };
             root.Children.Add(intensity);
         }
         if (options.Profile == "live")
         {
-            var ambience = new Slider { Header = $"Preservar plateia e ambiência ({options.PreserveAmbience}%)", Minimum = 0, Maximum = 100, StepFrequency = 5, Value = options.PreserveAmbience, MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Stretch };
-            ambience.ValueChanged += (_, e) => { options = options with { PreserveAmbience = (int)e.NewValue }; ambience.Header = $"Preservar plateia e ambiência ({options.PreserveAmbience}%)"; };
+            var ambience = new Slider { Header = Linguagem.T("Preservar plateia e ambiência ({0}%)", $"{options.PreserveAmbience}"), Minimum = 0, Maximum = 100, StepFrequency = 5, Value = options.PreserveAmbience, MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Stretch };
+            ambience.ValueChanged += (_, e) => { options = options with { PreserveAmbience = (int)e.NewValue }; ambience.Header = Linguagem.T("Preservar plateia e ambiência ({0}%)", $"{options.PreserveAmbience}"); };
             root.Children.Add(ambience);
         }
 
         if (options.Profile != "manual")
         {
-            var ai = new CheckBox { Content = "Reparo de compressão por IA (Apollo, experimental): recria os agudos que o MP3/AAC cortou, mantendo os graves do original. Fora do perfil MP3, só roda quando os agudos param de repente (compressão), não em microfone ou fita", IsChecked = options.Ai };
+            var ai = new CheckBox { Content = Linguagem.T("Reparo de compressão por IA (Apollo, experimental): recria os agudos que o MP3/AAC cortou, mantendo os graves do original. Fora do perfil MP3, só roda quando os agudos param de repente (compressão), não em microfone ou fita"), IsChecked = options.Ai };
             ai.Checked += (_, _) => { options = options with { Ai = true }; Build(); };
             ai.Unchecked += (_, _) => { options = options with { Ai = false }; Build(); };
             root.Children.Add(ai);
@@ -115,11 +115,11 @@ public sealed class AudioRestoreEditor : UserControl
         if (options.Ai || (options.Profile == "manual" && options.Steps.GetValueOrDefault("compressao") > 0)) root.Children.Add(ApolloModel());
 
         root.Children.Add(Label("O formato vem da lista acima (WAV 24 bits, FLAC 24 bits ou MP3 320 kbps). Salvar em WAV ou FLAC não melhora a qualidade por si: só evita perder mais na hora de gravar."));
-        var keep = new CheckBox { Content = "Manter o volume da entrada (o mesmo loudness em LUFS: mais alto parece melhor sem ser). Desligado, sai em −14 LUFS. Nos dois, o pico fica abaixo de −1 dBTP", IsChecked = options.KeepVolume };
+        var keep = new CheckBox { Content = Linguagem.T("Manter o volume da entrada (o mesmo loudness em LUFS: mais alto parece melhor sem ser). Desligado, sai em −14 LUFS. Nos dois, o pico fica abaixo de −1 dBTP"), IsChecked = options.KeepVolume };
         keep.Checked += (_, _) => options = options with { KeepVolume = true };
         keep.Unchecked += (_, _) => options = options with { KeepVolume = false };
         root.Children.Add(keep);
-        var report = new CheckBox { Content = "Salvar também o relatório técnico (.json com o diagnóstico e as etapas; sem o áudio)", IsChecked = options.Report };
+        var report = new CheckBox { Content = Linguagem.T("Salvar também o relatório técnico (.json com o diagnóstico e as etapas; sem o áudio)"), IsChecked = options.Report };
         report.Checked += (_, _) => options = options with { Report = true };
         report.Unchecked += (_, _) => options = options with { Report = false };
         root.Children.Add(report);
@@ -136,7 +136,7 @@ public sealed class AudioRestoreEditor : UserControl
         void Refresh()
         {
             var installed = tools.ApolloInstalled;
-            status.Text = $"Modelo Apollo ({Engine.Music.MusicTools.ApolloBytes / 1_000_000} MB): {(installed ? "baixado neste computador" : "ainda não baixado (baixa sozinho na primeira vez)")}. Lento: de 7 a 15 vezes a duração do áudio, medido; o tempo que falta aparece durante o reparo.";
+            status.Text = Linguagem.T("Modelo Apollo ({0} MB): {1}. Lento: de 7 a 15 vezes a duração do áudio, medido; o tempo que falta aparece durante o reparo.", $"{Engine.Music.MusicTools.ApolloBytes / 1_000_000}", $"{(installed ? "baixado neste computador" : "ainda não baixado (baixa sozinho na primeira vez)")}");
             action.Content = installed ? "Excluir modelo" : "Baixar agora";
             action.IsEnabled = true;
         }
@@ -146,7 +146,7 @@ public sealed class AudioRestoreEditor : UserControl
             try
             {
                 if (tools.ApolloInstalled) await tools.DeleteApolloAsync(CancellationToken.None);
-                else await tools.EnsureApolloAsync(App.Services.Http, new Progress<double>(f => status.Text = $"Baixando o modelo Apollo… {f:P0}"), CancellationToken.None);
+                else await tools.EnsureApolloAsync(App.Services.Http, new Progress<double>(f => status.Text = Linguagem.T("Baixando o modelo Apollo… {0}", $"{f:P0}")), CancellationToken.None);
             }
             catch (Exception e) when (e is IOException or HttpRequestException or Core.ConversionException or UnauthorizedAccessException)
             {

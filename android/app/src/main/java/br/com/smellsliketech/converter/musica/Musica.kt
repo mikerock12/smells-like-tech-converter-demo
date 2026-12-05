@@ -47,7 +47,7 @@ object Musica {
         Modelo("podcast", "Podcast", listOf("Apresentação", "Convidado", "Trilha"), emptyList()),
     )
 
-    private val ID = Regex("^[a-z0-9][a-z0-9-]{0,63}$")
+    private val ID = Regex("^[a-z0-9][a-z0-9_-]{0,63}$")
     private val COR = Regex("^#[0-9A-Fa-f]{6}$")
 
     fun idValido(id: String?) = id != null && ID.matches(id)

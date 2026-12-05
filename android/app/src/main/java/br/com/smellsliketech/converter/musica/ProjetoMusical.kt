@@ -43,7 +43,8 @@ data class ProjetoMusical(
         .put("punch", JSONObject().put("ligado", punch.ligado).put("entrada", punch.entrada).put("saida", punch.saida))
         .put("separacoes", JSONArray(separacoes.map { JSONObject().put("id", it.id).put("midia", it.midia).put("modo", it.modo).put("modelo", it.modelo).put("faixas", JSONArray(it.faixas))
             .putOpt("perfilDeQualidade", it.perfilDeQualidade).putOpt("perfilDeMascara", it.perfilDeMascara)
-            .putOpt("refinoDeAgudos", it.refinoDeAgudos).putOpt("bateriaRecuperada", it.bateriaRecuperada) }))
+            .putOpt("refinoDeAgudos", it.refinoDeAgudos).putOpt("bateriaRecuperada", it.bateriaRecuperada)
+            .putOpt("rockPrecision", it.rockPrecision) }))
 
     companion object {
         fun deJson(json: JSONObject): ProjetoMusical {
@@ -74,7 +75,8 @@ data class ProjetoMusical(
                     val faixas = s.optJSONArray("faixas")
                     RegistroDeSeparacao(s.optString("id"), s.optString("midia"), s.optString("modo", "4"), s.optString("modelo"), if (faixas == null) emptyList() else (0 until faixas.length()).map { faixas.optString(it) },
                         s.optString("perfilDeQualidade").takeIf(String::isNotEmpty), s.optString("perfilDeMascara").takeIf(String::isNotEmpty),
-                        if (s.has("refinoDeAgudos")) s.optBoolean("refinoDeAgudos") else null, if (s.has("bateriaRecuperada")) s.optBoolean("bateriaRecuperada") else null)
+                        if (s.has("refinoDeAgudos")) s.optBoolean("refinoDeAgudos") else null, if (s.has("bateriaRecuperada")) s.optBoolean("bateriaRecuperada") else null,
+                        s.optJSONObject("rockPrecision"))
                 },
             )
         }
@@ -110,6 +112,15 @@ data class ClipeMusical(
     val preservarTom: Boolean? = null,
 ) {
     val fim get() = inicio + duracao
+
+    fun recortar(de: Long, ate: Long, novoId: String = id): ClipeMusical {
+        require(de >= inicio && ate <= fim && ate > de)
+        val comprimento = ate - de
+        val entrada = (entradaSuave - (de - inicio)).coerceIn(0, comprimento)
+        return copy(id = novoId, inicio = de, duracao = comprimento,
+            inicioNaMidia = inicioNaMidia + Musica.arredondar((de - inicio) * (velocidade ?: 1.0)), entradaSuave = entrada,
+            saidaSuave = (saidaSuave - (fim - ate)).coerceIn(0, comprimento - entrada))
+    }
 
     fun paraJson(): JSONObject = JSONObject().put("id", id).put("midia", midia).put("inicio", inicio).put("inicioNaMidia", inicioNaMidia)
         .put("duracao", duracao).put("ganhoDb", ganhoDb).put("entradaSuave", entradaSuave).put("saidaSuave", saidaSuave).put("mudo", mudo).putOpt("nome", nome)
@@ -286,4 +297,5 @@ data class RestauracaoDaMidia(val intensidade: Int, val versao: Int = 1, val tip
 
 data class RegistroDeSeparacao(val id: String, val midia: String, val modo: String, val modelo: String, val faixas: List<String>,
                               val perfilDeQualidade: String? = null, val perfilDeMascara: String? = null,
-                              val refinoDeAgudos: Boolean? = null, val bateriaRecuperada: Boolean? = null)
+                              val refinoDeAgudos: Boolean? = null, val bateriaRecuperada: Boolean? = null,
+                              val rockPrecision: JSONObject? = null)

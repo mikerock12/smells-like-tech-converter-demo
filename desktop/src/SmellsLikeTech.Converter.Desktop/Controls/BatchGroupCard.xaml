@@ -1,6 +1,7 @@
 <UserControl
     x:Class="SmellsLikeTech.Converter.Desktop.Controls.BatchGroupCard"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:idiomas="using:SmellsLikeTech.Converter.Desktop"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:SmellsLikeTech.Converter.Desktop.ViewModels"
     xmlns:controls="using:SmellsLikeTech.Converter.Desktop.Controls">
@@ -45,18 +46,18 @@
                 <Border Height="1" Background="{StaticResource BrandStrokeBrush}" />
                 <RadioButton
                     x:Name="SameForAllRadio"
-                    Content="Converter todos do mesmo jeito"
+                    Content="{idiomas:Traducao Original='Converter todos do mesmo jeito'}"
                     IsChecked="True"
                     Checked="OnModeChanged" />
                 <RadioButton
                     x:Name="OneByOneRadio"
-                    Content="Configurar um por um"
+                    Content="{idiomas:Traducao Original='Configurar um por um'}"
                     Checked="OnModeChanged" />
             </StackPanel>
 
             <!-- Modo um por um: escolhe-se o arquivo, e os campos abaixo passam a ser dele -->
             <StackPanel x:Name="FilePickerPanel" Spacing="6" Visibility="Collapsed">
-                <TextBlock Text="Arquivo sendo configurado" Style="{StaticResource FieldLabelStyle}" />
+                <TextBlock Text="{idiomas:Traducao Original='Arquivo sendo configurado'}" Style="{StaticResource FieldLabelStyle}" />
                 <ListView
                     x:Name="FileList"
                     SelectionMode="Single"
@@ -125,7 +126,7 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0">
-                    <TextBlock Text="Conversão" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBlock Text="{idiomas:Traducao Original='Conversão'}" Style="{StaticResource FieldLabelStyle}" />
                     <ComboBox
                         x:Name="OperationCombo"
                         HorizontalAlignment="Stretch"
@@ -133,11 +134,11 @@
                         DisplayMemberPath="Title" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" x:Name="PresetPanel" Visibility="Collapsed">
-                    <TextBlock Text="Preset" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBlock Text="{idiomas:Traducao Original='Preset'}" Style="{StaticResource FieldLabelStyle}" />
                     <ComboBox
                         x:Name="PresetCombo"
                         HorizontalAlignment="Stretch"
-                        PlaceholderText="Nenhum"
+                        PlaceholderText="{idiomas:Traducao Original='Nenhum'}"
                         SelectionChanged="OnPresetChanged"
                         DisplayMemberPath="Name" />
                 </StackPanel>

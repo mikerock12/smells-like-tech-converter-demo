@@ -1,5 +1,6 @@
 <Page x:Class="SmellsLikeTech.Converter.Desktop.Pages.ImagePage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:idiomas="using:SmellsLikeTech.Converter.Desktop"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Background="{StaticResource BrandBackgroundBrush}" NavigationCacheMode="Required">
     <Page.KeyboardAccelerators>
@@ -9,145 +10,145 @@
     <Grid Padding="20" RowSpacing="12">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <StackPanel Spacing="10">
-            <TextBlock Text="Estúdio de imagem" Style="{ThemeResource TitleTextBlockStyle}"/>
+            <TextBlock Text="{idiomas:Traducao Original='Estúdio de imagem'}" Style="{ThemeResource TitleTextBlockStyle}"/>
             <ScrollViewer HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled">
                 <ContentControl x:Name="Toolbar"><StackPanel Orientation="Horizontal" Spacing="6">
-                    <Button Content="Abrir foto ou projeto" Click="OpenClick"/>
-                    <Button x:Name="AddTextButton" Content="+ Texto" Click="AddText" IsEnabled="False"/>
-                    <ComboBox x:Name="AddShape" PlaceholderText="+ Forma" IsEnabled="False" SelectionChanged="AddShapeChanged" AutomationProperties.Name="Acrescentar forma"/>
-                    <Button x:Name="UndoButton" Content="Desfazer" Click="Undo" IsEnabled="False" ToolTipService.ToolTip="Ctrl+Z"/>
-                    <Button x:Name="RedoButton" Content="Refazer" Click="Redo" IsEnabled="False" ToolTipService.ToolTip="Ctrl+Y"/>
-                    <Button x:Name="RotateButton" Content="Girar a tela 90°" Click="RotateCanvas" IsEnabled="False"/>
-                    <Button x:Name="CropButton" Content="Recortar composição" Click="CropClick" IsEnabled="False"/>
-                    <TextBox x:Name="CanvasBackground" PlaceholderText="Fundo: transparente" Width="170" AutomationProperties.Name="Cor do fundo da tela (#rrggbb ou vazio)" LostFocus="CanvasBackgroundChanged"/>
-                    <ToggleButton x:Name="BrushTool" Content="Pincel de máscara" IsEnabled="False"/>
-                    <ToggleButton x:Name="RemoveTool" Content="Remover objeto" IsEnabled="False"
-                                  ToolTipService.ToolTip="Pinte sobre o que quer tirar da foto: a área é preenchida com o que há em volta"/>
-                    <Slider x:Name="EraserSize" Header="Borracha (px)" Minimum="2" Maximum="200" Value="24" Width="140"/>
-                    <Button Content="Salvar projeto" Click="SaveClick" x:Name="SaveButton" IsEnabled="False"/>
-                    <ComboBox x:Name="Format" SelectedIndex="0" AutomationProperties.Name="Formato da imagem">
+                    <Button Content="{idiomas:Traducao Original='Abrir foto ou projeto'}" Click="OpenClick"/>
+                    <Button x:Name="AddTextButton" Content="{idiomas:Traducao Original='+ Texto'}" Click="AddText" IsEnabled="False"/>
+                    <ComboBox x:Name="AddShape" PlaceholderText="{idiomas:Traducao Original='+ Forma'}" IsEnabled="False" SelectionChanged="AddShapeChanged" AutomationProperties.Name="{idiomas:Traducao Original='Acrescentar forma'}"/>
+                    <Button x:Name="UndoButton" Content="{idiomas:Traducao Original='Desfazer'}" Click="Undo" IsEnabled="False" ToolTipService.ToolTip="{idiomas:Traducao Original='Ctrl+Z'}"/>
+                    <Button x:Name="RedoButton" Content="{idiomas:Traducao Original='Refazer'}" Click="Redo" IsEnabled="False" ToolTipService.ToolTip="{idiomas:Traducao Original='Ctrl+Y'}"/>
+                    <Button x:Name="RotateButton" Content="{idiomas:Traducao Original='Girar a tela 90°'}" Click="RotateCanvas" IsEnabled="False"/>
+                    <Button x:Name="CropButton" Content="{idiomas:Traducao Original='Recortar composição'}" Click="CropClick" IsEnabled="False"/>
+                    <TextBox x:Name="CanvasBackground" PlaceholderText="{idiomas:Traducao Original='Fundo: transparente'}" Width="170" AutomationProperties.Name="{idiomas:Traducao Original='Cor do fundo da tela (#rrggbb ou vazio)'}" LostFocus="CanvasBackgroundChanged"/>
+                    <ToggleButton x:Name="BrushTool" Content="{idiomas:Traducao Original='Pincel de máscara'}" IsEnabled="False"/>
+                    <ToggleButton x:Name="RemoveTool" Content="{idiomas:Traducao Original='Remover objeto'}" IsEnabled="False"
+                                  ToolTipService.ToolTip="{idiomas:Traducao Original='Pinte sobre o que quer tirar da foto: a área é preenchida com o que há em volta'}"/>
+                    <Slider x:Name="EraserSize" Header="{idiomas:Traducao Original='Borracha (px)'}" Minimum="2" Maximum="200" Value="24" Width="140"/>
+                    <Button Content="{idiomas:Traducao Original='Salvar projeto'}" Click="SaveClick" x:Name="SaveButton" IsEnabled="False"/>
+                    <ComboBox x:Name="Format" SelectedIndex="0" AutomationProperties.Name="{idiomas:Traducao Original='Formato da imagem'}">
                         <x:String>JXL</x:String><x:String>PNG</x:String><x:String>JPEG</x:String><x:String>WebP</x:String>
                     </ComboBox>
-                    <CheckBox x:Name="EnlargeExport" Content="Ampliar 2× · criação da SLTI (licença paga)"/>
-                    <Button Content="Exportar imagem" Click="ExportClick" x:Name="ExportButton" IsEnabled="False"/>
+                    <CheckBox x:Name="EnlargeExport" Content="{idiomas:Traducao Original='Ampliar 2× · criação da SLTI (licença paga)'}"/>
+                    <Button Content="{idiomas:Traducao Original='Exportar imagem'}" Click="ExportClick" x:Name="ExportButton" IsEnabled="False"/>
                 </StackPanel></ContentControl>
             </ScrollViewer>
         </StackPanel>
         <Grid Grid.Row="1" ColumnSpacing="14">
             <Grid.ColumnDefinitions><ColumnDefinition Width="200"/><ColumnDefinition Width="*"/><ColumnDefinition Width="300"/></Grid.ColumnDefinitions>
             <StackPanel Spacing="6">
-                <TextBlock Text="Camadas" Style="{ThemeResource SubtitleTextBlockStyle}"/>
-                <ListView x:Name="Layers" SelectionChanged="LayerChanged" MaxHeight="360" AutomationProperties.Name="Camadas (a de cima primeiro)"/>
+                <TextBlock Text="{idiomas:Traducao Original='Camadas'}" Style="{ThemeResource SubtitleTextBlockStyle}"/>
+                <ListView x:Name="Layers" SelectionChanged="LayerChanged" MaxHeight="360" AutomationProperties.Name="{idiomas:Traducao Original='Camadas (a de cima primeiro)'}"/>
                 <StackPanel Orientation="Horizontal" Spacing="4">
-                    <Button x:Name="UpButton" Content="Para frente" Click="MoveUp" IsEnabled="False"/>
-                    <Button x:Name="DownButton" Content="Para trás" Click="MoveDown" IsEnabled="False"/>
+                    <Button x:Name="UpButton" Content="{idiomas:Traducao Original='Para frente'}" Click="MoveUp" IsEnabled="False"/>
+                    <Button x:Name="DownButton" Content="{idiomas:Traducao Original='Para trás'}" Click="MoveDown" IsEnabled="False"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="4">
-                    <Button x:Name="DuplicateButton" Content="Duplicar" Click="DuplicateClick" IsEnabled="False"/>
-                    <Button x:Name="DeleteButton" Content="Excluir" Click="DeleteClick" IsEnabled="False"/>
+                    <Button x:Name="DuplicateButton" Content="{idiomas:Traducao Original='Duplicar'}" Click="DuplicateClick" IsEnabled="False"/>
+                    <Button x:Name="DeleteButton" Content="{idiomas:Traducao Original='Excluir'}" Click="DeleteClick" IsEnabled="False"/>
                 </StackPanel>
             </StackPanel>
             <Border Grid.Column="1" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="6">
-                <Grid><TextBlock x:Name="EmptyText" Text="Abra uma foto ou um projeto .sltimage" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                <Image x:Name="Preview" Stretch="Uniform" AutomationProperties.Name="Prévia da composição"
+                <Grid><TextBlock x:Name="EmptyText" Text="{idiomas:Traducao Original='Abra uma foto ou um projeto .sltimage'}" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Image x:Name="Preview" Stretch="Uniform" AutomationProperties.Name="{idiomas:Traducao Original='Prévia da composição'}"
                        PointerPressed="PreviewPressed" PointerMoved="PreviewMoved" PointerReleased="PreviewReleased" PointerCanceled="PreviewReleased"/></Grid>
             </Border>
             <ScrollViewer Grid.Column="2">
                 <ContentControl x:Name="Inspector" IsEnabled="False" HorizontalContentAlignment="Stretch"><StackPanel Spacing="8" x:Name="InspectorPanel">
-                    <Expander Header="Camada" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <Expander Header="{idiomas:Traducao Original='Camada'}" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                         <StackPanel Spacing="6">
-                            <TextBox x:Name="LayerName" Header="Nome" MaxLength="512"/>
+                            <TextBox x:Name="LayerName" Header="{idiomas:Traducao Original='Nome'}" MaxLength="512"/>
                             <StackPanel Orientation="Horizontal" Spacing="12">
-                                <CheckBox x:Name="VisibleLayer" Content="Visível"/>
-                                <CheckBox x:Name="LockedLayer" Content="Bloqueada"/>
+                                <CheckBox x:Name="VisibleLayer" Content="{idiomas:Traducao Original='Visível'}"/>
+                                <CheckBox x:Name="LockedLayer" Content="{idiomas:Traducao Original='Bloqueada'}"/>
                             </StackPanel>
-                            <Slider x:Name="OpacitySlider" Header="Opacidade" Minimum="0" Maximum="1" StepFrequency="0.01"/>
-                            <ComboBox x:Name="BlendMode" Header="Modo de mistura" HorizontalAlignment="Stretch"/>
-                            <CheckBox x:Name="ClipLayer" Content="Recortar pela camada de baixo"/>
+                            <Slider x:Name="OpacitySlider" Header="{idiomas:Traducao Original='Opacidade'}" Minimum="0" Maximum="1" StepFrequency="0.01"/>
+                            <ComboBox x:Name="BlendMode" Header="{idiomas:Traducao Original='Modo de mistura'}" HorizontalAlignment="Stretch"/>
+                            <CheckBox x:Name="ClipLayer" Content="{idiomas:Traducao Original='Recortar pela camada de baixo'}"/>
                         </StackPanel>
                     </Expander>
-                    <Expander Header="Posição e forma" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <Expander Header="{idiomas:Traducao Original='Posição e forma'}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                         <StackPanel Spacing="6">
-                            <NumberBox x:Name="PositionX" Header="Posição X" Minimum="-32768" Maximum="32768" SpinButtonPlacementMode="Compact"/>
-                            <NumberBox x:Name="PositionY" Header="Posição Y" Minimum="-32768" Maximum="32768" SpinButtonPlacementMode="Compact"/>
-                            <Slider x:Name="LayerScale" Header="Escala" Minimum="0.01" Maximum="8" StepFrequency="0.01"/>
-                            <Slider x:Name="Angle" Header="Rotação (graus)" Minimum="-180" Maximum="180" StepFrequency="1"/>
-                            <TextBlock Text="Perspectiva: deslocamento dos cantos (px)" TextWrapping="Wrap"/>
+                            <NumberBox x:Name="PositionX" Header="{idiomas:Traducao Original='Posição X'}" Minimum="-32768" Maximum="32768" SpinButtonPlacementMode="Compact"/>
+                            <NumberBox x:Name="PositionY" Header="{idiomas:Traducao Original='Posição Y'}" Minimum="-32768" Maximum="32768" SpinButtonPlacementMode="Compact"/>
+                            <Slider x:Name="LayerScale" Header="{idiomas:Traducao Original='Escala'}" Minimum="0.01" Maximum="8" StepFrequency="0.01"/>
+                            <Slider x:Name="Angle" Header="{idiomas:Traducao Original='Rotação (graus)'}" Minimum="-180" Maximum="180" StepFrequency="1"/>
+                            <TextBlock Text="{idiomas:Traducao Original='Perspectiva: deslocamento dos cantos (px)'}" TextWrapping="Wrap"/>
                             <Grid x:Name="PerspectiveGrid" ColumnSpacing="6" RowSpacing="6"/>
-                            <Button Content="Tirar a perspectiva" Click="ResetPerspective"/>
+                            <Button Content="{idiomas:Traducao Original='Tirar a perspectiva'}" Click="ResetPerspective"/>
                         </StackPanel>
                     </Expander>
-                    <Expander x:Name="RetouchGroup" Header="Retoques e maquiagem" Visibility="Collapsed" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <Expander x:Name="RetouchGroup" Header="{idiomas:Traducao Original='Retoques e maquiagem'}" Visibility="Collapsed" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                         <StackPanel Spacing="6">
                             <TextBlock TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
-                                       Text="Cada retoque vira uma camada escondida sobre a foto: pinte com o pincel onde quer o efeito. A intensidade fica na opacidade."/>
-                            <Button x:Name="RemoveBackgroundButton" Content="Remover o fundo da foto" Click="RemoveBackgroundClick"
-                                    ToolTipService.ToolTip="Recorta a pessoa ou o objeto principal; a foto original fica oculta logo abaixo"/>
-                            <ComboBox x:Name="RetouchList" Header="Retoque" PlaceholderText="Escolher…" HorizontalAlignment="Stretch" SelectionChanged="RetouchChosen"/>
-                            <ComboBox x:Name="MakeupList" Header="Maquiagem pronta" PlaceholderText="Escolher…" HorizontalAlignment="Stretch" SelectionChanged="MakeupChosen"/>
+                                       Text="{idiomas:Traducao Original='Cada retoque vira uma camada escondida sobre a foto: pinte com o pincel onde quer o efeito. A intensidade fica na opacidade.'}"/>
+                            <Button x:Name="RemoveBackgroundButton" Content="{idiomas:Traducao Original='Remover o fundo da foto'}" Click="RemoveBackgroundClick"
+                                    ToolTipService.ToolTip="{idiomas:Traducao Original='Recorta a pessoa ou o objeto principal; a foto original fica oculta logo abaixo'}"/>
+                            <ComboBox x:Name="RetouchList" Header="{idiomas:Traducao Original='Retoque'}" PlaceholderText="{idiomas:Traducao Original='Escolher…'}" HorizontalAlignment="Stretch" SelectionChanged="RetouchChosen"/>
+                            <ComboBox x:Name="MakeupList" Header="{idiomas:Traducao Original='Maquiagem pronta'}" PlaceholderText="{idiomas:Traducao Original='Escolher…'}" HorizontalAlignment="Stretch" SelectionChanged="MakeupChosen"/>
                         </StackPanel>
                     </Expander>
-                    <Expander x:Name="TextGroup" Header="Texto" Visibility="Collapsed" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <Expander x:Name="TextGroup" Header="{idiomas:Traducao Original='Texto'}" Visibility="Collapsed" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                         <StackPanel Spacing="6">
-                            <TextBox x:Name="Words" Header="Texto" MaxLength="4096" AcceptsReturn="True" TextWrapping="Wrap"/>
-                            <TextBox x:Name="TextColor" Header="Cor (#rrggbb)" MaxLength="9"/>
-                            <NumberBox x:Name="TextSize" Header="Tamanho" Minimum="1" Maximum="4096" SpinButtonPlacementMode="Compact"/>
-                            <ComboBox x:Name="TextFont" Header="Fonte" HorizontalAlignment="Stretch"/>
-                            <ComboBox x:Name="TextAlign" Header="Alinhamento" HorizontalAlignment="Stretch"/>
-                            <Slider x:Name="LineHeight" Header="Entrelinha" Minimum="0.5" Maximum="4" StepFrequency="0.05"/>
+                            <TextBox x:Name="Words" Header="{idiomas:Traducao Original='Texto'}" MaxLength="4096" AcceptsReturn="True" TextWrapping="Wrap"/>
+                            <TextBox x:Name="TextColor" Header="{idiomas:Traducao Original='Cor (#rrggbb)'}" MaxLength="9"/>
+                            <NumberBox x:Name="TextSize" Header="{idiomas:Traducao Original='Tamanho'}" Minimum="1" Maximum="4096" SpinButtonPlacementMode="Compact"/>
+                            <ComboBox x:Name="TextFont" Header="{idiomas:Traducao Original='Fonte'}" HorizontalAlignment="Stretch"/>
+                            <ComboBox x:Name="TextAlign" Header="{idiomas:Traducao Original='Alinhamento'}" HorizontalAlignment="Stretch"/>
+                            <Slider x:Name="LineHeight" Header="{idiomas:Traducao Original='Entrelinha'}" Minimum="0.5" Maximum="4" StepFrequency="0.05"/>
                             <StackPanel Orientation="Horizontal" Spacing="12">
-                                <CheckBox x:Name="TextBold" Content="Negrito"/><CheckBox x:Name="TextItalic" Content="Itálico"/>
+                                <CheckBox x:Name="TextBold" Content="{idiomas:Traducao Original='Negrito'}"/><CheckBox x:Name="TextItalic" Content="{idiomas:Traducao Original='Itálico'}"/>
                             </StackPanel>
-                            <CheckBox x:Name="OutlineOn" Content="Contorno"/>
-                            <TextBox x:Name="OutlineColor" Header="Cor do contorno" MaxLength="9"/>
-                            <NumberBox x:Name="OutlineWidth" Header="Largura do contorno" Minimum="0" Maximum="256" SpinButtonPlacementMode="Compact"/>
-                            <CheckBox x:Name="ShadowOn" Content="Sombra"/>
-                            <TextBox x:Name="ShadowColor" Header="Cor da sombra" MaxLength="9"/>
-                            <NumberBox x:Name="ShadowX" Header="Sombra X" Minimum="-512" Maximum="512" SpinButtonPlacementMode="Compact"/>
-                            <NumberBox x:Name="ShadowY" Header="Sombra Y" Minimum="-512" Maximum="512" SpinButtonPlacementMode="Compact"/>
-                            <NumberBox x:Name="ShadowBlur" Header="Desfoque da sombra" Minimum="0" Maximum="256" SpinButtonPlacementMode="Compact"/>
+                            <CheckBox x:Name="OutlineOn" Content="{idiomas:Traducao Original='Contorno'}"/>
+                            <TextBox x:Name="OutlineColor" Header="{idiomas:Traducao Original='Cor do contorno'}" MaxLength="9"/>
+                            <NumberBox x:Name="OutlineWidth" Header="{idiomas:Traducao Original='Largura do contorno'}" Minimum="0" Maximum="256" SpinButtonPlacementMode="Compact"/>
+                            <CheckBox x:Name="ShadowOn" Content="{idiomas:Traducao Original='Sombra'}"/>
+                            <TextBox x:Name="ShadowColor" Header="{idiomas:Traducao Original='Cor da sombra'}" MaxLength="9"/>
+                            <NumberBox x:Name="ShadowX" Header="{idiomas:Traducao Original='Sombra X'}" Minimum="-512" Maximum="512" SpinButtonPlacementMode="Compact"/>
+                            <NumberBox x:Name="ShadowY" Header="{idiomas:Traducao Original='Sombra Y'}" Minimum="-512" Maximum="512" SpinButtonPlacementMode="Compact"/>
+                            <NumberBox x:Name="ShadowBlur" Header="{idiomas:Traducao Original='Desfoque da sombra'}" Minimum="0" Maximum="256" SpinButtonPlacementMode="Compact"/>
                         </StackPanel>
                     </Expander>
-                    <Expander x:Name="ShapeGroup" Header="Forma" Visibility="Collapsed" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <Expander x:Name="ShapeGroup" Header="{idiomas:Traducao Original='Forma'}" Visibility="Collapsed" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                         <StackPanel Spacing="6">
-                            <ComboBox x:Name="ShapeKind" Header="Tipo" HorizontalAlignment="Stretch"/>
-                            <NumberBox x:Name="ShapeWidth" Header="Largura" Minimum="1" Maximum="32768" SpinButtonPlacementMode="Compact"/>
-                            <NumberBox x:Name="ShapeHeight" Header="Altura" Minimum="0" Maximum="32768" SpinButtonPlacementMode="Compact"/>
-                            <NumberBox x:Name="ShapeRadius" Header="Cantos arredondados" Minimum="0" Maximum="16384" SpinButtonPlacementMode="Compact"/>
-                            <NumberBox x:Name="ShapeSides" Header="Lados (polígono)" Minimum="3" Maximum="64" SpinButtonPlacementMode="Compact"/>
-                            <CheckBox x:Name="FillOn" Content="Preenchimento"/>
-                            <TextBox x:Name="FillColor" Header="Cor do preenchimento" MaxLength="9"/>
-                            <CheckBox x:Name="StrokeOn" Content="Traço"/>
-                            <TextBox x:Name="StrokeColor" Header="Cor do traço" MaxLength="9"/>
-                            <NumberBox x:Name="StrokeWidth" Header="Largura do traço" Minimum="0.5" Maximum="512" SpinButtonPlacementMode="Compact"/>
+                            <ComboBox x:Name="ShapeKind" Header="{idiomas:Traducao Original='Tipo'}" HorizontalAlignment="Stretch"/>
+                            <NumberBox x:Name="ShapeWidth" Header="{idiomas:Traducao Original='Largura'}" Minimum="1" Maximum="32768" SpinButtonPlacementMode="Compact"/>
+                            <NumberBox x:Name="ShapeHeight" Header="{idiomas:Traducao Original='Altura'}" Minimum="0" Maximum="32768" SpinButtonPlacementMode="Compact"/>
+                            <NumberBox x:Name="ShapeRadius" Header="{idiomas:Traducao Original='Cantos arredondados'}" Minimum="0" Maximum="16384" SpinButtonPlacementMode="Compact"/>
+                            <NumberBox x:Name="ShapeSides" Header="{idiomas:Traducao Original='Lados (polígono)'}" Minimum="3" Maximum="64" SpinButtonPlacementMode="Compact"/>
+                            <CheckBox x:Name="FillOn" Content="{idiomas:Traducao Original='Preenchimento'}"/>
+                            <TextBox x:Name="FillColor" Header="{idiomas:Traducao Original='Cor do preenchimento'}" MaxLength="9"/>
+                            <CheckBox x:Name="StrokeOn" Content="{idiomas:Traducao Original='Traço'}"/>
+                            <TextBox x:Name="StrokeColor" Header="{idiomas:Traducao Original='Cor do traço'}" MaxLength="9"/>
+                            <NumberBox x:Name="StrokeWidth" Header="{idiomas:Traducao Original='Largura do traço'}" Minimum="0.5" Maximum="512" SpinButtonPlacementMode="Compact"/>
                         </StackPanel>
                     </Expander>
-                    <Expander Header="Luz, cor e efeitos" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <Expander Header="{idiomas:Traducao Original='Luz, cor e efeitos'}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                         <StackPanel Spacing="4" x:Name="AdjustPanel"/>
                     </Expander>
-                    <Expander Header="Curvas" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <Expander Header="{idiomas:Traducao Original='Curvas'}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                         <StackPanel Spacing="6" x:Name="CurvesPanel"/>
                     </Expander>
-                    <Expander Header="Cor por faixa (HSL)" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <Expander Header="{idiomas:Traducao Original='Cor por faixa (HSL)'}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                         <StackPanel Spacing="4">
-                            <CheckBox x:Name="HslOn" Content="Ajustar cada faixa de cor"/>
+                            <CheckBox x:Name="HslOn" Content="{idiomas:Traducao Original='Ajustar cada faixa de cor'}"/>
                             <StackPanel Spacing="4" x:Name="HslPanel"/>
                         </StackPanel>
                     </Expander>
-                    <Button Content="Redefinir os ajustes" Click="ResetAdjustments"/>
-                    <Expander Header="Máscara" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <Button Content="{idiomas:Traducao Original='Redefinir os ajustes'}" Click="ResetAdjustments"/>
+                    <Expander Header="{idiomas:Traducao Original='Máscara'}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                         <StackPanel Spacing="6">
-                            <ComboBox x:Name="MaskKind" Header="Tipo" HorizontalAlignment="Stretch"/>
-                            <CheckBox x:Name="MaskInverted" Content="Inverter"/>
+                            <ComboBox x:Name="MaskKind" Header="{idiomas:Traducao Original='Tipo'}" HorizontalAlignment="Stretch"/>
+                            <CheckBox x:Name="MaskInverted" Content="{idiomas:Traducao Original='Inverter'}"/>
                             <Grid x:Name="MaskGrid" ColumnSpacing="6" RowSpacing="6"/>
-                            <Slider x:Name="MaskSoftness" Header="Suavidade (radial)" Minimum="0" Maximum="1" StepFrequency="0.01"/>
-                            <TextBlock Text="Pincel: ligue “Pincel de máscara” na barra e pinte na prévia." TextWrapping="Wrap"/>
-                            <ToggleSwitch x:Name="BrushReveal" Header="Modo do pincel" OffContent="Esconder" OnContent="Revelar"/>
-                            <Slider x:Name="BrushSize" Header="Tamanho do pincel" Minimum="1" Maximum="512" Value="40"/>
-                            <Slider x:Name="BrushHardness" Header="Dureza" Minimum="0" Maximum="1" StepFrequency="0.01" Value="0.6"/>
+                            <Slider x:Name="MaskSoftness" Header="{idiomas:Traducao Original='Suavidade (radial)'}" Minimum="0" Maximum="1" StepFrequency="0.01"/>
+                            <TextBlock Text="{idiomas:Traducao Original='Pincel: ligue “Pincel de máscara” na barra e pinte na prévia.'}" TextWrapping="Wrap"/>
+                            <ToggleSwitch x:Name="BrushReveal" Header="{idiomas:Traducao Original='Modo do pincel'}" OffContent="Esconder" OnContent="Revelar"/>
+                            <Slider x:Name="BrushSize" Header="{idiomas:Traducao Original='Tamanho do pincel'}" Minimum="1" Maximum="512" Value="40"/>
+                            <Slider x:Name="BrushHardness" Header="{idiomas:Traducao Original='Dureza'}" Minimum="0" Maximum="1" StepFrequency="0.01" Value="0.6"/>
                             <StackPanel Orientation="Horizontal" Spacing="4">
-                                <Button Content="Tirar a última pincelada" Click="UndoStroke"/>
-                                <Button Content="Limpar" Click="ClearStrokes"/>
+                                <Button Content="{idiomas:Traducao Original='Tirar a última pincelada'}" Click="UndoStroke"/>
+                                <Button Content="{idiomas:Traducao Original='Limpar'}" Click="ClearStrokes"/>
                             </StackPanel>
                         </StackPanel>
                     </Expander>

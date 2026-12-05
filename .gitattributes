@@ -1,5 +1,7 @@
 # Arquivos oficiais de terceiros vão byte a byte: sem conversão de fim de linha.
 public/marca/mercado-pago-branco.svg -text
+# Os clientes verificam os bytes dos pacotes de idioma pelo SHA-256 do índice.
+public/idiomas/** text eol=lf
 # O ZIP/manifesto Kokoro deve ter o mesmo hash em builds Windows e Linux.
 LICENSE text eol=lf
 LICENSING.md text eol=lf

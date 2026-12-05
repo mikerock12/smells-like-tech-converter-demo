@@ -1,5 +1,7 @@
 package br.com.smellsliketech.converter.ui
 
+import br.com.smellsliketech.converter.traduz
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -22,8 +24,8 @@ fun FaixasDoEstudio(modelo: EstudioViewModel,selecionar: (String,String)->Unit) 
     val itens=Estudio.segmentos(p).map {Item(it.id,"${it.indice+1}. ${modelo.infos[p.clipes[it.indice].arquivo]?.nome ?: File(p.clipes[it.indice].arquivo).name}","clipes",it.inicio,it.fim)}+
         p.camadas.sortedBy {it.ordem}.map {Item(it.id,"Camada · ${modelo.infos[it.arquivo]?.nome ?: File(it.arquivo).name}","camadas",it.inicio,it.fim)}+
         p.audios.map {Item(it.id,"Áudio · ${it.openverse?.optString("titulo") ?: modelo.infos[it.arquivo]?.nome ?: "Trilha"}","audio",it.entrada?:0.0,(it.entrada?:0.0)+it.fim-it.inicio)}
-    Text("Faixas da composição",style=MaterialTheme.typography.titleSmall)
-    Text("Toque para selecionar a mídia e posicionar o cursor. Arraste uma faixa de áudio para movê-la.",style=MaterialTheme.typography.bodySmall)
+    Text(traduz("Faixas da composição"),style=MaterialTheme.typography.titleSmall)
+    Text(traduz("Toque para selecionar a mídia e posicionar o cursor. Arraste uma faixa de áudio para movê-la."),style=MaterialTheme.typography.bodySmall)
     itens.forEach {item ->
         Column(verticalArrangement=Arrangement.spacedBy(2.dp)) {
             Text("${item.nome}: ${Estudio.numero(item.inicio)}–${Estudio.numero(item.fim)} s",style=MaterialTheme.typography.bodySmall)

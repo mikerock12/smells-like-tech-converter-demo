@@ -38,8 +38,8 @@ android {
         minSdk = 28
         // A Google Play exige o Android 16 como alvo desde 31/08/2026.
         targetSdk = 36
-        versionCode = 60
-        versionName = "1.0.35"
+        versionCode = 62
+        versionName = "1.0.37"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         if (providers.gradleProperty("validacaoR8").orNull == "true")
             testApplicationId = "br.com.smellsliketech.converter.validacao.test"
@@ -132,6 +132,8 @@ android {
         prefab = true
     }
     sourceSets.getByName("main").assets.directories.add("../../packages/converter-core/musica-catalogo")
+    sourceSets.getByName("main").assets.directories.add("../../packages/converter-core/idiomas")
+    sourceSets.getByName("androidTest").assets.directories.add("../../public/idiomas/v1")
     packaging {
         resources.excludes += setOf("META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*")
         // O FFmpeg é um executável (libffmpeg.so): o Android precisa extraí-lo para a pasta

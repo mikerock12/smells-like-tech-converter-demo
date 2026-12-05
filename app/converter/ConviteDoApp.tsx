@@ -1,5 +1,6 @@
 "use client";
 
+import { Texto } from "@/app/IdiomaDoSite";
 import { useSyncExternalStore } from "react";
 
 import { emModoApp, instalar, ouvirInstalacao, podeInstalar } from "@/lib/pwa/app";
@@ -18,15 +19,11 @@ export default function ConviteDoApp() {
 
   return (
     <p className="convite-do-app">
-      <span>No celular? Instale como app e converta até sem internet.</span>
+      <span><Texto mensagem={"No celular? Instale como app e converta até sem internet."} /></span>
       {direto ? (
-        <button type="button" className="button button--ghost" onClick={() => void instalar()}>
-          Instalar o app
-        </button>
+        <button type="button" className="button button--ghost" onClick={() => void instalar()}><Texto mensagem={"Instalar o app"} /></button>
       ) : (
-        <a className="converter__link" href="/instalar">
-          Como instalar
-        </a>
+        <a className="converter__link" href="/instalar"><Texto mensagem={"Como instalar"} /></a>
       )}
     </p>
   );

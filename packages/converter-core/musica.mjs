@@ -24,7 +24,7 @@ export const BPM_MAXIMO = 300;
 export const CORES_DAS_FAIXAS = ["#FF7A18", "#1E88E5", "#43A047", "#E53935", "#8E24AA", "#FFD54A", "#00ACC1", "#F06292"];
 export const PROFUNDIDADES = [16, 24, 32];
 
-const ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const COR = /^#[0-9A-Fa-f]{6}$/;
 const inteiro = (valor) => Number.isInteger(valor);
 const finito = (valor) => typeof valor === "number" && Number.isFinite(valor);

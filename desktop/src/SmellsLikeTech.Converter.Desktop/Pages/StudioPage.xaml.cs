@@ -167,7 +167,7 @@ public sealed partial class StudioPage : Page
         {
             var preset = StudioRules.FindPreset(project.Destination);
             DestinationTitle.Text = preset is null || preset.Id == "personalizado" ? "Personalizado" : preset.Title;
-            DestinationDetail.Text = $"{project.Width}×{project.Height} · trocar o destino";
+            DestinationDetail.Text = Linguagem.T("{0}×{1} · trocar o destino", $"{project.Width}", $"{project.Height}");
         }
 
         if (!editing)
@@ -211,10 +211,10 @@ public sealed partial class StudioPage : Page
             WizardPanel.Children.Add(linha);
         }
 
-        WizardPanel.Children.Add(new TextBlock { Text = "TAMANHO PERSONALIZADO", Style = (Style)Application.Current.Resources["SectionTitleStyle"], Margin = new Thickness(0, 8, 0, 0) });
-        var largura = new NumberBox { Header = "Largura (px)", Value = 1080, Minimum = 16, Maximum = 4096, Width = 140 };
-        var altura = new NumberBox { Header = "Altura (px)", Value = 1080, Minimum = 16, Maximum = 4096, Width = 140 };
-        var usar = new Button { Content = "Usar este tamanho", VerticalAlignment = VerticalAlignment.Bottom };
+        WizardPanel.Children.Add(new TextBlock { Text = Linguagem.T("TAMANHO PERSONALIZADO"), Style = (Style)Application.Current.Resources["SectionTitleStyle"], Margin = new Thickness(0, 8, 0, 0) });
+        var largura = new NumberBox { Header = Linguagem.T("Largura (px)"), Value = 1080, Minimum = 16, Maximum = 4096, Width = 140 };
+        var altura = new NumberBox { Header = Linguagem.T("Altura (px)"), Value = 1080, Minimum = 16, Maximum = 4096, Width = 140 };
+        var usar = new Button { Content = Linguagem.T("Usar este tamanho"), VerticalAlignment = VerticalAlignment.Bottom };
         usar.Click += (_, _) => ChooseDestination("personalizado", (int)largura.Value, (int)altura.Value);
         var personalizado = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         personalizado.Children.Add(largura);
@@ -223,7 +223,7 @@ public sealed partial class StudioPage : Page
         WizardPanel.Children.Add(personalizado);
         if (project is not null)
         {
-            var voltar = new Button { Content = "Voltar ao editor" };
+            var voltar = new Button { Content = Linguagem.T("Voltar ao editor") };
             voltar.Click += (_, _) => { WizardPanel.Tag = null; ShowCurrentStep(); };
             WizardPanel.Children.Add(voltar);
         }
@@ -282,10 +282,10 @@ public sealed partial class StudioPage : Page
     {
         var dialogo = new ContentDialog
         {
-            Title = "Começar outro projeto?",
-            Content = "O projeto atual será descartado. Os arquivos originais e o que já foi exportado continuam onde estão.",
-            PrimaryButtonText = "Começar outro",
-            CloseButtonText = "Cancelar",
+            Title = Linguagem.T("Começar outro projeto?"),
+            Content = Linguagem.T("O projeto atual será descartado. Os arquivos originais e o que já foi exportado continuam onde estão."),
+            PrimaryButtonText = Linguagem.T("Começar outro"),
+            CloseButtonText = Linguagem.T("Cancelar"),
             XamlRoot = XamlRoot
         };
         if (await dialogo.ShowAsync() != ContentDialogResult.Primary)
@@ -427,7 +427,7 @@ public sealed partial class StudioPage : Page
                 measures:() => FrameMeasures, fit:id => Change(p => WithClip(p, clip.Id, c => c with { Fit = id }))));
             if (!clip.IsImage)
             {
-                var som = new ToggleSwitch { Header = "Som do vídeo", IsOn = clip.Muted != true };
+                var som = new ToggleSwitch { Header = Linguagem.T("Som do vídeo"), IsOn = clip.Muted != true };
                 som.Toggled += (_, _) =>
                 {
                     Change(p => WithClip(p, clip.Id, c => c with { Muted = !som.IsOn }));
@@ -455,7 +455,7 @@ public sealed partial class StudioPage : Page
             openId = id;
             ChangeAndRefresh(p => p with
             {
-                Texts = [.. p.Texts, new StudioText { Id = id, Text = "Seu texto aqui", Start = inicio, End = Math.Min(Total > 0 ? Total : 3, inicio + 3), Y = 0.15, Size = 0.06, Color = "#FFFFFF", Outline = "#000000", Font = "anton" }]
+                Texts = [.. p.Texts, new StudioText { Id = id, Text = Linguagem.T("Seu texto aqui"), Start = inicio, End = Math.Min(Total > 0 ? Total : 3, inicio + 3), Y = 0.15, Size = 0.06, Color = "#FFFFFF", Outline = "#000000", Font = "anton" }]
             });
             EditorPivot.SelectedIndex = 2;
         };
@@ -483,7 +483,7 @@ public sealed partial class StudioPage : Page
             return Panel(corpo);
         }
 
-        var caixa = new TextBox { Header = "Texto", Text = texto.Text, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxLength = 300 };
+        var caixa = new TextBox { Header = Linguagem.T("Texto"), Text = texto.Text, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxLength = 300 };
         caixa.TextChanged += (_, _) => Change(p => WithText(p, texto.Id, t => t with { Text = caixa.Text }));
         corpo.Children.Add(caixa);
         corpo.Children.Add(Choice("Fonte", StudioRules.Fonts.Select(f => (f.Id, f.Name)).ToList(), texto.Font, id => Change(p => WithText(p, texto.Id, t => t with { Font = id }))));
@@ -501,16 +501,16 @@ public sealed partial class StudioPage : Page
                 BorderBrush = (Brush)Application.Current.Resources["BrandStrokeGlowBrush"],
                 BorderThickness = new Thickness(string.Equals(texto.Color, cor, StringComparison.OrdinalIgnoreCase) ? 3 : 1)
             };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(amostra, $"Cor {cor}");
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(amostra, Linguagem.T("Cor {0}", $"{cor}"));
             amostra.Click += (_, _) => ChangeAndRefresh(p => WithText(p, texto.Id, t => t with { Color = cor }));
             cores.Children.Add(amostra);
         }
 
         corpo.Children.Add(cores);
-        var contorno = new ToggleSwitch { Header = "Contorno", IsOn = texto.Outline is not null };
+        var contorno = new ToggleSwitch { Header = Linguagem.T("Contorno"), IsOn = texto.Outline is not null };
         contorno.Toggled += (_, _) => Change(p => WithText(p, texto.Id, t => t with { Outline = contorno.IsOn ? (t.Color.Equals("#000000", StringComparison.OrdinalIgnoreCase) ? "#FFFFFF" : "#000000") : null }));
         corpo.Children.Add(contorno);
-        var fundo = new ToggleSwitch { Header = "Caixa de fundo", IsOn = texto.Box is not null };
+        var fundo = new ToggleSwitch { Header = Linguagem.T("Caixa de fundo"), IsOn = texto.Box is not null };
         fundo.Toggled += (_, _) => Change(p => WithText(p, texto.Id, t => t with { Box = fundo.IsOn ? "#000000AA" : null }));
         corpo.Children.Add(fundo);
         corpo.Children.Add(Slider("Tamanho: {0}% da altura", texto.Size, 0.03, 0.16, 0.005, v => (v * 100).ToString("0.#", PtBr),
@@ -528,9 +528,9 @@ public sealed partial class StudioPage : Page
             corpo.Children.Add(Slider("Some em {0}", Math.Min(texto.End, Total), 0, Total, 0.1, v => Clock(v),
                 v => Change(p => WithText(p, texto.Id, t => t with { End = Math.Max(v, t.Start + 0.1) })), () => resumo.Text = $"{Clock(FindText(texto.Id).Start)} → {Clock(FindText(texto.Id).End)}"));
             var aqui = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            var comeca = new Button { Content = "Começa aqui" };
+            var comeca = new Button { Content = Linguagem.T("Começa aqui") };
             comeca.Click += (_, _) => ChangeAndRefresh(p => WithText(p, texto.Id, t => t with { Start = TimeSlider.Value, End = Math.Max(t.End, TimeSlider.Value + 0.5) }));
-            var termina = new Button { Content = "Termina aqui" };
+            var termina = new Button { Content = Linguagem.T("Termina aqui") };
             termina.Click += (_, _) => ChangeAndRefresh(p => WithText(p, texto.Id, t => t with { End = Math.Max(TimeSlider.Value, t.Start + 0.5) }));
             aqui.Children.Add(comeca);
             aqui.Children.Add(termina);
@@ -580,7 +580,7 @@ public sealed partial class StudioPage : Page
         }
 
         void Atualizar() => resumo.Text = Resumo(project!.Audios.First(a => a.Id == audio.Id));
-        var mute = new CheckBox { Content = "Silenciar", IsChecked = audio.Mute == true };
+        var mute = new CheckBox { Content = Linguagem.T("Silenciar"), IsChecked = audio.Mute == true };
         mute.Click += (_, _) => Change(p => WithAudio(p, audio.Id, a => a with { Mute = mute.IsChecked == true }));
         corpo.Children.Add(mute);
         var split = Action("Dividir no cursor");
@@ -626,7 +626,7 @@ public sealed partial class StudioPage : Page
 
         if (atual.Output == "imagem")
         {
-            var quadro = new Button { Content = $"Usar o ponto da prévia ({Clock(TimeSlider.Value)}) · agora em {Clock(atual.Frame)}" };
+            var quadro = new Button { Content = Linguagem.T("Usar o ponto da prévia ({0}) · agora em {1}", $"{Clock(TimeSlider.Value)}", $"{Clock(atual.Frame)}") };
             quadro.Click += (_, _) => ChangeAndRefresh(p => p with { Frame = TimeSlider.Value });
             ExportPanel.Children.Add(quadro);
         }
@@ -641,7 +641,7 @@ public sealed partial class StudioPage : Page
             }
             else
             {
-                modelos = new ComboBox { Header = "Modelo de transcrição", HorizontalAlignment = HorizontalAlignment.Stretch };
+                modelos = new ComboBox { Header = Linguagem.T("Modelo de transcrição"), HorizontalAlignment = HorizontalAlignment.Stretch };
                 foreach (var modelo in instalados)
                 {
                     modelos.Items.Add(new ComboBoxItem { Content = modelo.DisplayName, Tag = modelo.Id });

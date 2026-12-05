@@ -30,6 +30,7 @@ public sealed partial class SplashWindow : Window
     public SplashWindow()
     {
         InitializeComponent();
+        if (App.IsRockPrecisionStudio) Title = Linguagem.T("Abrindo o Estúdio Musical do Rock Precision");
         ConfigureWindow();
         RootGrid.Loaded += OnLoaded;
         Closed += (_, _) => ReleasePlayer();
@@ -65,7 +66,8 @@ public sealed partial class SplashWindow : Window
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        StartOpeningVideo();
+        if (App.IsRockPrecisionStudio) ShowPoster();
+        else StartOpeningVideo();
         await FadeAsync(0, 1, TimeSpan.FromMilliseconds(420));
 
         var progress = new Progress<StartupStage>(stage =>
@@ -80,14 +82,14 @@ public sealed partial class SplashWindow : Window
         }
         catch (Exception exception)
         {
-            StageText.Text = $"Falha ao iniciar: {exception.Message}";
-            PercentText.Text = "erro";
+            StageText.Text = Linguagem.T("Falha ao iniciar: {0}", $"{exception.Message}");
+            PercentText.Text = Linguagem.T("erro");
             StartupProgress.ShowError = true;
             return;
         }
 
         var remaining = MinimumDisplay - (DateTimeOffset.Now - openedAt);
-        if (remaining > TimeSpan.Zero)
+        if (!App.IsRockPrecisionStudio && remaining > TimeSpan.Zero)
         {
             await Task.Delay(remaining);
         }

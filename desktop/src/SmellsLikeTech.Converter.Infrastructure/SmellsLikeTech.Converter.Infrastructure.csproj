@@ -19,5 +19,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\SmellsLikeTech.Converter.Core\SmellsLikeTech.Converter.Core.csproj" />
+    <EmbeddedResource Include="..\..\..\packages\converter-core\idiomas\indice.json" LogicalName="Idiomas.Indice.json" />
   </ItemGroup>
 </Project>

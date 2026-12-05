@@ -112,7 +112,7 @@ public sealed partial class HomePage : Page
         catch (Exception exception)
         {
             // Falhar em silêncio aqui dá a impressão de aplicativo travado.
-            App.Services.Log.Error("drop_failed", "Não foi possível ler o arquivo arrastado.", exception);
+            App.Services.Log.Error(Linguagem.T("drop_failed"), Linguagem.T("Não foi possível ler o arquivo arrastado."), exception);
             ShowStatus("Não foi possível ler o arquivo arrastado. Tente pelo botão Selecionar arquivo.", InfoBarSeverity.Error);
         }
         finally
@@ -166,7 +166,7 @@ public sealed partial class HomePage : Page
         }
         catch (Exception exception)
         {
-            App.Services.Log.Error("file_picker_failed", "A janela de seleção de arquivo não pôde ser aberta.", exception);
+            App.Services.Log.Error(Linguagem.T("file_picker_failed"), Linguagem.T("A janela de seleção de arquivo não pôde ser aberta."), exception);
             ShowStatus(
                 "Não foi possível abrir a janela de seleção. Arraste o arquivo para esta tela como alternativa.",
                 InfoBarSeverity.Error);
@@ -381,7 +381,7 @@ public sealed partial class HomePage : Page
         }
         catch (Exception exception)
         {
-            App.Services.Log.Error("folder_picker_failed", "A escolha de pasta falhou.", exception);
+            App.Services.Log.Error(Linguagem.T("folder_picker_failed"), Linguagem.T("A escolha de pasta falhou."), exception);
             ShowStatus("Não foi possível abrir a escolha de pasta.", InfoBarSeverity.Error);
         }
     }

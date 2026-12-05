@@ -72,6 +72,19 @@ button:focus-visible, a:focus-visible, select:focus-visible, textarea:focus-visi
 .site-header nav { display: flex; gap: 32px; font-size: 13px; font-weight: 600; }
 .site-header nav a { padding: 10px 0; color: var(--text-muted); border-bottom: 2px solid transparent; transition: color .18s, border-color .18s; }
 .site-header nav a:hover, .site-header nav a:focus-visible { color: var(--text); border-color: var(--orange); }
+.site-header-acoes { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; }
+.site-idioma { position: relative; display: grid; align-items: center; gap: 3px; font-size: 11px; color: var(--text-muted); }
+.site-idioma label { display: grid; gap: 3px; }
+.site-idioma button { text-align: start; text-decoration: underline; }
+.site-idioma select { max-inline-size: 155px; padding: 6px; border: 1px solid var(--stroke); border-radius: 7px; color: var(--text); background: var(--surface); font: inherit; }
+.site-idioma [role="status"] { position: absolute; inset-inline-end: 0; inset-block-start: 100%; min-inline-size: 145px; padding: 6px; background: var(--surface); border: 1px solid var(--stroke); }
+[dir="rtl"] .voltar-idioma { display: inline-block; transform: scaleX(-1); }
+[dir="rtl"] :is(.musica__rolagem, .foto-palco) { direction: ltr; }
+@media (max-width: 1100px) {
+  .site-header { grid-template-columns: 1fr auto; }
+  .site-header nav { grid-column: 1 / -1; grid-row: 2; overflow-x: auto; gap: 16px; }
+  .site-header nav a { white-space: nowrap; }
+}
 .header-cta {
   justify-self: end; padding: 11px 17px; border: 1px solid var(--orange); border-radius: 8px;
   background: var(--action); color: var(--on-action); font-size: 12px; font-weight: 750;

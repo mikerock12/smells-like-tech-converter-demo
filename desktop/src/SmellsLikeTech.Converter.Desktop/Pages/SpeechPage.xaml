@@ -1,6 +1,7 @@
 <Page
     x:Class="SmellsLikeTech.Converter.Desktop.Pages.SpeechPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:idiomas="using:SmellsLikeTech.Converter.Desktop"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Background="{StaticResource BrandBackgroundBrush}">
 
@@ -19,9 +20,9 @@
                 </Grid.RowDefinitions>
 
                 <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,12">
-                    <TextBlock Text="TEXTO PARA VOZ" Style="{StaticResource SectionTitleStyle}" Margin="0" />
+                    <TextBlock Text="{idiomas:Traducao Original='TEXTO PARA VOZ'}" Style="{StaticResource SectionTitleStyle}" Margin="0" />
                     <TextBlock
-                        Text="O texto fica apenas neste computador: não vai para o banco, nem para os logs."
+                        Text="{idiomas:Traducao Original='O texto fica apenas neste computador: não vai para o banco, nem para os logs.'}"
                         FontSize="12"
                         Foreground="{StaticResource BrandTextMutedBrush}" />
                 </StackPanel>
@@ -31,7 +32,7 @@
                     Grid.Row="1"
                     AcceptsReturn="True"
                     TextWrapping="Wrap"
-                    PlaceholderText="Digite ou cole seu texto aqui…"
+                    PlaceholderText="{idiomas:Traducao Original='Digite ou cole seu texto aqui…'}"
                     TextChanged="OnTextChanged"
                     ScrollViewer.VerticalScrollBarVisibility="Auto" />
 
@@ -40,10 +41,10 @@
                         x:Name="CharacterCountText"
                         FontSize="12"
                         Foreground="{StaticResource BrandTextMutedBrush}"
-                        Text="0 caracteres" />
+                        Text="{idiomas:Traducao Original='0 caracteres'}" />
                     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-                        <Button Content="Abrir arquivo TXT" Click="OnLoadTextFile" />
-                        <Button Content="Limpar" Click="OnClearText" />
+                        <Button Content="{idiomas:Traducao Original='Abrir arquivo TXT'}" Click="OnLoadTextFile" />
+                        <Button Content="{idiomas:Traducao Original='Limpar'}" Click="OnClearText" />
                     </StackPanel>
                 </Grid>
             </Grid>
@@ -53,10 +54,10 @@
             <StackPanel>
                 <Border Style="{StaticResource CardBorderStyle}">
                     <StackPanel Spacing="14">
-                        <TextBlock Text="VOZ" Style="{StaticResource SectionTitleStyle}" Margin="0" />
+                        <TextBlock Text="{idiomas:Traducao Original='VOZ'}" Style="{StaticResource SectionTitleStyle}" Margin="0" />
 
                         <StackPanel>
-                            <TextBlock Text="Voz Kokoro-82M (offline)" Style="{StaticResource FieldLabelStyle}" />
+                            <TextBlock Text="{idiomas:Traducao Original='Voz Kokoro-82M (offline)'}" Style="{StaticResource FieldLabelStyle}" />
                             <ComboBox x:Name="VoiceCombo" HorizontalAlignment="Stretch" />
                         </StackPanel>
 
@@ -65,12 +66,12 @@
                             IsOpen="False"
                             IsClosable="False"
                             Severity="Warning"
-                            Title="Pacote Kokoro-82M ausente"
+                            Title="{idiomas:Traducao Original='Pacote Kokoro-82M ausente'}"
                             Message="Reinstale o aplicativo completo, que já inclui as vozes offline." />
 
                         <StackPanel>
                             <Grid>
-                                <TextBlock Text="Velocidade" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBlock Text="{idiomas:Traducao Original='Velocidade'}" Style="{StaticResource FieldLabelStyle}" />
                                 <TextBlock x:Name="RateValueText" Text="0" FontSize="12" HorizontalAlignment="Right"
                                            Foreground="{StaticResource BrandAmberBrush}" />
                             </Grid>
@@ -80,7 +81,7 @@
 
                         <StackPanel>
                             <Grid>
-                                <TextBlock Text="Volume" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBlock Text="{idiomas:Traducao Original='Volume'}" Style="{StaticResource FieldLabelStyle}" />
                                 <TextBlock x:Name="VolumeValueText" Text="100%" FontSize="12" HorizontalAlignment="Right"
                                            Foreground="{StaticResource BrandAmberBrush}" />
                             </Grid>
@@ -94,36 +95,36 @@
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="Formato" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBlock Text="{idiomas:Traducao Original='Formato'}" Style="{StaticResource FieldLabelStyle}" />
                                 <ComboBox x:Name="FormatCombo" HorizontalAlignment="Stretch" />
                             </StackPanel>
                             <StackPanel Grid.Column="1">
-                                <TextBlock Text="Bitrate" Style="{StaticResource FieldLabelStyle}" />
+                                <TextBlock Text="{idiomas:Traducao Original='Bitrate'}" Style="{StaticResource FieldLabelStyle}" />
                                 <ComboBox x:Name="BitrateCombo" HorizontalAlignment="Stretch" />
                             </StackPanel>
                         </Grid>
 
-                        <Button x:Name="PreviewButton" Content="Ouvir amostra" Click="OnPreview" HorizontalAlignment="Stretch" />
+                        <Button x:Name="PreviewButton" Content="{idiomas:Traducao Original='Ouvir amostra'}" Click="OnPreview" HorizontalAlignment="Stretch" />
                     </StackPanel>
                 </Border>
 
                 <Border Style="{StaticResource GlowCardBorderStyle}">
                     <StackPanel Spacing="10">
-                        <TextBlock Text="SAÍDA" Style="{StaticResource SectionTitleStyle}" Margin="0" />
+                        <TextBlock Text="{idiomas:Traducao Original='SAÍDA'}" Style="{StaticResource SectionTitleStyle}" Margin="0" />
                         <TextBlock
                             x:Name="OutputFolderText"
                             FontSize="11"
                             TextWrapping="Wrap"
                             Foreground="{StaticResource BrandTextMutedBrush}" />
-                        <Button Content="Escolher pasta de saída" Click="OnPickOutputFolder" HorizontalAlignment="Stretch" />
+                        <Button Content="{idiomas:Traducao Original='Escolher pasta de saída'}" Click="OnPickOutputFolder" HorizontalAlignment="Stretch" />
                         <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="True" Severity="Informational" />
                         <Button
                             x:Name="GenerateButton"
                             Style="{StaticResource BrandActionButtonStyle}"
                             Click="OnGenerate"
-                            AutomationProperties.Name="Gerar áudio da voz">
+                            AutomationProperties.Name="{idiomas:Traducao Original='Gerar áudio da voz'}">
                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                <TextBlock Text="GERAR ÁUDIO" FontWeight="Bold" CharacterSpacing="100" />
+                                <TextBlock Text="{idiomas:Traducao Original='GERAR ÁUDIO'}" FontWeight="Bold" CharacterSpacing="100" />
                                 <FontIcon Glyph="&#xE72A;" FontSize="15" />
                             </StackPanel>
                         </Button>
