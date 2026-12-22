@@ -39,7 +39,7 @@ export const PLANOS = deepFreeze({
     chamada: "Para quem trabalha com mídia todo dia",
     descricao:
       "Sem limites de lote, de duração ou de páginas, com as ferramentas de voz (transcrição, legenda, narração e OCR sem contador) e o estúdio sem limite de exportações. No site e no plugin.",
-    centavos: 1990,
+    centavos: 1999,
     site: true,
     app: false,
     android: false,
@@ -60,7 +60,7 @@ export const PLANOS = deepFreeze({
   android: {
     id: "android",
     nome: "Aplicativo para Android",
-    chamada: "O conversor completo no celular, pago uma vez",
+    chamada: "O conversor completo no celular, mensal ou vitalício",
     descricao:
       "Imagem, vídeo, áudio, PDF, OCR e narração no próprio celular, sem site e sem internet. O plugin é só para Windows: no celular, é este app que faz tudo.",
     centavos: 24900,
@@ -72,9 +72,9 @@ export const PLANOS = deepFreeze({
   completo: {
     id: "completo",
     nome: "Tudo, para sempre",
-    chamada: "Aplicativos para Windows e Android + Pro vitalício no site e no plugin",
+    chamada: "Aplicativos para Windows e Android vitalícios + 1 ano de Pro no site e no plugin",
     descricao:
-      "Tudo o que existe, sem mensalidade, sem vencimento. Para quem já sabe que vai usar por anos.",
+      "Os dois aplicativos para sempre, sem mensalidade, e o Pro do site e do plugin por 1 ano incluído. Para quem já sabe que vai usar por anos.",
     centavos: 34900,
     site: true,
     app: true,
@@ -91,11 +91,11 @@ export const PRODUTOS = deepFreeze([
   {
     id: "pro-mensal",
     plano: "pro",
-    titulo: "Pro · mensal",
-    centavos: 1990,
+    titulo: "Pro · 31 dias",
+    centavos: 1999,
     dias: 31,
-    periodo: "por mês",
-    nota: "Um pagamento por vez, sem renovação automática: não há assinatura para cancelar.",
+    periodo: "por 31 dias",
+    nota: "31 dias por pagamento, sem renovação automática: não há assinatura para cancelar.",
   },
   {
     id: "pro-anual",
@@ -104,7 +104,7 @@ export const PRODUTOS = deepFreeze([
     centavos: 14900,
     dias: 366,
     periodo: "por ano",
-    nota: "Equivale a R$ 12,42 por mês: cerca de quatro meses e meio de graça em relação a 12 mensais.",
+    nota: "366 dias por pagamento, sem renovação automática. Sai por cerca de R$ 12,42 a cada 31 dias: uns quatro meses e meio de graça em relação a 12 pagamentos de 31 dias.",
   },
   {
     id: "app-vitalicio",
@@ -118,11 +118,11 @@ export const PRODUTOS = deepFreeze([
   {
     id: "app-mensal",
     plano: "app",
-    titulo: "Aplicativo para Windows · mensal",
-    centavos: 1990,
+    titulo: "Aplicativo para Windows · 31 dias",
+    centavos: 1999,
     dias: 31,
-    periodo: "por mês",
-    nota: "31 dias por pagamento, sem renovação automática. A vitalícia se paga em pouco mais de um ano.",
+    periodo: "por 31 dias",
+    nota: "31 dias por pagamento, sem renovação automática. A vitalícia custa menos que 13 pagamentos de 31 dias: se paga em pouco mais de um ano.",
   },
   {
     id: "android-mensal",
@@ -132,7 +132,7 @@ export const PRODUTOS = deepFreeze([
     centavos: 1999,
     dias: 31,
     periodo: "por mês",
-    nota: "Pelo site, 31 dias por pagamento, sem renovação automática. Pela Google Play, é uma assinatura que renova sozinha e você cancela na própria Play.",
+    nota: "Pelo site, 31 dias por pagamento, sem renovação automática. Pela Google Play, assinatura mensal de R$ 19,99 que renova automaticamente pela Google Play; cancele quando quiser na Play.",
   },
   {
     id: "android-vitalicio",
@@ -141,7 +141,7 @@ export const PRODUTOS = deepFreeze([
     centavos: 24900,
     dias: null,
     periodo: "pagamento único",
-    nota: "Vale em até 3 celulares seus. Todas as atualizações incluídas.",
+    nota: "Pagamento único. Vale nos celulares com a mesma conta Google. Todas as atualizações incluídas.",
   },
   {
     id: "completo-vitalicio",
@@ -150,7 +150,7 @@ export const PRODUTOS = deepFreeze([
     centavos: 34900,
     dias: null,
     periodo: "pagamento único",
-    nota: "Aplicativos para Windows e Android e Pro vitalício no site e no plugin. Até 3 ativações compartilhadas entre navegadores e aparelhos.",
+    nota: "Aplicativos para Windows e Android vitalícios e 1 ano de Pro no site e no plugin. Até 3 ativações somando Windows, site e plugin; o Android vale nos celulares da mesma conta Google e não entra nessa conta.",
   },
 ]);
 
@@ -239,18 +239,18 @@ export const COMPARATIVO = deepFreeze([
   { item: "Transcrição e legenda (Whisper local)", gratis: "3 minutos por dia, para testar", pro: "Sem limite" },
   { item: "Narração (texto → voz)", gratis: "1.500 caracteres por dia", pro: "Sem limite" },
   { item: "Foto e PDF escaneado → texto (OCR)", gratis: "5 páginas por dia", pro: "Sem limite" },
-  { item: "Estúdio de vídeo e áudio: exportações", gratis: "3 por dia", pro: "Sem limite" },
-  { item: "Estúdio de imagem: exportações", gratis: "3 por dia em um contador próprio", pro: "Sem limite" },
-  { item: "Estúdio: duração do projeto", gratis: "Até 1 min (Stories, Status, Reels curtos)", pro: "Sem limite" },
-  { item: "Estúdio: remoção de fundo", gratis: "Fotos, stickers e GIFs", pro: "Também em vídeo, quadro a quadro" },
-  { item: "Criação musical: gravação multipista e mixer", gratis: "1 projeto novo por semana (reabrir e exportar à vontade)", pro: "Sem limite" },
+  { item: "Estúdio de Vídeo: exportações", gratis: "3 por dia", pro: "Sem limite" },
+  { item: "Estúdio de Imagem: exportações", gratis: "3 por dia (contador separado do Estúdio de Vídeo)", pro: "Sem limite" },
+  { item: "Estúdio de Vídeo: duração do projeto", gratis: "Até 1 min (Stories, Status, Reels curtos)", pro: "Sem limite" },
+  { item: "Estúdio de Vídeo: remoção de fundo", gratis: "Fotos, stickers e GIFs", pro: "Também em vídeo, quadro a quadro" },
+  { item: "Estúdio Musical: gravação multipista e mixer", gratis: "1 projeto novo por semana (reabrir e exportar à vontade; a exportação musical não entra no contador do Estúdio de Vídeo)", pro: "Sem limite" },
   { item: "Separação de faixas por IA (ferramenta e projeto musical)", gratis: "2 por dia, músicas de até 60 s", pro: "Sem limite" },
   { item: "PDF → Word editável", gratis: "—", pro: "Incluído" },
   { item: "Presets salvos e fila prioritária", gratis: "—", pro: "Incluído" },
   { item: "Suporte", gratis: "Comunidade", pro: "E-mail em até 1 dia útil" },
 ]);
 
-/** "R$ 19,90". */
+/** "R$ 19,99". */
 export function formatarReais(centavos) {
   const valor = Number(centavos) || 0;
   const inteiro = Math.floor(valor / 100);
@@ -258,7 +258,7 @@ export function formatarReais(centavos) {
   return `R$ ${inteiro.toLocaleString("pt-BR")},${resto}`;
 }
 
-/** "19,90" sem o símbolo, para o Mercado Pago (que quer número, não texto). */
+/** "19,99" sem o símbolo, para o Mercado Pago (que quer número, não texto). */
 export function emReais(centavos) {
   return Math.round(Number(centavos) || 0) / 100;
 }
@@ -280,11 +280,31 @@ export function alcanceDoPlano(plano) {
  * O plano efetivo de quem está usando o site: "pro" quando existe licença válida com
  * alcance no site; "gratis" caso contrário. É a única regra que a oficina consulta.
  */
-export function planoDoSite(licenca) {
+export function planoDoSite(licenca, agora = Date.now()) {
   if (!licenca) return "gratis";
   if (!alcanceDoPlano(licenca.plano).site) return "gratis";
-  if (licenca.expira && Date.parse(licenca.expira) < Date.now()) return "gratis";
+  if (licenca.expira && Date.parse(licenca.expira) < agora) return "gratis";
+  const ate = proDoPacoteAte(licenca);
+  if (ate && Date.parse(ate) < agora) return "gratis";
   return "pro";
+}
+
+/**
+ * O Pro é Pro, vitalício é vitalício (decisão do titular em 17/12/2026). As chaves do
+ * "Tudo, para sempre" emitidas a partir desta data levam os dois aplicativos para sempre e o
+ * Pro do site e do plugin por 366 dias, contados da emissão. As chaves anteriores mantêm o Pro
+ * sem vencimento, como foram vendidas. A carga assinada não muda: a regra lê a data de emissão,
+ * e os aplicativos já instalados continuam aceitando as chaves novas.
+ */
+export const PRO_DO_PACOTE_POR_UM_ANO_DESDE = "2026-12-18T00:00:00.000Z";
+export const DIAS_DE_PRO_NO_PACOTE = 366;
+
+/** Até quando o Pro de uma chave do pacote vale (ISO), ou nulo quando não vence. */
+export function proDoPacoteAte(licenca) {
+  if (!licenca || licenca.plano !== "completo") return null;
+  const emitida = Date.parse(licenca.emitida ?? "");
+  if (!Number.isFinite(emitida) || emitida < Date.parse(PRO_DO_PACOTE_POR_UM_ANO_DESDE)) return null;
+  return new Date(emitida + DIAS_DE_PRO_NO_PACOTE * 24 * 60 * 60 * 1000).toISOString();
 }
 
 /** Limite de um contador para o plano: número ou null (sem limite). */

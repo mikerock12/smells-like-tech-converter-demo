@@ -88,6 +88,12 @@ import br.com.smellsliketech.converter.musica.Envio
 import br.com.smellsliketech.converter.musica.FaixaMusical
 import br.com.smellsliketech.converter.musica.MasterDaMusica
 import br.com.smellsliketech.converter.musica.Musica
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.layout.onSizeChanged
+import kotlinx.coroutines.launch
+import br.com.smellsliketech.converter.musica.COLUNA_DAS_ONDAS
+import androidx.compose.foundation.ExperimentalFoundationApi
 import br.com.smellsliketech.converter.musica.MusicaViewModel
 import br.com.smellsliketech.converter.musica.NucleoNativo
 import br.com.smellsliketech.converter.musica.ProjetoMusical
@@ -109,7 +115,9 @@ private fun novoId(prefixo: String) = "$prefixo-${UUID.randomUUID().toString().r
  * de limite de projetos ou faixas.
  */
 @Composable
-fun TelaDaMusica(modelo: MusicaViewModel, podeCriar: Boolean, abrirLicenca: () -> Unit, voltar: () -> Unit) {
+fun TelaDaMusica(modelo: MusicaViewModel, podeCriar: Boolean, abrirLicenca: () -> Unit, voltar: () -> Unit,
+    envioDoPlayer: br.com.smellsliketech.converter.player.EnvioDoPlayer? = null, aoImportarDoPlayer: () -> Unit = {},
+    abrirNoPlayer: ((android.net.Uri, String) -> Unit)? = null) {
     val projeto = modelo.projeto
     LaunchedEffect(projeto == null) { if (projeto == null) modelo.recarregar() }
     if (projeto == null) {
@@ -128,6 +136,11 @@ fun TelaDaMusica(modelo: MusicaViewModel, podeCriar: Boolean, abrirLicenca: () -
                 TextButton(onClick = modelo::refazer, enabled = modelo.podeRefazer) { Text("↷") }
             }
             Transporte(modelo, projeto, podeCriar, abrirLicenca)
+            ImportarDoPlayer(envioDoPlayer, habilitado = modelo.andamento == null && modelo.gravando == null) { uri ->
+                val lease = br.com.smellsliketech.converter.player.CoordenadorDeHandoff.consumir("music-studio")
+                aoImportarDoPlayer()
+                modelo.importar(uri, lease?.intervalo ?: envioDoPlayer?.intervalo)
+            }
             modelo.mensagem?.let { Text(it, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(10.dp).pointerInput(Unit) { detectTapGestures { modelo.mensagem = null } }, fontSize = 13.sp) }
             if (modelo.soltas.isNotEmpty()) Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(traduz("{0} tomada(s) ficaram gravadas sem entrar no projeto.", (modelo.soltas.size).toString()), Modifier.weight(1f), fontSize = 13.sp)
@@ -154,7 +167,7 @@ fun TelaDaMusica(modelo: MusicaViewModel, podeCriar: Boolean, abrirLicenca: () -
                     3 -> AbaDeTempoETom(modelo, projeto)
                     4 -> AbaDeEfeitos(modelo, projeto)
                     5 -> AbaDeSeparar(modelo, projeto)
-                    else -> AbaDeExportar(modelo, projeto, podeCriar, abrirLicenca)
+                    else -> AbaDeExportar(modelo, projeto, podeCriar, abrirLicenca, abrirNoPlayer)
                 }
             }
         }
@@ -175,6 +188,18 @@ fun TelaDaMusica(modelo: MusicaViewModel, podeCriar: Boolean, abrirLicenca: () -
 
 @Composable
 private fun ListaDeProjetosMusicais(modelo: MusicaViewModel, podeCriar: Boolean, abrirLicenca: () -> Unit, voltar: () -> Unit) {
+    var pesquisa by rememberSaveable { mutableStateOf("") }
+    var excluindo by remember { mutableStateOf<br.com.smellsliketech.converter.musica.ResumoDoProjeto?>(null) }
+    val contextoDaLista = androidx.compose.ui.platform.LocalContext.current
+    excluindo?.let { r ->
+        DialogoDeExcluirNoEstudio(
+            projectId = r.id,
+            titulo = r.titulo,
+            apagarLocal = { modelo.biblioteca.apagar(r.id) },
+            aoConcluir = { msg -> excluindo = null; modelo.recarregar(); android.widget.Toast.makeText(contextoDaLista, msg, android.widget.Toast.LENGTH_LONG).show() },
+            cancelar = { excluindo = null },
+        )
+    }
     val abrirArquivo = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(modelo::abrirArquivo) }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyColumn(Modifier.fillMaxSize().safeDrawingPadding(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -207,7 +232,10 @@ private fun ListaDeProjetosMusicais(modelo: MusicaViewModel, podeCriar: Boolean,
             if (modelo.carregandoLista) item { Text(traduz("Carregando os projetos salvos…"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (modelo.lista.isNotEmpty()) {
                 item { Text(traduz("PROJETOS NESTE CELULAR"), color = MaterialTheme.colorScheme.secondary, fontSize = 11.sp, letterSpacing = 2.sp) }
-                items(modelo.lista, key = { it.id }) { r ->
+                item { PesquisaDeProjetos(pesquisa, { pesquisa = it }) }
+                val achados = modelo.lista.filter { combinaComAPesquisa(it.titulo, pesquisa) }
+                if (achados.isEmpty()) item { Text(traduz("Nenhum projeto com esse nome."), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                items(achados, key = { it.id }) { r ->
                     var menu by remember { mutableStateOf(false) }
                     Card(onClick = { modelo.abrirSalvo(r.id) }, modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -218,7 +246,7 @@ private fun ListaDeProjetosMusicais(modelo: MusicaViewModel, podeCriar: Boolean,
                             Box {
                                 TextButton(onClick = { menu = true }) { Text("⋯") }
                                 DropdownMenu(menu, { menu = false }) {
-                                    DropdownMenuItem(text = { Text(traduz("Apagar do celular")) }, onClick = { menu = false; modelo.biblioteca.apagar(r.id); modelo.recarregar() })
+                                    DropdownMenuItem(text = { Text(traduz("Excluir…")) }, onClick = { menu = false; excluindo = r })
                                 }
                             }
                         }
@@ -273,6 +301,7 @@ private fun Transporte(modelo: MusicaViewModel, projeto: ProjetoMusical, podeCri
 
 private data class TrechoDaFaixa(val clipe: String, val inicio: Long, val fim: Long)
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AbaDasFaixas(modelo: MusicaViewModel, projeto: ProjetoMusical, efeitos: (String) -> Unit) {
     var zoom by rememberSaveable { mutableStateOf(40f) }
@@ -281,6 +310,18 @@ private fun AbaDasFaixas(modelo: MusicaViewModel, projeto: ProjetoMusical, efeit
     var moverClipe by rememberSaveable { mutableStateOf(false) }
     val importar = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> uris.forEach(modelo::importar) }
     val rolagem = rememberScrollState()
+    var acompanhar by rememberSaveable { mutableStateOf(true) }
+    // Tocando, a linha do tempo acompanha o cursor quando ele sai da parte visível.
+    LaunchedEffect(acompanhar, zoom, projeto.taxa) {
+        if (!acompanhar) return@LaunchedEffect
+        snapshotFlow { modelo.posicao to modelo.tocando }.collect { (posicao, tocando) ->
+            val visivel = rolagem.viewportSize
+            if (!tocando || visivel <= 0) return@collect
+            val x = (posicao.toFloat() / projeto.taxa * zoom).toInt()
+            if (x < rolagem.value || x > rolagem.value + visivel * 0.9f)
+                rolagem.scrollTo((x - visivel / 10).coerceIn(0, rolagem.maxValue))
+        }
+    }
     val densidade = LocalDensity.current
     val total = maxOf(Musica.duracaoEmQuadros(projeto) + projeto.taxa * 30L, projeto.taxa * 60L)
     val larguraDp = with(densidade) { (total.toFloat() / projeto.taxa * zoom).toDp() }
@@ -295,13 +336,24 @@ private fun AbaDasFaixas(modelo: MusicaViewModel, projeto: ProjetoMusical, efeit
                 Text(if (modelo.salvarAutomaticamente) "Salvar automaticamente" else if (modelo.alteracoesPendentes) "Alterações não salvas" else "Perguntar ao sair", Modifier.weight(1f), fontSize = 12.sp)
                 Switch(modelo.salvarAutomaticamente, modelo::definirSalvamentoAutomatico, Modifier.semantics { contentDescription = "Salvar este projeto automaticamente" })
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(traduz("Zoom"), fontSize = 12.sp)
-                Slider(zoom, { zoom = it }, Modifier.weight(1f), valueRange = 8f..300f)
-            }
+            IndicadorDoSltCloud()
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilterChip(!moverClipe, { moverClipe = false }, { Text(traduz("Selecionar trecho")) })
                 FilterChip(moverClipe, { moverClipe = true; trecho = null }, { Text(traduz("Mover clipe")) })
+            }
+        }
+        // Fica no alto enquanto as faixas rolam: zoom e a barra que leva a qualquer ponto da música.
+        stickyHeader(key = "rolagem-da-linha-do-tempo") {
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(vertical = 4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(traduz("Zoom"), fontSize = 12.sp)
+                    Slider(zoom, { zoom = it }, Modifier.weight(1f), valueRange = 8f..300f)
+                }
+                BarraDaLinhaDoTempo(rolagem, modelo.posicao.toFloat() / projeto.taxa * zoom)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(traduz("Acompanhar a reprodução"), Modifier.weight(1f), fontSize = 12.sp)
+                    Switch(acompanhar, { acompanhar = it }, Modifier.semantics { contentDescription = traduz("Acompanhar a reprodução") })
+                }
             }
         }
         items(projeto.faixas.filter { it.oculta != true }, key = { it.id }) { faixa ->
@@ -401,6 +453,7 @@ private fun Pista(modelo: MusicaViewModel, projeto: ProjetoMusical, faixa: Faixa
                   mover: Boolean, trecho: TrechoDaFaixa?, marcar: (TrechoDaFaixa?) -> Unit, selecionar: (String?) -> Unit) {
     val taxa = projeto.taxa
     val picos = modelo.picos
+    val onda = modelo.ondasDasFaixas[faixa.id]
     Canvas(
         Modifier.width(larguraDp).height(64.dp).background(Color(0x14FFFFFF), RoundedCornerShape(6.dp))
             .pointerInput(faixa.clipes, zoom) {
@@ -440,14 +493,31 @@ private fun Pista(modelo: MusicaViewModel, projeto: ProjetoMusical, faixa: Faixa
             val w = maxOf(2f, clipe.duracao.toFloat() / taxa * zoom)
             drawRect(corDaFaixa.copy(alpha = if (clipe.mudo) 0.12f else 0.25f), Offset(x, 0f), Size(w, size.height))
             val p = picos[clipe.midia]
-            if (p != null) {
+            val corDaOnda = corDaFaixa.copy(alpha = if (clipe.mudo || faixa.mudo) 0.4f else 1f)
+            if (onda != null && !clipe.mudo) {
+                // A onda como soa: volume, pan, ganho do clipe e efeitos. Acima de 0 dBFS fica vermelha.
+                val colunas = onda.size / 2
+                var px = 0f
+                while (px < w) {
+                    val k = (((x + px) / zoom * taxa) / COLUNA_DAS_ONDAS).toInt()
+                    if (k >= colunas) break
+                    val baixo = onda[k * 2]; val alto = onda[k * 2 + 1]
+                    val y0 = (1 - alto.coerceIn(-1f, 1f)) / 2 * size.height
+                    val y1 = (1 - baixo.coerceIn(-1f, 1f)) / 2 * size.height
+                    val cor = if (alto > 1f || baixo < -1f) Color(0xFFFF4D4D) else corDaOnda
+                    drawLine(cor, Offset(x + px, y0), Offset(x + px, maxOf(y1, y0 + 1f)), 1.5f)
+                    px += 2f
+                }
+            } else if (p != null) {
+                // Enquanto a onda processada não fica pronta: a mídia com o volume da faixa e do clipe.
+                val ganho = Musica.dbParaLinear(faixa.ganhoDb + clipe.ganhoDb).toFloat()
                 val colunas = p.size / 2
                 var px = 0f
                 while (px < w) {
                     val k = ((clipe.inicioNaMidia + px / w * clipe.duracao * (clipe.velocidade ?: 1.0)) / 1024).toInt().coerceIn(0, colunas - 1)
-                    val y0 = (1 - p[k * 2 + 1]) / 2 * size.height
-                    val y1 = (1 - p[k * 2]) / 2 * size.height
-                    drawLine(corDaFaixa.copy(alpha = if (clipe.mudo) 0.4f else 1f), Offset(x + px, y0), Offset(x + px, y1), 1.5f)
+                    val y0 = (1 - (p[k * 2 + 1] * ganho).coerceIn(-1f, 1f)) / 2 * size.height
+                    val y1 = (1 - (p[k * 2] * ganho).coerceIn(-1f, 1f)) / 2 * size.height
+                    drawLine(corDaOnda, Offset(x + px, y0), Offset(x + px, maxOf(y1, y0 + 1f)), 1.5f)
                     px += 2f
                 }
             }
@@ -624,7 +694,7 @@ private fun AbaDoMixer(modelo: MusicaViewModel, projeto: ProjetoMusical) {
                 projeto.barramentos.forEach { b ->
                     val envio = f.envios.firstOrNull { it.barramento == b.id }
                     Text("→ ${b.nome}: ${envio?.let { "${it.nivelDb.roundToLong()} dB" } ?: "desligado"}", fontSize = 11.sp)
-                    AjusteDaMusica("Envio de ${f.nome} para ${b.nome}", envio?.nivelDb ?: -61.0, -61.0, 6.0, Musica.PASSO_ENVIO_DB) { v ->
+                    AjusteDaMusica("Envio de ${f.nome} para ${b.nome}", envio?.nivelDb ?: -61.0, -61.0, 6.0, Musica.PASSO_ENVIO_DB, valorNumerico = if ((envio?.nivelDb ?: -61.0) <= -61.0) "desl." else textoDoValor(envio?.nivelDb ?: -61.0, -61.0, 6.0) + " dB") { v ->
                         modelo.mudarFaixa(f.id, "envio-${f.id}-${b.id}") { t ->
                             t.copy(envios = if (v <= -61.0) t.envios.filter { it.barramento != b.id } else if (envio == null) t.envios + Envio(b.id, v) else t.envios.map { if (it.barramento == b.id) it.copy(nivelDb = v) else it })
                         }
@@ -655,10 +725,10 @@ private fun Canal(nome: String, corDoCanal: Color, ganhoDb: Double, pan: Double,
                 Spacer(Modifier.weight((1 - nivel(medidor?.get(0) ?: 0f)).coerceAtLeast(0.001f)))
             }
             Text(traduz("Volume {0}", (Musica.volumeParaPercentual(ganhoDb)).toString()), fontSize = 12.sp, fontFamily = FontFamily.Monospace)
-            AjusteDaMusica("Volume de $nome", Musica.volumeParaPercentual(ganhoDb).toDouble(), 0.0, 100.0, 1.0) { volume(Musica.percentualParaVolume(it)) }
+            AjusteDaMusica("Volume de $nome", Musica.volumeParaPercentual(ganhoDb).toDouble(), 0.0, 100.0, 1.0, valorNumerico = "${Musica.volumeParaPercentual(ganhoDb)}%") { volume(Musica.percentualParaVolume(it)) }
             if (mudarPan != null) {
                 Text(traduz("Pan {0}", (Musica.textoDoPan(pan)).toString()), fontSize = 12.sp)
-                AjusteDaMusica("Pan de $nome", pan, -100.0, 100.0, Musica.PASSO_PAN) { mudarPan(it) }
+                AjusteDaMusica("Pan de $nome", pan, -100.0, 100.0, Musica.PASSO_PAN, valorNumerico = Musica.textoDoPan(pan)) { mudarPan(it) }
             }
             extra()
         }
@@ -794,16 +864,17 @@ private fun AbaDeSeparar(modelo: MusicaViewModel, projeto: ProjetoMusical) {
     )
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(traduz("Separar faixas por IA"), fontWeight = FontWeight.Bold)
-        Text(traduz("Modelo de separação"), fontWeight = FontWeight.Bold)
+        Text(traduz("Qualidade da separação"), fontWeight = FontWeight.Bold)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(!premium, { roformer = false; rockEscolhido = false; modelo.biblioteca.prefereRockPrecision = false }, { Text(traduz("Spleeter · padrão")) }, enabled = modelo.andamento == null)
-            FilterChip(premium && !rock, { roformer = true; rockEscolhido = false; modelo.biblioteca.prefereRockPrecision = false }, { Text(traduz("RoFormer · experimental")) }, enabled = modelo.andamento == null && temRoFormer)
-            FilterChip(rock, { rockEscolhido = true; modelo.biblioteca.prefereRockPrecision = true }, { Text("Rock Precision") },
+            FilterChip(!premium, { roformer = false; rockEscolhido = false; modelo.biblioteca.prefereRockPrecision = false }, { Text(traduz("Rápido · 4 faixas (recomendado)")) }, enabled = modelo.andamento == null)
+            FilterChip(premium && !rock, { roformer = true; rockEscolhido = false; modelo.biblioteca.prefereRockPrecision = false }, { Text(traduz("Qualidade máxima · 6 faixas (experimental)")) }, enabled = modelo.andamento == null && temRoFormer)
+            FilterChip(rock, { rockEscolhido = true; modelo.biblioteca.prefereRockPrecision = true }, { Text(traduz("Rock · vozes e guitarras divididas")) },
                 enabled = modelo.andamento == null && temRoFormer)
         }
         Text(if (rock) "Mega 53 INT8 · 175 MB no disco. Cada divisão selecionada acrescenta uma faixa. A execução local usa CPU."
             else if (premium) "Mega 53 INT8 · 97 MB no disco. Separa guitarra e piano, além de voz, bateria, baixo e resíduo. Pode melhorar voz e baixo. A qualidade da guitarra varia. No PC, 8 s de áudio levaram cerca de 2 min e atingiram 2,9 GiB de RAM. No celular, tempo e memória ainda variam por aparelho. Comece por um trecho curto."
             else "78 MB no disco. Mais leve. Separa voz e instrumental ou quatro faixas, com guitarra e piano em Outros. No PC, 8 s levaram cerca de 5 s e atingiram 0,5 GiB de RAM. A execução no celular pode demorar mais.", fontSize = 12.sp)
+        Text(traduz("Motor {0}", if (rock) "Rock Precision (BS-RoFormer Mega 53)" else if (premium) "BS-RoFormer Mega 53" else "Spleeter"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!temRoFormer) Text(traduz("O RoFormer exige o núcleo nativo e um processo Android de 64 bits."), fontSize = 12.sp)
         Text(traduz(if (baixado) "Baixado neste celular" else "Disponível para baixar"), fontSize = 12.sp)
         OutlinedButton(onClick = {
@@ -888,7 +959,7 @@ private fun AbaDeSeparar(modelo: MusicaViewModel, projeto: ProjetoMusical) {
 }
 
 @Composable
-private fun AbaDeExportar(modelo: MusicaViewModel, projeto: ProjetoMusical, podeCriar: Boolean, abrirLicenca: () -> Unit) {
+private fun AbaDeExportar(modelo: MusicaViewModel, projeto: ProjetoMusical, podeCriar: Boolean, abrirLicenca: () -> Unit, abrirNoPlayer: ((android.net.Uri, String) -> Unit)?) {
     var formato by rememberSaveable { mutableStateOf("wav-24") }
     var master by rememberSaveable { mutableStateOf("sem-alvo") }
     var cadaFaixa by rememberSaveable { mutableStateOf(false) }
@@ -903,7 +974,14 @@ private fun AbaDeExportar(modelo: MusicaViewModel, projeto: ProjetoMusical, pode
         Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(soLoop, { soLoop = it }, enabled = projeto.loop.fim > projeto.loop.inicio); Text(traduz("Só a região do loop")) }
         Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(cauda, { cauda = it }); Text(traduz("Incluir a cauda do reverb e do delay")) }
         Button(onClick = { if (podeCriar) modelo.exportar(formato, master, soLoop, cadaFaixa, cauda, null) else abrirLicenca() }, enabled = modelo.andamento == null, modifier = Modifier.semantics { contentDescription = "Exportar música" }) { Text(traduz("Exportar para Downloads")) }
-        modelo.exportados.forEach { Text(it, fontSize = 13.sp) }
+        modelo.exportados.forEachIndexed { idx, texto ->
+            Text(texto, fontSize = 13.sp)
+            if (abrirNoPlayer != null) {
+                modelo.exportadosUris.getOrNull(idx)?.let { (nome, uri) ->
+                    OutlinedButton(onClick = { abrirNoPlayer(uri, nome) }) { Text(traduz("Abrir no SLT Player")) }
+                }
+            }
+        }
         Text(traduz("WAV de 16 e 24 bits leva dither; o float32 não. Nenhum alvo de volume é imposto: escolha o master pela finalidade e confira a medida."), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -913,7 +991,7 @@ private fun AbaDeExportar(modelo: MusicaViewModel, projeto: ProjetoMusical, pode
  * (encaixado na grade do passo, ou relativo nas frequências). Ver Musica.ajusteFino.
  */
 @Composable
-internal fun AjusteDaMusica(descricao: String, valor: Double, de: Double, ate: Double, passo: Double, relativo: Boolean = false, rotulo: String? = null, valorTexto: String? = null, mudar: (Double) -> Unit) {
+internal fun AjusteDaMusica(descricao: String, valor: Double, de: Double, ate: Double, passo: Double, relativo: Boolean = false, rotulo: String? = null, valorTexto: String? = null, valorNumerico: String? = null, mudar: (Double) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (rotulo != null || valorTexto != null) Column(Modifier.width(if (valorTexto != null) 82.dp else 30.dp)) {
             if (rotulo != null) Text(traduz(rotulo), fontSize = 11.sp)
@@ -922,5 +1000,44 @@ internal fun AjusteDaMusica(descricao: String, valor: Double, de: Double, ate: D
         AcaoDoEditor(AcaoEditor.DIMINUIR, "Diminuir $descricao", habilitada = valor > de) { mudar(Musica.ajusteFino(valor, -1, passo, de, ate, relativo)) }
         Slider(valor.toFloat().coerceIn(de.toFloat(), ate.toFloat()), { mudar(it.toDouble()) }, Modifier.weight(1f).semantics { contentDescription = descricao }, valueRange = de.toFloat()..ate.toFloat())
         AcaoDoEditor(AcaoEditor.ADICIONAR, "Aumentar $descricao", habilitada = valor < ate) { mudar(Musica.ajusteFino(valor, 1, passo, de, ate, relativo)) }
+        // Sem texto próprio à esquerda, o número fica à direita: o usuário sempre vê quanto está aplicando.
+        if (valorTexto == null) ValorDoAjuste(valorNumerico ?: textoDoValor(valor, de, ate))
+    }
+}
+
+/**
+ * A barra de rolagem da linha do tempo: o retângulo claro é a parte visível. Tocar ou arrastar leva
+ * todas as faixas juntas para aquele ponto; a marca laranja é o cursor de reprodução.
+ */
+@Composable
+private fun BarraDaLinhaDoTempo(rolagem: androidx.compose.foundation.ScrollState, cursorPx: Float) {
+    val escopo = rememberCoroutineScope()
+    var largura by remember { mutableIntStateOf(1) }
+    val total = (rolagem.maxValue + rolagem.viewportSize).coerceAtLeast(1).toFloat()
+    fun ir(fracao: Float, centralizar: Boolean) {
+        val alvo = fracao * total - if (centralizar) rolagem.viewportSize / 2f else 0f
+        escopo.launch { rolagem.scrollTo(alvo.toInt().coerceIn(0, rolagem.maxValue)) }
+    }
+    Box(Modifier.fillMaxWidth().height(28.dp).padding(vertical = 4.dp)
+        .onSizeChanged { largura = it.width.coerceAtLeast(1) }
+        .semantics { contentDescription = traduz("Rolar a linha do tempo") }
+        .background(Color(0x22FFFFFF), RoundedCornerShape(6.dp))
+        .pointerInput(Unit) { detectTapGestures { ir(it.x / largura, true) } }
+        .pointerInput(Unit) {
+            var inicio = 0
+            detectHorizontalDragGestures(onDragStart = { inicio = rolagem.value }) { mudanca, d ->
+                mudanca.consume()
+                inicio = (inicio + d / largura * total).toInt().coerceIn(0, rolagem.maxValue)
+                escopo.launch { rolagem.scrollTo(inicio) }
+            }
+        }) {
+        Canvas(Modifier.fillMaxSize()) {
+            val x = rolagem.value / total * size.width
+            val w = (rolagem.viewportSize / total * size.width).coerceAtLeast(24.dp.toPx())
+            drawRoundRect(Color(0x99FFFFFF), Offset(x.coerceAtMost(size.width - w), 0f), Size(w, size.height),
+                androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()))
+            val c = cursorPx / total * size.width
+            drawLine(Color(0xFFFF7A18), Offset(c, 0f), Offset(c, size.height), 2.dp.toPx())
+        }
     }
 }

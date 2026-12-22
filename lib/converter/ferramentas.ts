@@ -16,7 +16,7 @@ import { ferramenta as buscarFerramenta, type Ferramenta } from "@/packages/conv
 export type Opcoes = Record<string, string | number | boolean>;
 
 export type Campo =
-  | { id: string; tipo: "select"; rotulo: string; opcoes: readonly { valor: string; rotulo: string }[]; padrao: string; largo?: boolean; quando?: (opcoes: Opcoes) => boolean }
+  | { id: string; tipo: "select"; rotulo: string; opcoes: readonly { valor: string; rotulo: string; detalhe?: string }[]; padrao: string; ajuda?: string; largo?: boolean; quando?: (opcoes: Opcoes) => boolean }
   | { id: string; tipo: "numero"; rotulo: string; padrao: number; min: number; max: number; passo?: number; sufixo?: string; quando?: (opcoes: Opcoes) => boolean }
   | { id: string; tipo: "faixa"; rotulo: string; padrao: number; min: number; max: number; passo?: number; sufixo?: string; quando?: (opcoes: Opcoes) => boolean }
   | { id: string; tipo: "marcar"; rotulo: string; padrao: boolean; quando?: (opcoes: Opcoes) => boolean }
@@ -405,18 +405,19 @@ export const CAMPOS: Readonly<Record<string, readonly Campo[]>> = {
     {
       id: "modelo",
       tipo: "select",
-      rotulo: "Modelo",
+      rotulo: "Qualidade da transcrição",
+      // O que a pessoa escolhe é o resultado e o tempo; o nome do modelo fica no detalhe.
       opcoes: [
-        { valor: "small", rotulo: "Small — equilíbrio (recomendado)" },
-        { valor: "base", rotulo: "Base — mais rápido" },
-        { valor: "medium", rotulo: "Medium — mais preciso" },
-        { valor: "large", rotulo: "Large — o mais fiel, e o mais lento" },
+        { valor: "small", rotulo: "Equilibrado (recomendado)", detalhe: "Qualidade e velocidade no meio. Motor Whisper Small." },
+        { valor: "base", rotulo: "Rápido", detalhe: "Para rascunho e áudio limpo. Motor Whisper Base." },
+        { valor: "medium", rotulo: "Alta qualidade", detalhe: "Mais preciso, mais lento. Motor Whisper Medium." },
+        { valor: "large", rotulo: "Qualidade máxima", detalhe: "O mais preciso. Demora mais e usa mais memória. Motor Whisper Large v3." },
       ],
       padrao: "small",
     },
   ],
   "voz.narrar": [
-    { id: "voz", tipo: "select", rotulo: "Voz Kokoro-82M", padrao: "pf_dora", opcoes: [{ valor: "pf_dora", rotulo: "Dora" }, { valor: "pm_alex", rotulo: "Alex" }, { valor: "pm_santa", rotulo: "Santa" }] },
+    { id: "voz", tipo: "select", rotulo: "Voz", ajuda: "Motor Kokoro-82M, no seu aparelho.", padrao: "pf_dora", opcoes: [{ valor: "pf_dora", rotulo: "Dora" }, { valor: "pm_alex", rotulo: "Alex" }, { valor: "pm_santa", rotulo: "Santa" }] },
     formatos(["mp3", "wav"], "mp3"),
     { id: "velocidade", tipo: "faixa", rotulo: "Velocidade", padrao: 0, min: -10, max: 10, passo: 1 },
     { id: "volume", tipo: "faixa", rotulo: "Volume", padrao: 100, min: 0, max: 100, sufixo: "%" },

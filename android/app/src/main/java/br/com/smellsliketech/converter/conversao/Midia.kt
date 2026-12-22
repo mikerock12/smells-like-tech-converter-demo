@@ -142,7 +142,7 @@ object Midia {
         aoEstimar: (Int?) -> Unit = {},
     ): Transcricao {
         val modelo = ModeloWhisper.de(opcoes.modelo) ?: throw ErroDeConversao("Escolha um modelo de transcrição.")
-        if (!ModelosWhisper.instalado(context, modelo)) throw ErroDeConversao("Baixe o modelo ${modelo.rotulo} antes de transcrever (em Modelos de transcrição).")
+        if (!ModelosWhisper.instalado(context, modelo)) throw ErroDeConversao("Baixe o modelo ${modelo.rotulo} (${modelo.tecnico}) antes de transcrever (em Modelos de transcrição).")
         return Ffmpeg.comCopia(context, entrada) { copia ->
             val sondagem = Ffmpeg.sondar(context, copia)
             if (!sondagem.temAudio) throw ErroDeConversao("${entrada.nome} não tem áudio para transcrever.")

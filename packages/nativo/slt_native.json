@@ -1,8 +1,8 @@
 {
   "arquivo": "slt_native.wasm",
   "bytes": 138553,
-  "sha256": "e9eea3eb563287428968548d7b593f160f078f3460d6e535cd9cfe2c3fe1023f",
-  "abi": "1.7",
+  "sha256": "ac602badc97d184015193a4b737d36e07b1b1b35b337e040d81ef36adb6a2cfd",
+  "abi": "1.8",
   "compilador": "Android (12027248, based on r522817) clang version 18.0.1 (https://android.googlesource.com/toolchain/llvm-project d8003a456d14a3deb8054cdaa529ffbf02d9b262)",
   "exportadas": [
     "slt_alloc",

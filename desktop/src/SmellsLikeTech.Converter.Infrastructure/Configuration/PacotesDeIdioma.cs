@@ -14,6 +14,11 @@ public sealed class PacotesDeIdioma
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly Catalogo Indice = JsonSerializer.Deserialize<Catalogo>(
         typeof(PacotesDeIdioma).Assembly.GetManifestResourceStream("Idiomas.Indice.json")!, Json)!;
+    private static readonly Lazy<Dictionary<string, Dictionary<string, string>>> MensagensDoPlayer = new(() =>
+    {
+        using var fonte = typeof(PacotesDeIdioma).Assembly.GetManifestResourceStream("Idiomas.Player.json")!;
+        return JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(fonte, Json)!;
+    });
     private static readonly HttpClient RedePadrao = new() { Timeout = TimeSpan.FromSeconds(30) };
     private static readonly Regex Espacos = new(@"\s+", RegexOptions.Compiled);
     private static readonly Regex Argumento = new(@"\{(\d+)\}", RegexOptions.Compiled);
@@ -134,6 +139,8 @@ public sealed class PacotesDeIdioma
         var pacote = JsonSerializer.Deserialize<Pacote>(conteudo, Json);
         if (pacote is null || pacote.Versao != Indice.Versao || pacote.Idioma != idioma.Id || pacote.Mensagens is null)
             throw new InvalidDataException("Pacote de idioma incompatível.");
+        if (MensagensDoPlayer.Value.TryGetValue(idioma.Id, out var adicionais))
+            foreach (var (original, traducao) in adicionais) pacote.Mensagens.TryAdd(original, traducao);
         return pacote;
     }
 

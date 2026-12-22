@@ -25,6 +25,8 @@ public sealed partial class MusicTools
         public double FinalGainDb { get; init; }
         /// <summary>Quanto o Apollo levou nesta máquina (item 1: o tempo medido).</summary>
         public double? ApolloSeconds { get; init; }
+        /// <summary>"VPS" ou "Colab" quando o Apollo rodou na máquina do cliente; null neste computador.</summary>
+        public string? RemoteName { get; init; }
     }
     private const int Block = 1 << 15;
 
@@ -141,11 +143,12 @@ public sealed partial class MusicTools
             progress?.Report(("Zumbido, recorte e ruído", 0.25));
             var preReport = await Task.Run(() => MusicNative.AudioChain("pre", (uint)sampleRate, left, right, plan.Chain.Pre), token);
             double? apolloSeconds = null;
+            var remoteName = UsesRemote ? remote!.Name : null;
             if (plan.Ai is { } ai)
             {
                 // Reparo de compressão por IA (Apollo), depois da limpeza e antes do timbre, a 44,1 kHz
                 // estéreo; depois volta à taxa e aos canais do arquivo.
-                if (!await VerifyAsync(ApolloPath, MusicApollo.Bytes, MusicApollo.Sha256, token))
+                if (!UsesRemote && !await VerifyAsync(ApolloPath, MusicApollo.Bytes, MusicApollo.Sha256, token))
                 {
                     if (http is null) throw new ConversionException("model_missing", "O modelo Apollo não está baixado. Baixe-o nas opções do restaurador.");
                     await EnsureApolloAsync(http, new DirectProgress<double>(f => progress?.Report(("Baixando o modelo Apollo (só na primeira vez)", f))), token);
@@ -156,7 +159,9 @@ public sealed partial class MusicTools
                 await FfmpegAsync(["-hide_banner", "-nostdin", "-y", "-i", limpo, "-ac", "2", "-ar", "44100", "-c:a", "pcm_f32le", at44], token);
                 var apollo = Path.Combine(work, "apollo.wav");
                 var relogio = System.Diagnostics.Stopwatch.StartNew();
-                await Task.Run(() => MusicApollo.Restore(ApolloPath, at44, apollo, ai.CutoffHz, ai.Mix, new DirectProgress<double>(f =>
+                if (UsesRemote) await RestoreRemotelyAsync(at44, apollo, ai.CutoffHz, ai.Mix, work,
+                    new DirectProgress<(string Stage, double Fraction)>(p => progress?.Report((p.Stage, 0.35 + 0.55 * p.Fraction))), token);
+                else await Task.Run(() => MusicApollo.Restore(ApolloPath, at44, apollo, ai.CutoffHz, ai.Mix, new DirectProgress<double>(f =>
                 {
                     // Item 1: o "faltam" pelo ritmo medido aqui.
                     var passado = relogio.Elapsed.TotalSeconds;
@@ -188,7 +193,7 @@ public sealed partial class MusicTools
             await EncodeAsync(restored, output, options.Format, token);
             return new RestorationResult(output, plan, diagnosis, stats)
             {
-                After = after, Measure = measure, MeasureAfter = measureAfter, PreReport = preReport, PostReport = postReport, FinalGainDb = finalGainDb, ApolloSeconds = apolloSeconds,
+                After = after, Measure = measure, MeasureAfter = measureAfter, PreReport = preReport, PostReport = postReport, FinalGainDb = finalGainDb, ApolloSeconds = apolloSeconds, RemoteName = apolloSeconds is null ? null : remoteName,
             };
         }
         finally

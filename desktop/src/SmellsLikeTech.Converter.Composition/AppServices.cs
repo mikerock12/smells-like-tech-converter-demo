@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using SmellsLikeTech.Converter.Core.Abstractions;
 using SmellsLikeTech.Converter.Core.Licensing;
 using SmellsLikeTech.Converter.Core.Options;
+using SmellsLikeTech.Converter.Core.Player;
 using SmellsLikeTech.Converter.Core.Queue;
 using SmellsLikeTech.Converter.Engine.Documents;
 using SmellsLikeTech.Converter.Engine.FFmpeg;
@@ -9,12 +10,15 @@ using SmellsLikeTech.Converter.Engine.Image;
 using SmellsLikeTech.Converter.Engine.Music;
 using SmellsLikeTech.Converter.Engine.Speech;
 using SmellsLikeTech.Converter.Engine.Studio;
+using SmellsLikeTech.Converter.Infrastructure.CloudSync;
 using SmellsLikeTech.Converter.Infrastructure.Configuration;
 using SmellsLikeTech.Converter.Infrastructure.Database;
 using SmellsLikeTech.Converter.Infrastructure.Execution;
 using SmellsLikeTech.Converter.Infrastructure.Hardware;
 using SmellsLikeTech.Converter.Infrastructure.Logging;
 using SmellsLikeTech.Converter.Infrastructure.Media;
+using SmellsLikeTech.Converter.Infrastructure.Recovery;
+using SmellsLikeTech.Converter.Infrastructure.Remote;
 using SmellsLikeTech.Converter.Infrastructure.Storage;
 
 namespace SmellsLikeTech.Converter.Composition;
@@ -29,6 +33,7 @@ public sealed record StartupStage(string Message, double Progress);
 public sealed class AppServices : IAsyncDisposable
 {
     private FfmpegOptions ffmpeg;
+    private string? activeCloudRecoveryId;
 
     private AppServices(
         ConverterPaths paths,
@@ -39,7 +44,8 @@ public sealed class AppServices : IAsyncDisposable
         SqliteJobHistoryStore history,
         AppSettings settings,
         FfmpegOptions ffmpegOptions,
-        HardwareInfo hardware)
+        HardwareInfo hardware,
+        string? remoteFolder)
     {
         Paths = paths;
         Log = log;
@@ -68,6 +74,10 @@ public sealed class AppServices : IAsyncDisposable
             () => Settings.MaxTranscriptionMinutes,
             log);
 
+        Transcriber = transcriber;
+        AsrCache = new PlayerAsrCache(Path.Combine(paths.Cache, "player-legendas-automaticas"));
+        Translation = new PlayerTranslation(Path.Combine(paths.Models, "traducao"), Http, (model, folder) => new PlayerTranslationOnnx(model, folder));
+
         Studio = new StudioEngine(
             () => ffmpeg,
             Processes,
@@ -77,8 +87,12 @@ public sealed class AppServices : IAsyncDisposable
             Path.Combine(AppContext.BaseDirectory, "fontes"));
 
         MusicLibrary = new MusicLibrary(paths.Root);
-        MusicTools = new MusicTools(() => ffmpeg.FfmpegPath, Processes, Path.Combine(paths.Temp, "musica"), paths.Models, useLegacyRockPath: useLegacyRockPath);
         VstLibrary = new MusicVstLibrary(paths.Root);
+        Remote = remoteFolder is null ? null : new RemoteMotorService(remoteFolder, () => MusicHttp.Value, text => log.Write(LogChannel.App, text));
+        MusicTools = new MusicTools(() => ffmpeg.FfmpegPath, Processes, Path.Combine(paths.Temp, "musica"), paths.Models, useLegacyRockPath: useLegacyRockPath, vstLibrary: VstLibrary, remote: Remote);
+        CloudSync = new WindowsCloudSyncService(paths.Root, MusicHttp.Value);
+        Recovery = new WorkRecoveryStore(paths.Root);
+        EmbeddedSubtitles = new EmbeddedSubtitles(() => ffmpeg, Processes);
 
         var engines = new IConversionEngine[]
         {
@@ -108,6 +122,43 @@ public sealed class AppServices : IAsyncDisposable
             log,
             settings.ToQueueSettings(),
             () => WindowsExecutionLease.TryAcquire(log));
+
+        Queue.JobEnqueued += (_, job) => Recovery.RecordConversionJob(job);
+        Queue.JobChanged += (_, snapshot) =>
+        {
+            var id = snapshot.Id.ToString("N");
+            if (snapshot.Status is Core.Jobs.JobStatus.Completed or Core.Jobs.JobStatus.Failed or Core.Jobs.JobStatus.Cancelled)
+            {
+                Recovery.Complete(id);
+                return;
+            }
+
+            int? pct = snapshot.Progress is double progress ? (int)Math.Round(progress * 100.0) : null;
+            Recovery.UpdateProgress(id, pct, snapshot.Message);
+        };
+
+        CloudSync.OperationStarted += isBackup =>
+        {
+            var id = isBackup ? "cloud-backup" : "cloud-sync";
+            activeCloudRecoveryId = id;
+            Recovery.RecordOperation(
+                id,
+                isBackup ? WorkRecoveryStore.KindCloudBackup : WorkRecoveryStore.KindCloudSync,
+                isBackup ? "Backup na nuvem SLT Cloud" : "Sincronização SLT Cloud");
+        };
+        CloudSync.ProgressChanged += progress =>
+        {
+            if (progress.IsActive && activeCloudRecoveryId is { } id)
+            {
+                Recovery.UpdateProgress(id, (int)Math.Round(progress.Percent), progress.Phase);
+            }
+        };
+        CloudSync.SyncCompleted += _ =>
+        {
+            activeCloudRecoveryId = null;
+            Recovery.Complete("cloud-sync");
+            Recovery.Complete("cloud-backup");
+        };
     }
 
     public ConverterPaths Paths { get; }
@@ -119,13 +170,29 @@ public sealed class AppServices : IAsyncDisposable
     public ConversionQueue Queue { get; }
     public CompositeMediaInspector Inspector { get; }
     public FfprobeInspector MediaProbe { get; }
+    /// <summary>Legendas dentro de MKV/MP4, listadas e extraídas pelo FFmpeg para o Player.</summary>
+    public EmbeddedSubtitles EmbeddedSubtitles { get; }
+
+    /// <summary>Whisper do Converter, usado também pela legenda automática do Player.</summary>
+    public WhisperTranscriptionEngine Transcriber { get; }
+
+    /// <summary>Legendas automáticas já transcritas, pela impressão digital do arquivo.</summary>
+    public PlayerAsrCache AsrCache { get; }
+    /// <summary>Tradutor local de legendas do Player (OPUS-MT), com os modelos baixados sob demanda.</summary>
+    public PlayerTranslation Translation { get; }
     /// <summary>O estudio: exporta pela fila e monta as previas da tela do estudio.</summary>
     public StudioEngine Studio { get; }
     /// <summary>A criacao musical: projetos no disco e as ferramentas (importar, exportar, separar).</summary>
     public MusicLibrary MusicLibrary { get; }
     public MusicTools MusicTools { get; }
+    /// <summary>A VPS ou o Colab do cliente como motor dos modelos pesados. Só no aplicativo com janela.</summary>
+    public RemoteMotorService? Remote { get; }
     /// <summary>Biblioteca de VST3 gratuitos: os incluídos no instalador e os extras baixados.</summary>
     public MusicVstLibrary VstLibrary { get; }
+    /// <summary>Sincronização opcional Google Drive, lixeira 90 dias e backups portáveis .sltbackup.</summary>
+    public WindowsCloudSyncService CloudSync { get; }
+    /// <summary>Diário de recuperação de trabalhos interrompidos por fechamento abrupto ou pausados para continuar depois.</summary>
+    public WorkRecoveryStore Recovery { get; }
     private static readonly Lazy<HttpClient> MusicHttp = new(() => new HttpClient { Timeout = TimeSpan.FromMinutes(20) });
     public HttpClient Http => MusicHttp.Value;
     public WhisperModelCatalog Models { get; }
@@ -141,7 +208,9 @@ public sealed class AppServices : IAsyncDisposable
     public static async Task<AppServices> StartAsync(
         IProgress<StartupStage>? progress = null,
         CancellationToken cancellationToken = default,
-        ConverterPaths? initialPaths = null)
+        ConverterPaths? initialPaths = null,
+        bool companion = false,
+        bool remoteMotor = false)
     {
         var paths = initialPaths ?? ConverterPaths.CreateDefault();
         progress?.Report(new StartupStage($"Preparando pastas em {paths.Root}", 0.08));
@@ -176,22 +245,33 @@ public sealed class AppServices : IAsyncDisposable
         var processes = new ProcessRunner();
 
         progress?.Report(new StartupStage("Detectando CPU, GPU e aceleração de vídeo", 0.60));
+        // O SLT Player abre em processo próprio e não converte: os testes de codificador
+        // e a limpeza de temporários ficam com o Launcher, que pode estar com trabalhos rodando.
         var hardware = await new HardwareProbe(paths, processes)
-            .DescribeAsync(settings.FfmpegPath, cancellationToken);
+            .DescribeAsync(settings.FfmpegPath, cancellationToken, detectEncoders: !companion);
 
         progress?.Report(new StartupStage("Registrando motores de conversão", 0.82));
         var ffmpegOptions = BuildFfmpegOptions(settings, hardware);
         var services = new AppServices(
-            paths, initialPaths is null, log, database, settingsStore, history, settings, ffmpegOptions, hardware);
+            paths, initialPaths is null, log, database, settingsStore, history, settings, ffmpegOptions, hardware,
+            remoteMotor && !companion ? RemoteFolder(initialPaths) : null);
 
-        progress?.Report(new StartupStage("Limpando temporários antigos", 0.93));
-        new RetentionService(paths, log)
-            .RunStartupCleanup(TimeSpan.FromHours(Math.Clamp(settings.FailedJobRetentionHours, 1, 168)));
+        if (!companion)
+        {
+            progress?.Report(new StartupStage("Limpando temporários antigos", 0.93));
+            new RetentionService(paths, log)
+                .RunStartupCleanup(TimeSpan.FromHours(Math.Clamp(settings.FailedJobRetentionHours, 1, 168)));
+        }
 
-        log.Write(LogChannel.App, $"Aplicativo iniciado · raiz {paths.Root} · {hardware.CpuName}");
+        log.Write(LogChannel.App, $"{(companion ? "SLT Player iniciado" : "Aplicativo iniciado")} · raiz {paths.Root} · {hardware.CpuName}");
         progress?.Report(new StartupStage("Pronto", 1));
         return services;
     }
+
+    /// <summary>No perfil do usuário: as chaves SSH e o Colab CLI não ficam na pasta de trabalho de um HD compartilhado.</summary>
+    private static string RemoteFolder(ConverterPaths? isolated) => isolated is null
+        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SmellsLikeTechConverter", "MotorRemoto")
+        : Path.Combine(isolated.Root, "MotorRemoto");
 
     public async Task ApplySettingsAsync(AppSettings settings, CancellationToken cancellationToken = default)
     {
@@ -342,6 +422,7 @@ public sealed class AppServices : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await Queue.DisposeAsync();
+        if (Remote is not null) await Remote.DisposeAsync();
         (TtsEngine as IDisposable)?.Dispose();
         Log.Dispose();
     }

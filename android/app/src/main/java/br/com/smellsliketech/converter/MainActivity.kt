@@ -13,7 +13,13 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import br.com.smellsliketech.converter.cloudsync.ServicoDeCloudSync
 import br.com.smellsliketech.converter.conversao.Saida
+import br.com.smellsliketech.converter.player.DestinoDoPlayer
+import br.com.smellsliketech.converter.player.PlayerActivity
+import br.com.smellsliketech.converter.player.PonteDoPlayer
+import br.com.smellsliketech.converter.player.ServicoDoPlayer
+import br.com.smellsliketech.converter.player.iniciarCloudSyncSeDevido
 import br.com.smellsliketech.converter.ui.Oficina
 import br.com.smellsliketech.converter.ui.OficinaViewModel
 import br.com.smellsliketech.converter.ui.TemaDoConverter
@@ -30,6 +36,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         IdiomaDoApp.inicializar(this)
+        MemoriaDoApp.ligar(this)
         // O app é sempre escuro: ícones claros nas barras, mesmo com o celular no tema claro.
         JanelaDoApp.preparar(window)
         if (savedInstanceState == null) receber(intent)
@@ -60,11 +67,50 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         modelo.atualizarSituacao()
+        iniciarCloudSyncSeDevido(this)
     }
 
     /** "Compartilhar → Converter": arquivos entram na oficina; texto puro vai para a narração. */
     private fun receber(intent: Intent?) {
+        if (intent?.getBooleanExtra(ServicoDeCloudSync.EXTRA_ABRIR_CLOUD_SYNC, false) == true) {
+            modelo.mostrarCloudSync = true
+            return
+        }
         when (intent?.action) {
+            ServicoDoPlayer.ABRIR_TELA -> {
+                if (modelo.arquivoDoPlayer != null) modelo.tela = OficinaViewModel.Tela.PLAYER
+            }
+            PonteDoPlayer.ACAO -> when (val pedido = PonteDoPlayer.consumir()) {
+                is PonteDoPlayer.Pedido.Estudio -> {
+                    modelo.envioDoPlayer = pedido.envio
+                    modelo.envioDoPlayerAvulso = true
+                    modelo.tela = when (pedido.envio.destino) {
+                        DestinoDoPlayer.VIDEO -> OficinaViewModel.Tela.ESTUDIO
+                        DestinoDoPlayer.IMAGEM -> OficinaViewModel.Tela.IMAGEM
+                        DestinoDoPlayer.MUSICA -> OficinaViewModel.Tela.MUSICA
+                    }
+                }
+                is PonteDoPlayer.Pedido.Converter -> {
+                    modelo.tela = OficinaViewModel.Tela.INICIO
+                    modelo.adicionarDoPlayer(pedido.uri, pedido.intervalo)
+                }
+                null -> Unit
+            }
+            // Pedido explícito a esta atividade (testes, versões antigas): o Player abre dentro do app.
+            // "Abrir com" de outros apps chega à PlayerActivity, que roda à parte.
+            Intent.ACTION_VIEW -> {
+                val uri = intent.data
+                if (uri != null && PlayerActivity.aceita(uri, packageName)) {
+                    modelo.arquivoDoPlayer = uri
+                    modelo.tela = OficinaViewModel.Tela.PLAYER
+                } else if (uri != null && uri.host == "converter.smellsliketech.com.br" && uri.path == "/cloud-sync/callback") {
+                    val ticket = uri.getQueryParameter("ticket")
+                    if (!ticket.isNullOrEmpty()) {
+                        modelo.cloudSyncTicket = ticket
+                        modelo.mostrarCloudSync = true
+                    }
+                }
+            }
             Intent.ACTION_SEND -> {
                 val arquivo = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
                 else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM)

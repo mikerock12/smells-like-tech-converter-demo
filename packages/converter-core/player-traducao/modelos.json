@@ -1,0 +1,60 @@
+{
+  "versao": 1,
+  "endereco": "https://converter.smellsliketech.com.br/modelos/",
+  "creditos": "https://converter.smellsliketech.com.br/modelos/opus-mt-creditos.txt",
+  "modelos": {
+    "en-pt": {
+      "id": "opus-mt-en-pt-int8-v1",
+      "rotulo": "Inglês → português",
+      "origem": "https://huggingface.co/Helsinki-NLP/opus-mt-en-ROMANCE",
+      "inicio": 65000,
+      "fim": 0,
+      "vazio": 65000,
+      "arquivos": {
+        "encoder": {
+          "nome": "opus-mt-en-pt-int8-v1-encoder.onnx",
+          "bytes": 52726491,
+          "sha256": "b956d30f9b46e4ab48966934537b12178dd8c40aff7eebe697b5e7255a96002e"
+        },
+        "decoder": {
+          "nome": "opus-mt-en-pt-int8-v1-decoder.onnx",
+          "bytes": 92818318,
+          "sha256": "95d0c5e203ddcc7798afa309f965653a5d3ccc6a6fe9336e534618fc50cdc8a2"
+        },
+        "tokenizer": {
+          "nome": "opus-mt-en-pt-int8-v1-tokenizer.bin",
+          "bytes": 1233859,
+          "sha256": "cf8d5e520fd601381b570f9dbc246e72f4afd36f81dd2643750e559debcecc82"
+        }
+      }
+    },
+    "mul-en": {
+      "id": "opus-mt-mul-en-int8-v1",
+      "rotulo": "Outros idiomas → inglês (pivô)",
+      "origem": "https://huggingface.co/Helsinki-NLP/opus-mt-mul-en",
+      "inicio": 64171,
+      "fim": 0,
+      "vazio": 64171,
+      "arquivos": {
+        "encoder": {
+          "nome": "opus-mt-mul-en-int8-v1-encoder.onnx",
+          "bytes": 52302042,
+          "sha256": "fa08852345d48f283d51c5d0f14577d73a900a609517dd147cb6b691ed0d0a34"
+        },
+        "decoder": {
+          "nome": "opus-mt-mul-en-int8-v1-decoder.onnx",
+          "bytes": 91966105,
+          "sha256": "b9f00df2582d1568673f26987e8acba6cc2ae03ae2f384a1b8aa2df30daf66eb"
+        },
+        "tokenizer": {
+          "nome": "opus-mt-mul-en-int8-v1-tokenizer.bin",
+          "bytes": 1081547,
+          "sha256": "2feccd5c76654058443aa0548ef956385dfe8906d9989f003d22d49c9e21c6ad"
+        }
+      }
+    }
+  },
+  "licenca": "CC BY 4.0",
+  "autoria": "OPUS-MT, Jörg Tiedemann e Language Technology Research Group, Universidade de Helsinque",
+  "modificacao": "Convertido para ONNX e quantizado em INT8 pela Smells Like Tech; o tokenizador SentencePiece foi regravado no formato SLTMT1 sem mudar a segmentação."
+}

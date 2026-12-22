@@ -1,0 +1,14 @@
+<Window
+    x:Class="SmellsLikeTech.Converter.Desktop.PlayerWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:idiomas="using:SmellsLikeTech.Converter.Desktop"
+    Title="SLT Player">
+    <Grid x:Name="RootGrid" Background="{StaticResource BrandBackgroundBrush}">
+        <Frame x:Name="PlayerFrame" />
+        <StackPanel x:Name="Opening" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+            <ProgressRing IsActive="True" Width="40" Height="40" />
+            <TextBlock x:Name="OpeningText" Text="{idiomas:Traducao Original='Abrindo o SLT Player…'}" HorizontalAlignment="Center" />
+        </StackPanel>
+    </Grid>
+</Window>

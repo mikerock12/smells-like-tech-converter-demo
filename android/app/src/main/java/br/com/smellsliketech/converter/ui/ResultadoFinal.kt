@@ -75,7 +75,12 @@ private fun pacotesDaRede(preset: Preset?): List<String> = when (preset?.id?.sub
  * com nome, e-mail e mensagem, abrindo o app de e-mail para converter@smellsliketech.com.br.
  */
 @Composable
-fun ResultadoFinal(resultado: Resultado, preset: Preset?, fechar: () -> Unit) {
+fun ResultadoFinal(
+    resultado: Resultado,
+    preset: Preset?,
+    abrirNoPlayer: ((Uri, String) -> Unit)? = null,
+    fechar: () -> Unit,
+) {
     val contexto = LocalContext.current
     Dialog(onDismissRequest = fechar, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxWidth().padding(12.dp), shape = RoundedCornerShape(14.dp)) {
@@ -86,6 +91,12 @@ fun ResultadoFinal(resultado: Resultado, preset: Preset?, fechar: () -> Unit) {
                 Text(traduz("Pronto!"), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 Text("${resultado.nome} · ${tamanho(resultado.bytes)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 PreviaDoResultado(resultado)
+                if (abrirNoPlayer != null) {
+                    OutlinedButton(
+                        onClick = { fechar(); abrirNoPlayer(resultado.uri, resultado.nome) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(traduz("Abrir no SLT Player")) }
+                }
                 Text(traduz("Enviar para"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 BarraDeCompartilhar(resultado, pacotesDaRede(preset))
                 if (preset != null && preset.id != "personalizado") {

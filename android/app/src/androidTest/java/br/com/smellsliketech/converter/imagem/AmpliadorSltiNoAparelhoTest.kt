@@ -15,7 +15,12 @@ import java.security.MessageDigest
 class AmpliadorSltiNoAparelhoTest {
     @Test fun quatroFasesConferemComReferenciaNumpy() {
         // A bancada fornece a cópia privada por argumento. O APK de teste não embute os pesos.
-        val modelo = InstrumentationRegistry.getArguments().getString("pesosSlti")
+        // Ou pela pasta que o roteiro do AVD envia (build/estudio-imagem/ampliador).
+        val modelo = InstrumentationRegistry.getArguments().getString("pesosSlti") ?: run {
+            val fd = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("cat /data/local/tmp/ampliador/ampliador-2x.json")
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readBytes() }.takeIf { it.isNotEmpty() }
+                ?.let { Base64.encodeToString(it, Base64.NO_WRAP) }
+        }
         assumeNotNull(modelo)
         val entrada = Bitmap.createBitmap(8, 5, Bitmap.Config.ARGB_8888)
         for (y in 0 until 5) for (x in 0 until 8) {

@@ -9,9 +9,11 @@
       "backend" de envio sai do manifesto, e os eventos dele são descartados no aparelho.
     -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Criação musical: gravar faixas. Pedido na hora de gravar; o áudio fica no aparelho. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -72,22 +74,134 @@
             android:exported="false" android:stopWithTask="false"
             android:foregroundServiceType="dataSync|mediaProcessing" />
 
+        <!-- SLT Cloud: sincronização e backup em segundo plano com notificação e progresso. -->
+        <service android:name=".cloudsync.ServicoDeCloudSync"
+            android:exported="false" android:stopWithTask="false"
+            android:foregroundServiceType="dataSync" />
+
         <!-- A gravação continua com a tela apagada; só começa com o app aberto (REC). -->
         <service android:name=".musica.ServicoDeGravacao"
             android:exported="false" android:foregroundServiceType="microphone" />
+
+        <service android:name=".player.ServicoDoPlayer"
+            android:exported="false" android:foregroundServiceType="mediaPlayback" />
 
         <service
             android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
             tools:node="remove" />
 
+        <!-- Editor de documentos (o mesmo do site), aberto pelo Player. -->
+        <activity
+            android:name=".documento.EditorDeDocumentoActivity"
+            android:exported="false"
+            android:label="Editor de documentos"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!--
+          SLT Player avulso: "Abrir com" abre só o Player, numa tarefa própria ("SLT Player" nos
+          recentes), sem a tela inicial do Converter. Estúdios e conversão seguem à MainActivity.
+        -->
+        <activity
+            android:name=".player.PlayerActivity"
+            android:exported="true"
+            android:label="SLT Player"
+            android:taskAffinity="${applicationId}.player"
+            android:launchMode="singleTask"
+            android:supportsPictureInPicture="true"
+            android:windowSoftInputMode="adjustResize">
+        </activity>
+
+        <!-- SLT Player · Música: aparece em "Abrir com"; a chave fica em "Formatos do SLT Player". -->
+        <activity-alias
+            android:name=".player.AbrirComPlayerMusica"
+            android:targetActivity=".player.PlayerActivity"
+            android:exported="true"
+            android:enabled="true"
+            android:label="SLT Player">
+            <intent-filter android:label="SLT Player">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="application/ogg" />
+            </intent-filter>
+        </activity-alias>
+        <!-- SLT Player · Vídeo: aparece em "Abrir com"; a chave fica em "Formatos do SLT Player". -->
+        <activity-alias
+            android:name=".player.AbrirComPlayerVideo"
+            android:targetActivity=".player.PlayerActivity"
+            android:exported="true"
+            android:enabled="true"
+            android:label="SLT Player">
+            <intent-filter android:label="SLT Player">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity-alias>
+        <!-- SLT Player · Imagem: aparece em "Abrir com"; a chave fica em "Formatos do SLT Player". -->
+        <activity-alias
+            android:name=".player.AbrirComPlayerImagem"
+            android:targetActivity=".player.PlayerActivity"
+            android:exported="true"
+            android:enabled="true"
+            android:label="SLT Player">
+            <intent-filter android:label="SLT Player">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity-alias>
+        <!-- SLT Player · Documento: aparece em "Abrir com"; a chave fica em "Formatos do SLT Player". -->
+        <activity-alias
+            android:name=".player.AbrirComPlayerDocumento"
+            android:targetActivity=".player.PlayerActivity"
+            android:exported="true"
+            android:enabled="true"
+            android:label="SLT Player">
+            <intent-filter android:label="SLT Player">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/epub+zip" />
+                <data android:mimeType="application/rtf" />
+                <data android:mimeType="text/rtf" />
+                <data android:mimeType="application/msword" />
+                <data android:mimeType="application/vnd.ms-excel" />
+                <data android:mimeType="application/vnd.ms-powerpoint" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation" />
+                <data android:mimeType="application/vnd.oasis.opendocument.text" />
+                <data android:mimeType="application/vnd.oasis.opendocument.spreadsheet" />
+                <data android:mimeType="application/vnd.oasis.opendocument.presentation" />
+                <data android:mimeType="text/*" />
+                <data android:mimeType="application/json" />
+                <data android:mimeType="application/xml" />
+                <data android:mimeType="application/x-subrip" />
+                <data android:mimeType="application/x-yaml" />
+            </intent-filter>
+        </activity-alias>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
+            android:supportsPictureInPicture="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="converter.smellsliketech.com.br" android:path="/cloud-sync/callback" />
             </intent-filter>
             <!--
               "Compartilhar → Converter" na galeria, no WhatsApp, no gerenciador de arquivos.

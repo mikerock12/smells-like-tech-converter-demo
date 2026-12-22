@@ -1,0 +1,507 @@
+{
+  "schema": "slt.cloud-sync.duplicates.v1",
+  "split": [
+    {
+      "title": "Wolf",
+      "base": "Wolf",
+      "platform": null,
+      "index": 0
+    },
+    {
+      "title": "Wolf-android",
+      "base": "Wolf",
+      "platform": "android",
+      "index": 1
+    },
+    {
+      "title": "Wolf-android-11",
+      "base": "Wolf",
+      "platform": "android",
+      "index": 11
+    },
+    {
+      "title": "All Hail Me-Android-2",
+      "base": "All Hail Me",
+      "platform": "android",
+      "index": 2
+    },
+    {
+      "title": "Drain You-desktop",
+      "base": "Drain You",
+      "platform": "desktop",
+      "index": 1
+    },
+    {
+      "title": "Nova música-web-3",
+      "base": "Nova música",
+      "platform": "web",
+      "index": 3
+    },
+    {
+      "title": "Projeto-copia",
+      "base": "Projeto",
+      "platform": "copia",
+      "index": 1
+    },
+    {
+      "title": "-android",
+      "base": "-android",
+      "platform": null,
+      "index": 0
+    },
+    {
+      "title": "Trilha - android",
+      "base": "Trilha - android",
+      "platform": null,
+      "index": 0
+    },
+    {
+      "title": "A-b-android-2",
+      "base": "A-b",
+      "platform": "android",
+      "index": 2
+    }
+  ],
+  "forkIds": [
+    {
+      "projectId": "9b1f3c5e-1111-4222-8333-944455556666",
+      "moduleId": "music-studio",
+      "platform": "android",
+      "seed": "slt-fork:v1:9b1f3c5e-1111-4222-8333-944455556666:android",
+      "forkProjectId": "fork-1fbb053fc72f7c4a50328ce2"
+    },
+    {
+      "projectId": "9b1f3c5e-1111-4222-8333-944455556666",
+      "moduleId": "music-studio",
+      "platform": "windows",
+      "seed": "slt-fork:v1:9b1f3c5e-1111-4222-8333-944455556666:desktop",
+      "forkProjectId": "fork-0a26ceacc6fb551e54ffabad"
+    },
+    {
+      "projectId": "video-1234",
+      "moduleId": "video-studio",
+      "platform": "web",
+      "seed": "slt-fork:v1:video-1234:web",
+      "forkProjectId": "fork-79bafde44cef196c2b9790f0"
+    },
+    {
+      "projectId": "sticker-slt_abcdef123456",
+      "moduleId": "stickers",
+      "platform": "android",
+      "seed": "slt-fork:v1:sticker-slt_abcdef123456:android",
+      "forkProjectId": "sticker-fork_3b55107b9920b747"
+    }
+  ],
+  "cleanup": [
+    {
+      "nome": "cópias idênticas ao original e entre si",
+      "items": [
+        {
+          "projectId": "p-wolf",
+          "moduleId": "music-studio",
+          "title": "Wolf",
+          "contentKey": "A"
+        },
+        {
+          "projectId": "f-1",
+          "moduleId": "music-studio",
+          "title": "Wolf-android",
+          "contentKey": "B"
+        },
+        {
+          "projectId": "f-2",
+          "moduleId": "music-studio",
+          "title": "Wolf-android-2",
+          "contentKey": "B"
+        },
+        {
+          "projectId": "f-3",
+          "moduleId": "music-studio",
+          "title": "Wolf-android-3",
+          "contentKey": "B"
+        },
+        {
+          "projectId": "f-10",
+          "moduleId": "music-studio",
+          "title": "Wolf-android-10",
+          "contentKey": "C"
+        },
+        {
+          "projectId": "f-11",
+          "moduleId": "music-studio",
+          "title": "Wolf-android-11",
+          "contentKey": "A"
+        }
+      ],
+      "expected": {
+        "keep": [
+          "f-1",
+          "f-10",
+          "p-wolf"
+        ],
+        "trash": [
+          "f-11",
+          "f-2",
+          "f-3"
+        ]
+      }
+    },
+    {
+      "nome": "original sem sufixo nunca sai e módulos não se misturam",
+      "items": [
+        {
+          "projectId": "m-1",
+          "moduleId": "music-studio",
+          "title": "Nova música",
+          "contentKey": "X"
+        },
+        {
+          "projectId": "m-2",
+          "moduleId": "music-studio",
+          "title": "Nova música",
+          "contentKey": "X"
+        },
+        {
+          "projectId": "v-1",
+          "moduleId": "video-studio",
+          "title": "Nova música-android",
+          "contentKey": "X"
+        },
+        {
+          "projectId": "m-3",
+          "moduleId": "music-studio",
+          "title": "nova MÚSICA-desktop",
+          "contentKey": "X"
+        },
+        {
+          "projectId": "m-4",
+          "moduleId": "music-studio",
+          "title": "Nova música-web-2",
+          "contentKey": "Y"
+        }
+      ],
+      "expected": {
+        "keep": [
+          "m-1",
+          "m-2",
+          "m-4",
+          "v-1"
+        ],
+        "trash": [
+          "m-3"
+        ]
+      }
+    },
+    {
+      "nome": "sem original: a cópia sem número fica",
+      "items": [
+        {
+          "projectId": "z-9",
+          "moduleId": "music-studio",
+          "title": "Drain You-android-7",
+          "contentKey": "K"
+        },
+        {
+          "projectId": "z-2",
+          "moduleId": "music-studio",
+          "title": "Drain You-android-2",
+          "contentKey": "K"
+        },
+        {
+          "projectId": "z-1",
+          "moduleId": "music-studio",
+          "title": "Drain You-android",
+          "contentKey": "K"
+        },
+        {
+          "projectId": "z-3",
+          "moduleId": "music-studio",
+          "title": "Drain You-android-3",
+          "contentKey": "L"
+        },
+        {
+          "projectId": "z-4",
+          "moduleId": "music-studio",
+          "title": "Drain You-android-4",
+          "contentKey": "L"
+        }
+      ],
+      "expected": {
+        "keep": [
+          "z-1",
+          "z-3"
+        ],
+        "trash": [
+          "z-2",
+          "z-4",
+          "z-9"
+        ]
+      }
+    }
+  ],
+  "forkMerge": [
+    {
+      "nome": "cópia de outra plataforma mais nova vira a versão do original",
+      "items": [
+        {
+          "projectId": "p-wolf",
+          "moduleId": "music-studio",
+          "title": "Wolf",
+          "editedAtMs": 1000,
+          "contentKey": "A"
+        },
+        {
+          "projectId": "f-and",
+          "moduleId": "music-studio",
+          "title": "Wolf-android",
+          "editedAtMs": 3000,
+          "contentKey": "B"
+        },
+        {
+          "projectId": "f-desk",
+          "moduleId": "music-studio",
+          "title": "Wolf-desktop",
+          "editedAtMs": 2000,
+          "contentKey": "C"
+        },
+        {
+          "projectId": "f-and-2",
+          "moduleId": "music-studio",
+          "title": "Wolf-android-2",
+          "editedAtMs": 500,
+          "contentKey": "B"
+        }
+      ],
+      "expected": {
+        "promote": [
+          {
+            "fromProjectId": "f-and",
+            "intoProjectId": "p-wolf",
+            "title": "Wolf"
+          }
+        ],
+        "trash": [
+          "f-and",
+          "f-and-2",
+          "f-desk"
+        ]
+      }
+    },
+    {
+      "nome": "original mais novo: cópias só vão para a Lixeira",
+      "items": [
+        {
+          "projectId": "p-ib",
+          "moduleId": "music-studio",
+          "title": "In Bloom",
+          "editedAtMs": 9000,
+          "contentKey": "A"
+        },
+        {
+          "projectId": "f-web",
+          "moduleId": "music-studio",
+          "title": "In Bloom-web",
+          "editedAtMs": 8000,
+          "contentKey": "Z"
+        }
+      ],
+      "expected": {
+        "promote": [],
+        "trash": [
+          "f-web"
+        ]
+      }
+    },
+    {
+      "nome": "mais nova com o mesmo conteúdo do original não precisa promover",
+      "items": [
+        {
+          "projectId": "p-l",
+          "moduleId": "music-studio",
+          "title": "Lithium",
+          "editedAtMs": 1,
+          "contentKey": "A"
+        },
+        {
+          "projectId": "f-l",
+          "moduleId": "music-studio",
+          "title": "Lithium-android",
+          "editedAtMs": 5,
+          "contentKey": "A"
+        }
+      ],
+      "expected": {
+        "promote": [],
+        "trash": [
+          "f-l"
+        ]
+      }
+    },
+    {
+      "nome": "sem original: a cópia mais nova fica com o título-base",
+      "items": [
+        {
+          "projectId": "z-1",
+          "moduleId": "music-studio",
+          "title": "Drain You-android",
+          "editedAtMs": 100,
+          "contentKey": "K"
+        },
+        {
+          "projectId": "z-2",
+          "moduleId": "music-studio",
+          "title": "Drain You-android-2",
+          "editedAtMs": 700,
+          "contentKey": "L"
+        },
+        {
+          "projectId": "z-3",
+          "moduleId": "music-studio",
+          "title": "Drain You-desktop",
+          "editedAtMs": 300,
+          "contentKey": "M"
+        }
+      ],
+      "expected": {
+        "promote": [
+          {
+            "fromProjectId": "z-2",
+            "intoProjectId": "z-2",
+            "title": "Drain You"
+          }
+        ],
+        "trash": [
+          "z-1",
+          "z-3"
+        ]
+      }
+    },
+    {
+      "nome": "dois originais com o mesmo nome ficam como estão; módulos não se misturam",
+      "items": [
+        {
+          "projectId": "m-1",
+          "moduleId": "music-studio",
+          "title": "Demo",
+          "editedAtMs": 1,
+          "contentKey": "A"
+        },
+        {
+          "projectId": "m-2",
+          "moduleId": "music-studio",
+          "title": "Demo",
+          "editedAtMs": 2,
+          "contentKey": "B"
+        },
+        {
+          "projectId": "m-3",
+          "moduleId": "music-studio",
+          "title": "Demo-web",
+          "editedAtMs": 3,
+          "contentKey": "C"
+        },
+        {
+          "projectId": "v-1",
+          "moduleId": "video-studio",
+          "title": "Demo",
+          "editedAtMs": 1,
+          "contentKey": "A"
+        },
+        {
+          "projectId": "s-1",
+          "moduleId": "music-studio",
+          "title": "Solo",
+          "editedAtMs": 1,
+          "contentKey": "A"
+        }
+      ],
+      "expected": {
+        "promote": [],
+        "trash": []
+      }
+    }
+  ],
+  "lastWriterWins": [
+    {
+      "incoming": 2000,
+      "current": 1000,
+      "winner": "incoming"
+    },
+    {
+      "incoming": 1000,
+      "current": 2000,
+      "winner": "current"
+    },
+    {
+      "incoming": 1500,
+      "current": 1500,
+      "winner": "incoming"
+    },
+    {
+      "incoming": 0,
+      "current": 0,
+      "winner": "incoming"
+    },
+    {
+      "incoming": 5,
+      "current": null,
+      "winner": "incoming"
+    }
+  ],
+  "search": [
+    {
+      "title": "All Hail Me-android",
+      "query": "",
+      "normalizedTitle": "all hail me-android",
+      "matches": true
+    },
+    {
+      "title": "All Hail Me-android",
+      "query": "hail",
+      "normalizedTitle": "all hail me-android",
+      "matches": true
+    },
+    {
+      "title": "All Hail Me-android",
+      "query": "  ME   all ",
+      "normalizedTitle": "all hail me-android",
+      "matches": true
+    },
+    {
+      "title": "All Hail Me-android",
+      "query": "hail wolf",
+      "normalizedTitle": "all hail me-android",
+      "matches": false
+    },
+    {
+      "title": "Nova Música Ação",
+      "query": "musica acao",
+      "normalizedTitle": "nova musica acao",
+      "matches": true
+    },
+    {
+      "title": "Nova música",
+      "query": "MÚSICA",
+      "normalizedTitle": "nova musica",
+      "matches": true
+    },
+    {
+      "title": "Drain You-desktop",
+      "query": "desk",
+      "normalizedTitle": "drain you-desktop",
+      "matches": true
+    },
+    {
+      "title": "Drain You-desktop",
+      "query": "android",
+      "normalizedTitle": "drain you-desktop",
+      "matches": false
+    },
+    {
+      "title": "Canção de ninar",
+      "query": "cancao",
+      "normalizedTitle": "cancao de ninar",
+      "matches": true
+    }
+  ]
+}

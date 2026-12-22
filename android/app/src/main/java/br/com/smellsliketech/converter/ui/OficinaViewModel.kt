@@ -2,6 +2,7 @@ package br.com.smellsliketech.converter.ui
 
 import android.app.Activity
 import android.app.Application
+import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
@@ -12,7 +13,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import br.com.smellsliketech.converter.cloudsync.AndroidCloudSyncStore
+import br.com.smellsliketech.converter.cloudsync.ServicoDeCloudSync
+import br.com.smellsliketech.converter.conversao.EntradaRecuperavel
 import br.com.smellsliketech.converter.conversao.FilaDeConversoes
+import br.com.smellsliketech.converter.conversao.OpcoesJson
+import br.com.smellsliketech.converter.conversao.RecuperacaoDeTrabalho
+import br.com.smellsliketech.converter.conversao.RegistroRecuperavel
 import br.com.smellsliketech.converter.conversao.Trabalho
 import br.com.smellsliketech.converter.conversao.Entrada
 import br.com.smellsliketech.converter.conversao.Midia
@@ -120,10 +127,20 @@ class OficinaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
     var mostrarLicenca by mutableStateOf(false)
     var mostrarModelos by mutableStateOf(false)
     var mostrarFigurinhas by mutableStateOf(false)
+    var mostrarCloudSync by mutableStateOf(false)
+    var cloudSyncTicket by mutableStateOf<String?>(null)
+    var projetoDeVideoParaAbrir by mutableStateOf<String?>(null)
+    var projetoDeImagemParaAbrir by mutableStateOf<String?>(null)
     var textoParaNarrar by mutableStateOf<String?>(null)
+    var trabalhosRecuperaveis by mutableStateOf<List<RegistroRecuperavel>>(emptyList())
+    private var recuperacaoVerificada = false
 
     /** As portas da tela inicial: o app abre nela, e arquivos recebidos vão direto à conversão. */
-    enum class Tela { INICIO, CONVERTER, ESTUDIO, MUSICA, IMAGEM }
+    enum class Tela { INICIO, CONVERTER, ESTUDIO, MUSICA, IMAGEM, PLAYER }
+    var arquivoDoPlayer by mutableStateOf<android.net.Uri?>(null)
+    var envioDoPlayer by mutableStateOf<br.com.smellsliketech.converter.player.EnvioDoPlayer?>(null)
+    /** O envio veio do Player avulso: ao voltar do estúdio, o arquivo reabre nele. */
+    var envioDoPlayerAvulso by mutableStateOf(false)
     var tela by mutableStateOf(Tela.INICIO)
 
     /** Veio de "Transcrever áudio ou vídeo": os arquivos escolhidos já entram na transcrição. */
@@ -198,6 +215,42 @@ class OficinaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
         entradas.remove(entrada)
     }
 
+    /** Recebe mídia encaminhada do SLT Player com eventual recorte A/B inicial (sem alterar o original). */
+    fun adicionarDoPlayer(uri: Uri, intervalo: br.com.smellsliketech.converter.player.IntervaloDoPlayer? = null) {
+        val lease = br.com.smellsliketech.converter.player.CoordenadorDeHandoff.consumir("converter")
+        val recorte = lease?.intervalo ?: intervalo
+        adicionar(listOf(uri))
+        val entrada = entradas.lastOrNull { it.uri == uri } ?: return
+        if (recorte != null && recorte.valido) {
+            val inicio = recorte.inicioUs / 1_000_000.0
+            val fim = recorte.fimUs / 1_000_000.0
+            when (entrada.tipo) {
+                Tipo.VIDEO -> {
+                    ferramentaDoTipo[Tipo.VIDEO] = Ferramenta.VIDEO_CORTAR
+                    opcoesDaFerramenta[Ferramenta.VIDEO_CORTAR] = Ferramenta.VIDEO_CORTAR.opcoesPadrao().copy(
+                        inicioSegundos = inicio,
+                        fimSegundos = fim,
+                    )
+                }
+                Tipo.AUDIO -> {
+                    ferramentaDoTipo[Tipo.AUDIO] = Ferramenta.AUDIO_CORTAR
+                    opcoesDaFerramenta[Ferramenta.AUDIO_CORTAR] = Ferramenta.AUDIO_CORTAR.opcoesPadrao().copy(
+                        inicioSegundos = inicio,
+                        fimSegundos = fim,
+                    )
+                }
+                else -> Unit
+            }
+        }
+    }
+
+    /** Devolve uma exportação à fila do SLT Player sem substituir o arquivo original. */
+    fun retornarExportacaoAoPlayer(uri: Uri, nome: String) {
+        br.com.smellsliketech.converter.player.CoordenadorDeHandoff.oferecerRetornoAoPlayer(uri, nome)
+        arquivoDoPlayer = uri
+        tela = Tela.PLAYER
+    }
+
     fun ferramentaDe(tipo: Tipo): Ferramenta {
         val disponiveis = Ferramenta.para(tipo, entradas.filter { it.tipo == tipo }.map { it.extensao })
         return ferramentaDoTipo[tipo]?.takeIf { it in disponiveis } ?: disponiveis.first()
@@ -253,8 +306,26 @@ class OficinaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
             mostrarModelos = true
             return
         }
-        val trabalho = Trabalho(UUID.randomUUID().toString(), ferramenta.titulo, grupo.map { it.nome })
         entradas.removeAll(grupo)
+        enfileirarConversao(ferramenta, grupo, opcoes)
+    }
+
+    private fun enfileirarConversao(ferramenta: Ferramenta, grupo: List<Entrada>, opcoes: Opcoes) {
+        grupo.forEach { entrada ->
+            runCatching {
+                contexto.contentResolver.takePersistableUriPermission(
+                    entrada.uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+        }
+        val trabalho = Trabalho(UUID.randomUUID().toString(), ferramenta.titulo, grupo.map { it.nome })
+        RecuperacaoDeTrabalho.obter(contexto).registrarConversao(
+            id = trabalho.id,
+            ferramenta = ferramenta,
+            opcoes = opcoes,
+            entradas = grupo.map { EntradaRecuperavel(it.uri.toString(), it.nome, it.tipo.name, it.bytes) },
+        )
         if (ferramenta.transcreve) {
             fila.enfileirar(trabalho, uris = grupo.map { it.uri }) {
                 trabalho.transcricoes = Motor.transcrever(
@@ -266,7 +337,7 @@ class OficinaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
             }
             return
         }
-        fila.enfileirar(trabalho, midia = ferramenta.narra || tipo in setOf(Tipo.AUDIO, Tipo.VIDEO, Tipo.IMAGEM), uris = grupo.map { it.uri }) {
+        fila.enfileirar(trabalho, midia = ferramenta.narra || ferramenta.tipo in setOf(Tipo.AUDIO, Tipo.VIDEO, Tipo.IMAGEM), uris = grupo.map { it.uri }) {
             Motor.executar(contexto, ferramenta, grupo, opcoes,
                 aoEstimarNarracao = { restante, etapa -> fila.estimar(trabalho, restante, etapa) },
             ) { parcial -> avancar(trabalho, parcial, estimar = !ferramenta.narra) }
@@ -313,6 +384,7 @@ class OficinaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
         }
         val trabalho = Trabalho(UUID.randomUUID().toString(), "Narração", listOf(texto.take(60) + if (texto.length > 60) "…" else ""))
         val opcoes = opcoesDaNarracao
+        RecuperacaoDeTrabalho.obter(contexto).registrarNarracao(trabalho.id, texto, opcoes)
         fila.enfileirar(trabalho) {
             listOf(
                 Narracao.narrar(contexto, texto, nomeDaNarracao(texto), opcoes,
@@ -320,6 +392,142 @@ class OficinaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
                 ) { parcial -> avancar(trabalho, parcial, estimar = false) },
             )
         }
+    }
+
+    fun verificarRecuperacaoPendente() {
+        if (recuperacaoVerificada) return
+        recuperacaoVerificada = true
+        val vivos = buildSet {
+            fila.ativosAtuais().forEach { add(it.id) }
+            if (AndroidCloudSyncStore.isSyncActive()) {
+                add("cloud-sync")
+                add("cloud-backup")
+            }
+        }
+        val diario = RecuperacaoDeTrabalho.obter(contexto)
+        val pendentes = diario.pendentes(vivos)
+        // Sincronização e backup do SLT Cloud não perguntam nada: são idempotentes e retomam
+        // sozinhos em segundo plano. Antes, fechar o app no meio da sincronização automática
+        // (o sistema encerra o processo) fazia a próxima abertura dizer "fechado inesperadamente".
+        val nuvem = pendentes.filter { it.tipo == RecuperacaoDeTrabalho.TIPO_CLOUD_SYNC || it.tipo == RecuperacaoDeTrabalho.TIPO_CLOUD_BACKUP }
+        for (registro in nuvem) diario.concluir(registro.id)
+        when {
+            nuvem.any { it.tipo == RecuperacaoDeTrabalho.TIPO_CLOUD_BACKUP } -> runCatching { ServicoDeCloudSync.iniciarBackup(contexto, automatico = true) }
+            nuvem.isNotEmpty() -> runCatching { ServicoDeCloudSync.iniciarSincronizacao(contexto, automatico = true) }
+        }
+        val restantes = pendentes - nuvem.toSet()
+        if (restantes.isNotEmpty()) {
+            trabalhosRecuperaveis = restantes
+        }
+    }
+
+    fun descartarRecuperaveis() {
+        trabalhosRecuperaveis = emptyList()
+        RecuperacaoDeTrabalho.obter(contexto).limparTodos()
+    }
+
+    fun retomarRecuperaveis(registros: List<RegistroRecuperavel>) {
+        trabalhosRecuperaveis = emptyList()
+        RecuperacaoDeTrabalho.obter(contexto).limparTodos()
+        atualizarSituacao()
+
+        var retomouConversao = false
+        var retomouCloud = false
+        var destinoExterno: String? = null
+        val avisos = mutableListOf<String>()
+
+        for (registro in registros) {
+            when (registro.tipo) {
+                RecuperacaoDeTrabalho.TIPO_CLOUD_BACKUP -> {
+                    ServicoDeCloudSync.iniciarBackup(contexto)
+                    retomouCloud = true
+                }
+                RecuperacaoDeTrabalho.TIPO_CLOUD_SYNC -> {
+                    ServicoDeCloudSync.iniciarSincronizacao(contexto)
+                    retomouCloud = true
+                }
+                RecuperacaoDeTrabalho.TIPO_NARRACAO -> {
+                    val texto = registro.textoNarracao
+                    if (!texto.isNullOrBlank()) {
+                        registro.opcoesJson?.let { OpcoesJson.desserializar(it) }?.let { opcoesDaNarracao = it }
+                        narrar(texto)
+                        retomouConversao = true
+                    }
+                }
+                RecuperacaoDeTrabalho.TIPO_CONVERSAO -> {
+                    if (!situacao.podeConverter) {
+                        mostrarLicenca = true
+                        continue
+                    }
+                    val ferramenta = Ferramenta.entries.firstOrNull { it.name == registro.ferramenta }
+                    val opcoes = registro.opcoesJson?.let { OpcoesJson.desserializar(it) } ?: ferramenta?.opcoesPadrao()
+                    if (ferramenta == null || opcoes == null) {
+                        avisos += "${registro.titulo}: não foi possível recuperar os parâmetros."
+                        continue
+                    }
+                    val grupo = registro.entradas.mapNotNull { e ->
+                        val tipo = Tipo.entries.firstOrNull { it.name == e.tipo } ?: return@mapNotNull null
+                        val uri = Uri.parse(e.uri)
+                        val acessivel = runCatching { contexto.contentResolver.openInputStream(uri)?.use { true } ?: false }.getOrDefault(false)
+                        if (acessivel) Entrada(uri, e.nome, tipo, e.bytes) else null
+                    }
+                    if (grupo.isEmpty()) {
+                        avisos += "${registro.titulo}: o Android revogou o acesso ao arquivo após fechar; selecione-o novamente em Escolher arquivos."
+                        continue
+                    }
+                    enfileirarConversao(ferramenta, grupo, opcoes)
+                    retomouConversao = true
+                }
+                RecuperacaoDeTrabalho.TIPO_EXTERNO -> {
+                    destinoExterno = destinoExterno ?: registro.destinoTela
+                }
+            }
+        }
+
+        when {
+            retomouConversao -> tela = Tela.CONVERTER
+            retomouCloud -> mostrarCloudSync = true
+            destinoExterno == "musica" -> tela = Tela.MUSICA
+            destinoExterno == "estudio" -> tela = Tela.ESTUDIO
+            destinoExterno == "imagem" -> tela = Tela.IMAGEM
+            destinoExterno == "cloud" -> mostrarCloudSync = true
+        }
+        if (avisos.isNotEmpty()) {
+            aviso = avisos.joinToString("\n")
+        }
+    }
+
+    /**
+     * Só as conversões perguntam antes de fechar. A sincronização e o backup do SLT Cloud seguem
+     * no serviço em segundo plano depois que o app fecha, terminam e se encerram sozinhos.
+     */
+    fun temTrabalhoEmAndamento(): Boolean = fila.ativosAtuais().isNotEmpty()
+
+    fun resumoTrabalhoEmAndamento(): String {
+        val partes = mutableListOf<String>()
+        val ativos = fila.ativosAtuais()
+        if (ativos.size == 1) {
+            partes += ativos.first().titulo
+        } else if (ativos.size > 1) {
+            partes += "${ativos.size} processos (${ativos.first().titulo})"
+        }
+        return partes.joinToString(" e ")
+    }
+
+    fun pausarTudoParaContinuarDepois() {
+        RecuperacaoDeTrabalho.obter(contexto).marcarTodosPausadosParaRetomar()
+        fila.cancelarTodos("Pausado para continuar depois.")
+        if (AndroidCloudSyncStore.isSyncActive()) {
+            ServicoDeCloudSync.cancelar(contexto)
+        }
+    }
+
+    fun cancelarTudoELimpar() {
+        fila.cancelarTodos("Cancelada.")
+        if (AndroidCloudSyncStore.isSyncActive()) {
+            ServicoDeCloudSync.cancelar(contexto)
+        }
+        RecuperacaoDeTrabalho.obter(contexto).limparTodos()
     }
 
     fun limparTerminados() {

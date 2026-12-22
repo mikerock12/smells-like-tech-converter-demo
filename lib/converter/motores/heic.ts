@@ -22,7 +22,14 @@ function carregar(): Promise<LibHeif> {
   return biblioteca;
 }
 
-export async function decodificarHeic(bytes: ArrayBuffer): Promise<ImageData> {
+export async function contarImagensHeic(bytes: ArrayBuffer): Promise<number> {
+  const libheif = await carregar();
+  const imagens = new libheif.HeifDecoder().decode(new Uint8Array(bytes));
+  try { return imagens.length; }
+  finally { for (const imagem of imagens) imagem.free(); }
+}
+
+export async function decodificarHeic(bytes: ArrayBuffer, pageIndex?: number): Promise<ImageData> {
   // O decodificador do próprio navegador, quando existe (Safari), é mais rápido.
   try {
     const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/heic" }));
@@ -54,7 +61,8 @@ export async function decodificarHeic(bytes: ArrayBuffer): Promise<ImageData> {
   }
 
   try {
-    const principal = imagens.find((imagem) => imagem.is_primary()) ?? imagens[0];
+    const principal = pageIndex === undefined ? imagens.find((imagem) => imagem.is_primary()) ?? imagens[0] : imagens[pageIndex];
+    if (!principal) throw new ConversionError("heic_invalido", "Este HEIC não tem essa imagem.");
     const largura = principal.get_width();
     const altura = principal.get_height();
     const destino = new ImageData(largura, altura);

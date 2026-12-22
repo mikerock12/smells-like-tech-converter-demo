@@ -182,6 +182,22 @@ public sealed partial class SplashWindow : Window
         var main = new MainWindow();
         App.RegisterMainWindow(main);
         main.Activate();
+        if (!App.IsRockPrecisionStudio)
+        {
+            var playerLease = new CancellationTokenSource();
+            var listen = Services.PlayerPipe.ListenAsync(Services.PlayerPipe.LauncherName, request => main.DispatcherQueue.TryEnqueue(async () =>
+            {
+                main.Activate();
+                await main.HandleLaunchAsync(request);
+            }), playerLease.Token);
+            main.Closed += async (_, _) =>
+            {
+                await playerLease.CancelAsync();
+                await listen;
+                playerLease.Dispose();
+            };
+        }
+        if (!App.IsRockPrecisionStudio && App.StartupRequest is { } request) await main.HandleLaunchAsync(request);
 
         // A abertura só sai depois que a principal terminou de assumir o foco. Fechar as
         // duas no mesmo passo é o que embaralhava a entrada.

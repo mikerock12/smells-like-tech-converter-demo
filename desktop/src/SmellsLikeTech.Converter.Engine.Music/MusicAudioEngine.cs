@@ -28,7 +28,18 @@ public sealed record MusicTake(long AlignedFrame, long Frames, int Channels);
 /// </summary>
 public sealed class MusicAudioEngine : IDisposable
 {
-    public static bool UsesNativeOutput => Environment.GetEnvironmentVariable("SLT_MUSIC_OUTPUT") is "wasapi" or "asio";
+    public static bool UsesNativeOutput
+    {
+        get
+        {
+            var modo = Environment.GetEnvironmentVariable("SLT_MUSIC_OUTPUT");
+            if (string.Equals(modo, "managed", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(modo, "gerenciado", StringComparison.OrdinalIgnoreCase))
+                return false;
+            if (modo is "wasapi" or "asio") return true;
+            return MusicNative.IsAvailable;
+        }
+    }
     private readonly int rate;
     private readonly MusicMixer mixer;
     private readonly ConcurrentQueue<Action> commands = new();
@@ -232,10 +243,17 @@ public sealed class MusicAudioEngine : IDisposable
         return point.Frames + MusicRules.Round((qpc - point.At) / 1e7 * rate);
     }
 
+    private static bool HasActiveVst3(MusicProject value) =>
+        value.Tracks.SelectMany(t => t.Effects)
+            .Concat(value.Buses.SelectMany(b => b.Effects))
+            .Concat(value.Master.Effects)
+            .Any(e => e.Kind == "vst3" && e.IsEnabled);
+
     public void SetProject(MusicProject value)
     {
         var copia = value.Clone();
         Volatile.Write(ref pendingProject, copia);
+        var precisaReabrirNativo = false;
         lock (nativeGate)
         {
             nativeProject = copia;
@@ -244,6 +262,15 @@ public sealed class MusicAudioEngine : IDisposable
                 try { PublishNative(copia); }
                 catch (InvalidOperationException) { UseManagedOutput(); }
             }
+            else if (nativeRequested && MusicNative.IsAvailable && Input is null && !playing && HasActiveVst3(copia))
+            {
+                precisaReabrirNativo = true;
+            }
+        }
+        if (precisaReabrirNativo)
+        {
+            try { Start(selectedOutput, selectedLatency, allowNative: true); }
+            catch (Exception e) when (e is InvalidOperationException or IOException or COMException) { }
         }
     }
 
@@ -271,8 +298,8 @@ public sealed class MusicAudioEngine : IDisposable
 
     private void CopyNativeSource(string id, IMusicSource source)
     {
-        if (source.Frames <= 0 || source.Frames > 4L * 60 * rate)
-            throw new InvalidOperationException("Fonte acima do limite do mixer nativo experimental.");
+        if (source.Frames <= 0 || source.Frames > 20L * 60 * rate)
+            throw new InvalidOperationException("Fonte acima do limite de 20 minutos do mixer nativo.");
         var l = new float[(int)source.Frames];
         source.Copy(0, 0, l.Length, l);
         if (source.Channels == 1)

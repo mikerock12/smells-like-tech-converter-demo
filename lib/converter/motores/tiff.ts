@@ -18,7 +18,13 @@ type Utif = typeof UTIF;
 // em `default`.
 const utif: Utif = ((UTIF as unknown as { default?: Utif }).default ?? UTIF) as Utif;
 
-export function decodificarTiff(bytes: ArrayBuffer): ImageData {
+export function contarPaginasTiff(bytes: ArrayBuffer): number {
+  const paginas = utif.decode(bytes);
+  return paginas.filter((pagina) => Number((pagina.t256 as ArrayLike<number> | undefined)?.[0] ?? 0) > 0 &&
+    Number((pagina.t257 as ArrayLike<number> | undefined)?.[0] ?? 0) > 0).length;
+}
+
+export function decodificarTiff(bytes: ArrayBuffer, pageIndex = 0): ImageData {
   let paginas: ReturnType<Utif["decode"]>;
   try {
     paginas = utif.decode(bytes);
@@ -28,8 +34,9 @@ export function decodificarTiff(bytes: ArrayBuffer): ImageData {
 
   // t256 e t257 são largura e altura; miniaturas e páginas vazias não têm.
   const medida = (pagina: (typeof paginas)[number], tag: string) => Number((pagina[tag] as ArrayLike<number> | undefined)?.[0] ?? 0);
-  const primeira = paginas.find((pagina) => medida(pagina, "t256") > 0 && medida(pagina, "t257") > 0);
-  if (!primeira) throw new ConversionError("tiff_invalido", "Este TIFF não tem imagem que eu consiga ler.");
+  const validas = paginas.filter((pagina) => medida(pagina, "t256") > 0 && medida(pagina, "t257") > 0);
+  const primeira = validas[pageIndex];
+  if (!primeira) throw new ConversionError("tiff_invalido", "Este TIFF não tem essa página ou não tem imagem que eu consiga ler.");
 
   try {
     utif.decodeImage(bytes, primeira);

@@ -30,6 +30,7 @@ struct Registro {
 #if defined(SLT_COM_VST3)
     slt_plugin_handle* plugin = nullptr;
     Vetor<char> caminhoDoPlugin;
+    Vetor<char> estadoDoPlugin;
     char classeDoPlugin[33] = {};
 #endif
     uint32_t referencias = 0;
@@ -42,6 +43,7 @@ struct EfeitoDoPlano {
 #if defined(SLT_COM_VST3)
     struct ParametroVst3 { uint32_t id; double valor; };
     Vetor<ParametroVst3> parametrosVst3;
+    Vetor<char> estadoVst3;
 #endif
 };
 

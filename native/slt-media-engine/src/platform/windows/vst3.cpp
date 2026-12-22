@@ -10,9 +10,12 @@
 #include <cstring>
 #include <filesystem>
 #include <mutex>
+#include <new>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
+#include "pluginterfaces/gui/iplugview.h"
 #include "pluginterfaces/vst/ivstaudioprocessor.h"
 #include "pluginterfaces/vst/ivsteditcontroller.h"
 #include "public.sdk/source/common/memorystream.h"
@@ -86,6 +89,10 @@ bool sltVst3FoiListado(const char* caminho) {
     } catch (...) { return false; }
 }
 
+struct EditorDePlugin;
+struct slt_plugin_handle;
+static void fecharEditor(slt_plugin_handle* plugin);
+
 struct slt_plugin_handle {
     std::shared_ptr<Situacao> situacao;
     Module::Ptr modulo;
@@ -104,8 +111,10 @@ struct slt_plugin_handle {
     // tem de existir, mesmo que o host não a leia (os DPF/Dragonfly avisam quando falta).
     ParameterChanges mudancasDeSaida;
     std::vector<float> entradaE, entradaD, saidaE, saidaD;
+    EditorDePlugin* editor = nullptr;
 
     ~slt_plugin_handle() {
+        fecharEditor(this);
         if (processando) chamarPlugin([&] { return processador->setProcessing(false) == kResultOk; });
         if (ativo) chamarPlugin([&] { return componente->setActive(false) == kResultOk; });
     }
@@ -156,6 +165,106 @@ struct slt_plugin_handle {
         return true;
     }
 };
+
+struct EditorDePlugin : IPlugFrame {
+    slt_plugin_handle* dono;
+    IPtr<IPlugView> vista;
+    HWND janela = nullptr;
+    std::atomic<uint32_t> referencias = 1;
+    bool redimensionando = false;
+
+    explicit EditorDePlugin(slt_plugin_handle* plugin) : dono(plugin) {}
+
+    tresult PLUGIN_API queryInterface(const TUID id, void** objeto) override {
+        if (FUnknownPrivate::iidEqual(id, IPlugFrame::iid) || FUnknownPrivate::iidEqual(id, FUnknown::iid)) {
+            *objeto = static_cast<IPlugFrame*>(this);
+            addRef();
+            return kResultOk;
+        }
+        *objeto = nullptr;
+        return kNoInterface;
+    }
+    uint32 PLUGIN_API addRef() override { return referencias.fetch_add(1) + 1; }
+    uint32 PLUGIN_API release() override {
+        const auto restantes = referencias.fetch_sub(1) - 1;
+        if (restantes == 0) delete this;
+        return restantes;
+    }
+
+    tresult PLUGIN_API resizeView(IPlugView* view, ViewRect* novo) override {
+        if (!view || view != vista.get() || !novo || !janela || redimensionando) return kInvalidArgument;
+        const int largura = novo->right - novo->left;
+        const int altura = novo->bottom - novo->top;
+        if (largura < 32 || altura < 32 || largura > 8192 || altura > 8192) return kInvalidArgument;
+        const auto redimensionou = view->onSize(novo);
+        if (redimensionou != kResultOk && redimensionou != kResultTrue) return kResultFalse;
+        redimensionando = true;
+        RECT retangulo = {0, 0, largura, altura};
+        AdjustWindowRectEx(&retangulo, static_cast<DWORD>(GetWindowLongPtrW(janela, GWL_STYLE)), FALSE,
+            static_cast<DWORD>(GetWindowLongPtrW(janela, GWL_EXSTYLE)));
+        SetWindowPos(janela, nullptr, 0, 0, retangulo.right - retangulo.left, retangulo.bottom - retangulo.top,
+            SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        redimensionando = false;
+        return kResultOk;
+    }
+
+    static LRESULT CALLBACK procedimento(HWND janela, UINT mensagem, WPARAM wparam, LPARAM lparam) {
+        auto* editor = reinterpret_cast<EditorDePlugin*>(GetWindowLongPtrW(janela, GWLP_USERDATA));
+        if (mensagem == WM_CLOSE && editor) {
+            fecharEditor(editor->dono);
+            return 0;
+        }
+        if (mensagem == WM_SIZE && editor && editor->vista && !editor->redimensionando && wparam != SIZE_MINIMIZED) {
+            ViewRect tamanho = {0, 0, static_cast<int32>(LOWORD(lparam)), static_cast<int32>(HIWORD(lparam))};
+            if (tamanho.right >= 32 && tamanho.bottom >= 32) editor->vista->onSize(&tamanho);
+            return 0;
+        }
+        if (mensagem == WM_NCDESTROY) {
+            if (editor) editor->janela = nullptr;
+            SetWindowLongPtrW(janela, GWLP_USERDATA, 0);
+        }
+        return DefWindowProcW(janela, mensagem, wparam, lparam);
+    }
+
+    static bool registrarClasse() {
+        static const bool registrada = [] {
+            WNDCLASSEXW classe = {};
+            classe.cbSize = sizeof(classe);
+            classe.lpfnWndProc = procedimento;
+            classe.hInstance = GetModuleHandleW(nullptr);
+            classe.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
+            classe.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+            classe.lpszClassName = L"SltVst3Editor";
+            return RegisterClassExW(&classe) != 0 || GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
+        }();
+        return registrada;
+    }
+
+    static std::wstring tituloWide(const char* titulo) {
+        if (!titulo) return L"VST3";
+        const int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, titulo, -1, nullptr, 0);
+        if (n <= 0) return L"VST3";
+        std::wstring texto(static_cast<size_t>(n), L'\0');
+        MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, titulo, -1, texto.data(), n);
+        texto.pop_back();
+        return texto;
+    }
+};
+
+static void fecharEditor(slt_plugin_handle* plugin) {
+    if (!plugin || !plugin->editor) return;
+    auto* editor = plugin->editor;
+    plugin->editor = nullptr;
+    const auto janela = editor->janela;
+    if (janela) SetWindowLongPtrW(janela, GWLP_USERDATA, 0);
+    if (editor->vista) {
+        editor->vista->setFrame(nullptr);
+        editor->vista->removed();
+        editor->vista = nullptr;
+    }
+    if (janela) DestroyWindow(janela);
+    editor->release();
+}
 
 extern "C" {
 
@@ -249,15 +358,20 @@ SLT_API void slt_plugin_close(slt_plugin_handle* plugin) {
 SLT_API uint32_t slt_plugin_latency(const slt_plugin_handle* plugin) { return plugin ? plugin->latencia : 0; }
 SLT_API uint32_t slt_plugin_parameter_count(const slt_plugin_handle* plugin) { return plugin ? plugin->quantos : 0; }
 
-SLT_API slt_result slt_plugin_get_parameter(const slt_plugin_handle* plugin, uint32_t index, slt_plugin_parameter* parameter) {
+SLT_API slt_result slt_plugin_get_parameter(slt_plugin_handle* plugin, uint32_t index, slt_plugin_parameter* parameter) {
     if (!plugin || !parameter || index >= plugin->quantos) return SLT_ERROR_INVALID_ARGUMENT;
     try {
-        const auto& p = plugin->parametros[index];
+        auto& p = plugin->parametros[index];
         *parameter = {};
         parameter->id = p.info.id;
         parameter->flags = p.info.flags;
         parameter->default_value = p.info.defaultNormalizedValue;
+        if (plugin->controlador) {
+            const auto atual = plugin->controlador->getParamNormalized(p.info.id);
+            if (std::isfinite(atual)) p.valor.store(atual);
+        }
         parameter->value = p.valor.load();
+        parameter->step_count = std::max(0, p.info.stepCount);
         auto utf8 = [](const TChar* texto) {
             const int n = WideCharToMultiByte(CP_UTF8, 0, reinterpret_cast<const wchar_t*>(texto), -1, nullptr, 0, nullptr, nullptr);
             std::string r(n > 0 ? n : 0, '\0');
@@ -269,6 +383,9 @@ SLT_API slt_result slt_plugin_get_parameter(const slt_plugin_handle* plugin, uin
         };
         copiar(parameter->name, utf8(p.info.title));
         copiar(parameter->units, utf8(p.info.units));
+        String128 formatado = {};
+        if (plugin->controlador && plugin->controlador->getParamStringByValue(p.info.id, parameter->value, formatado) == kResultOk)
+            copiar(parameter->value_text, utf8(formatado));
         return SLT_OK;
     } catch (...) { return SLT_ERROR_INTERNAL; }
 }
@@ -283,6 +400,26 @@ SLT_API slt_result slt_plugin_set_parameter(slt_plugin_handle* plugin, uint32_t 
         return SLT_OK;
     }
     return SLT_ERROR_INVALID_ARGUMENT;
+}
+
+SLT_API slt_result slt_plugin_set_parameter_ui(slt_plugin_handle* plugin, uint32_t id, double value) {
+    const auto resultado = slt_plugin_set_parameter(plugin, id, value);
+    if (resultado != SLT_OK) return resultado;
+    if (plugin->controlador && plugin->controlador->setParamNormalized(id, value) != kResultOk) return SLT_ERROR_DEVICE;
+    return SLT_OK;
+}
+
+SLT_API slt_result slt_plugin_format_parameter(slt_plugin_handle* plugin, uint32_t id, double value, char* text, uint32_t capacity) {
+    if (!plugin || !plugin->controlador || !text || capacity == 0 || !std::isfinite(value) || value < 0 || value > 1)
+        return SLT_ERROR_INVALID_ARGUMENT;
+    text[0] = 0;
+    try {
+        String128 formatado = {};
+        if (plugin->controlador->getParamStringByValue(id, value, formatado) != kResultOk) return SLT_ERROR_UNSUPPORTED;
+        const int n = WideCharToMultiByte(CP_UTF8, 0, reinterpret_cast<const wchar_t*>(formatado), -1, text,
+            static_cast<int>(capacity), nullptr, nullptr);
+        return n > 0 ? SLT_OK : SLT_ERROR_BUFFER_TOO_SMALL;
+    } catch (...) { return SLT_ERROR_INTERNAL; }
 }
 
 SLT_API slt_result slt_plugin_process(slt_plugin_handle* plugin, float* left, float* right, uint32_t frame_count) {
@@ -392,5 +529,85 @@ SLT_API slt_result slt_plugin_set_state(slt_plugin_handle* plugin, const void* d
         plugin->situacao->falhou.store(true);
         return SLT_ERROR_DEVICE;
     }
+}
+
+SLT_API uint32_t slt_plugin_has_editor(slt_plugin_handle* plugin) {
+    if (!plugin || !plugin->controlador) return 0;
+    return chamarPlugin([&] {
+        auto* vista = plugin->controlador->createView(ViewType::kEditor);
+        if (!vista) return false;
+        vista->release();
+        return true;
+    }) ? 1u : 0u;
+}
+
+SLT_API slt_result slt_plugin_open_editor(slt_plugin_handle* plugin, void* owner, const char* title) {
+    if (!plugin || !plugin->controlador) return SLT_ERROR_INVALID_ARGUMENT;
+    if (plugin->editor) {
+        if (plugin->editor->janela) {
+            ShowWindow(plugin->editor->janela, SW_SHOWNORMAL);
+            SetForegroundWindow(plugin->editor->janela);
+        }
+        return SLT_OK;
+    }
+    if (!EditorDePlugin::registrarClasse()) return SLT_ERROR_DEVICE;
+    auto* editor = new (std::nothrow) EditorDePlugin(plugin);
+    if (!editor) return SLT_ERROR_OUT_OF_MEMORY;
+    plugin->editor = editor;
+    const auto pronto = chamarPlugin([&] {
+        editor->vista = plugin->controlador->createView(ViewType::kEditor);
+        if (!editor->vista) return false;
+        if (editor->vista->isPlatformTypeSupported(kPlatformTypeHWND) != kResultTrue) return false;
+        ViewRect tamanho = {};
+        if (editor->vista->getSize(&tamanho) != kResultOk) return false;
+        const int largura = tamanho.right - tamanho.left;
+        const int altura = tamanho.bottom - tamanho.top;
+        if (largura < 32 || altura < 32 || largura > 8192 || altura > 8192) return false;
+        RECT retangulo = {0, 0, largura, altura};
+        constexpr DWORD estilo = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
+        AdjustWindowRectEx(&retangulo, estilo, FALSE, 0);
+        wchar_t oculto[2] = {};
+        const bool semJanela = GetEnvironmentVariableW(L"SLT_VST3_EDITOR_OCULTO", oculto, 2) == 1 && oculto[0] == L'1';
+        int x = semJanela ? -32000 : CW_USEDEFAULT;
+        int y = semJanela ? -32000 : CW_USEDEFAULT;
+        const auto dono = static_cast<HWND>(owner);
+        if (!semJanela && dono) {
+            RECT area = {};
+            if (GetWindowRect(dono, &area)) {
+                x = area.left + ((area.right - area.left) - (retangulo.right - retangulo.left)) / 2;
+                y = area.top + ((area.bottom - area.top) - (retangulo.bottom - retangulo.top)) / 2;
+            }
+        }
+        const auto titulo = EditorDePlugin::tituloWide(title);
+        editor->janela = CreateWindowExW(0, L"SltVst3Editor", titulo.c_str(), estilo, x, y,
+            retangulo.right - retangulo.left, retangulo.bottom - retangulo.top, dono, nullptr,
+            GetModuleHandleW(nullptr), nullptr);
+        if (!editor->janela) return false;
+        SetWindowLongPtrW(editor->janela, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(editor));
+        editor->vista->setFrame(editor);
+        const auto anexou = editor->vista->attached(editor->janela, kPlatformTypeHWND);
+        if (anexou != kResultOk && anexou != kResultTrue) return false;
+        if (!semJanela) {
+            ShowWindow(editor->janela, SW_SHOWNORMAL);
+            UpdateWindow(editor->janela);
+            SetForegroundWindow(editor->janela);
+        }
+        return true;
+    });
+    if (!pronto) {
+        fecharEditor(plugin);
+        return SLT_ERROR_UNSUPPORTED;
+    }
+    return SLT_OK;
+}
+
+SLT_API slt_result slt_plugin_close_editor(slt_plugin_handle* plugin) {
+    if (!plugin) return SLT_ERROR_INVALID_ARGUMENT;
+    fecharEditor(plugin);
+    return SLT_OK;
+}
+
+SLT_API uint32_t slt_plugin_editor_is_open(const slt_plugin_handle* plugin) {
+    return plugin && plugin->editor && plugin->editor->janela && IsWindow(plugin->editor->janela) ? 1u : 0u;
 }
 }

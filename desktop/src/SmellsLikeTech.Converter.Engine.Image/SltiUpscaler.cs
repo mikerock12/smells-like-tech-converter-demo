@@ -18,15 +18,24 @@ public sealed class SltiUpscaler
         kernels = model.RootElement.GetProperty("kernels").Deserialize<double[][]>()!;
     }
 
+    /// <summary>A entrada que cabe: até 4 megapixels (saída de 16) e 8.192 pixels por lado.</summary>
+    public static bool Fits(int width, int height) => (long)width * height <= 4L * 1024 * 1024 && width <= 8192 && height <= 8192;
+
     public SKBitmap Apply(SKBitmap image)
     {
         int width = image.Width, height = image.Height;
-        if ((long)width * height > 4L * 1024 * 1024 || width > 8192 || height > 8192)
+        if (!Fits(width, height))
             throw new InvalidDataException("A saída 2× admite até 16 megapixels e 16.384 pixels por lado.");
         var source = image.Pixels;
         var result = new SKColor[source.Length * 4];
+        // Linhas em paralelo: cada pixel só depende da entrada, então o resultado é o da conta em sequência.
+        Parallel.For(0, height, y => Row(source, result, width, height, y));
+        return new SKBitmap(width * 2, height * 2, SKColorType.Rgba8888, SKAlphaType.Unpremul) { Pixels = result };
+    }
+
+    private void Row(SKColor[] source, SKColor[] result, int width, int height, int y)
+    {
         Span<SKColor> window = stackalloc SKColor[25];
-        for (int y = 0; y < height; y++)
         for (int x = 0; x < width; x++)
         {
             int i = 0;
@@ -53,7 +62,6 @@ public sealed class SltiUpscaler
                     : new SKColor(Channel(r / a), Channel(g / a), Channel(b / a), alpha);
             }
         }
-        return new SKBitmap(width * 2, height * 2, SKColorType.Rgba8888, SKAlphaType.Unpremul) { Pixels = result };
     }
     private static byte Channel(double value) => (byte)Math.Clamp(Math.Round(value), 0, 255);
 }

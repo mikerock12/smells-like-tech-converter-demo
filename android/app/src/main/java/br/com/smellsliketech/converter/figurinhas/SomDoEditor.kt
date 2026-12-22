@@ -79,7 +79,7 @@ class SomDoEditor(private val contexto: Context) {
         novo.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
         novo.setAudioSamplingRate(48_000)
         novo.setAudioEncodingBitRate(128_000)
-        novo.setMaxDuration((SomDaFigurinha.DURACAO_MAX_ESTATICA * 1000).toInt() + 500)
+        novo.setMaxDuration((SomDaFigurinha.DURACAO_MAX * 1000).toInt() + 500)
         novo.setOutputFile(destino.absolutePath)
         novo.prepare()
         novo.start()
@@ -97,16 +97,26 @@ class SomDoEditor(private val contexto: Context) {
             .getOrElse { atual.release(); arquivo.delete(); null }
     }
 
-    /** Aplica o trecho e os efeitos e devolve o Opus pronto (o mesmo formato que vai para o projeto). */
-    suspend fun processar(bruto: File, som: SomDaFigurinha, animada: Boolean, destino: File = File(pasta, "previa-${UUID.randomUUID()}.ogg")): File {
-        Ffmpeg.executar(contexto, EdicaoDoSom.comando(bruto.absolutePath, destino.absolutePath, som, animada), EdicaoDoSom.duracaoFinal(som))
+    /** A prévia e o pacote usam o mesmo corte e a mesma codificação. */
+    suspend fun processar(bruto: File, som: SomDaFigurinha, laco: Double? = null,
+        destino: File = File(pasta, "previa-${UUID.randomUUID()}.opus")): File {
+        Ffmpeg.executar(contexto, EdicaoDoSom.comando(bruto.absolutePath, destino.absolutePath, som, laco), laco ?: EdicaoDoSom.duracaoFinal(som))
         if (!destino.isFile || destino.length() == 0L) throw ErroDeConversao("O som não saiu. Tente outro trecho ou outro efeito.")
         if (destino.length() > SomDaFigurinha.MAX_BYTES) throw ErroDeConversao("O som ficou grande demais para a figurinha. Use um trecho menor.")
         return destino
     }
 
-    suspend fun ouvir(bruto: File, som: SomDaFigurinha, animada: Boolean) {
-        val previa = processar(bruto, som, animada)
+    suspend fun exportar(bruto: File, som: SomDaFigurinha, laco: Double? = null): ByteArray = withContext(Dispatchers.IO) {
+        val arquivo = File.createTempFile("figurinha-", ".opus", pasta)
+        try {
+            processar(bruto, som, laco, arquivo).readBytes().also { OpusDaFigurinha.validar(it) }
+        } finally {
+            arquivo.delete()
+        }
+    }
+
+    suspend fun ouvir(bruto: File, som: SomDaFigurinha, laco: Double? = null) {
+        val previa = processar(bruto, som, laco)
         withContext(Dispatchers.Main) {
             pararTocador()
             tocador = MediaPlayer().apply {
@@ -137,7 +147,16 @@ class SomDoEditor(private val contexto: Context) {
         pasta.listFiles()?.forEach { it.delete() }
     }
 
-    private fun duracao(arquivo: File): Double = runCatching {
+    /** O vídeo tem uma trilha de áudio? */
+    fun temAudio(arquivo: File): Boolean = runCatching {
+        val m = MediaMetadataRetriever()
+        try {
+            m.setDataSource(arquivo.absolutePath)
+            m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes"
+        } finally { m.release() }
+    }.getOrDefault(false)
+
+    fun duracao(arquivo: File): Double = runCatching {
         // MediaMetadataRetriever só é AutoCloseable a partir da API 29 (o app vai desde a 28).
         val m = MediaMetadataRetriever()
         try {

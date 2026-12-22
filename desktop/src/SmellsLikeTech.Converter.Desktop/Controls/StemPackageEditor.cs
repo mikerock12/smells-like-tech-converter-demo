@@ -63,20 +63,28 @@ public sealed class StemPackageEditor : UserControl
 
     private MusicStemPackageModel Model => MusicStemPackage.Model(request.Model)!;
 
+    /// <summary>Sem a VPS, a divisão de guitarras exige o modelo neste computador: volta à opção sem ela.</summary>
+    private void OnRemoteChanged()
+    {
+        if (!App.Services.MusicTools.GuitarUsable && Model.Stems.Contains("guitarra_base")) Load(null, video);
+        else Build();
+    }
+
     private void Build()
     {
         root.Children.Clear();
         root.Children.Add(new InfoBar
         {
             IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Informational, Title = Linguagem.T("Experimental"),
-            Message = Linguagem.T("A separação por IA nunca é perfeita e pode levar vários minutos (o RoFormer, bem mais). Tudo roda neste computador."),
+            Message = Linguagem.T(App.Services.MusicTools.UsesRemote ? "A separação por IA nunca é perfeita. O RoFormer e o Rock Precision rodam na sua máquina remota; o modelo Rápido e os ajustes, neste computador."
+                : "A separação por IA nunca é perfeita e pode levar vários minutos (o RoFormer, bem mais). Tudo roda neste computador."),
         });
 
         var models = new RadioButtons { Header = Linguagem.T("Modelo de separação") };
         var supported = MusicStemPackage.Models.Where(m => m.Mode != "rock-precision-v1" ||
             (!video || m.Id == "rock-precision-v1") && SmellsLikeTech.Converter.Engine.Music.MusicTools.SupportsRockPrecision &&
-            (!m.Stems.Contains("guitarra_base") || SmellsLikeTech.Converter.Engine.Music.MusicTools.HasDryPaintGuitar)).ToList();
-        foreach (var m in supported) models.Items.Add(new RadioButton { Content = $"{m.Label} — {m.Summary}", Tag = m.Id });
+            (!m.Stems.Contains("guitarra_base") || App.Services.MusicTools.GuitarUsable)).ToList();
+        foreach (var m in supported) models.Items.Add(new RadioButton { Content = $"{Linguagem.T(m.Label)} — {Linguagem.T(m.Summary)}", Tag = m.Id });
         models.SelectedIndex = supported.FindIndex(m => m.Id == request.Model);
         models.SelectionChanged += (_, _) =>
         {
@@ -98,7 +106,8 @@ public sealed class StemPackageEditor : UserControl
             });
         };
         root.Children.Add(models);
-        if (Model.Mode == MusicTools.RockProfile && MusicTools.SupportsRockPrecision)
+        if (RemoteMotorToggle.Create(OnRemoteChanged) is { } remote) root.Children.Add(remote);
+        if (Model.Mode == MusicTools.RockProfile && MusicTools.SupportsRockPrecision && !App.Services.MusicTools.UsesRemote)
         {
             var instalado = App.Services.MusicTools.RockDownloaded;
             var modeloBotao = new Button { Content = Linguagem.T(instalado ? "Excluir modelo baixado" : "Baixar e instalar Rock Precision") };
@@ -123,10 +132,14 @@ public sealed class StemPackageEditor : UserControl
                 root.Children.Add(Label("Baixe o modelo de guitarra base e solo para ativar esta divisão."));
             if (!video)
             {
-                foreach (var (chave, rotulo) in new[] { ("dueto", "Dry Paint · vozes"), ("guitarra", "Dry Paint · guitarra") })
+                foreach (var (chave, rotulo) in new[] { ("dueto", "Duas vozes (Dry Paint)"), ("guitarra", "Guitarra base e solo (Dry Paint)") })
                 {
                     var baixado = MusicTools.RockSpecialistDownloaded(chave);
-                    if (!baixado && MusicTools.HasRockSpecialistElsewhere(chave)) continue;
+                    if (!baixado && MusicTools.HasRockSpecialistElsewhere(chave))
+                    {
+                        root.Children.Add(Label($"{rotulo}: em uso via pasta local (reaproveitado automaticamente)"));
+                        continue;
+                    }
                     var nome = $"{rotulo} · {MusicTools.RockSpecialistBytes(chave) / 1_000_000} MB";
                     var botao = new Button { Content = Linguagem.T(baixado ? "Excluir {0}" : "Baixar {0}", nome) };
                     botao.Click += async (_, _) =>
@@ -287,8 +300,10 @@ public sealed class StemPackageEditor : UserControl
         if (effectsTarget != "master" && request.Configuration.Tracks.FirstOrDefault(t => t.Id == effectsTarget) is { } track)
         {
             var volume = new Slider { Header = Linguagem.T("Volume da faixa (dB)"), Minimum = MusicRules.MinGainDb, Maximum = MusicRules.MaxGainDb, Value = track.GainDb };
+            SliderValue.InHeader(volume);
             volume.ValueChanged += (_, e) => Change(r => r.Configuration.Tracks.First(t => t.Id == effectsTarget).GainDb = e.NewValue, false);
             var pan = new Slider { Header = Linguagem.T("Pan (esquerda ← → direita)"), Minimum = -100, Maximum = 100, Value = track.Pan };
+            SliderValue.InHeader(pan, MusicRules.PanText);
             pan.ValueChanged += (_, e) => Change(r => r.Configuration.Tracks.First(t => t.Id == effectsTarget).Pan = e.NewValue, false);
             panel.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Children =
             {

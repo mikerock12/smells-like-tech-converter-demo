@@ -77,17 +77,17 @@ public static class MusicStemPackage
 
     public static IReadOnlyList<MusicStemPackageModel> Models { get; } =
     [
-        new("spleeter", "Spleeter · 4 faixas", "Voz, bateria, baixo e outros. O mais rápido; guitarra e piano ficam em “outros”.", "4",
+        new("spleeter", "Rápido · 4 faixas", "Voz, bateria, baixo e outros. O mais rápido; guitarra e piano ficam em “outros”. Motor Spleeter.", "4",
             ["vozes", "bateria", "baixo", "outros"]),
-        new("roformer", "RoFormer · 6 faixas (experimental)", "Voz, bateria, baixo, guitarra, piano e resíduo. Bem mais lento e pede mais memória.", "6",
+        new("roformer", "Qualidade máxima · 6 faixas (experimental)", "Voz, bateria, baixo, guitarra, piano e resíduo. Bem mais lento e pede mais memória. Motor BS-RoFormer (Mega 53).", "6",
             ["vozes", "bateria", "baixo", "guitarra", "piano", "outros"]),
-        new("rock-precision-v1", "Rock Precision · duas vozes · 7 faixas", "Voz principal, backing, guitarra, baixo, bateria com recuperação, piano e resíduo.", "rock-precision-v1",
+        new("rock-precision-v1", "Rock · voz principal e backing · 7 faixas", "Voz principal, backing, guitarra, baixo, bateria com recuperação, piano e resíduo. Pede bastante memória. Motores BS-RoFormer e Dry Paint (dueto).", "rock-precision-v1",
             ["voz_principal", "backing_vocal", "guitarra", "baixo", "bateria", "piano", "outros"]),
-        new("rock-precision-v1-agrupado", "Rock Precision · 6 faixas", "Voz, guitarra, baixo, bateria, piano e resíduo.", "rock-precision-v1",
+        new("rock-precision-v1-agrupado", "Rock · 6 faixas", "Voz, guitarra, baixo, bateria, piano e resíduo, com a bateria recuperada. Motor Rock Precision (BS-RoFormer).", "rock-precision-v1",
             ["vozes", "guitarra", "baixo", "bateria", "piano", "outros"]),
-        new("rock-precision-v1-guitarras", "Rock Precision · base e solo · 7 faixas", "Divide a guitarra extraída pelo RoFormer com o Mel-Band do Dry Paint.", "rock-precision-v1",
+        new("rock-precision-v1-guitarras", "Rock · guitarra base e solo · 7 faixas", "Divide a guitarra em base e solo. Pede bastante memória. Motores BS-RoFormer e Dry Paint (Mel-Band).", "rock-precision-v1",
             ["vozes", "guitarra_base", "guitarra_solo", "baixo", "bateria", "piano", "outros"]),
-        new("rock-precision-v1-completo", "Rock Precision · duas vozes, base e solo · 8 faixas", "Divide vozes e guitarra após a extração das fontes com o RoFormer.", "rock-precision-v1",
+        new("rock-precision-v1-completo", "Rock · vozes e guitarras divididas · 8 faixas", "Divide as vozes e a guitarra. O mais pesado. Motores BS-RoFormer e Dry Paint.", "rock-precision-v1",
             ["voz_principal", "backing_vocal", "guitarra_base", "guitarra_solo", "baixo", "bateria", "piano", "outros"]),
     ];
 

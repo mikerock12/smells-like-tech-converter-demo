@@ -74,6 +74,21 @@ public sealed class JpegXlTools
         if (code != 0 || !File.Exists(jxl)) throw new ConversionException("jxl_encode_failed", $"A libjxl não conseguiu gravar o JPEG XL: {Last(output)}");
     }
 
+    /// <summary>Prévia SDR em sRGB, com tone mapping explícito e até 16 bits por canal.</summary>
+    public void DecodePreview(string jxl, string png, CancellationToken token = default, int downsampling = 1)
+    {
+        var (code, output) = Run(Tool("djxl"), [jxl, png, "--bits_per_sample=16", "--display_nits=250",
+            "--color_space=RGB_D65_SRG_Per_SRG", $"--downsampling={Math.Clamp(downsampling, 1, 8)}", "--quiet"], token);
+        if (code != 0 || !File.Exists(png)) throw new ConversionException("jxl_decode_failed", $"A libjxl não conseguiu gerar a prévia SDR: {Last(output)}");
+    }
+
+    public void ExtractMetadata(string jxl, string destination, string format, CancellationToken token = default)
+    {
+        if (format is not ("exif" or "xmp" or "jumbf")) throw new ArgumentException("Formato de metadados inválido.", nameof(format));
+        var (code, output) = Run(Tool("djxl"), [jxl, destination, "--output_format", format, "--quiet"], token);
+        if (code != 0) throw new ConversionException("jxl_metadata_failed", $"A libjxl não conseguiu extrair {format}: {Last(output)}");
+    }
+
     /// <summary>JXL (animado ou não) → PNG/APNG, na profundidade pedida (8 ou 16).</summary>
     public void Decode(string jxl, string png, int bits, CancellationToken token = default)
     {

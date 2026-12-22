@@ -19,6 +19,7 @@
 #endif
 
 [Setup]
+ChangesAssociations=yes
 ; GUID proprio do produto: nao reutilizar em outro aplicativo.
 AppId={{8E5A6C21-4F3B-4B7E-9C1D-2A7F5D0B6E14}
 AppName={#AppName}
@@ -73,12 +74,18 @@ Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortugue
 Name: "desktopicon"; Description: "Criar atalho na area de trabalho"; GroupDescription: "Atalhos:"
 
 [Files]
+Source: "..\..\public\licencas\player\*.txt"; DestDir: "{app}\Licenses"; Flags: ignoreversion
 Source: "{#PayloadDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "Licenses\*"; DestDir: "{app}\Licenses"; Flags: ignoreversion recursesubdirs
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; Check: NaoEnsaio
+; SLT Player em processo próprio, sem a abertura do aplicativo completo.
+Name: "{autoprograms}\SLT Player"; Filename: "{app}\{#AppExe}"; Parameters: "--player"; IconFilename: "{app}\Assets\player-video.ico"; Check: NaoEnsaio
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon; Check: NaoEnsaio
+
+[Registry]
+#include "PlayerAssociations.iss"
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Abrir o {#AppName}"; Flags: nowait postinstall skipifsilent
@@ -92,6 +99,12 @@ Type: filesandordirs; Name: "{app}\Assets"
 Type: dirifempty; Name: "{app}"
 
 [Code]
+// Ensaio silencioso do build (/ENSAIO=1): instala numa pasta temporária sem atalhos no menu Iniciar,
+// sem associações e sem início automático, para não mexer no perfil de quem roda o build.
+function NaoEnsaio: Boolean;
+begin
+  Result := ExpandConstant('{param:ENSAIO|0}') <> '1';
+end;
 function ReabrirDepois: Boolean;
 begin
   Result := ExpandConstant('{param:REABRIR|0}') = '1';

@@ -1,0 +1,38 @@
+{
+  "schema": "slt.player.handoff-fixtures.v1",
+  "now_ms": 1000,
+  "valid": {
+    "schema": "slt.player.handoff.v1",
+    "handoff_id": "handoff-00000001",
+    "asset_id": "asset-00000001",
+    "source_kind": "local-token",
+    "media_kind": "audio",
+    "target": "music-studio",
+    "position_us": 12500000,
+    "selection": { "start_us": 10000000, "end_us": 20000000 },
+    "tracks": { "audio": "track-0001", "subtitle": "subtitle-0001" },
+    "preview_settings": { "tempo": 0.75, "pitch_semitones": -2, "pitch_mode": "independent" },
+    "apply_preview_settings": false,
+    "subtitle_asset_ids": ["subtitle-0001"],
+    "return_session_id": "session-00000001",
+    "expires_at_ms": 61000
+  },
+  "invalid": [
+    { "field": "schema", "value": "slt.player.v1", "error": "InvalidHandoff" },
+    { "field": "asset_id", "value": "C:/Users/outra-pessoa/segredo.wav", "error": "InvalidHandoff" },
+    { "field": "source_kind", "value": "arbitrary-path", "error": "InvalidHandoff" },
+    { "field": "target", "value": "shell", "error": "InvalidHandoff" },
+    { "field": "selection", "value": { "start_us": 20, "end_us": 20 }, "error": "InvalidHandoff" },
+    { "field": "expires_at_ms", "value": 1000, "error": "HandoffExpired" },
+    { "field": "preview_settings", "value": { "tempo": 8, "pitch_semitones": 0, "pitch_mode": "independent" }, "error": "InvalidHandoff" }
+  ],
+  "sequence": {
+    "offer_again": "active",
+    "take_wrong_target": "PermissionDenied",
+    "take": "consumed",
+    "take_again": "consumed",
+    "revoke": "revoked",
+    "take_revoked": "HandoffRevoked",
+    "take_expired": "HandoffExpired"
+  }
+}

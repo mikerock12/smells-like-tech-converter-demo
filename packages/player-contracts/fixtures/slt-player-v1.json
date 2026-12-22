@@ -1,0 +1,66 @@
+{
+  "schema": "slt.player.contract-tests.v1",
+  "session_id": "fixture",
+  "steps": [
+    {
+      "name": "abertura cria a geração um",
+      "request": { "schema": "slt.player.v1", "request_id": "abrir", "session_id": "fixture", "generation": 0, "command": "Open", "payload": {} },
+      "expect": { "schema": "slt.player.v1", "request_id": "abrir", "session_id": "fixture", "generation": 1, "event": "CommandApplied", "payload": { "command": "Open", "generation": 1 } }
+    },
+    {
+      "name": "repetir request_id não abre outra geração",
+      "request": { "schema": "slt.player.v1", "request_id": "abrir", "session_id": "fixture", "generation": 0, "command": "Open", "payload": {} },
+      "expect": { "schema": "slt.player.v1", "request_id": "abrir", "session_id": "fixture", "generation": 1, "event": "CommandApplied", "payload": { "command": "Open", "generation": 1 } }
+    },
+    {
+      "name": "probe informa duração em microssegundos",
+      "request": { "schema": "slt.player.v1", "request_id": "pronto", "session_id": "fixture", "generation": 1, "command": "MediaProbed", "payload": { "duration_us": 10000000 } },
+      "expect": { "schema": "slt.player.v1", "request_id": "pronto", "session_id": "fixture", "generation": 1, "event": "MediaProbed", "payload": { "command": "MediaProbed", "value": 0 } }
+    },
+    {
+      "name": "capabilities detalham plataforma e backend",
+      "request": { "schema": "slt.player.v1", "request_id": "caps", "session_id": "fixture", "generation": 1, "command": "GetCapabilities", "payload": { "platform": "web", "backend": "html-media" } },
+      "expect": { "event": "CapabilitiesChanged", "payload": { "platform": "web", "backend": "html-media", "features": { "hardware-decode": { "state": "degraded" }, "pitch-independent": { "state": "requires_component" } } } }
+    },
+    {
+      "name": "rede pública explícita é aceita sem cookies nem abertura automática",
+      "request": { "schema": "slt.player.v1", "request_id": "url-publica", "session_id": "fixture", "generation": 1, "command": "ValidateRemote", "payload": { "url": "https://example.com/midia.jxl" } },
+      "expect": { "event": "CommandApplied", "payload": { "url": "https://example.com/midia.jxl", "max_bytes": 67108864, "timeout_seconds": 20, "max_redirects": 5, "cookies": false, "automatic": false } }
+    },
+    {
+      "name": "loopback é recusado",
+      "request": { "schema": "slt.player.v1", "request_id": "url-loopback", "session_id": "fixture", "generation": 1, "command": "ValidateRemote", "payload": { "url": "http://127.0.0.1/midia" } },
+      "expect": { "event": "CommandRejected", "error": { "code": "PermissionDenied" } }
+    },
+    {
+      "name": "IPv4 privado mapeado em IPv6 é recusado",
+      "request": { "schema": "slt.player.v1", "request_id": "url-mapeada", "session_id": "fixture", "generation": 1, "command": "ValidateRemote", "payload": { "url": "http://[::ffff:192.168.0.2]/midia" } },
+      "expect": { "event": "CommandRejected", "error": { "code": "PermissionDenied" } }
+    },
+    {
+      "name": "arquivo local nunca entra por URL remota",
+      "request": { "schema": "slt.player.v1", "request_id": "url-arquivo", "session_id": "fixture", "generation": 1, "command": "ValidateRemote", "payload": { "url": "file:///tmp/midia" } },
+      "expect": { "event": "CommandRejected", "error": { "code": "PermissionDenied" } }
+    },
+    {
+      "name": "geração antiga é descartada",
+      "request": { "schema": "slt.player.v1", "request_id": "antigo", "session_id": "fixture", "generation": 0, "command": "Play", "payload": {} },
+      "expect": { "event": "CommandRejected", "error": { "code": "PermissionDenied" } }
+    },
+    {
+      "name": "métricas permanecem locais e usam inteiros",
+      "request": { "schema": "slt.player.v1", "request_id": "metricas", "session_id": "fixture", "generation": 1, "command": "ResourceStats", "payload": { "dropped_frames": 3, "buffered_bytes": 4096, "estimated_memory_bytes": 8192 } },
+      "expect": { "event": "ResourceStats", "payload": { "dropped_frames": 3, "buffered_bytes": 4096, "estimated_memory_bytes": 8192 } }
+    },
+    {
+      "name": "consulta devolve as métricas locais",
+      "request": { "schema": "slt.player.v1", "request_id": "consultar-metricas", "session_id": "fixture", "generation": 1, "command": "GetMetrics", "payload": {} },
+      "expect": { "event": "ResourceStats", "payload": { "dropped_frames": 3, "buffered_bytes": 4096, "estimated_memory_bytes": 8192 } }
+    },
+    {
+      "name": "comando não confirmado pelo backend não finge sucesso",
+      "request": { "schema": "slt.player.v1", "request_id": "pitch", "session_id": "fixture", "generation": 1, "command": "SetPitch", "payload": { "semitones": 2 } },
+      "expect": { "event": "CommandRejected", "error": { "code": "CapabilityUnavailable" } }
+    }
+  ]
+}

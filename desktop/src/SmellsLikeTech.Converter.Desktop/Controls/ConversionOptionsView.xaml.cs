@@ -7,6 +7,7 @@ using SmellsLikeTech.Converter.Core.Operations;
 using SmellsLikeTech.Converter.Core.Options;
 using SmellsLikeTech.Converter.Desktop.ViewModels;
 using SmellsLikeTech.Converter.Engine.Documents;
+using SmellsLikeTech.Converter.Engine.Speech;
 using Windows.Media.Core;
 using Windows.Media.Playback;
 
@@ -688,7 +689,7 @@ public sealed partial class ConversionOptionsView : UserControl
     {
         var models = App.Services.Models.ListModels()
             .Select(model => new Choice<string>(
-                model.IsInstalled ? $"{model.DisplayName} · instalado" : $"{model.DisplayName} · baixar",
+                $"{Linguagem.T(model.DisplayName)} — {WhisperModelCatalog.TechnicalNameOf(model.Id)} · {Linguagem.T(model.IsInstalled ? "instalado" : "baixar")}",
                 model.Id))
             .ToList();
 

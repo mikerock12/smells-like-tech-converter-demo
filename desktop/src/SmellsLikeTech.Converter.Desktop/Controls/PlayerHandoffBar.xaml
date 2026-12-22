@@ -1,0 +1,22 @@
+<UserControl
+    x:Class="SmellsLikeTech.Converter.Desktop.Controls.PlayerHandoffBar"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:i="using:SmellsLikeTech.Converter.Desktop">
+    <StackPanel Spacing="6">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button x:Name="MarkAButton" Content="{i:Traducao Original='Marcar A'}" Click="OnMarkA" Visibility="Collapsed" />
+            <Button x:Name="MarkBButton" Content="{i:Traducao Original='Marcar B'}" Click="OnMarkB" Visibility="Collapsed" />
+            <Button x:Name="ClearRangeButton" Content="{i:Traducao Original='Limpar intervalo'}" Click="OnClearRange" Visibility="Collapsed" />
+            <TextBlock x:Name="RangeText" VerticalAlignment="Center" Visibility="Collapsed" />
+            <ComboBox x:Name="AudioTrackBox" PlaceholderText="{i:Traducao Original='Trilha de áudio'}"
+                      SelectionChanged="OnTrackChanged" Visibility="Collapsed" MinWidth="150" />
+            <ComboBox x:Name="VideoTrackBox" PlaceholderText="{i:Traducao Original='Trilha de vídeo'}"
+                      SelectionChanged="OnTrackChanged" Visibility="Collapsed" MinWidth="150" />
+            <CheckBox x:Name="CloudBackupBox" Content="{i:Traducao Original='Backup no SLT Cloud (sem mídia)'}"
+                      Click="OnCloudBackupToggle" VerticalAlignment="Center" />
+            <Button x:Name="RestoreCloudButton" Content="{i:Traducao Original='Restaurar do SLT Cloud'}" Click="OnRestoreCloud" />
+        </StackPanel>
+        <TextBlock x:Name="BackupStatus" Opacity="0.8" TextWrapping="Wrap" Visibility="Collapsed" />
+    </StackPanel>
+</UserControl>

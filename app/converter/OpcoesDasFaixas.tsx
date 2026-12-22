@@ -2,6 +2,7 @@
 
 import { Texto } from "@/app/IdiomaDoSite";
 import { PluginClient } from "@/lib/plugin/cliente";
+import { AVISO_DE_MEMORIA } from "./avisos";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -16,8 +17,8 @@ import type { Apresentacao } from "@/lib/plugin/protocolo";
 import especialistasRock from "@/packages/converter-core/musica-catalogo/roformer-especialistas-local.json";
 import { apagarModelo, definirPlacaDeVideo, garantirModelo, modeloBaixado, temPlacaDeVideo, usarPlacaDeVideo, useRockLocalDisponivel } from "@/lib/musica/separacao";
 
-const ROTULO_DUETO = `Dry Paint · vozes · ${Math.round(especialistasRock.dueto.bytes / 1e6)} MB`;
-const ROTULO_GUITARRA = `Dry Paint · guitarra · ${Math.round(especialistasRock.guitarra.bytes / 1e6)} MB`;
+const ROTULO_DUETO = `Duas vozes (Dry Paint) · ${Math.round(especialistasRock.dueto.bytes / 1e6)} MB`;
+const ROTULO_GUITARRA = `Guitarra base e solo (Dry Paint) · ${Math.round(especialistasRock.guitarra.bytes / 1e6)} MB`;
 
 // O editor de efeitos é o do estúdio musical; só carrega quando esta ferramenta aparece.
 const EfeitosMusicais = lazy(() => import("@/app/estudio/musica/MixerMusical").then((m) => ({ default: m.EfeitosMusicais })));
@@ -143,6 +144,9 @@ export default function OpcoesDasFaixas({ ferramentaId, opcoes, onChange, disabl
           </label>
         ))}
       </fieldset>
+      {!viaPlugin && !video && modelo.modo === "rock-precision-v1" && (
+        <p className="notice notice--warning" role="note"><Texto mensagem={AVISO_DE_MEMORIA} /></p>
+      )}
       {modelo.modo === "rock-precision-v1" && (gerenciaPlugin || !viaPlugin && rockLocal) && (
         <div className="field field--wide">
           <button type="button" className="button button--ghost" disabled={disabled || operando} onClick={() => void alterarModelo(instalados.rock)}>

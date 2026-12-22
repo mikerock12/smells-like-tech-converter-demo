@@ -90,6 +90,10 @@ if (-not (Test-Path (Join-Path $payloadDir "SmellsLikeTechConverter.pri"))) {
     throw "SmellsLikeTechConverter.pri ausente no payload: verifique EnableMsixTooling no csproj."
 }
 
+if (-not (Test-Path -LiteralPath (Join-Path $payloadDir 'slt_player.dll'))) {
+    throw 'O pacote está sem o núcleo do SLT Player.'
+}
+
 if (-not $ApenasPublicarNoSite) {
 $candidates = @(
     "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
@@ -121,7 +125,7 @@ if (-not $SkipVerify) {
     $registro = "$prova.log"
 
     $processo = Start-Process -FilePath $setup -Wait -PassThru -ArgumentList @(
-        "/VERYSILENT", "/CURRENTUSER", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=$prova", "/LOG=$registro")
+        "/VERYSILENT", "/CURRENTUSER", "/SUPPRESSMSGBOXES", "/NORESTART", "/ENSAIO=1", "/DIR=$prova", "/LOG=$registro")
 
     $instalados = if (Test-Path $prova) { (Get-ChildItem $prova -Recurse -File).Count } else { 0 }
 

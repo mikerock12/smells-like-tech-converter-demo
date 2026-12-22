@@ -151,6 +151,9 @@ function rasterDaForma(c: Camada): Raster {
   return { tela, origemX: -m, origemY: -m, largura: f.largura, altura: f.altura };
 }
 
+/** O σ máximo, em pixels, de um desfoque feito na cópia reduzida da foto. */
+const SIGMA_REDUZIDO = 8;
+
 function rasterDaFoto(c: Camada, fotos: Map<string, ImageBitmap>): Raster | null {
   const foto = fotos.get(c.asset ?? "");
   if (!foto) return null;
@@ -163,6 +166,25 @@ function rasterDaFoto(c: Camada, fotos: Map<string, ImageBitmap>): Raster | null
 export function rasterDaCamada(c: Camada, fotos: Map<string, ImageBitmap>): Raster | null {
   const r = c.tipo === "foto" ? rasterDaFoto(c, fotos) : c.tipo === "texto" ? rasterDoTexto(c) : rasterDaForma(c);
   if (!r || ajustesNeutros(c.ajustes)) return r;
+  // Um desfoque forte (o fundo desfocado da composição) já apaga os detalhes finos: a foto é
+  // desfocada numa cópia reduzida, com σ de até 8 pixels, e volta ao tamanho com suavização, como no
+  // Android e no Windows. Grão e nitidez precisam do tamanho real.
+  const sigma = c.ajustes.desfoque / 2;
+  if (c.tipo === "foto" && sigma > SIGMA_REDUZIDO && c.ajustes.granulacao === 0 && c.ajustes.nitidez === 0) {
+    const s = SIGMA_REDUZIDO / sigma;
+    const menor = nova(Math.max(1, Math.round(r.tela.width * s)), Math.max(1, Math.round(r.tela.height * s)));
+    const cm = contexto(menor);
+    cm.imageSmoothingQuality = "high";
+    cm.drawImage(r.tela, 0, 0, menor.width, menor.height);
+    const dados = cm.getImageData(0, 0, menor.width, menor.height);
+    ajustarImagem(dados.data, dados.width, dados.height, { ...c.ajustes, desfoque: c.ajustes.desfoque * menor.width / r.tela.width }, sementeDaCamada(c.id));
+    cm.putImageData(dados, 0, 0);
+    const ctx = contexto(r.tela);
+    ctx.clearRect(0, 0, r.tela.width, r.tela.height);
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(menor, 0, 0, r.tela.width, r.tela.height);
+    return r;
+  }
   const ctx = contexto(r.tela);
   const dados = ctx.getImageData(0, 0, r.tela.width, r.tela.height);
   ajustarImagem(dados.data, dados.width, dados.height, c.ajustes, sementeDaCamada(c.id));

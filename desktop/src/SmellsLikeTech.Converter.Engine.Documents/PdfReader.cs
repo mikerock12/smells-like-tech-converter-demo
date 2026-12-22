@@ -23,6 +23,79 @@ public static partial class PdfReader
     [System.Text.RegularExpressions.GeneratedRegex(@"[^\S\r\n]{2,}")]
     private static partial System.Text.RegularExpressions.Regex CollapseSpaces();
 
+    [System.Text.RegularExpressions.GeneratedRegex(@"\s+")]
+    private static partial System.Text.RegularExpressions.Regex SearchSpaces();
+
+    public static IReadOnlyList<int> FindPages(Stream input, string query, CancellationToken cancellationToken)
+    {
+        var needle = SearchSpaces().Replace(query.Normalize(NormalizationForm.FormKC), " ").Trim();
+        if (needle.Length == 0) return [];
+        cancellationToken.ThrowIfCancellationRequested();
+        using var document = PdfDocument.Open(input);
+        var matches = new List<int>();
+        for (var number = 1; number <= document.NumberOfPages; number++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var text = SearchSpaces().Replace(ReadPage(document, number).Normalize(NormalizationForm.FormKC), " ");
+            if (text.Contains(needle, StringComparison.OrdinalIgnoreCase)) matches.Add(number);
+        }
+        return matches;
+    }
+
+    /// <summary>Texto de uma pagina (1-based) para selecionar e copiar no Player.</summary>
+    public static string PageText(Stream input, int number, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var document = PdfDocument.Open(input);
+        if (number < 1 || number > document.NumberOfPages) throw new ArgumentOutOfRangeException(nameof(number));
+        return ReadPage(document, number);
+    }
+
+    /// <summary>
+    /// Letras da página (1-based) com a caixa de cada uma, normalizada ao tamanho visível da página
+    /// (0 a 1, origem em cima à esquerda), na ordem de leitura: a base da seleção por arraste no Player.
+    /// </summary>
+    public static IReadOnlyList<Core.Player.PdfGlyph> PageGlyphs(Stream input, int number, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var document = PdfDocument.Open(input);
+        if (number < 1 || number > document.NumberOfPages) throw new ArgumentOutOfRangeException(nameof(number));
+        var page = document.GetPage(number);
+        // Página girada pelo próprio PDF: a imagem mostrada já vem girada; a seleção fica para o "Texto da página".
+        if (page.Rotation.Value % 360 != 0) return [];
+        var crop = page.CropBox.Bounds;
+        var (width, height) = (Math.Max(crop.Width, 1), Math.Max(crop.Height, 1));
+        var letters = page.Letters
+            .Where(l => !string.IsNullOrEmpty(l.Value))
+            .Select(l =>
+            {
+                var box = l.GlyphRectangle;
+                var h = Math.Max(Math.Max(box.Height, l.PointSize * 0.7), 1);
+                var top = Math.Max(box.Top, l.StartBaseLine.Y + h * 0.75);
+                return (Letter: l, X: box.Left, Top: top, W: Math.Max(box.Width, 0.5), H: h, Base: l.StartBaseLine.Y);
+            })
+            .OrderByDescending(l => l.Base)
+            .ToList();
+        // Linhas: baselines a menos de meia altura uma da outra; dentro da linha, da esquerda para a direita.
+        var lines = new List<List<(UglyToad.PdfPig.Content.Letter Letter, double X, double Top, double W, double H, double Base)>>();
+        foreach (var letter in letters)
+        {
+            var line = lines.LastOrDefault();
+            if (line is not null && Math.Abs(line[0].Base - letter.Base) < Math.Max(line[0].H, letter.H) / 2) line.Add(letter);
+            else lines.Add([letter]);
+        }
+        var glyphs = new List<Core.Player.PdfGlyph>(letters.Count);
+        foreach (var line in lines)
+        {
+            foreach (var l in line.OrderBy(l => l.X))
+            {
+                glyphs.Add(new Core.Player.PdfGlyph(l.Letter.Value,
+                    (l.X - crop.Left) / width, (crop.Top - l.Top) / height, l.W / width, l.H / height));
+            }
+        }
+        return glyphs;
+    }
+
     public static IReadOnlyList<PdfPage> ExtractPages(string pdfPath, int maxPages, CancellationToken cancellationToken)
     {
         try

@@ -231,6 +231,7 @@ void Misturador::liberarPlano(Plano* plano) {
         for (size_t i = 0; i < efeitos.n; i += 1) {
 #if defined(SLT_COM_VST3)
             efeitos[i].parametrosVst3.soltar();
+            efeitos[i].estadoVst3.soltar();
 #endif
             Registro* registro = efeitos[i].registro;
             if (registro == nullptr) continue;
@@ -272,6 +273,7 @@ void Misturador::liberarRegistro(Registro* registro) {
 #if defined(SLT_COM_VST3)
     slt_plugin_close(registro->plugin);
     registro->caminhoDoPlugin.soltar();
+    registro->estadoDoPlugin.soltar();
 #endif
     if (registro->processador != nullptr) {
         registro->processador->soltar();
@@ -295,6 +297,56 @@ static bool lerParametrosVst3(const No& efeito, EfeitoDoPlano& item) {
         item.parametrosVst3[i++] = {static_cast<uint32_t>(id), valor};
     }
     return true;
+}
+
+static int valorBase64(char c) {
+    if (c >= 'A' && c <= 'Z') return c - 'A';
+    if (c >= 'a' && c <= 'z') return c - 'a' + 26;
+    if (c >= '0' && c <= '9') return c - '0' + 52;
+    if (c == '+') return 62;
+    if (c == '/') return 63;
+    return -1;
+}
+
+static bool lerEstadoVst3(const No& efeito, Vetor<char>& destino) {
+    const No* estado = efeito.campo("estado");
+    if (estado == nullptr) return true;
+    if (estado->tipo != TipoDeNo::Texto || estado->tamanho == 0 || estado->tamanho % 4 != 0 ||
+        estado->tamanho > ((16 * 1024 * 1024 + 2) / 3) * 4) return false;
+    size_t preenchimento = 0;
+    if (estado->texto[estado->tamanho - 1] == '=') preenchimento += 1;
+    if (estado->tamanho > 1 && estado->texto[estado->tamanho - 2] == '=') preenchimento += 1;
+    const size_t bytes = estado->tamanho / 4 * 3 - preenchimento;
+    if (bytes < 12 || !destino.criar(bytes)) return false;
+    size_t saida = 0;
+    for (size_t i = 0; i < estado->tamanho; i += 4) {
+        const bool ultimo = i + 4 == estado->tamanho;
+        int v[4];
+        for (size_t j = 0; j < 4; ++j) {
+            const char c = estado->texto[i + j];
+            if (c == '=' && ultimo && j >= 4 - preenchimento) v[j] = 0;
+            else {
+                v[j] = valorBase64(c);
+                if (v[j] < 0) return false;
+            }
+        }
+        const uint32_t bloco = (static_cast<uint32_t>(v[0]) << 18) | (static_cast<uint32_t>(v[1]) << 12) |
+            (static_cast<uint32_t>(v[2]) << 6) | static_cast<uint32_t>(v[3]);
+        destino.dados[saida++] = static_cast<char>((bloco >> 16) & 255);
+        if (saida < bytes) destino.dados[saida++] = static_cast<char>((bloco >> 8) & 255);
+        if (saida < bytes) destino.dados[saida++] = static_cast<char>(bloco & 255);
+    }
+    return true;
+}
+
+static bool copiarEstadoVst3(Vetor<char>& destino, const Vetor<char>& origem) {
+    if (!destino.criar(origem.n)) return false;
+    if (origem.n) memcpy(destino.dados, origem.dados, origem.n);
+    return true;
+}
+
+static bool mesmoEstadoVst3(const Vetor<char>& a, const Vetor<char>& b) {
+    return a.n == b.n && (a.n == 0 || memcmp(a.dados, b.dados, a.n) == 0);
 }
 #endif
 
@@ -324,7 +376,8 @@ bool Misturador::compilarCadeia(const No* efeitos, const char* dono, uint32_t ta
             if (caminho == nullptr || caminho->tipo != TipoDeNo::Texto || caminho->tamanho == 0 ||
                 caminho->tamanho >= 1024 || memchr(caminho->texto, 0, caminho->tamanho) != nullptr ||
                 classe == nullptr || classe->tipo != TipoDeNo::Texto || classe->tamanho != 32 ||
-                memchr(classe->texto, 0, classe->tamanho) != nullptr || !lerParametrosVst3(*e, item)) {
+                memchr(classe->texto, 0, classe->tamanho) != nullptr || !lerParametrosVst3(*e, item) ||
+                !lerEstadoVst3(*e, item.estadoVst3)) {
                 *erro = SLT_ERROR_INVALID_ARGUMENT;
                 return false;
             }
@@ -347,7 +400,8 @@ bool Misturador::compilarCadeia(const No* efeitos, const char* dono, uint32_t ta
 #if defined(SLT_COM_VST3)
                 if (vst3 && (r->caminhoDoPlugin.n != caminho->tamanho + 1 ||
                     memcmp(r->caminhoDoPlugin.dados, caminho->texto, caminho->tamanho) != 0 ||
-                    memcmp(r->classeDoPlugin, classe->texto, 32) != 0)) continue;
+                    memcmp(r->classeDoPlugin, classe->texto, 32) != 0 ||
+                    !mesmoEstadoVst3(r->estadoDoPlugin, item.estadoVst3))) continue;
 #endif
                 achado = r;
                 break;
@@ -393,6 +447,19 @@ bool Misturador::compilarCadeia(const No* efeitos, const char* dono, uint32_t ta
             achado->proximo = registros;
             registros = achado;
         }
+#if defined(SLT_COM_VST3)
+        if (vst3 && !mesmoEstadoVst3(achado->estadoDoPlugin, item.estadoVst3)) {
+            if (item.estadoVst3.n && slt_plugin_set_state(achado->plugin, item.estadoVst3.dados,
+                    static_cast<uint32_t>(item.estadoVst3.n)) != SLT_OK) {
+                *erro = SLT_ERROR_DEVICE;
+                return false;
+            }
+            if (!copiarEstadoVst3(achado->estadoDoPlugin, item.estadoVst3)) {
+                *erro = SLT_ERROR_OUT_OF_MEMORY;
+                return false;
+            }
+        }
+#endif
         achado->referencias += 1;
         item.registro = achado;
     }

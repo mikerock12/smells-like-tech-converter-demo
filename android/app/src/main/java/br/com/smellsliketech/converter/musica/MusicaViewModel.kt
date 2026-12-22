@@ -14,7 +14,9 @@ import br.com.smellsliketech.converter.conversao.Saida
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -40,6 +42,13 @@ class MusicaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
     var lista by mutableStateOf(emptyList<ResumoDoProjeto>()); private set
     var projeto by mutableStateOf<ProjetoMusical?>(null); private set
     val picos = mutableStateMapOf<String, FloatArray>()
+    /**
+     * A onda de cada faixa como ela soa: depois do ganho dos clipes, do volume, do pan e dos efeitos.
+     * Mínimo e máximo por coluna de [COLUNA_DAS_ONDAS] quadros da linha do tempo; o canal mais alto conta.
+     */
+    val ondasDasFaixas = mutableStateMapOf<String, FloatArray>()
+    private val assinaturaDasOndas = HashMap<String, String>()
+    private var ondasJob: Job? = null
     var posicao by mutableStateOf(0L); private set
     var tocando by mutableStateOf(false); private set
     var gravando by mutableStateOf<String?>(null); private set
@@ -155,6 +164,7 @@ class MusicaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
         m.definirProjeto(p)
         m.posicionar(0)
         picos.clear()
+        ondasJob?.cancel(); ondasDasFaixas.clear(); assinaturaDasOndas.clear()
         p.midias.forEach { carregarMidia(p, it) }
         prepararTransformacoes(p)
         recarregar()
@@ -233,7 +243,7 @@ class MusicaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
                     resultado
                 }
             }.getOrNull()
-            if (pico != null) withContext(Dispatchers.Main) { picos[midia.id] = pico }
+            if (pico != null) withContext(Dispatchers.Main) { picos[midia.id] = pico; agendarOndas() }
         }
     }
 
@@ -279,6 +289,7 @@ class MusicaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
                         return@launch
                     }
                     transformadas[chave] = fonte
+                    agendarOndas()
                     motor?.definirFonte(chave, fonte)
                     if (andamento?.first == "Preparando tempo e tom") andamento = "Preparando tempo e tom" to (i + 1).toDouble() / faltantes.size
                     chavesEmPreparacao = chavesEmPreparacao - chave
@@ -286,6 +297,8 @@ class MusicaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // Uma edição nova cancela a preparação anterior: o erro dela não vale mais.
+                if (!isActive || numero != preparacao) return@launch
                 mensagem = e.message ?: "Não foi possível preparar o tempo e o tom deste clipe."
             } catch (_: OutOfMemoryError) {
                 mensagem = "O aparelho ficou sem memória para preparar este clipe. Feche outros projetos e tente novamente."
@@ -318,6 +331,7 @@ class MusicaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
         alteracoesPendentes = true
         motor?.definirProjeto(p)
         prepararTransformacoes(p)
+        agendarOndas()
         atualizarPassos()
         salvarJob?.cancel()
         if (salvarAutomaticamente) salvarJob = viewModelScope.launch {
@@ -331,6 +345,73 @@ class MusicaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
                 mensagem = e.message ?: "Não foi possível salvar o projeto automaticamente."
             }
         }
+    }
+
+    /** O que muda a onda de uma faixa (nome, cor, solo, gravar e monitorar não mudam). */
+    private fun assinaturaDaOnda(p: ProjetoMusical, f: FaixaMusical, prontas: Set<String>): String {
+        val base = f.copy(nome = "", cor = null, gravar = false, monitorar = false, solo = false, mudo = false, oculta = null)
+        val barramento = p.barramentos.firstOrNull { it.id == f.saida }
+        val chaves = f.clipes.map { TransformacaoDaMusica.chaveDaFonte(it) }.filter { it in prontas }
+        return "$base|$barramento|$chaves|${f.clipes.map { it.midia in picos }}|${p.taxa}"
+    }
+
+    /** Recalcula, sem pressa e uma faixa por vez, a onda das faixas que mudaram. */
+    private fun agendarOndas() {
+        val p = projeto ?: return
+        ondasJob?.cancel()
+        ondasJob = viewModelScope.launch {
+            delay(350)
+            for (id in ondasDasFaixas.keys.toList()) if (p.faixas.none { it.id == id }) { ondasDasFaixas.remove(id); assinaturaDasOndas.remove(id) }
+            val prontas = HashMap(transformadas)
+            for (f in p.faixas) {
+                val assinatura = assinaturaDaOnda(p, f, prontas.keys)
+                if (assinaturaDasOndas[f.id] == assinatura) continue
+                if (f.clipes.isEmpty()) { ondasDasFaixas.remove(f.id); assinaturaDasOndas[f.id] = assinatura; continue }
+                val onda = withContext(Dispatchers.Default) { runCatching { calcularOnda(p, f, prontas) }.getOrNull() }
+                if (projeto?.id != p.id) return@launch
+                if (onda != null) ondasDasFaixas[f.id] = onda
+                assinaturaDasOndas[f.id] = assinatura
+            }
+        }
+    }
+
+    private suspend fun calcularOnda(p: ProjetoMusical, f: FaixaMusical, prontas: Map<String, FonteWav>): FloatArray? {
+        val fim = f.clipes.maxOf { it.inicio + it.duracao }
+        val colunas = ((fim + COLUNA_DAS_ONDAS - 1) / COLUNA_DAS_ONDAS).toInt()
+        if (colunas <= 0 || colunas > 4_000_000) return null
+        // Cópias próprias das mídias: o áudio que está tocando não perde a sua janela de leitura.
+        val abertas = HashMap<String, FonteWav>()
+        try {
+            for (c in f.clipes) if (c.midia !in abertas) {
+                val arquivo = biblioteca.midia(p.id, c.midia)
+                if (arquivo.exists()) abertas[c.midia] = FonteWav(arquivo)
+            }
+            val m = MisturadorDaMusica(p.taxa)
+            for ((id, fonte) in abertas) m.definirFonte(id, fonte)
+            for ((id, fonte) in prontas) m.definirFonte(id, fonte)
+            m.definirProjeto(p)
+            val opcoes = OpcoesDoMisturador(somente = f.id, semMaster = true)
+            val bloco = COLUNA_DAS_ONDAS * 4
+            val e = FloatArray(bloco); val d = FloatArray(bloco)
+            val onda = FloatArray(colunas * 2)
+            var coluna = 0
+            while (coluna < colunas) {
+                currentCoroutineContext().ensureActive()
+                m.processar(coluna.toLong() * COLUNA_DAS_ONDAS, bloco, e, d, opcoes)
+                for (k in 0 until 4) {
+                    if (coluna + k >= colunas) break
+                    var min = 0f; var max = 0f
+                    for (i in k * COLUNA_DAS_ONDAS until (k + 1) * COLUNA_DAS_ONDAS) {
+                        val a = e[i]; val b = d[i]
+                        if (a < min) min = a; if (a > max) max = a
+                        if (b < min) min = b; if (b > max) max = b
+                    }
+                    onda[(coluna + k) * 2] = min; onda[(coluna + k) * 2 + 1] = max
+                }
+                coluna += 4
+            }
+            return onda
+        } finally { abertas.values.forEach { it.close() } }
     }
 
     private fun atualizarPassos() { podeDesfazer = antes.isNotEmpty(); podeRefazer = depois.isNotEmpty() }
@@ -359,7 +440,7 @@ class MusicaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
         posicao = m.posicao
     }
 
-    fun importar(uri: Uri) {
+    fun importar(uri: Uri, intervalo: br.com.smellsliketech.converter.player.IntervaloDoPlayer? = null) {
         val p = projeto ?: return
         val app = getApplication<Application>()
         trabalho = viewModelScope.launch {
@@ -372,9 +453,12 @@ class MusicaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
                 val (quadros, canais) = try { biblioteca.importar(temp, p.id, midiaId, p.taxa) } finally { temp.delete() }
                 val midia = MidiaMusical(midiaId, nome, "wav", p.taxa, canais, quadros, origem = nome)
                 val inicio = posicao
+                val recorte = intervalo?.ajustarParaDuracao(quadros.toDouble() / p.taxa)
+                val inicioNaMidia = recorte?.let { (it.first * p.taxa).toLong().coerceIn(0L, maxOf(0L, quadros - 1L)) } ?: 0L
+                val duracaoClipe = recorte?.let { ((it.second - it.first) * p.taxa).toLong().coerceIn(1L, maxOf(1L, quadros - inicioNaMidia)) } ?: quadros
                 mudar { q ->
                     val base = nome.substringBeforeLast('.').take(60)
-                    val faixa = Musica.novaFaixa(novoId("faixa"), base, q.faixas.size).copy(clipes = listOf(ClipeMusical(novoId("clipe"), midiaId, inicio, 0, quadros, nome = base)))
+                    val faixa = Musica.novaFaixa(novoId("faixa"), base, q.faixas.size).copy(clipes = listOf(ClipeMusical(novoId("clipe"), midiaId, inicio, inicioNaMidia, duracaoClipe, nome = base)))
                     q.copy(midias = q.midias + midia, faixas = q.faixas + faixa)
                 }
                 carregarMidia(projeto!!, midia)
@@ -766,6 +850,9 @@ class MusicaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
         return biblioteca.exportar(p, "wav-16", "sem-alvo", false, false, true, null, pasta) { _, _ -> }.first().arquivo
     }
 
+    var exportadosUris by mutableStateOf<List<Pair<String, Uri>>>(emptyList())
+        private set
+
     fun exportar(formato: String, master: String, soLoop: Boolean, cadaFaixa: Boolean, cauda: Boolean, faixa: String?) {
         val p = projeto ?: return
         val app = getApplication<Application>()
@@ -774,12 +861,15 @@ class MusicaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
                 val pasta = File(app.cacheDir, "musica-exportada-${System.nanoTime()}")
                 val arquivos = biblioteca.exportar(p, formato, master, soLoop, cadaFaixa, cauda, faixa, pasta) { etapa, f -> viewModelScope.launch { andamento = etapa to f } }
                 val mime = when (formato) { "flac" -> "audio/flac"; "mp3" -> "audio/mpeg"; "aac" -> "audio/mp4"; "opus" -> "audio/ogg"; else -> "audio/wav" }
-                exportados = withContext(Dispatchers.IO) {
+                val gravados = withContext(Dispatchers.IO) {
                     arquivos.map { e ->
                         val r = Saida.gravarArquivo(app, e.arquivo.name, mime, e.arquivo)
-                        "${r.nome}${e.medidas?.let { m -> " · ${if (m.lufs.isFinite()) "%.1f LUFS".format(m.lufs) else "silêncio"} · pico real ${"%.1f".format(m.realDb)} dBTP" } ?: ""}"
+                        val texto = "${r.nome}${e.medidas?.let { m -> " · ${if (m.lufs.isFinite()) "%.1f LUFS".format(m.lufs) else "silêncio"} · pico real ${"%.1f".format(m.realDb)} dBTP" } ?: ""}"
+                        Triple(texto, r.nome, r.uri)
                     }.also { pasta.deleteRecursively() }
                 }
+                exportados = gravados.map { it.first }
+                exportadosUris = gravados.map { it.second to it.third }
                 mensagem = "Exportado em Downloads/SmellsLikeTech."
             } catch (e: Exception) { mensagem = e.message } finally { andamento = null }
         }
@@ -824,3 +914,6 @@ class MusicaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
         super.onCleared()
     }
 }
+
+/** Quadros por coluna das ondas das faixas (as mesmas 1024 dos picos das mídias). */
+internal const val COLUNA_DAS_ONDAS = 1024

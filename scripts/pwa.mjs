@@ -25,7 +25,7 @@ function listar(pasta) {
 // Inclui imports tardios, workers, fontes de PDF e os três núcleos OCR LSTM.
 const motores = listar(join(cliente, "motores")).filter((caminho) => {
   const url = relative(cliente, caminho).split(sep).join("/");
-  return url.startsWith("motores/kokoro/") || url.startsWith("motores/pdfjs/") || /^motores\/tesseract\/(worker\.min\.js|tesseract-core(?:-simd|-relaxedsimd)?-lstm\.wasm\.js|idiomas\/(por|eng|spa)\.traineddata\.gz)$/.test(url);
+  return url.startsWith("motores/kokoro/") || url.startsWith("motores/pdfjs/") || url.startsWith("motores/player/") || /^motores\/tesseract\/(worker\.min\.js|tesseract-core(?:-simd|-relaxedsimd)?-lstm\.wasm\.js|idiomas\/(por|eng|spa)\.traineddata\.gz)$/.test(url);
 });
 const arquivos = [...listar(estatico), ...motores]
   .map((caminho) => ({ url: `/${relative(cliente, caminho).split(sep).join("/")}`, bytes: statSync(caminho).size }))

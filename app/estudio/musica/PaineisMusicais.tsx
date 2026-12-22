@@ -1,7 +1,9 @@
 "use client";
 
 import { Texto, AtributosTraduzidos } from "@/app/IdiomaDoSite";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { offerPlayerFile } from "@/lib/player/handoff";
 
 import { PASSOS_DA_MUSICA, nomeDaFaixaSeparada, novaFaixa, type ProjetoMusical } from "@/packages/converter-core/musica.mjs";
 import type { FonteDeAudio } from "@/packages/converter-core/musica-mixer.mjs";
@@ -408,24 +410,25 @@ export function PainelDeSeparacao({ projeto, canaisDe, mudar, carregarMidia }: {
     <div className="musica__colunas">
       <section>
         <h3><Texto mensagem={"Separar faixas por IA"} /></h3>
-        <label className="musica__campo"><Texto mensagem={"Modelo de separação"} /><select value={rock ? PERFIL_ROCK_PRECISION : perfil} disabled={!!andamento} onChange={(e) => {
+        <label className="musica__campo"><Texto mensagem={"Qualidade da separação"} /><select value={rock ? PERFIL_ROCK_PRECISION : perfil} disabled={!!andamento} onChange={(e) => {
             const id = e.target.value === PERFIL_ROCK_PRECISION ? PERFIL_ROCK_PRECISION : e.target.value === "maximum" ? "maximum" : "legacy";
             setPerfil(id);
             try { localStorage.setItem(CHAVE_PERFIL_DA_SEPARACAO, id); } catch { /* armazenamento bloqueado */ }
           }}>
-            <option value="legacy"><Texto mensagem={"Spleeter · padrão"} /></option>
-            <option value="maximum"><Texto mensagem={"RoFormer Mega 53 · experimental"} /></option>
-            <option value={PERFIL_ROCK_PRECISION} disabled={!rockLocal && !pluginRock}>Rock Precision</option>
+            <option value="legacy"><Texto mensagem={"Rápido · 4 faixas (recomendado)"} /></option>
+            <option value="maximum"><Texto mensagem={"Qualidade máxima · 6 faixas (experimental)"} /></option>
+            <option value={PERFIL_ROCK_PRECISION} disabled={!rockLocal && !pluginRock}><Texto mensagem={"Rock · vozes e guitarras divididas"} /></option>
           </select>
         </label>
         {(rock ? pluginRock : pluginSepara && (!roformer || pluginRoFormer)) && <label className="estudio__chave"><input type="checkbox" checked={rock ? delegar : usarPlugin} disabled={!!andamento || rock && !rockLocal} onChange={(e) => setUsarPlugin(e.target.checked)} /><Texto mensagem={" Usar o plugin local do Windows"} /></label>}
         <p className="estudio__dica">{(rock ? <Texto mensagem={"{0} MB no disco para o RoFormer. Cada divisão habilitada acrescenta uma faixa. O processamento ocorre na CPU."} partes={[String(Math.round(dadosRock.bytes / 1e6))]} /> : (roformer ? <Texto mensagem={"{0} MB no disco. Separa guitarra e piano além de voz, bateria, baixo e resíduo. Pode melhorar voz e baixo. A qualidade da guitarra varia. Referência em CPU de PC: {1} para 8 s de áudio. O tempo e a RAM variam neste aparelho. Comece por um trecho curto."} partes={[String(delegar ? "357" : "97"), String(delegar ? "3,9 GiB de RAM e cerca de 5 min" : "2,9 GiB de RAM e cerca de 2 min")]} /> : <Texto mensagem={"78 MB no disco. Mais leve. Separa voz e instrumental ou quatro faixas, com guitarra e piano em Outros. Na bancada do PC, 8 s levaram cerca de 5 s e usaram cerca de 0,5 GiB de RAM."} />))}</p>
+        <small className="estudio__dica"><Texto mensagem={"Motor {0}"} partes={[rock ? "Rock Precision (BS-RoFormer Mega 53)" : roformer ? "BS-RoFormer Mega 53" : "Spleeter"]} /></small>
         {(!delegar || gerenciaPlugin) && <div className="musica__linha">
           <span>{(baixado ? <Texto mensagem={"Modelo baixado"} /> : <Texto mensagem={"Disponível para baixar"} />)}</span>
           <button type="button" className="button button--ghost" disabled={!!andamento} onClick={() => void atualizarModelo(baixado)}>{(baixado ? <Texto mensagem={"Excluir modelo baixado"} /> : <Texto mensagem={rock ? "Baixar e instalar Rock Precision" : "Baixar modelo"} />)}</button>
         </div>}
         {rock && (!delegar || gerenciaPlugin) && <div className="musica__linha">
-          {([["dueto", "Dry Paint · vozes", podeDueto, noPlugin.duetoExcluivel], ["guitarra", "Dry Paint · guitarra", podeGuitarra, noPlugin.guitarraExcluivel]] as const).map(([id, rotulo, instalado, excluivel]) =>
+          {([["dueto", "Duas vozes (Dry Paint)", podeDueto, noPlugin.duetoExcluivel], ["guitarra", "Guitarra base e solo (Dry Paint)", podeGuitarra, noPlugin.guitarraExcluivel]] as const).map(([id, rotulo, instalado, excluivel]) =>
             instalado && delegar && !excluivel ? null : <button key={id} type="button" className="button button--ghost" disabled={!!andamento} onClick={() => void atualizarModelo(instalado, id)}>
               <Texto mensagem={instalado ? "Excluir {0}" : "Baixar {0}"} partes={[`${rotulo} · ${Math.round(especialistasRock[id].bytes / 1e6)} MB`]} /></button>)}
           <small><Texto mensagem="Modelos Dry Paint por Dry Paint Dealer Undr, distribuídos com crédito ao autor." /> <a href="/modelos/drypaint-creditos.txt" target="_blank" rel="noopener"><Texto mensagem="Créditos e origem" /></a></small>
@@ -492,6 +495,7 @@ export function PainelDeSeparacao({ projeto, canaisDe, mudar, carregarMidia }: {
 }
 
 export function PainelDeExportacao({ projeto, fontes, faixaSelecionada }: { projeto: ProjetoMusical; fontes: () => Promise<Map<string, FonteDeAudio>>; faixaSelecionada: string | null }) {
+  const router = useRouter();
   const [formatos, setFormatos] = useState<string[]>(["wav-24"]);
   const [formato, setFormato] = useState("wav-24");
   const [master, setMaster] = useState("sem-alvo");
@@ -559,6 +563,11 @@ export function PainelDeExportacao({ projeto, fontes, faixaSelecionada }: { proj
             {resultados.map((r) => (
               <li key={r.url}>
                 <a href={r.url} download={r.nome}>{r.nome}</a> · {(r.blob.size / 1024 / 1024).toFixed(1)}<Texto mensagem={" MB"} />{r.medidas && <small> · {(Number.isFinite(r.medidas.lufs) ? <Texto mensagem={"{0} LUFS"} partes={[String(r.medidas.lufs.toFixed(1))]} /> : <Texto mensagem={"silêncio"} />)}<Texto mensagem={" · pico real "} />{(Number.isFinite(r.medidas.realDb) ? <Texto mensagem={"{0} dBTP"} partes={[String(r.medidas.realDb.toFixed(1))]} /> : "—")}{(r.ganhoDb ? <Texto mensagem={" · ganho {0}{1} dB"} partes={[String(r.ganhoDb > 0 ? "+" : ""), String(r.ganhoDb.toFixed(1))]} /> : "")}</small>}
+                {" "}
+                <button type="button" className="button button--ghost" onClick={() => {
+                  offerPlayerFile("player", new File([r.blob], r.nome, { type: r.blob.type || "audio/wav" }), { kind: "audio" });
+                  router.push("/player");
+                }}><Texto mensagem={"Abrir no SLT Player"} /></button>
               </li>
             ))}
           </ul>

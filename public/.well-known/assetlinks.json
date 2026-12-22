@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "br.com.smellsliketech.converter",
+      "sha256_cert_fingerprints": [
+        "AB:3A:65:B9:7B:48:F1:EE:DD:6E:63:1D:BD:8D:F6:0F:08:A4:C5:84:CB:6F:7F:EC:2C:87:67:E4:62:B7:86:32"
+      ]
+    }
+  }
+]

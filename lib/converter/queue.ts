@@ -3,6 +3,15 @@ import type { FormatId } from "@/packages/converter-core/index.mjs";
 import { ferramenta as buscarFerramenta } from "@/packages/converter-core/catalogo.mjs";
 
 import { Acompanhamento } from "@/lib/segundo-plano";
+import {
+  atualizarPayloadRecuperavel,
+  atualizarProgressoRecuperavel,
+  concluirTrabalhoRecuperavel,
+  estagiarArquivosParaRecuperacao,
+  limparArquivosEstagiados,
+  obterTrabalhoRecuperavelPorId,
+  registrarTrabalhoRecuperavel,
+} from "../recuperacao";
 
 import { type Opcoes } from "./ferramentas";
 import { ConversionError, type Entrada, type Saida, type WorkerRequest, type WorkerResponse } from "./protocol";
@@ -115,20 +124,21 @@ export class Oficina {
       const aceito = grupo.every((entrada) => entrada.formato !== null && ferramenta.entradas.includes(kindOf(entrada.formato) as never));
       const id = crypto.randomUUID();
       ids.push(id);
+      const nomes = grupo.map((entrada) => entrada.nome);
       this.jobs = [
         ...this.jobs,
         {
           id,
           ferramenta: ferramentaId,
           titulo: ferramenta.titulo,
-          nomes: grupo.map((entrada) => entrada.nome),
+          nomes,
           inputSize: grupo.reduce((soma, entrada) => soma + entrada.arquivo.size, 0),
           formato: grupo[0]?.formato ?? null,
           status: aceito ? "pending" : "failed",
           progress: 0,
           segundosRestantes: null,
           etapa: "",
-          error: aceito ? null : `“${ferramenta.titulo}” não aceita ${grupo.map((entrada) => entrada.nome).join(", ")}.`,
+          error: aceito ? null : `“${ferramenta.titulo}” não aceita ${nomes.join(", ")}.`,
           resultados: null,
           nota: null,
           startedAt: null,
@@ -137,6 +147,31 @@ export class Oficina {
           opcoes: { ...opcoes },
         },
       ];
+
+      if (aceito && typeof window !== "undefined") {
+        const resumoNome = nomes.length > 1 ? `${nomes.length} arquivos (${nomes[0]})` : (nomes[0] ?? "");
+        const titulo = resumoNome ? `${ferramenta.titulo} · ${resumoNome}` : ferramenta.titulo;
+        registrarTrabalhoRecuperavel({
+          id,
+          kind: "conversion",
+          title: titulo,
+          route: "/converter",
+          payload: {
+            ferramenta: ferramentaId,
+            opcoes: { ...opcoes } as Record<string, unknown>,
+            nomes,
+          },
+          onCancel: () => this.cancel(id),
+        });
+        void estagiarArquivosParaRecuperacao(
+          id,
+          grupo.map((entrada) => ({ blob: entrada.arquivo, name: entrada.nome, type: entrada.arquivo.type })),
+        ).then((stagedFiles) => {
+          if (stagedFiles.length > 0) {
+            atualizarPayloadRecuperavel(id, { stagedFiles });
+          }
+        });
+      }
     }
 
     this.publish();
@@ -202,6 +237,11 @@ export class Oficina {
 
   dispose(): void {
     this.disposed = true;
+    for (const job of this.jobs) {
+      if (job.status === "pending" || job.status === "running") {
+        concluirTrabalhoRecuperavel(job.id);
+      }
+    }
     for (const acompanhamento of this.acompanhamentos.values()) acompanhamento.terminar();
     this.acompanhamentos.clear();
     for (const worker of this.workers) worker.terminate();
@@ -455,12 +495,21 @@ export class Oficina {
     let acompanhamento = this.acompanhamentos.get(id);
     if (status === "running") {
       if (!acompanhamento) {
-        acompanhamento = new Acompanhamento(`${job.titulo}: ${job.nomes[0] ?? ""}`);
+        acompanhamento = new Acompanhamento(`${job.titulo}: ${job.nomes[0] ?? ""}`, { registrarRecuperacao: false });
         this.acompanhamentos.set(id, acompanhamento);
       }
+      const pct = Math.round((patch.progress ?? job.progress) * 100);
+      atualizarProgressoRecuperavel(id, pct, patch.etapa ?? job.etapa);
       if (patch.progress === undefined && patch.etapa === undefined) return patch;
       const andamento = acompanhamento.atualizar(patch.etapa ?? job.etapa, patch.progress ?? job.progress, patch.segundosRestantes ?? null);
       return { ...patch, segundosRestantes: andamento.segundos };
+    }
+    if (status === "done" || status === "failed" || status === "cancelled") {
+      concluirTrabalhoRecuperavel(id);
+      const salvo = obterTrabalhoRecuperavelPorId(id);
+      if (!salvo || salvo.status !== "paused_for_resume") {
+        void limparArquivosEstagiados(id);
+      }
     }
     if (acompanhamento) {
       this.acompanhamentos.delete(id);

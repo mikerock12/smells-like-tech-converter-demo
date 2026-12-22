@@ -1,0 +1,31 @@
+Tradutor de legendas do SLT Player · OPUS-MT
+
+Modelos: OPUS-MT, de Jörg Tiedemann e do Language Technology Research Group da Universidade de Helsinque.
+Licença dos modelos: Creative Commons Atribuição 4.0 Internacional (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+Projeto: https://github.com/Helsinki-NLP/OPUS-MT-train
+Citação: Tiedemann, J. e Thottingal, S. (2020). OPUS-MT — Building open translation services for the World. EAMT 2020.
+
+Alterações feitas pela Smells Like Tech: exportação do codificador e do decodificador para ONNX,
+quantização dinâmica em INT8 e regravação do tokenizador SentencePiece no formato SLTMT1,
+sem mudar a segmentação. A qualidade pode diferir da dos modelos originais.
+A tradução roda no aparelho: o texto das legendas não é enviado a servidores.
+
+Origem dos pesos
+- Inglês → português: https://huggingface.co/Helsinki-NLP/opus-mt-en-ROMANCE
+- Outros idiomas → inglês (pivô): https://huggingface.co/Helsinki-NLP/opus-mt-mul-en
+
+Arquivos distribuídos
+- https://converter.smellsliketech.com.br/modelos/opus-mt-en-pt-int8-v1-encoder.onnx
+  52.726.491 bytes · SHA-256 b956d30f9b46e4ab48966934537b12178dd8c40aff7eebe697b5e7255a96002e
+- https://converter.smellsliketech.com.br/modelos/opus-mt-en-pt-int8-v1-decoder.onnx
+  92.818.318 bytes · SHA-256 95d0c5e203ddcc7798afa309f965653a5d3ccc6a6fe9336e534618fc50cdc8a2
+- https://converter.smellsliketech.com.br/modelos/opus-mt-en-pt-int8-v1-tokenizer.bin
+  1.233.859 bytes · SHA-256 cf8d5e520fd601381b570f9dbc246e72f4afd36f81dd2643750e559debcecc82
+- https://converter.smellsliketech.com.br/modelos/opus-mt-mul-en-int8-v1-encoder.onnx
+  52.302.042 bytes · SHA-256 fa08852345d48f283d51c5d0f14577d73a900a609517dd147cb6b691ed0d0a34
+- https://converter.smellsliketech.com.br/modelos/opus-mt-mul-en-int8-v1-decoder.onnx
+  91.966.105 bytes · SHA-256 b9f00df2582d1568673f26987e8acba6cc2ae03ae2f384a1b8aa2df30daf66eb
+- https://converter.smellsliketech.com.br/modelos/opus-mt-mul-en-int8-v1-tokenizer.bin
+  1.081.547 bytes · SHA-256 2feccd5c76654058443aa0548ef956385dfe8906d9989f003d22d49c9e21c6ad
+
+Contato sobre estes modelos: contato@smellsliketech.com.br

@@ -3,6 +3,7 @@ using SmellsLikeTech.Converter.Core.Jobs;
 using SmellsLikeTech.Converter.Core.Media;
 using SmellsLikeTech.Converter.Core.Operations;
 using SmellsLikeTech.Converter.Core.Presets;
+using SmellsLikeTech.Converter.Engine.Speech;
 
 namespace SmellsLikeTech.Converter.Desktop.ViewModels;
 
@@ -94,9 +95,10 @@ public sealed class SpeechModelItemViewModel(SpeechModel model, string notes)
 
     public string Id => Model.Id;
 
-    public string DisplayName => Model.DisplayName;
+    public string DisplayName => Linguagem.T(Model.DisplayName);
 
-    public string Notes { get; } = notes;
+    /// <summary>O nome do modelo ("Whisper Small"), em texto menor, depois da explicação.</summary>
+    public string Notes { get; } = $"{notes} {Linguagem.T("Motor {0}.", WhisperModelCatalog.TechnicalNameOf(model.Id))}";
 
     public string SizeText => Model.IsInstalled
         ? $"Instalado · {MediaInfo.FormatBytes(Model.SizeBytes)}"

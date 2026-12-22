@@ -24,7 +24,7 @@ data class ProjetoSalvo(
     val camadas: List<CamadaSalva>,
     val duracao: Double? = null,
     val repeticoes: Int = 0,
-    /** O som da figurinha (versão 6), guardado para quando o WhatsApp abrir a API de som. */
+    /** O som da figurinha (versão 6), com o original privado para reeditar. */
     val som: SomDaFigurinha? = null,
 )
 
@@ -87,7 +87,7 @@ object Projetos {
                 principal = camadaDeJson(o.getJSONObject("principal")),
                 camadas = (0 until camadas.length()).map { camadaDeJson(camadas.getJSONObject(it)) }
                     .map { if (versao < 4 && it.texto) it.copy(edicao = textoAntigoComoObjeto(it.edicao)) else it },
-                som = o.optJSONObject("som")?.let(::somDeJson)?.takeIf { s -> nomeDoSomValido(s.arquivoOriginal) && File(pasta, s.arquivoOriginal).isFile },
+                som = o.optJSONObject("som")?.let(::somDeJson)?.takeIf { s -> nomeDoSomValido(s.arquivoOriginal) && File(pasta, s.arquivoOriginal).isFile && (!s.doVideo || s.camada != null) },
             ).takeIf { projeto -> (listOf(projeto.principal) + projeto.camadas).all { camada -> arquivosExistem(pasta, camada) } }
         }.getOrNull()
     }
@@ -105,6 +105,7 @@ object Projetos {
         .put("inicio", s.inicio)
         .put("duracao", s.duracao)
         .put("credito", s.credito ?: JSONObject.NULL)
+        .put("camada", s.camada ?: JSONObject.NULL)
         .put("efeitos", JSONObject()
             .put("reduzirRuido", s.efeitos.reduzirRuido).put("tom", s.efeitos.tom).put("velocidade", s.efeitos.velocidade)
             .put("timbre", s.efeitos.timbre.name).put("reverb", s.efeitos.reverb).put("eco", s.efeitos.eco)
@@ -118,6 +119,7 @@ object Projetos {
             inicio = o.optDouble("inicio", 0.0),
             duracao = o.optDouble("duracao", SomDaFigurinha.DURACAO_PADRAO),
             credito = if (o.isNull("credito")) null else o.optString("credito"),
+            camada = if (o.isNull("camada")) null else o.optString("camada").takeIf { it.isNotBlank() && it.length <= 64 },
             efeitos = EfeitosDoSom(
                 reduzirRuido = e.optBoolean("reduzirRuido"), tom = e.optDouble("tom", 0.0), velocidade = e.optDouble("velocidade", 1.0),
                 timbre = runCatching { Timbre.valueOf(e.optString("timbre", "NORMAL")) }.getOrDefault(Timbre.NORMAL),

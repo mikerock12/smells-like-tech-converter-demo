@@ -104,7 +104,7 @@ internal fun AjustesDasFaixas(video: Boolean, opcoes: Opcoes, mudar: (Opcoes) ->
                         else if (m.modo == RoFormer.ROCK || modelo.modo == RoFormer.ROCK) PacoteDeFaixas.combinacoes(m.id)[0].grupos
                         else grupos.map { g -> g.copy(faixas = g.faixas.filter { it in m.faixas }) }.filter { it.faixas.isNotEmpty() }.ifEmpty { PacoteDeFaixas.combinacoes(m.id)[0].grupos }
                     gravar(pedido.copy(modelo = m.id, configuracao = configuracao, grupos = novos))
-                }, label = { Text(m.rotulo, fontSize = 12.sp) })
+                }, label = { Text(traduz(m.rotulo), fontSize = 12.sp) })
             }
         }
         if (modelo.modo == RoFormer.ROCK && RoFormer.disponivel) {
@@ -116,7 +116,7 @@ internal fun AjustesDasFaixas(video: Boolean, opcoes: Opcoes, mudar: (Opcoes) ->
             if (!video && !guitarraLocal) Dica(traduz("Baixe o modelo de guitarra base e solo para ativar esta divisão."))
             if (!video) EspecialistasRock(biblioteca, revisao, operando) { chave, excluir -> alterarModelo(excluir, chave) }
         }
-        Dica(modelo.resumo + if (!RoFormer.disponivel) " O RoFormer precisa de um celular de 64 bits." else "")
+        Dica(traduz(modelo.resumo) + if (!RoFormer.disponivel) " " + traduz("O RoFormer precisa de um celular de 64 bits.") else "")
         TratamentoDasFaixas(pedido.modelo, pedido.tratamento) { t -> gravar(pedido.copy(tratamento = t)) }
 
         if (video) {
@@ -242,7 +242,7 @@ internal fun AceleradorDoAparelho() {
 internal fun EspecialistasRock(biblioteca: BibliotecaDaMusica, revisao: Int, operando: Boolean, alterar: (String, Boolean) -> Unit) {
     if (!biblioteca.suportaDryPaint) return
     val modelos = remember(biblioteca, revisao) {
-        listOf("dueto" to "Dry Paint · vozes", "guitarra" to "Dry Paint · guitarra").map { (chave, rotulo) ->
+        listOf("dueto" to "Duas vozes (Dry Paint)", "guitarra" to "Guitarra base e solo (Dry Paint)").map { (chave, rotulo) ->
             Triple(chave, "$rotulo · ${biblioteca.especialistasRock.getValue(chave).bytes / 1_000_000} MB", biblioteca.especialistaRockInstalado(chave))
         }
     }

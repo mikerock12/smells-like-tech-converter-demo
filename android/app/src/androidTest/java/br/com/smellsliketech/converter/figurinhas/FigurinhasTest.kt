@@ -200,7 +200,24 @@ class FigurinhasTest {
         assertTrue(info.quadros.all { it.duracaoMs >= 8 })
         assertTrue(info.duracaoMs <= 2_000)
         var pacote = pacotes.criar("Animado", animado = true).also { criados += it }
-        repeat(3) { pacote = pacotes.adicionar(pacote, webp, listOf("🎉")) }
+        val tom = tomDeTeste(contexto.cacheDir)
+        val opus = try {
+            SomDoEditor(contexto).exportar(tom, SomDaFigurinha(SomDaFigurinha.Origem.GALERIA, tom.name, duracao = 10.0))
+        } finally { tom.delete() }
+        pacote = pacotes.adicionar(pacote, webp, listOf("🎉"), opus)
+        repeat(2) { pacote = pacotes.adicionar(pacote, webp, listOf("🎉")) }
+        val base = "content://" + ProvedorDeFigurinhas.autoridade(contexto.packageName)
+        contexto.contentResolver.query(Uri.parse("$base/stickers/${pacote.id}"), null, null, null, null)!!.use { cursor ->
+            val coluna = cursor.getColumnIndexOrThrow("sticker_sound_file_name")
+            assertTrue(cursor.moveToFirst())
+            assertEquals("01.opus", cursor.getString(coluna))
+            assertTrue(cursor.moveToNext() && cursor.isNull(coluna))
+            assertTrue(cursor.moveToNext() && cursor.isNull(coluna))
+        }
+        val som = pacotes.arquivo(pacote, "01.opus")
+        som.writeBytes(opus.copyOf(opus.size - 1))
+        assertTrue(runCatching { pacotes.prepararParaWhatsApp(pacote) }.isFailure)
+        som.writeBytes(opus)
 
         // Simula pacotes existentes no celular: cada quadro com 500 ms passa de 10 s.
         val antiga = webp.copyOf()

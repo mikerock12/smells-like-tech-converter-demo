@@ -25,8 +25,15 @@ namespace SmellsLikeTech.Converter.Desktop.Pages;
 public sealed partial class MusicPage : Page
 {
     private const int Rate = MusicRules.DefaultSampleRate;
-    private const double HeaderWidth = 270;
-    private const double RowHeight = 128;
+    private const double HeaderWidth = 276;
+    private const double RulerHeight = 36;
+    private const double RowHeight = 136;
+    private const double MinTimelineHeight = 200;
+    private const double MaxTimelineHeight = 1800;
+    private double timelineHeight = 360;
+    private uint? resizePointerId;
+    private double resizeOriginY;
+    private double resizeStartHeight;
 
     private MusicAudioEngine? engine;
     private MusicProject? project;
@@ -43,11 +50,15 @@ public sealed partial class MusicPage : Page
     private double zoom = 60;
     private bool snap = true;
     private bool dirty;
+    /// <summary>"Salvo neste computador" / "Salvando…" / "Alterações não salvas": atualizado a cada mudança e salvamento.</summary>
+    private TextBlock? saveStatusText;
+    private DateTime? lastSavedAt;
     private bool leaveConfirmed;
     private CancellationTokenSource? work;
     private CancellationTokenSource? prepareWork;
     private readonly Dictionary<string, IMusicSource> transformedSources = [];
     private readonly Dictionary<string, MusicAnalysis> analyses = [];
+    private IReadOnlyList<MusicNative.PluginInfo>? cachedVstPlugins;
 
     // Elementos atualizados pelo relógio.
     private TextBlock? positionText;
@@ -64,9 +75,56 @@ public sealed partial class MusicPage : Page
     public MusicPage()
     {
         InitializeComponent();
+        SetupTimelineResizer();
         timer.Tick += (_, _) => Tick();
         Loaded += (_, _) => ShowStart();
         Unloaded += (_, _) => Close();
+    }
+
+    private void SetupTimelineResizer()
+    {
+        TimelineGrid.Height = timelineHeight;
+        TimelineResizeHandle.PointerPressed += (_, e) =>
+        {
+            var pt = e.GetCurrentPoint(this);
+            if (!pt.Properties.IsLeftButtonPressed || resizePointerId is not null) return;
+            if (!TimelineResizeHandle.CapturePointer(e.Pointer)) return;
+            resizePointerId = e.Pointer.PointerId;
+            resizeOriginY = pt.Position.Y;
+            resizeStartHeight = TimelineGrid.Height;
+            e.Handled = true;
+        };
+        TimelineResizeHandle.PointerMoved += (_, e) =>
+        {
+            if (resizePointerId != e.Pointer.PointerId) return;
+            var y = e.GetCurrentPoint(this).Position.Y;
+            SetTimelineHeight(resizeStartHeight + (y - resizeOriginY));
+            e.Handled = true;
+        };
+        TimelineResizeHandle.PointerReleased += (_, e) =>
+        {
+            if (resizePointerId != e.Pointer.PointerId) return;
+            resizePointerId = null;
+            TimelineResizeHandle.ReleasePointerCapture(e.Pointer);
+            e.Handled = true;
+        };
+        TimelineResizeHandle.PointerCaptureLost += (_, _) => resizePointerId = null;
+    }
+
+    private void SetTimelineHeight(double height)
+    {
+        timelineHeight = Math.Clamp(Math.Round(height), MinTimelineHeight, MaxTimelineHeight);
+        TimelineGrid.Height = timelineHeight;
+    }
+
+    private void OnTimelineShrinkClick(object sender, RoutedEventArgs e) => SetTimelineHeight(timelineHeight - RowHeight);
+
+    private void OnTimelineGrowClick(object sender, RoutedEventArgs e) => SetTimelineHeight(timelineHeight + RowHeight);
+
+    private void OnTimelineFitClick(object sender, RoutedEventArgs e)
+    {
+        var visibleCount = Math.Max(1, project?.Tracks.Count(t => t.Hidden != true) ?? 1);
+        SetTimelineHeight(RulerHeight + visibleCount * RowHeight + 28);
     }
 
     private static MusicLibrary Library => App.Services.MusicLibrary;
@@ -83,6 +141,7 @@ public sealed partial class MusicPage : Page
     private async void Close()
     {
         timer.Stop();
+        CloseVst3Configuration();
         if (project is not null)
         {
             if (App.Services.Settings.MusicAutoSave) SaveNow();
@@ -152,27 +211,91 @@ public sealed partial class MusicPage : Page
         if (saved.Count > 0)
         {
             StartPanel.Children.Add(new TextBlock { Text = Linguagem.T("PROJETOS NESTE COMPUTADOR"), Style = (Style)Application.Current.Resources["SectionTitleStyle"] });
+            // Pesquisa: sem acentos nem maiúsculas, todas as palavras (a mesma regra do SLT Cloud).
+            var search = new TextBox { PlaceholderText = Linguagem.T("Pesquisar projetos"), Text = projectSearch, MaxWidth = 420, HorizontalAlignment = HorizontalAlignment.Left };
+            AutomationProperties.SetName(search, Linguagem.T("Pesquisar projetos"));
+            StartPanel.Children.Add(search);
             var list = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 260 };
-            foreach (var item in saved)
+            var empty = Muted(Linguagem.T("Nenhum projeto com esse nome."));
+            void Fill()
             {
-                var button = Card(item.Title, $"{item.Tracks} {(item.Tracks == 1 ? "faixa" : "faixas")} · {item.Updated:g}");
-                AutomationProperties.SetName(button, Linguagem.T("Abrir {0}", $"{item.Title}"));
-                button.Click += (_, _) => Open(Library.Load(item.Id));
-                var delete = new MenuFlyoutItem { Text = Linguagem.T("Apagar este projeto") };
-                delete.Click += async (_, _) =>
+                list.Children.Clear();
+                var shown = saved.Where(i => SmellsLikeTech.Converter.Core.CloudSync.CloudSyncDuplicates.MatchesProjectSearch(i.Title, projectSearch)).ToList();
+                empty.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+                foreach (var item in shown)
                 {
-                    if (await Confirm($"Apagar “{item.Title}” e as gravações dele deste computador? Não dá para desfazer."))
-                    {
-                        Library.Delete(item.Id);
-                        ShowStart();
-                    }
-                };
-                button.ContextFlyout = new MenuFlyout { Items = { delete } };
-                list.Children.Add(button);
+                    var button = Card(item.Title, $"{item.Tracks} {(item.Tracks == 1 ? "faixa" : "faixas")} · {item.Updated:g}");
+                    AutomationProperties.SetName(button, Linguagem.T("Abrir {0}", $"{item.Title}"));
+                    button.Click += (_, _) => Open(Library.Load(item.Id));
+                    var delete = new MenuFlyoutItem { Text = Linguagem.T("Excluir…") };
+                    delete.Click += async (_, _) => await DeleteSavedAsync(item.Id, item.Title);
+                    button.ContextFlyout = new MenuFlyout { Items = { delete } };
+                    list.Children.Add(button);
+                }
             }
-
+            search.TextChanged += (_, _) => { projectSearch = search.Text; Fill(); };
+            Fill();
+            StartPanel.Children.Add(empty);
             StartPanel.Children.Add(list);
         }
+    }
+
+    private string projectSearch = "";
+
+    /// <summary>
+    /// Excluir pela lista do estúdio, vinculado ao SLT Cloud: "Só deste PC" (o projeto continua na nuvem e nos outros
+    /// aparelhos) ou "Do SLT Cloud também" (Lixeira de 90 dias). Projeto que nunca foi à nuvem só sai deste PC.
+    /// </summary>
+    private async Task DeleteSavedAsync(string id, string title)
+    {
+        var svc = App.Services.CloudSync;
+        var cloud = await Task.Run(() => { try { return svc.FindActiveProject(id); } catch { return null; } });
+        var inCloud = cloud is { InCloud: true };
+        var dlg = new ContentDialog
+        {
+            Title = Linguagem.T("Excluir \"{0}\"?", title),
+            Content = new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                Text = inCloud
+                    ? Linguagem.T("Só deste PC: apaga a cópia daqui e mantém o projeto no SLT Cloud e nos outros aparelhos. Do SLT Cloud também: vai para a Lixeira por 90 dias e sai de todos os aparelhos.")
+                    : Linguagem.T("Apagar “{0}” e as gravações dele deste computador? Ele ainda não está no SLT Cloud: não dá para desfazer.", title),
+            },
+            PrimaryButtonText = inCloud ? Linguagem.T("Do SLT Cloud também") : Linguagem.T("Excluir deste PC"),
+            SecondaryButtonText = inCloud ? Linguagem.T("Só deste PC") : "",
+            CloseButtonText = Linguagem.T("Cancelar"),
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot,
+        };
+        var result = await dlg.ShowAsync();
+        if (result == ContentDialogResult.None) return;
+        try
+        {
+            if (inCloud && result == ContentDialogResult.Secondary)
+            {
+                if (!svc.RemoveFromDevice(id))
+                {
+                    Status(Linguagem.T("\"{0}\" ainda tem alterações sem enviar. Sincronize antes de tirar só deste PC.", title), InfoBarSeverity.Warning);
+                    return;
+                }
+                Status(Linguagem.T("\"{0}\" saiu deste PC e continua guardado no SLT Cloud.", title), InfoBarSeverity.Success);
+            }
+            else if (result == ContentDialogResult.Primary)
+            {
+                if (cloud is not null) svc.MoveToTrashAndRemoveLocal(id);
+                if (inCloud)
+                {
+                    if (svc.CurrentSession is not null) svc.StartAutomaticSync();
+                    Status(Linguagem.T("\"{0}\" foi para a Lixeira do SLT Cloud (90 dias) e sai de todos os aparelhos na próxima sincronização.", title), InfoBarSeverity.Informational);
+                }
+            }
+            if (Directory.Exists(Path.Combine(App.Services.Paths.Root, "musica", id))) Library.Delete(id);
+        }
+        catch (Exception e)
+        {
+            Status(Linguagem.T("Não foi possível excluir: {0}", e.Message), InfoBarSeverity.Error);
+        }
+        ShowStart();
     }
 
     private static TextBlock Muted(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)Application.Current.Resources["BrandTextMutedBrush"], FontSize = 13 };
@@ -238,6 +361,9 @@ public sealed partial class MusicPage : Page
         region = null;
         clipboardClip = null;
         lanesScroll = timelineScroll = null;
+        waveWork?.Cancel();
+        trackWaves.Clear();
+        waveSignatures.Clear();
         StartView.Visibility = Visibility.Collapsed;
         EditorView.Visibility = Visibility.Visible;
         try
@@ -300,7 +426,7 @@ public sealed partial class MusicPage : Page
             return result;
         }).ContinueWith(t =>
         {
-            if (t.IsCompletedSuccessfully) DispatcherQueue.TryEnqueue(() => { peaks[media.Id] = t.Result; BuildLanes(); });
+            if (t.IsCompletedSuccessfully) DispatcherQueue.TryEnqueue(() => { peaks[media.Id] = t.Result; BuildLanes(); ScheduleWaves(); });
         }, TaskScheduler.Default);
     }
 
@@ -353,6 +479,7 @@ public sealed partial class MusicPage : Page
         leaveConfirmed = false;
         engine?.SetProject(project!);
         PrepareTransforms(project!);
+        ScheduleWaves();
         if (App.Services.Settings.MusicAutoSave)
         {
             saveTimer ??= CreateSaveTimer();
@@ -360,6 +487,7 @@ public sealed partial class MusicPage : Page
             saveTimer.Start();
         }
         else saveTimer?.Stop();
+        UpdateSaveStatus();
         if (rebuild)
         {
             BuildTimeline();
@@ -383,8 +511,15 @@ public sealed partial class MusicPage : Page
     {
         try
         {
-            if (project is not null) Library.Save(project);
+            if (project is not null)
+            {
+                Library.Save(project);
+                // Com "A cada alteração" no SLT Cloud, envia só o que mudou, em segundo plano.
+                App.Services.CloudSync.NotifyProjectSaved();
+                lastSavedAt = DateTime.Now;
+            }
             dirty = false;
+            UpdateSaveStatus();
         }
         catch (IOException e)
         {
@@ -416,6 +551,8 @@ public sealed partial class MusicPage : Page
                 transformedSources[key] = source;
                 engine?.SetSource(key, source);
             }
+
+            ScheduleWaves();
         }
         catch (OperationCanceledException) { }
         catch (Exception e) when (e is IOException or Core.ConversionException)
@@ -503,7 +640,21 @@ public sealed partial class MusicPage : Page
             if (autoSave.IsOn) { SaveNow(); BuildHeader(); }
         };
         HeaderPanel.Children.Add(autoSave);
-        HeaderPanel.Children.Add(new TextBlock { Text = dirty ? "Alterações não salvas" : "Salvo neste computador", VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)Application.Current.Resources["BrandTextMutedBrush"], FontSize = 12 });
+        saveStatusText = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)Application.Current.Resources["BrandTextMutedBrush"], FontSize = 12 };
+        HeaderPanel.Children.Add(saveStatusText);
+        UpdateSaveStatus();
+    }
+
+    /// <summary>
+    /// Com o salvamento automático, uma alteração mostra "Salvando…" até o salvamento (0,7 s depois) e
+    /// então "Salvo neste computador"; só fica "Alterações não salvas" quando o automático está desligado.
+    /// </summary>
+    private void UpdateSaveStatus()
+    {
+        if (saveStatusText is null) return;
+        saveStatusText.Text = !dirty
+            ? lastSavedAt is { } when ? Linguagem.T("Salvo neste computador às {0}", when.ToString("HH:mm")) : Linguagem.T("Salvo neste computador")
+            : App.Services.Settings.MusicAutoSave ? Linguagem.T("Salvando…") : Linguagem.T("Alterações não salvas");
     }
 
     private async Task ImportAsync()
@@ -516,6 +667,7 @@ public sealed partial class MusicPage : Page
     public async Task ImportFilesAsync(IReadOnlyList<string> files)
     {
         if (project is null) return;
+        var handoff = Services.PlayerHandoffService.Take("music-studio");
         foreach (var file in files)
         {
             Status($"Importando {Path.GetFileName(file)}…", InfoBarSeverity.Informational);
@@ -524,13 +676,20 @@ public sealed partial class MusicPage : Page
                 var mediaId = NewId("midia");
                 var (frames, channels) = await Tools.ImportAsync(file, Library.MediaPath(project.Id, mediaId), project.SampleRate, CancellationToken.None);
                 var start = engine?.Position ?? 0;
+                var clamped = handoff is not null && string.Equals(handoff.FilePath, file, StringComparison.OrdinalIgnoreCase)
+                    ? handoff.Selection?.ClampToDuration((double)frames / project.SampleRate)
+                    : null;
+                var sourceStart = clamped is { } c ? Math.Clamp((long)Math.Round(c.StartSeconds * project.SampleRate), 0, Math.Max(0, frames - 1)) : 0L;
+                var clipDuration = clamped is { } c2
+                    ? Math.Clamp((long)Math.Round((c2.EndSeconds - c2.StartSeconds) * project.SampleRate), 1, Math.Max(1, frames - sourceStart))
+                    : frames;
                 var media = new MusicMedia { Id = mediaId, Name = Path.GetFileName(file), SampleRate = project.SampleRate, Channels = channels, Frames = frames, Origin = Path.GetFileName(file) };
                 Edit(p =>
                 {
                     p.Media.Add(media);
                     var name = Path.GetFileNameWithoutExtension(file);
                     var track = MusicRules.NewTrack(NewId("faixa"), name.Length > 60 ? name[..60] : name, p.Tracks.Count);
-                    track.Clips.Add(new MusicClip { Id = NewId("clipe"), Media = mediaId, Start = start, Duration = frames, Name = track.Name });
+                    track.Clips.Add(new MusicClip { Id = NewId("clipe"), Media = mediaId, Start = start, SourceStart = sourceStart, Duration = clipDuration, Name = track.Name });
                     p.Tracks.Add(track);
                 });
                 LoadMedia(media);
@@ -566,7 +725,7 @@ public sealed partial class MusicPage : Page
         TransportPanel.Children.Clear();
         Button Jump(string text, string name, string action)
         {
-            var button = new Button { Content = text, MinWidth = 44 };
+            var button = new Button { Content = text, MinWidth = 40, Padding = new Thickness(8, 4, 8, 4) };
             AutomationProperties.SetName(button, name);
             ToolTipService.SetToolTip(button, name);
             button.Click += (_, _) => SeekTo(action);
@@ -577,11 +736,11 @@ public sealed partial class MusicPage : Page
         var back = Jump("−15", "Recuar 15 segundos", "voltar");
         var forward = Jump("+15", "Avançar 15 segundos", "avancar");
         var end = Jump("⏭", "Ir para os 15 segundos finais", "final");
-        // A barra move todas as faixas juntas; o Tick a acompanha sem disparar um novo salto.
-        seekBar = new Slider { Minimum = 0, Maximum = 1000, Width = 360, VerticalAlignment = VerticalAlignment.Center, IsThumbToolTipEnabled = false };
+        // A barra move todas as faixas juntas e se adapta proporcionalmente à largura disponível.
+        seekBar = new Slider { Minimum = 0, Maximum = 1000, MinWidth = 140, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Center, IsThumbToolTipEnabled = false };
         AutomationProperties.SetName(seekBar, Linguagem.T("Posição de todas as faixas"));
         seekBar.ValueChanged += (_, e) => { if (!updatingSeekBar) SeekTo("barra", e.NewValue / 1000); };
-        playButton = new Button { Content = "▶", Style = (Style)Application.Current.Resources["BrandActionButtonStyle"], MinWidth = 48 };
+        playButton = new Button { Content = "▶", Style = (Style)Application.Current.Resources["BrandActionButtonStyle"], MinWidth = 46 };
         AutomationProperties.SetName(playButton, Linguagem.T("Tocar"));
         playButton.Click += (_, _) => PlayOrStop();
         recordButton = new Button { Content = Linguagem.T("● REC"), Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 77, 77)) };
@@ -591,7 +750,7 @@ public sealed partial class MusicPage : Page
             if (engine?.IsRecording == true) engine.Stop();
             else await RecordAsync();
         };
-        var loop = new ToggleButton { Content = Linguagem.T("⟲ Loop"), IsChecked = project!.Loop.Enabled };
+        var loop = new ToggleButton { Content = Linguagem.T("⟲ Loop"), IsChecked = project!.Loop.Enabled, VerticalAlignment = VerticalAlignment.Bottom };
         loop.Click += (_, _) => Edit(p =>
         {
             if (p.Loop.End <= p.Loop.Start)
@@ -602,28 +761,77 @@ public sealed partial class MusicPage : Page
 
             p.Loop.Enabled = loop.IsChecked == true;
         });
-        var metronome = new ToggleButton { Content = Linguagem.T("♩ Metrônomo"), IsChecked = project.Metronome.Enabled };
+        var metronome = new ToggleButton { Content = Linguagem.T("♩ Metrônomo"), IsChecked = project.Metronome.Enabled, VerticalAlignment = VerticalAlignment.Bottom };
         metronome.Click += (_, _) => Edit(p => p.Metronome.Enabled = metronome.IsChecked == true, rebuild: false);
-        var countIn = new ComboBox { Header = Linguagem.T("Contagem"), ItemsSource = new[] { "sem", "1 compasso", "2 compassos" }, SelectedIndex = (int)Math.Clamp(project.CountIn, 0, 2) };
+        var countIn = new ComboBox { Header = Linguagem.T("Contagem"), ItemsSource = new[] { "sem", "1 compasso", "2 compassos" }, SelectedIndex = (int)Math.Clamp(project.CountIn, 0, 2), MinWidth = 120 };
         countIn.SelectionChanged += (_, _) => Edit(p => p.CountIn = countIn.SelectedIndex, rebuild: false);
-        var bpm = new NumberBox { Header = Linguagem.T("BPM"), Minimum = MusicRules.MinBpm, Maximum = MusicRules.MaxBpm, Value = project.Bpm, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact, Width = 110 };
+        var bpm = new NumberBox { Header = Linguagem.T("BPM"), Minimum = MusicRules.MinBpm, Maximum = MusicRules.MaxBpm, Value = project.Bpm, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact, Width = 100 };
         bpm.ValueChanged += (_, e) => { if (!double.IsNaN(e.NewValue)) Edit(p => p.Bpm = e.NewValue, "bpm"); };
         string[] meters = ["2/4", "3/4", "4/4", "5/4", "6/8", "7/8", "12/8"];
-        var meter = new ComboBox { Header = Linguagem.T("Compasso"), ItemsSource = meters, SelectedItem = $"{project.Meter[0]}/{project.Meter[1]}" };
+        var meter = new ComboBox { Header = Linguagem.T("Compasso"), ItemsSource = meters, SelectedItem = $"{project.Meter[0]}/{project.Meter[1]}", MinWidth = 86 };
         meter.SelectionChanged += (_, _) =>
         {
             var parts = ((string)meter.SelectedItem).Split('/');
             Edit(p => p.Meter = [int.Parse(parts[0]), int.Parse(parts[1])]);
         };
-        positionText = new TextBlock { FontFamily = new FontFamily("Consolas"), FontSize = 20, FontWeight = Microsoft.UI.Text.FontWeights.Bold };
+        positionText = new TextBlock { FontFamily = new FontFamily("Consolas"), FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Right };
         AutomationProperties.SetName(positionText, Linguagem.T("Posição"));
-        timeText = new TextBlock { FontFamily = new FontFamily("Consolas"), FontSize = 12, Foreground = (Brush)Application.Current.Resources["BrandTextMutedBrush"] };
-        var zoomSlider = new Slider { Header = Linguagem.T("Zoom"), Minimum = 10, Maximum = 400, Value = zoom, Width = 140 };
+        timeText = new TextBlock { FontFamily = new FontFamily("Consolas"), FontSize = 11, Foreground = (Brush)Application.Current.Resources["BrandTextMutedBrush"], HorizontalAlignment = HorizontalAlignment.Right };
+
+        var zoomSlider = new Slider { Minimum = 10, Maximum = 400, Value = zoom, Width = 130, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(zoomSlider, Linguagem.T("Zoom"));
         zoomSlider.ValueChanged += (_, e) => { zoom = e.NewValue; BuildLanes(); };
-        var snapBox = new CheckBox { Content = Linguagem.T("Encaixar nas batidas"), IsChecked = snap };
+        var zoomOut = new Button { Content = "−", Padding = new Thickness(7, 2, 7, 2), VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(zoomOut, Linguagem.T("Diminuir zoom"));
+        zoomOut.Click += (_, _) => { zoomSlider.Value = Math.Clamp(zoomSlider.Value - 20, zoomSlider.Minimum, zoomSlider.Maximum); };
+        var zoomIn = new Button { Content = "+", Padding = new Thickness(7, 2, 7, 2), VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(zoomIn, Linguagem.T("Aumentar zoom"));
+        zoomIn.Click += (_, _) => { zoomSlider.Value = Math.Clamp(zoomSlider.Value + 20, zoomSlider.Minimum, zoomSlider.Maximum); };
+        var zoomBlock = new StackPanel
+        {
+            Spacing = 2,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Children =
+            {
+                new TextBlock { Text = Linguagem.T("Zoom"), FontSize = 12, Foreground = (Brush)Application.Current.Resources["BrandTextMutedBrush"] },
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { zoomOut, zoomSlider, zoomIn } },
+            },
+        };
+        var snapBox = new CheckBox { Content = Linguagem.T("Encaixar nas batidas"), IsChecked = snap, MinWidth = 0, VerticalAlignment = VerticalAlignment.Bottom };
         snapBox.Click += (_, _) => snap = snapBox.IsChecked == true;
-        foreach (var element in new UIElement[] { start, back, playButton, forward, end, seekBar, recordButton, loop, metronome, countIn, bpm, meter, new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { positionText, timeText } }, zoomSlider, snapBox })
-            TransportPanel.Children.Add(element);
+        var followBox = new CheckBox { Content = Linguagem.T("Acompanhar a reprodução"), IsChecked = followPlayhead, MinWidth = 0, VerticalAlignment = VerticalAlignment.Bottom };
+        followBox.Click += (_, _) => followPlayhead = followBox.IsChecked == true;
+
+        // Linha 1: controles de transporte + barra de posição proporcional + gravação + relógio
+        var row1 = new Grid { ColumnSpacing = 8 };
+        row1.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row1.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row1.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row1.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var navButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { start, back, playButton, forward, end } };
+        var clockPanel = new StackPanel { VerticalAlignment = VerticalAlignment.Center, MinWidth = 88, Children = { positionText, timeText } };
+        Grid.SetColumn(navButtons, 0);
+        Grid.SetColumn(seekBar, 1);
+        Grid.SetColumn(recordButton, 2);
+        Grid.SetColumn(clockPanel, 3);
+        row1.Children.Add(navButtons);
+        row1.Children.Add(seekBar);
+        row1.Children.Add(recordButton);
+        row1.Children.Add(clockPanel);
+
+        // Linha 2: ritmo, contagem, BPM, compasso, zoom sempre alcançável e encaixe na grade
+        var row2 = new Grid { ColumnSpacing = 12 };
+        row2.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row2.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var rhythmGroup = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Bottom, Children = { loop, metronome, countIn, bpm, meter } };
+        var viewGroup = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Bottom, Children = { zoomBlock, snapBox, followBox } };
+        Grid.SetColumn(rhythmGroup, 0);
+        Grid.SetColumn(viewGroup, 1);
+        row2.Children.Add(rhythmGroup);
+        row2.Children.Add(viewGroup);
+
+        TransportPanel.Children.Add(row1);
+        TransportPanel.Children.Add(row2);
     }
 
     private Slider? seekBar;
@@ -733,6 +941,7 @@ public sealed partial class MusicPage : Page
         playButton!.Content = engine.Playing ? "⏹" : "▶";
         AutomationProperties.SetName(playButton, engine.Playing ? "Parar" : "Tocar");
         if (playhead is not null) Canvas.SetLeft(playhead, X(position));
+        FollowPlayhead(position);
         var meters = engine.Meters;
         foreach (var (id, bar) in trackMeters) bar.Value = meters.TryGetValue(id, out var m) ? Level(Math.Max(m[0], m[1])) : 0;
         foreach (var (id, (l, r)) in stripMeters)
@@ -764,18 +973,38 @@ public sealed partial class MusicPage : Page
         TimelineGrid.RowDefinitions.Clear();
         TimelineGrid.RowDefinitions.Add(new RowDefinition());
         TimelineGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var rows = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(HeaderWidth) }, new ColumnDefinition() } };
+        var rows = new Grid { VerticalAlignment = VerticalAlignment.Top, ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(HeaderWidth) }, new ColumnDefinition() } };
         trackMeters.Clear();
         headerHighlights.Clear();
-        var headers = new StackPanel();
-        var add = new Button { Content = Linguagem.T("+ Faixa"), Margin = new Thickness(6), Height = 24, Padding = new Thickness(8, 0, 8, 0) };
+        var headers = new StackPanel { VerticalAlignment = VerticalAlignment.Top };
+        var add = new Button { Content = Linguagem.T("+ Faixa"), Margin = new Thickness(6, 0, 6, 0), Height = 24, Padding = new Thickness(8, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(add, Linguagem.T("Nova faixa"));
         add.Click += (_, _) => Edit(p => p.Tracks.Add(MusicRules.NewTrack(NewId("faixa"), $"Faixa {p.Tracks.Count + 1}", p.Tracks.Count)));
-        headers.Children.Add(new Border { Height = 36, Child = add });
+        headers.Children.Add(new Border
+        {
+            Height = RulerHeight,
+            MinHeight = RulerHeight,
+            MaxHeight = RulerHeight,
+            VerticalAlignment = VerticalAlignment.Top,
+            Background = (Brush)Application.Current.Resources["BrandSurfaceAltBrush"],
+            BorderBrush = (Brush)Application.Current.Resources["BrandStrokeBrush"],
+            BorderThickness = new Thickness(0, 0, 1, 1),
+            Child = add,
+        });
         foreach (var track in project!.Tracks.Where(t => t.Hidden != true)) headers.Children.Add(TrackHeader(track));
-        lanesCanvas = new Canvas();
-        var horizontal = new ScrollViewer { Content = lanesCanvas, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollMode = ScrollMode.Enabled, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollMode = ScrollMode.Disabled };
-        var vertical = new ScrollViewer { Content = rows, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, HorizontalScrollMode = ScrollMode.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        lanesCanvas = new Canvas { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        var horizontal = new ScrollViewer
+        {
+            Content = lanesCanvas,
+            VerticalAlignment = VerticalAlignment.Top,
+            VerticalContentAlignment = VerticalAlignment.Top,
+            HorizontalContentAlignment = HorizontalAlignment.Left,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
+            HorizontalScrollMode = ScrollMode.Enabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollMode = ScrollMode.Disabled,
+        };
+        var vertical = new ScrollViewer { Content = rows, VerticalContentAlignment = VerticalAlignment.Top, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, HorizontalScrollMode = ScrollMode.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         lanesScroll = horizontal;
         timelineScroll = vertical;
         lanesCanvas.PointerWheelChanged += (_, e) =>
@@ -788,7 +1017,9 @@ public sealed partial class MusicPage : Page
         rows.Children.Add(headers);
         rows.Children.Add(Column1(horizontal));
         TimelineGrid.Children.Add(vertical);
-        var scrollbar = new ScrollBar { Orientation = Orientation.Horizontal, Margin = new Thickness(HeaderWidth, 0, 16, 0), SmallChange = 32 };
+        // IndicatorMode padrão (None) deixa a barra invisível: a barra fica sempre à vista, com as setas.
+        var scrollbar = new ScrollBar { Orientation = Orientation.Horizontal, Margin = new Thickness(HeaderWidth, 2, 16, 2), SmallChange = 32, IndicatorMode = ScrollingIndicatorMode.MouseIndicator, MinHeight = 16 };
+        AutomationProperties.SetName(scrollbar, Linguagem.T("Rolar a linha do tempo"));
         Grid.SetRow(scrollbar, 1);
         TimelineGrid.Children.Add(scrollbar);
         void UpdateScrollbar()
@@ -813,7 +1044,18 @@ public sealed partial class MusicPage : Page
     private UIElement TrackHeader(MusicTrack track)
     {
         var color = ParseColor(track.Color);
-        var panel = new StackPanel { Spacing = 3, Padding = new Thickness(8, 4, 8, 4), Height = RowHeight, BorderThickness = new Thickness(4, 0, 0, 1), BorderBrush = new SolidColorBrush(color), Background = TrackBackground(track.Id) };
+        var panel = new StackPanel
+        {
+            Spacing = 2,
+            Padding = new Thickness(8, 4, 8, 4),
+            Height = RowHeight,
+            MinHeight = RowHeight,
+            MaxHeight = RowHeight,
+            VerticalAlignment = VerticalAlignment.Top,
+            BorderThickness = new Thickness(4, 0, 1, 1),
+            BorderBrush = new SolidColorBrush(color),
+            Background = TrackBackground(track.Id),
+        };
         headerHighlights[track.Id] = panel;
         AutomationProperties.SetName(panel, Linguagem.T("Faixa {0}", $"{track.Name}"));
         var name = new TextBox { Text = track.Name, MaxLength = 60, Padding = new Thickness(4, 2, 4, 2), MinHeight = 26 };
@@ -855,9 +1097,13 @@ public sealed partial class MusicPage : Page
         volume.ValueChanged += (_, e) => Edit(p => Track(p, track.Id).GainDb = MusicRules.VolumeDb(e.NewValue), $"vol-{track.Id}", false);
         var pan = new Slider { Minimum = -100, Maximum = 100, Value = track.Pan };
         pan.ValueChanged += (_, e) => Edit(p => Track(p, track.Id).Pan = e.NewValue, $"pan-{track.Id}", false);
+        var volumeText = new TextBlock { Text = Linguagem.T("Vol {0}", $"{MusicRules.VolumePercent(track.GainDb)}"), FontSize = 11, VerticalAlignment = VerticalAlignment.Center };
+        var panText = new TextBlock { Text = MusicRules.PanText(track.Pan), FontSize = 11, VerticalAlignment = VerticalAlignment.Center };
+        volume.ValueChanged += (_, e) => volumeText.Text = Linguagem.T("Vol {0}", $"{Math.Round(e.NewValue)}");
+        pan.ValueChanged += (_, e) => panText.Text = MusicRules.PanText(e.NewValue);
         var row3 = new StackPanel { Spacing = 0, Children = {
-            new Grid { ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(68) }, new ColumnDefinition() }, Children = { new TextBlock { Text = Linguagem.T("Vol {0}", $"{MusicRules.VolumePercent(track.GainDb)}"), FontSize = 11, VerticalAlignment = VerticalAlignment.Center }, Column1(Fine(volume, 1, false, $"volume de {track.Name}")) } },
-            new Grid { ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(100) }, new ColumnDefinition() }, Children = { new TextBlock { Text = MusicRules.PanText(track.Pan), FontSize = 11, VerticalAlignment = VerticalAlignment.Center }, Column1(Fine(pan, MusicRules.StepPan, false, $"pan de {track.Name}")) } },
+            new Grid { ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(68) }, new ColumnDefinition() }, Children = { volumeText, Column1(Fine(volume, 1, false, $"volume de {track.Name}")) } },
+            new Grid { ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(100) }, new ColumnDefinition() }, Children = { panText, Column1(Fine(pan, MusicRules.StepPan, false, $"pan de {track.Name}")) } },
         } };
         panel.Children.Add(row1);
         panel.Children.Add(row2);
@@ -968,9 +1214,14 @@ public sealed partial class MusicPage : Page
         var width = X(total);
         var visible = project.Tracks.Where(t => t.Hidden != true).ToList();
         lanesCanvas.Width = width;
-        lanesCanvas.Height = 36 + visible.Count * RowHeight;
-        // Régua: compassos.
-        var ruler = new Canvas { Width = width, Height = 36, Background = (Brush)Application.Current.Resources["BrandSurfaceAltBrush"] };
+        lanesCanvas.Height = RulerHeight + visible.Count * RowHeight;
+        // Régua: compassos (alinhada pixel-a-pixel com o cabeçalho "+ Faixa" de altura RulerHeight).
+        var ruler = new Canvas { Width = width, Height = RulerHeight, Background = (Brush)Application.Current.Resources["BrandSurfaceAltBrush"] };
+        Canvas.SetTop(ruler, 0);
+        Canvas.SetLeft(ruler, 0);
+        var rulerBottomBorder = new Rectangle { Width = width, Height = 1, Fill = (Brush)Application.Current.Resources["BrandStrokeBrush"], IsHitTestVisible = false };
+        Canvas.SetTop(rulerBottomBorder, RulerHeight - 1);
+        ruler.Children.Add(rulerBottomBorder);
         AutomationProperties.SetName(ruler, Linguagem.T("Régua"));
         var perBar = MusicRules.FramesPerBar(project);
         var step = Math.Max(1, (int)Math.Ceiling(40 / X((long)perBar)));
@@ -997,7 +1248,7 @@ public sealed partial class MusicPage : Page
         for (var r = 0; r < visible.Count; r++)
         {
             var track = visible[r];
-            var top = 36 + r * RowHeight;
+            var top = RulerHeight + r * RowHeight;
             var lane = new Rectangle { Width = width, Height = RowHeight - 1, Fill = new SolidColorBrush(Color.FromArgb(track.Mute ? (byte)10 : (byte)18, 255, 255, 255)) };
             lane.ContextFlyout = TrackMenu(track);
             Canvas.SetTop(lane, top);
@@ -1026,30 +1277,15 @@ public sealed partial class MusicPage : Page
         var color = ParseColor(track.Color);
         var width = Math.Max(3, X(clip.Duration));
         var grid = new Grid();
-        if (peaks.TryGetValue(clip.Media, out var p))
+        // A onda como soa (volume, pan, ganho do clipe e efeitos); acima de 0 dBFS ela fica vermelha.
+        var clipped = ClipWavePoints(track, clip, width, RowHeight - 30, out var highs, out var lows);
+        if (highs.Count > 0)
         {
             var points = new PointCollection();
-            var steps = (int)Math.Min(4000, width);
-            var height = RowHeight - 30;
-            var lows = new List<Point>();
-            for (var x = 0; x < steps; x++)
-            {
-                var from = clip.SourceStart + x / (double)steps * clip.Duration * (clip.Speed ?? 1);
-                var to = clip.SourceStart + (x + 1) / (double)steps * clip.Duration * (clip.Speed ?? 1);
-                float min = 0, max = 0;
-                for (var k = (int)(from / 256); k <= Math.Min(p.Length / 2 - 1, (int)(to / 256)); k++)
-                {
-                    min = Math.Min(min, p[k * 2]);
-                    max = Math.Max(max, p[k * 2 + 1]);
-                }
-
-                var px = x * width / steps;
-                points.Add(new Point(px, (1 - max) / 2 * height));
-                lows.Add(new Point(px, (1 - min) / 2 * height));
-            }
-
+            foreach (var point in highs) points.Add(point);
             for (var i = lows.Count - 1; i >= 0; i--) points.Add(lows[i]);
-            grid.Children.Add(new Polygon { Points = points, Fill = new SolidColorBrush(color), Margin = new Thickness(0, 16, 0, 0) });
+            var fill = clipped ? Color.FromArgb(255, 255, 77, 77) : color;
+            grid.Children.Add(new Polygon { Points = points, Fill = new SolidColorBrush(fill), Opacity = track.Mute ? 0.4 : 1, Margin = new Thickness(0, 16, 0, 0) });
         }
 
         grid.Children.Add(new TextBlock { Text = (clip.Name ?? "Clipe") + (clip.Mute ? " (mudo)" : ""), FontSize = 11, Margin = new Thickness(4, 1, 0, 0) });

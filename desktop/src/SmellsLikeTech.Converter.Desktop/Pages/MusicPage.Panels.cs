@@ -104,7 +104,8 @@ public sealed partial class MusicPage
         panel.Children.Add(value);
         if (id != "master")
         {
-            var panSlider = new Slider { Header = Linguagem.T("Pan {0}", $"{MusicRules.PanText(pan)}"), Minimum = -100, Maximum = 100, Value = pan };
+            var panSlider = new Slider { Header = Linguagem.T("Pan"), Minimum = -100, Maximum = 100, Value = pan };
+            Controls.SliderValue.InHeader(panSlider, MusicRules.PanText);
             panSlider.ValueChanged += (_, e) => Set((p, v) => { if (isTrack) Track(p, id).Pan = v; else p.Buses.First(b => b.Id == id).Pan = v; }, e.NewValue, $"pan-{id}");
             panel.Children.Add(Fine(panSlider, MusicRules.StepPan, false, $"pan de {name}"));
         }
@@ -124,6 +125,7 @@ public sealed partial class MusicPage
             {
                 var send = track.Sends.FirstOrDefault(s => s.Bus == bus.Id);
                 var level = new Slider { Header = $"→ {bus.Name}", Minimum = -61, Maximum = 6, Value = send?.LevelDb ?? -61 };
+                Controls.SliderValue.InHeader(level, v => v <= -61 ? Linguagem.T("desligado") : $"{Controls.SliderValue.Format(v, -61, 6)} dB");
                 level.ValueChanged += (_, e) => Edit(p =>
                 {
                     var t = Track(p, id);
@@ -189,32 +191,64 @@ public sealed partial class MusicPage
             var remove = new Button { Content = "✕" };
             AutomationProperties.SetName(remove, Linguagem.T("Remover {0}", $"{nomeDoEfeito}"));
             remove.Click += (_, _) => Edit(p => ChainOf(p, effectsTarget).RemoveAt(index));
-            box.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { enabled, up, down, remove } });
-            var grid = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 280 };
-            foreach (var parameter in definition?.Parameters ?? [])
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { enabled, up, down, remove } };
+            if (effect.Kind == "vst3" && MusicNative.HasVst3Configuration)
             {
-                var slider = new Slider { Header = $"{parameter.Label}{(parameter.Unit.Length > 0 ? $" ({parameter.Unit})" : "")}", Minimum = parameter.Min, Maximum = parameter.Max, StepFrequency = parameter.Max - parameter.Min > 100 ? 1 : parameter.Max - parameter.Min > 10 ? 0.1 : 0.01, Value = MusicDsp.Param(effect, parameter.Id), Margin = new Thickness(0, 0, 12, 0) };
-                AutomationProperties.SetName(slider, $"{nomeDoEfeito}: {parameter.Label}");
-                slider.ValueChanged += (_, e) => Edit(p => ChainOf(p, effectsTarget)[index].Set(parameter.Id, e.NewValue), $"{effect.Id}-{parameter.Id}", false);
-                var (step, relative) = MusicRules.StepFor(parameter.Min, parameter.Max, parameter.Unit);
-                grid.Children.Add(Fine(slider, step, relative, $"{nomeDoEfeito}: {parameter.Label}"));
+                var configure = new Button { Content = Linguagem.T("Configurar") };
+                AutomationProperties.SetName(configure, Linguagem.T("Configurar {0}", nomeDoEfeito));
+                configure.Click += async (_, _) => await ShowVst3Configuration(effectsTarget, effect.Id);
+                buttons.Children.Add(configure);
             }
+            box.Children.Add(buttons);
+            if (effect.Kind == "vst3")
+            {
+                box.Children.Add(Label(MusicNative.HasVst3Configuration
+                    ? "Abra Configurar para ajustar os parâmetros ou usar a interface original. Os ajustes ficam no projeto e valem em tempo real e na exportação."
+                    : "Plugin VST3 ativo nesta cadeia (processado em tempo real e na exportação)."));
+            }
+            else
+            {
+                var grid = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 280 };
+                foreach (var parameter in definition?.Parameters ?? [])
+                {
+                    var slider = new Slider { Header = $"{parameter.Label}{(parameter.Unit.Length > 0 ? $" ({parameter.Unit})" : "")}", Minimum = parameter.Min, Maximum = parameter.Max, StepFrequency = parameter.Max - parameter.Min > 100 ? 1 : parameter.Max - parameter.Min > 10 ? 0.1 : 0.01, Value = MusicDsp.Param(effect, parameter.Id), Margin = new Thickness(0, 0, 12, 0) };
+                    AutomationProperties.SetName(slider, $"{nomeDoEfeito}: {parameter.Label}");
+                    slider.ValueChanged += (_, e) => Edit(p => ChainOf(p, effectsTarget)[index].Set(parameter.Id, e.NewValue), $"{effect.Id}-{parameter.Id}", false);
+                    var (step, relative) = MusicRules.StepFor(parameter.Min, parameter.Max, parameter.Unit);
+                    grid.Children.Add(Fine(slider, step, relative, $"{nomeDoEfeito}: {parameter.Label}"));
+                }
 
-            box.Children.Add(grid);
+                box.Children.Add(grid);
+            }
             panel.Children.Add(box);
         }
 
         return panel;
     }
 
+    private void AddVst3ToChain(MusicNative.PluginInfo item)
+    {
+        Edit(p => ChainOf(p, effectsTarget).Add(new MusicEffect
+        {
+            Id = NewId("fx"), Kind = "vst3", Enabled = true,
+            Extra = new Dictionary<string, JsonElement>
+            {
+                ["caminho"] = JsonSerializer.SerializeToElement(item.Path),
+                ["classe"] = JsonSerializer.SerializeToElement(item.ClassId),
+                ["nome"] = JsonSerializer.SerializeToElement(item.Name),
+            },
+        }));
+        Status($"{item.Name} adicionado à cadeia.", InfoBarSeverity.Success);
+    }
+
     /// <summary>
     /// A biblioteca de VST3 gratuitos e de código aberto: os incluídos já estão instalados; os
     /// extras baixam sob demanda (conferidos pelo SHA-256) e podem ser removidos.
     /// </summary>
-    private UIElement BibliotecaVst3()
+    private UIElement BibliotecaVst3(Action? aoAtualizarLista = null)
     {
         var lista = new StackPanel { Spacing = 8 };
-        lista.Children.Add(Label("Gratuitos e de código aberto, testados no host do Converter. Depois de baixar, use “Buscar plugins instalados” e adicione à cadeia. Cada um mantém a própria licença (Sobre → Avisos de terceiros)."));
+        lista.Children.Add(Label("Gratuitos e de código aberto, testados no host do Converter. Depois de baixar, clique em “Usar na faixa” ou escolha em “Efeitos instalados” acima. Cada um mantém a própria licença (Sobre → Avisos de terceiros)."));
         var biblioteca = App.Services.VstLibrary;
         foreach (var entrada in MusicVstLibrary.Entries)
         {
@@ -222,26 +256,55 @@ public sealed partial class MusicPage
             linha.Children.Add(new TextBlock { Text = $"{entrada.Name} · {entrada.Group}", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
             linha.Children.Add(Label($"{entrada.Use} ({entrada.License}, versão {entrada.Version})"));
             var estado = Label("");
+            var usar = new Button { Content = Linguagem.T("Usar na faixa") };
             var acao = new Button();
             var andamento = new ProgressBar { Maximum = 1, Width = 220, Visibility = Visibility.Collapsed };
             void Atualizar()
             {
                 var instalado = biblioteca.Installed(entrada);
+                usar.Visibility = instalado is not null && MusicNative.HasVst3 ? Visibility.Visible : Visibility.Collapsed;
                 acao.Visibility = entrada.Preinstalled ? Visibility.Collapsed : Visibility.Visible;
                 acao.Content = instalado is null ? $"Baixar ({entrada.Bytes / 1048576.0:0.0} MB)" : "Remover";
                 estado.Text = entrada.Preinstalled ? (instalado is null ? "Incluído no instalador (reinstale se faltar)" : "Incluído") : instalado is null ? "Não baixado" : "Baixado";
             }
+            usar.Click += async (_, _) =>
+            {
+                var instalado = biblioteca.Installed(entrada);
+                if (instalado is null) return;
+                usar.IsEnabled = false;
+                try
+                {
+                    var encontrados = await Task.Run(() => MusicNative.ScanPlugins(instalado));
+                    var escolhido = encontrados.FirstOrDefault(p => p.Name.Contains(entrada.Name, StringComparison.OrdinalIgnoreCase))
+                        ?? encontrados.FirstOrDefault();
+                    if (escolhido is null)
+                    {
+                        Status($"Não foi possível carregar {entrada.Name}. Clique em “Buscar plugins instalados”.", InfoBarSeverity.Warning);
+                        return;
+                    }
+                    AddVst3ToChain(escolhido);
+                }
+                catch (InvalidOperationException e) { Status(e.Message, InfoBarSeverity.Error); }
+                finally { usar.IsEnabled = true; }
+            };
             acao.Click += async (_, _) =>
             {
                 acao.IsEnabled = false;
                 try
                 {
-                    if (biblioteca.Installed(entrada) is not null) biblioteca.Remove(entrada);
+                    if (biblioteca.Installed(entrada) is not null)
+                    {
+                        biblioteca.Remove(entrada);
+                        cachedVstPlugins = null;
+                        aoAtualizarLista?.Invoke();
+                    }
                     else
                     {
                         andamento.Visibility = Visibility.Visible;
                         await biblioteca.InstallAsync(App.Services.Http, entrada, new Progress<double>(f => andamento.Value = f), CancellationToken.None);
-                        Status($"{entrada.Name} baixado e conferido. Use “Buscar plugins instalados” para adicioná-lo.", InfoBarSeverity.Success);
+                        cachedVstPlugins = null;
+                        aoAtualizarLista?.Invoke();
+                        Status($"{entrada.Name} baixado e conferido. Clique em “Usar na faixa” ou escolha em “Efeitos instalados”.", InfoBarSeverity.Success);
                     }
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Net.Http.HttpRequestException or Core.ConversionException or InvalidDataException)
@@ -255,9 +318,10 @@ public sealed partial class MusicPage
                     Atualizar();
                 }
             };
+            AutomationProperties.SetName(usar, Linguagem.T("Usar {0} na faixa", $"{entrada.Name}"));
             AutomationProperties.SetName(acao, Linguagem.T("Baixar ou remover {0}", $"{entrada.Name}"));
             Atualizar();
-            linha.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { estado, acao, andamento } });
+            linha.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { estado, usar, acao, andamento } });
             lista.Children.Add(linha);
         }
         return lista;
@@ -298,43 +362,45 @@ public sealed partial class MusicPage
             cadeias.Children.Add(botao);
         }
         var plugins = new StackPanel { Spacing = 8 };
-        if (MusicNative.HasVst3 && MusicAudioEngine.UsesNativeOutput)
+        Action? recarregarInstalados = null;
+        if (MusicNative.HasVst3)
         {
-            var instalados = new ComboBox { Header = Linguagem.T("Efeitos instalados"), PlaceholderText = Linguagem.T("Busque plugins VST3") };
+            var instalados = new ComboBox { Header = Linguagem.T("Efeitos instalados"), PlaceholderText = Linguagem.T("Escolha um plugin VST3 instalado…"), MinWidth = 280 };
             var buscar = new Button { Content = Linguagem.T("Buscar plugins instalados") };
             var adicionar = new Button { Content = Linguagem.T("Adicionar à cadeia"), IsEnabled = false };
-            buscar.Click += async (_, _) =>
+            void Preencher(IReadOnlyList<MusicNative.PluginInfo> lista)
+            {
+                instalados.ItemsSource = lista.Select(p => new ComboBoxItem { Content = p.Name, Tag = p }).ToList();
+                adicionar.IsEnabled = instalados.SelectedItem is ComboBoxItem;
+            }
+            async Task BuscarAsync(bool avisarSeVazio)
             {
                 buscar.IsEnabled = false;
                 try
                 {
                     var encontrados = await Task.Run(() => App.Services.VstLibrary.Scan());
-                    instalados.ItemsSource = encontrados.Select(p => new ComboBoxItem { Content = p.Name, Tag = p }).ToList();
-                    if (encontrados.Count == 0) Status("Nenhum efeito VST3 encontrado.", InfoBarSeverity.Informational);
+                    cachedVstPlugins = encontrados;
+                    Preencher(encontrados);
+                    if (avisarSeVazio && encontrados.Count == 0)
+                        Status("Nenhum efeito VST3 encontrado.", InfoBarSeverity.Informational);
                 }
                 catch (InvalidOperationException e) { Status(e.Message, InfoBarSeverity.Error); }
                 finally { buscar.IsEnabled = true; }
-            };
+            }
+            recarregarInstalados = () => _ = BuscarAsync(avisarSeVazio: false);
+            buscar.Click += async (_, _) => await BuscarAsync(avisarSeVazio: true);
             instalados.SelectionChanged += (_, _) => adicionar.IsEnabled = instalados.SelectedItem is ComboBoxItem;
             adicionar.Click += (_, _) =>
             {
                 if (instalados.SelectedItem is not ComboBoxItem { Tag: MusicNative.PluginInfo item }) return;
-                Edit(p => ChainOf(p, effectsTarget).Add(new MusicEffect
-                {
-                    Id = NewId("fx"), Kind = "vst3", Enabled = true,
-                    Extra = new Dictionary<string, JsonElement>
-                    {
-                        ["caminho"] = JsonSerializer.SerializeToElement(item.Path),
-                        ["classe"] = JsonSerializer.SerializeToElement(item.ClassId),
-                        ["nome"] = JsonSerializer.SerializeToElement(item.Name),
-                    },
-                }));
+                AddVst3ToChain(item);
             };
-            plugins.Children.Add(buscar);
+            if (cachedVstPlugins is not null) Preencher(cachedVstPlugins);
+            else _ = BuscarAsync(avisarSeVazio: false);
+            plugins.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { buscar, adicionar } });
             plugins.Children.Add(instalados);
-            plugins.Children.Add(adicionar);
         }
-        plugins.Children.Add(BibliotecaVst3());
+        plugins.Children.Add(BibliotecaVst3(recarregarInstalados));
         return new StackPanel
         {
             Spacing = 8,
@@ -437,17 +503,18 @@ public sealed partial class MusicPage
     private UIElement SeparationView()
     {
         var panel = new StackPanel { Spacing = 8, MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left };
-        const string rockLabel = "SLT Rock Precision";
+        var rockLabel = App.IsRockPrecisionStudio ? "SLT Rock Precision" : Linguagem.T("Rock · vozes e guitarras divididas");
         const string dualityLabel = "Vozes e instrumental · Duality";
-        var duetAvailable = MusicTools.HasRockDuet;
-        var guitarAvailable = MusicTools.HasDryPaintGuitar;
+        var remoto = Tools.UsesRemote;
+        var duetAvailable = Tools.DuetUsable;
+        var guitarAvailable = Tools.GuitarUsable;
         var modelos = new List<string>();
         if (!App.IsRockPrecisionStudio)
         {
-            modelos.Add("Spleeter · padrão");
-            if (MusicTools.SupportsRoFormer) modelos.Add("RoFormer Mega 53 · experimental");
+            modelos.Add(Linguagem.T("Rápido · 4 faixas (recomendado)"));
+            if (MusicTools.SupportsRoFormer) modelos.Add(Linguagem.T("Qualidade máxima · 6 faixas (experimental)"));
         }
-        var rockPronto = Tools.RockReady;
+        var rockPronto = Tools.RockUsable;
         var bateriaEspecialista = App.IsRockPrecisionStudio && MusicTools.HasRockDrumSpecialist;
         var vozesEspecialistas = App.IsRockPrecisionStudio && MusicTools.HasRockBackingSpecialist;
         if (MusicTools.SupportsRockPrecision) modelos.Add(rockLabel);
@@ -455,13 +522,15 @@ public sealed partial class MusicPage
         var indiceRock = modelos.IndexOf(rockLabel);
         var indiceDuality = modelos.IndexOf(dualityLabel);
         var usarRock = App.IsRockPrecisionStudio || indiceRock >= 0 && project?.Separations.LastOrDefault()?.QualityProfile == MusicTools.RockProfile;
-        var modelo = new ComboBox { Header = Linguagem.T("Modelo de separação"), ItemsSource = modelos,
+        var modelo = new ComboBox { Header = Linguagem.T("Qualidade da separação"), ItemsSource = modelos,
             SelectedIndex = duetAvailable && rockPronto ? indiceRock : indiceDuality >= 0 ? indiceDuality : usarRock ? indiceRock : 0 };
         bool RockSelecionado() => indiceRock >= 0 && modelo.SelectedIndex == indiceRock;
         bool DualitySelecionado() => indiceDuality >= 0 && modelo.SelectedIndex == indiceDuality;
-        bool PodeSeparar() => !RockSelecionado() || Tools.RockReady;
+        bool PodeSeparar() => !RockSelecionado() || Tools.RockUsable;
         Button? separarBotao = null;
         var detalhes = Label("");
+        // O nome técnico do motor fica em texto menor, para quem conhece o modelo.
+        var motor = new TextBlock { FontSize = 11, Opacity = 0.7, TextWrapping = TextWrapping.Wrap };
         var instalado = Label("");
         var baixar = new Button { Content = Linguagem.T("Baixar modelo") };
         var apagar = new Button { Content = Linguagem.T("Excluir modelo baixado") };
@@ -476,12 +545,23 @@ public sealed partial class MusicPage
         }
         void AtualizarModelo()
         {
+            motor.Text = Linguagem.T("Motor {0}", DualitySelecionado() ? "Duality (Musetric)"
+                : RockSelecionado() ? "Rock Precision (BS-RoFormer Mega 53)"
+                : modelo.SelectedIndex == 1 ? "BS-RoFormer Mega 53" : "Spleeter");
             AtualizarControlesVoz();
             if (separarBotao is not null) separarBotao.IsEnabled = !operando && PodeSeparar();
             if (DualitySelecionado())
             {
                 detalhes.Text = Linguagem.T("Separe o instrumental e escolha se quer ouvir as vozes juntas ou em pistas próprias.");
                 instalado.Text = Linguagem.T("Duality local · CPU");
+                baixar.Visibility = apagar.Visibility = Visibility.Collapsed;
+                modelo.IsEnabled = !operando;
+                return;
+            }
+            if (remoto && (RockSelecionado() || modelo.SelectedIndex == 1))
+            {
+                detalhes.Text = Linguagem.T("Este modelo roda na sua máquina remota, que baixa os pesos sozinha na primeira vez.");
+                instalado.Text = "";
                 baixar.Visibility = apagar.Visibility = Visibility.Collapsed;
                 modelo.IsEnabled = !operando;
                 return;
@@ -547,14 +627,35 @@ public sealed partial class MusicPage
         modelo.SelectionChanged += (_, _) => AtualizarModelo();
         AtualizarModelo();
         panel.Children.Add(modelo);
+        if (Controls.RemoteMotorToggle.Create(() => { if (!operando) { BuildPanels(); Panels.SelectedIndex = 3; } }) is { } motorRemoto) panel.Children.Add(motorRemoto);
         panel.Children.Add(detalhes);
+        panel.Children.Add(motor);
         panel.Children.Add(instalado);
         panel.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { baixar, apagar, cancelarBaixa } });
         var especialistas = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        foreach (var (chave, rotulo) in new[] { ("dueto", "Dry Paint · vozes"), ("guitarra", "Dry Paint · guitarra") })
+        foreach (var (chave, rotulo) in new[] { ("dueto", "Duas vozes (Dry Paint)"), ("guitarra", "Guitarra base e solo (Dry Paint)") })
         {
             var baixado = MusicTools.RockSpecialistDownloaded(chave);
-            if (!baixado && MusicTools.HasRockSpecialistElsewhere(chave)) continue;
+            if (!baixado && MusicTools.HasRockSpecialistElsewhere(chave))
+            {
+                var avisoLocal = new Border
+                {
+                    Padding = new Thickness(10, 6, 10, 6),
+                    CornerRadius = new CornerRadius(6),
+                    BorderThickness = new Thickness(1),
+                    BorderBrush = (Brush)Application.Current.Resources["BrandStrokeBrush"],
+                    Background = (Brush)Application.Current.Resources["BrandSurfaceAltBrush"],
+                    Child = new TextBlock
+                    {
+                        Text = Linguagem.T("{0}: em uso via pasta local", rotulo),
+                        FontSize = 12,
+                        VerticalAlignment = VerticalAlignment.Center,
+                    },
+                };
+                ToolTipService.SetToolTip(avisoLocal, Linguagem.T("Modelo detectado em pasta local já instalada neste PC e reaproveitado automaticamente sem precisar baixar novamente."));
+                especialistas.Children.Add(avisoLocal);
+                continue;
+            }
             var nome = $"{rotulo} · {MusicTools.RockSpecialistBytes(chave) / 1_000_000} MB";
             var botaoEspecialista = new Button { Content = Linguagem.T(baixado ? "Excluir {0}" : "Baixar {0}", nome) };
             botaoEspecialista.Click += async (_, _) =>
@@ -570,7 +671,7 @@ public sealed partial class MusicPage
             especialistas.Children.Add(botaoEspecialista);
         }
         especialistas.Children.Add(new TextBlock { Text = Linguagem.T("Modelos Dry Paint por Dry Paint Dealer Undr, distribuídos com crédito ao autor."), FontSize = 12, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 360 });
-        void AtualizarEspecialistas() => especialistas.Visibility = RockSelecionado() ? Visibility.Visible : Visibility.Collapsed;
+        void AtualizarEspecialistas() => especialistas.Visibility = RockSelecionado() && !remoto ? Visibility.Visible : Visibility.Collapsed;
         modelo.SelectionChanged += (_, _) => AtualizarEspecialistas();
         AtualizarEspecialistas();
         panel.Children.Add(especialistas);
@@ -666,6 +767,7 @@ public sealed partial class MusicPage
         ShowNames();
         mode.SelectionChanged += (_, _) => ShowNames();
         var restore = new Slider { Header = Linguagem.T("Restauração por instrumento (%)"), Minimum = 0, Maximum = 100, StepFrequency = 1, IsEnabled = MusicNative.IsAvailable };
+        Controls.SliderValue.InHeader(restore);
         var clean = new ToggleSwitch { Header = Linguagem.T("Reduzir ruído nas faixas separadas"), IsOn = false };
         var cleanHelp = Label("Tira o chiado e o ruído constante que a separação costuma deixar em cada faixa (mais útil na voz). Deixe desligado se a música original já é limpa.");
         var progress = new ProgressBar { Maximum = 1, Width = 320, Visibility = Visibility.Collapsed };
@@ -712,7 +814,7 @@ public sealed partial class MusicPage
             }
             try
             {
-                if (!detalhada)
+                if (!detalhada && !(roformer && Tools.UsesRemote))
                 {
                     if (!Tools.ModelInstalled(roformer)) stage.Text = Linguagem.T("Baixando o modelo");
                     await Tools.EnsureModelAsync(App.Services.Http, new Progress<double>(f => Show("Baixando o modelo", f)), work.Token, roformer);
@@ -854,7 +956,8 @@ public sealed partial class MusicPage
         panel.Children.Add(progress);
         panel.Children.Add(stage);
         panel.Children.Add(warning);
-        panel.Children.Add(Label("A separação roda neste computador e os pesos são conferidos por SHA-256."));
+        panel.Children.Add(Label(remoto ? "Com o motor remoto ligado, o áudio vai só para a sua VPS ou o seu Colab e é apagado lá no fim. Os pesos são conferidos por SHA-256."
+            : "A separação roda neste computador e os pesos são conferidos por SHA-256."));
         panel.Children.Add(Label("Separar músicas de outras pessoas não muda os direitos autorais delas: use em gravações suas ou que você tem direito de usar."));
         return panel;
     }
@@ -867,6 +970,7 @@ public sealed partial class MusicPage
     {
         if (!relative) slider.StepFrequency = step;
         AutomationProperties.SetName(slider, name);
+        Controls.SliderValue.InHeader(slider);
         Button Step(string text, int direction, string verb)
         {
             var button = new Button { Content = text, Padding = new Thickness(8, 0, 8, 2), MinWidth = 30, VerticalAlignment = vertical ? VerticalAlignment.Center : VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center };
@@ -906,6 +1010,14 @@ public sealed partial class MusicPage
         AutomationProperties.SetName(run, Linguagem.T("Exportar música"));
         var progress = new ProgressBar { Maximum = 1, Width = 320, Visibility = Visibility.Collapsed };
         var result = Label("");
+        var openInPlayer = new Button { Content = Linguagem.T("Abrir no SLT Player"), Visibility = Visibility.Collapsed };
+        string? lastExportPath = null;
+        openInPlayer.Click += async (_, _) =>
+        {
+            if (string.IsNullOrWhiteSpace(lastExportPath) || !File.Exists(lastExportPath)) return;
+            Services.PlayerHandoffService.OfferReturnToPlayer(lastExportPath, "audio");
+            if (App.MainWindow is MainWindow main) await main.OpenPlayerAsync([lastExportPath]);
+        };
         run.Click += async (_, _) =>
         {
             if (!CanUseMusic(out var license))
@@ -924,6 +1036,8 @@ public sealed partial class MusicPage
                 var folder = Path.Combine(App.Services.OutputDirectory, "Criação musical");
                 var files = await Tools.ExportAsync(project, m => Library.MediaPath(project.Id, m.Id), request, folder, new Progress<(string Stage, double Fraction)>(p => { result.Text = $"{p.Stage} · {estimate.Text(p.Fraction)}"; progress.Value = p.Fraction; background.Report(p.Fraction); }), CancellationToken.None);
                 result.Text = string.Join(Environment.NewLine, files.Select(f => $"{f.Path}{(f.Measures is { } m ? $" · {(double.IsFinite(m.Lufs) ? $"{m.Lufs:0.0} LUFS" : "silêncio")} · pico real {m.TruePeakDb:0.0} dBTP" : "")}"));
+                lastExportPath = files.FirstOrDefault()?.Path;
+                openInPlayer.Visibility = !string.IsNullOrWhiteSpace(lastExportPath) ? Visibility.Visible : Visibility.Collapsed;
                 Status($"Exportado em {folder}", InfoBarSeverity.Success);
             }
             catch (Exception e) when (e is Core.ConversionException or IOException)
@@ -939,6 +1053,7 @@ public sealed partial class MusicPage
         panel.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { what, format, master, range } });
         panel.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { tail, run, progress } });
         panel.Children.Add(result);
+        panel.Children.Add(openInPlayer);
         panel.Children.Add(Label("WAV de 16 e 24 bits leva dither; o float32 não. FLAC, MP3, AAC e Opus saem pelo FFmpeg. Nenhum alvo de volume é imposto: escolha o master pela finalidade e confira a medida."));
         return panel;
     }
