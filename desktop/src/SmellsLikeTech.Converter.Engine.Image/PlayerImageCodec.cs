@@ -104,11 +104,10 @@ public static class PlayerImageCodec
     {
         if (path.EndsWith(".apng", StringComparison.OrdinalIgnoreCase)) return DecodeApng(path, token, format, extra);
         using var images = new MagickImageCollection();
-        if (path.EndsWith(".apng", StringComparison.OrdinalIgnoreCase)) images.Read("apng:" + path);
-        else if (RawExtensions.Contains(Path.GetExtension(path))) images.Read(path, new MagickReadSettings { Format = MagickFormat.Tiff });
+        if (RawExtensions.Contains(Path.GetExtension(path))) images.Read(path, new MagickReadSettings { Format = MagickFormat.Tiff });
         else images.Read(path);
         if (images.Count is < 1 or > FrameLimit) throw new InvalidDataException("A imagem não tem quadros ou excede 120 páginas/quadros.");
-        if (images.Count > 1 && !path.EndsWith(".apng", StringComparison.OrdinalIgnoreCase)) images.Coalesce();
+        if (images.Count > 1) images.Coalesce();
         var frames = new List<PlayerImageFrame>(images.Count);
 
         uint originalWidth = 0, originalHeight = 0;

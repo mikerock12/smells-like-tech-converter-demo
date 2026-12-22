@@ -150,13 +150,28 @@ public sealed class MagickImageEngine(IConverterLog log) : IConversionEngine
         else if (options.OutputFormat is "gif" or "webp" && IsJxl(input) && tools.IsAnimated(input, token))
         {
             // djxl → APNG (todos os quadros e tempos) → Magick.NET grava GIF ou WebP animado.
+            // O leitor de APNG é o do aplicativo: o do Magick chama um FFmpeg do PATH, que o cliente pode não ter.
             var apng = context.Workspace.OutputPath("quadros.apng");
             tools.Decode(input, apng, 8, token);
             using var quadros = new MagickImageCollection();
-            quadros.Read(apng, MagickFormat.APng);
-            quadros.Coalesce();
-            foreach (var quadro in quadros) ApplyGeometry((MagickImage)quadro, options);
-            if (options.OutputFormat == "gif") quadros.Optimize();
+            var repeticoes = (uint)Math.Max(0, PlayerApngInfo.Read(apng, int.MaxValue).Loops);
+            // O GIF conta o tempo em centésimos: o arredondamento é pelo tempo acumulado, para a duração total não mudar.
+            var (passo, ms) = (options.OutputFormat == "gif" ? 10 : 1, 0L);
+            foreach (var quadro in PlayerApngInfo.EnumerateFrames(apng, int.MaxValue, token))
+            {
+                var imagem = new MagickImage(quadro.Png, MagickFormat.Png);
+                quadros.Add(imagem);
+                var inicio = (ms + passo / 2) / passo;
+                ms += quadro.DurationMs;
+                imagem.AnimationTicksPerSecond = 1000 / passo;
+                imagem.AnimationDelay = (uint)((ms + passo / 2) / passo - inicio);
+                imagem.AnimationIterations = repeticoes;
+                ApplyGeometry(imagem, options);
+            }
+            // Cada quadro vem completo: com transparência, o anterior precisa sair antes do próximo, e o
+            // Optimize do Magick apagaria a transparência. Só a animação opaca é otimizada.
+            if (quadros.All(quadro => quadro.IsOpaque)) { if (options.OutputFormat == "gif") quadros.Optimize(); }
+            else foreach (var quadro in quadros) quadro.GifDisposeMethod = GifDisposeMethod.Background;
             quadros.Write(output, ResolveFormat(options.OutputFormat));
             File.Delete(apng);
             nota = $"JPEG XL animado → {options.OutputFormat.ToUpperInvariant()} animado ({quadros.Count} quadros)";
