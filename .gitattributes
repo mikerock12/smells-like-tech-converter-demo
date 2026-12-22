@@ -11,3 +11,4 @@ laboratorio/imagem/modelos/*.json text eol=lf
 docs/kokoro-fontes.md text eol=lf
 # PDFs de regressão têm offsets binários e não podem sofrer conversão LF/CRLF.
 android/app/src/androidTest/assets/publicacao/*.pdf -text
+desktop/remote/** text eol=lf
