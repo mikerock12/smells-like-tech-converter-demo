@@ -1,5 +1,5 @@
 {
-  "commit": "426eda555b765fbee59c64350185201d3ef90325",
+  "commit": "f5221b6bae326c2eb5bdf9204f89bd3fc5849495",
   "repository": "https://github.com/mikerock12/smells-like-tech-converter-demo",
   "originals": [
     {
@@ -8373,6 +8373,26 @@
       "bytes": 3052
     },
     {
+      "path": "scripts/documento-editor-casos.mjs",
+      "sha256": "66ac6c47da1ba461305d47e771871c748a0064893558f62609156f2d97ae0e3c",
+      "bytes": 7052
+    },
+    {
+      "path": "scripts/documento/editor-apps.mjs",
+      "sha256": "780ab217f0ad488d1bc3d78f58a087238c0071fb339aaed8080b526c61fed329",
+      "bytes": 2230
+    },
+    {
+      "path": "scripts/estudio-casos.mjs",
+      "sha256": "30547f1309447535a32a1bcb5101eece9444275967e1b6bf19c45755af1ff717",
+      "bytes": 915
+    },
+    {
+      "path": "scripts/gerar-casos-das-guias.mjs",
+      "sha256": "46afd0329d58951eec59808de9080eb7f62c85629733586c497d4eb5714691bb",
+      "bytes": 2413
+    },
+    {
       "path": "scripts/gerar-mascote-jxl.mjs",
       "sha256": "811d1595d97600e02e49e207bc415f2c2e1074e7351e4a9af065ffe27ddacd27",
       "bytes": 1018
@@ -8383,9 +8403,39 @@
       "bytes": 3185
     },
     {
+      "path": "scripts/imagem-casos.mjs",
+      "sha256": "220ea08b8ba273cac2ef119b3f57e47428c895058bbb0daa16cb828a0271ea60",
+      "bytes": 3901
+    },
+    {
+      "path": "scripts/imagem-composicao-casos.mjs",
+      "sha256": "70418c21bd887677c22e95b1f6ce740892b5d430b5cfc52b87065df9feeedce2",
+      "bytes": 3995
+    },
+    {
       "path": "scripts/kokoro.py",
       "sha256": "84a7e2f5639ccf45b04fba716833f6b4cafb449b338c9113e2ef8a948d6eed54",
       "bytes": 10814
+    },
+    {
+      "path": "scripts/libjxl-windows.ps1",
+      "sha256": "7c8c4b32eaf074ccbf5373cef9e2d456f1fa938445ea3068ca8aca8198d2f31b",
+      "bytes": 2386
+    },
+    {
+      "path": "scripts/musica-casos.mjs",
+      "sha256": "39e1600045413dcdf2c4584d5fd30f913a02213371f5cb96a0773f679c2ea66c",
+      "bytes": 11396
+    },
+    {
+      "path": "scripts/musica-modelo-separacao.py",
+      "sha256": "eb81beb9f1f30771c443689a047638a8ba2e2d63cf64502c2acf1deccf07335f",
+      "bytes": 10313
+    },
+    {
+      "path": "scripts/musica-pacote-casos.mjs",
+      "sha256": "50fe116c2039a5d854428c7a73e4e499e35c85f4ba58f44fb67a7f51c6bd43e3",
+      "bytes": 3364
     },
     {
       "path": "scripts/nativo-casos.mjs",
@@ -8401,6 +8451,16 @@
       "path": "scripts/nativo-wasm.mjs",
       "sha256": "4a9a2b1baf14f28afa8830652cffd7168ceb0b339649a731b5152d9b6f56ed20",
       "bytes": 4941
+    },
+    {
+      "path": "scripts/pdf-selecao-casos.mjs",
+      "sha256": "a45de1bd40fcf784e6d664ccf110e6f9df49c4c50e97727737f1f7ab2b3461f4",
+      "bytes": 2632
+    },
+    {
+      "path": "scripts/player-zoom-casos.mjs",
+      "sha256": "e466a636e8347c6d62e4471b4a5c653886935b5b3754074f5630ba9f9b7bf06f",
+      "bytes": 2136
     },
     {
       "path": "scripts/player/audio-smoke/AudioSmoke.csproj",
@@ -8576,6 +8636,11 @@
       "path": "scripts/pwa.mjs",
       "sha256": "fe6bcfd32eb7d24c03dfd5bdf920d446d19ecbcde1fe25773b58a0e4a848217f",
       "bytes": 2401
+    },
+    {
+      "path": "scripts/restaurador-casos.mjs",
+      "sha256": "bca1f7ccba0b423bd51abf39776d173dbccd462290c1b27c4206d59a751a0838",
+      "bytes": 10594
     },
     {
       "path": "scripts/testar-editor-imagem.mjs",
