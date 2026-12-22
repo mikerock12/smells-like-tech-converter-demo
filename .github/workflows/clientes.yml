@@ -41,14 +41,13 @@ jobs:
       - run: python scripts/kokoro.py windows
       - run: ./scripts/libjxl-windows.ps1
         shell: pwsh
-      - name: Diagnóstico do áudio
+      # O runner é um Windows Server: o Media Foundation é opcional nele e os testes do Player o usam.
+      # O FFmpeg no PATH ainda é exigido para ler o JPEG XL animado (JXL → APNG → GIF).
+      - name: Media Foundation e FFmpeg
         shell: pwsh
         run: |
-          Get-CimInstance Win32_OperatingSystem | Format-List Caption, Version
-          Get-WindowsFeature Server-Media-Foundation | Format-Table -AutoSize
-          Get-Service Audiosrv, AudioEndpointBuilder | Format-Table -AutoSize
+          Install-WindowsFeature Server-Media-Foundation | Format-List Success, RestartNeeded
           Start-Service AudioEndpointBuilder; Start-Service Audiosrv
-          Get-Service Audiosrv, AudioEndpointBuilder | Format-Table -AutoSize
-          "Dispositivos de som:"; Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
-          Get-PnpDevice -Class AudioEndpoint -ErrorAction SilentlyContinue | Format-Table FriendlyName, Status
+          choco install ffmpeg -y --no-progress
+          ffmpeg -hide_banner -version | Select-Object -First 1
       - run: dotnet test desktop/tests/SmellsLikeTech.Converter.Tests -c Release
