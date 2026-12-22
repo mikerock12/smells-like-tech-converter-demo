@@ -8,7 +8,7 @@ public sealed record PlayerApngInfo(int Frames, int Loops, IReadOnlyList<int> Du
     private sealed record Frame(uint Width, uint Height, uint X, uint Y, int Duration, byte Dispose, byte Blend, List<byte[]> Data);
     private static readonly byte[] Signature = [137, 80, 78, 71, 13, 10, 26, 10];
 
-    private static (byte[] Header, List<(string Type, byte[] Content)> Global, List<Frame> Frames, int Loops) Parse(string path)
+    private static (byte[] Header, List<(string Type, byte[] Content)> Global, List<Frame> Frames, int Loops) Parse(string path, int limit)
     {
         var bytes = File.ReadAllBytes(path);
         if (bytes.Length < 8 || !bytes.AsSpan(0, 8).SequenceEqual(Signature)) throw new InvalidDataException("PNG inválido.");
@@ -49,7 +49,7 @@ public sealed record PlayerApngInfo(int Frames, int Loops, IReadOnlyList<int> Du
             offset = start + length + 4;
         }
         if (data is not null) frames.Add(new Frame(width, height, x, y, duration, dispose, blend, data));
-        if (header is null || header.Length != 13 || frames.Count is < 1 or > 120) throw new InvalidDataException("APNG inválido ou fora do limite.");
+        if (header is null || header.Length != 13 || frames.Count < 1 || frames.Count > limit) throw new InvalidDataException("APNG inválido ou fora do limite.");
         var canvasWidth = BinaryPrimitives.ReadUInt32BigEndian(header.AsSpan(0, 4));
         var canvasHeight = BinaryPrimitives.ReadUInt32BigEndian(header.AsSpan(4, 4));
         frames = frames.Select(frame => frame.Width == 0 || frame.Height == 0 ? frame with { Width = canvasWidth, Height = canvasHeight } : frame).ToList();
@@ -93,48 +93,56 @@ public sealed record PlayerApngInfo(int Frames, int Loops, IReadOnlyList<int> Du
         return png.ToArray();
     }
 
-    public static IReadOnlyList<PlayerImageFrame> DecodeFrames(string path, CancellationToken token)
+    public static IReadOnlyList<PlayerImageFrame> DecodeFrames(string path, CancellationToken token) =>
+        [.. EnumerateFrames(path, PlayerImageCodec.FrameLimit, token)];
+
+    /// <summary>Os quadros já compostos na tela inteira, um de cada vez.</summary>
+    public static IEnumerable<PlayerImageFrame> EnumerateFrames(string path, int limit, CancellationToken token)
     {
-        var (header, global, frames, _) = Parse(path);
+        var (header, global, frames, _) = Parse(path, limit);
         var canvasWidth = checked((int)BinaryPrimitives.ReadUInt32BigEndian(header.AsSpan(0, 4)));
         var canvasHeight = checked((int)BinaryPrimitives.ReadUInt32BigEndian(header.AsSpan(4, 4)));
         if ((long)canvasWidth * canvasHeight > 128L * 1024 * 1024) throw new InvalidDataException("A animação excede 128 megapixels.");
-        var output = new List<PlayerImageFrame>(frames.Count);
         using var canvas = new SKBitmap(new SKImageInfo(canvasWidth, canvasHeight, SKColorType.Rgba8888, SKAlphaType.Unpremul));
         canvas.Erase(SKColors.Transparent);
         SKBitmap? previous = null;
         byte previousDispose = 0;
+        var previousArea = SKRect.Empty;
         foreach (var frame in frames)
         {
             token.ThrowIfCancellationRequested();
-            if (previousDispose == 1) canvas.Erase(SKColors.Transparent);
+            // "Fundo" limpa só a área do quadro anterior, não a tela toda.
+            if (previousDispose == 1) Clear(canvas, previousArea);
             else if (previousDispose == 2 && previous is not null) previous.CopyTo(canvas);
             previous?.Dispose();
             previous = null;
             if (frame.Dispose == 2) previous = canvas.Copy();
             using var decoded = SKBitmap.Decode(Standalone(header, global, frame)) ?? throw new InvalidDataException("Quadro APNG inválido.");
             if (frame.X + frame.Width > (uint)canvasWidth || frame.Y + frame.Height > (uint)canvasHeight) throw new InvalidDataException("Quadro fora do canvas APNG.");
-            using var painter = new SKCanvas(canvas);
-            if (frame.Blend == 0)
-            {
-                painter.Save();
-                painter.ClipRect(new SKRect(frame.X, frame.Y, frame.X + frame.Width, frame.Y + frame.Height));
-                painter.Clear(SKColors.Transparent);
-                painter.Restore();
-            }
-            painter.DrawBitmap(decoded, frame.X, frame.Y);
+            var area = new SKRect(frame.X, frame.Y, frame.X + frame.Width, frame.Y + frame.Height);
+            if (frame.Blend == 0) Clear(canvas, area);
+            using (var painter = new SKCanvas(canvas)) painter.DrawBitmap(decoded, frame.X, frame.Y);
             using var image = SKImage.FromBitmap(canvas);
             using var png = image.Encode(SKEncodedImageFormat.Png, 100);
-            output.Add(new PlayerImageFrame(png.ToArray(), frame.Duration));
             previousDispose = frame.Dispose;
+            previousArea = area;
+            yield return new PlayerImageFrame(png.ToArray(), frame.Duration);
         }
         previous?.Dispose();
-        return output;
     }
 
-    public static PlayerApngInfo Read(string path)
+    private static void Clear(SKBitmap canvas, SKRect area)
     {
-        var (header, _, frames, loops) = Parse(path);
+        using var painter = new SKCanvas(canvas);
+        painter.ClipRect(area);
+        painter.Clear(SKColors.Transparent);
+    }
+
+    public static PlayerApngInfo Read(string path) => Read(path, PlayerImageCodec.FrameLimit);
+
+    public static PlayerApngInfo Read(string path, int limit)
+    {
+        var (header, _, frames, loops) = Parse(path, limit);
         return new PlayerApngInfo(frames.Count, loops, frames.Select(frame => frame.Duration).ToArray(),
             BinaryPrimitives.ReadUInt32BigEndian(header.AsSpan(0, 4)), BinaryPrimitives.ReadUInt32BigEndian(header.AsSpan(4, 4)));
     }

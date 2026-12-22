@@ -1,5 +1,5 @@
 {
-  "commit": "2e15fc0470e5d2db03b0cf6accb76c5f54bffb6c",
+  "commit": "743545f938080d334559e52a0bb6760bcc3fa51e",
   "repository": "https://github.com/mikerock12/smells-like-tech-converter-demo",
   "originals": [
     {
@@ -3179,7 +3179,7 @@
     },
     {
       "path": "desktop/Directory.Build.props",
-      "sha256": "10d0f3248a7a5acb8d4fafa784e98b2613bdd17437e0ce804e7d8f50a61204a9",
+      "sha256": "9eab36fa5cf6e03a926c1566d9233dce1ae44e98596ceb48e96009f5b2d9fd29",
       "bytes": 473
     },
     {
@@ -3419,7 +3419,7 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Bridge/SmellsLikeTech.Converter.Bridge.csproj",
-      "sha256": "d9a702029eb0cc0ff02e4eb0a070b375168a2b576dbca737cf0bd71552a43fab",
+      "sha256": "067fcf953d071ab1235e4510873fc13159200d7a3ddfdd060bfe5070e505896c",
       "bytes": 1632
     },
     {
@@ -4854,8 +4854,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Engine.Image/MagickImageEngine.cs",
-      "sha256": "500917cab02eb6e44f1320cbc1247f12f0778ca7be6bda848cd038e96e89fe45",
-      "bytes": 16855
+      "sha256": "9100405ed1d9231dc81c136ee6e1c69e60019c49b58b6808e2f8eb07ad4e98d4",
+      "bytes": 18040
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Engine.Image/MagickImageInspector.cs",
@@ -4864,8 +4864,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Engine.Image/PlayerApngInfo.cs",
-      "sha256": "033d1a28d28c1cc7bd5c4bafdbf9fcda4fa6f3398fdc70f1eab7e65c27c437d3",
-      "bytes": 7586
+      "sha256": "fc7612c849ccca09e093fbb4b63d77a84c146aeb7a929ce13734cbc3e72b777e",
+      "bytes": 8116
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Engine.Image/PlayerImageBundle.cs",
@@ -4874,8 +4874,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Engine.Image/PlayerImageCodec.cs",
-      "sha256": "e529959b3041e9d7b0fe8c886a643068d4e839efba49b6a86da910c0227feced",
-      "bytes": 11864
+      "sha256": "dbbe5f48ca1bc9493f1f93d03e07f6826681ffa8b6f5db5bc6a79c3c863b8d9c",
+      "bytes": 11695
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Engine.Image/PlayerImageEffects.cs",
@@ -5269,8 +5269,8 @@
     },
     {
       "path": "desktop/tests/SmellsLikeTech.Converter.Tests/EndToEndTests.cs",
-      "sha256": "a845af00c6d53ba93d29baf02216de0e99244d136d83452007f6a47bb957c8ca",
-      "bytes": 33462
+      "sha256": "e258923dbfbe8cb6bb373f72f7b4bdc24a6a0eb073118064634d8875ab9883a0",
+      "bytes": 37199
     },
     {
       "path": "desktop/tests/SmellsLikeTech.Converter.Tests/FfmpegIntegrationTests.cs",
@@ -5286,6 +5286,11 @@
       "path": "desktop/tests/SmellsLikeTech.Converter.Tests/Fixtures/editor-android.sltimage",
       "sha256": "6f04dee6077b6a44c700d2347ce2219862ced0fa45e0016618b525da3182562a",
       "bytes": 1300
+    },
+    {
+      "path": "desktop/tests/SmellsLikeTech.Converter.Tests/Fixtures/quadros-parciais.apng",
+      "sha256": "e07f2af74348e24e7f5cb7d86d4e124214682b019a21bc684214bf221408efc7",
+      "bytes": 280
     },
     {
       "path": "desktop/tests/SmellsLikeTech.Converter.Tests/GiphyConfigurationTests.cs",
@@ -5539,8 +5544,8 @@
     },
     {
       "path": "desktop/tests/SmellsLikeTech.Converter.Tests/SmellsLikeTech.Converter.Tests.csproj",
-      "sha256": "59fde114c3598a9b0f107510fd7740e7833bac3dd77bea0b06ced31ab1101723",
-      "bytes": 6413
+      "sha256": "4f91af88d3b40de2c5e810a85de2f929e78104b52a687804095b594add1c9579",
+      "bytes": 6509
     },
     {
       "path": "desktop/tests/SmellsLikeTech.Converter.Tests/SpeechTests.cs",
@@ -8024,12 +8029,12 @@
     },
     {
       "path": "public/baixar/app.json",
-      "sha256": "5c7233d3c04f75123f91fc00779fe25c6f7562a023f52e2387f83ad0a31f776d",
+      "sha256": "33085759d8d8bf1b2866e4f2f02f3b0eb9bae588700d3b61e4e6af1add0ec127",
       "bytes": 212
     },
     {
       "path": "public/baixar/plugin.json",
-      "sha256": "ec0558c57ee917462e524a94636d2f4f8ddf400dbcaa47c83380cfb1f7d4937e",
+      "sha256": "20a51f0bbd2d882701b7d9797c25a4b0f45ba4d96a6e0ccf518e725c1373fbb9",
       "bytes": 209
     },
     {

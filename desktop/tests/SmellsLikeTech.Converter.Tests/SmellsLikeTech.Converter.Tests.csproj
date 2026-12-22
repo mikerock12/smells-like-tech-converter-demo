@@ -28,6 +28,7 @@
     <Content Include="../../../android/app/src/androidTest/assets/editor-navegador.sltimage" Link="editor-navegador.sltimage" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../../fixtures/player/two-audio-tracks.m4a" Link="two-audio-tracks.m4a" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Fixtures/editor-android.sltimage" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Fixtures/quadros-parciais.apng" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\packages\converter-core\giphy-caso.json" Link="giphy-caso.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\packages\converter-core\guias-casos.json" Link="guias-casos.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\packages\converter-core\recorte-casos.json" Link="recorte-casos.json" CopyToOutputDirectory="PreserveNewest" />
