@@ -2,13 +2,17 @@
   <PropertyGroup Condition="'$(RockPrecisionStudio)' != 'true'">
     <SltPlayerRoot>$(MSBuildProjectDirectory)\..\..\..\native\slt-player</SltPlayerRoot>
     <SltPlayerBinary>$(SltPlayerRoot)\target\x86_64-pc-windows-msvc\release\slt_player.dll</SltPlayerBinary>
+    <!-- Sem isto o Rust grava na DLL o caminho das dependências, com o nome do usuário do PC. -->
+    <SltCargoHome>$(CARGO_HOME)</SltCargoHome>
+    <SltCargoHome Condition="'$(SltCargoHome)' == ''">$(USERPROFILE)\.cargo</SltCargoHome>
   </PropertyGroup>
   <ItemGroup Condition="'$(RockPrecisionStudio)' != 'true'">
-    <SltPlayerSource Include="$(SltPlayerRoot)\src\**\*.rs;$(SltPlayerRoot)\Cargo.toml;$(SltPlayerRoot)\Cargo.lock" />
+    <SltPlayerSource Include="$(SltPlayerRoot)\src\**\*.rs;$(SltPlayerRoot)\Cargo.toml;$(SltPlayerRoot)\Cargo.lock;$(MSBuildThisFileFullPath)" />
     <Content Include="$(SltPlayerBinary)" Link="slt_player.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="BuildSltPlayer" BeforeTargets="PrepareForBuild" Condition="'$(RockPrecisionStudio)' != 'true' and '$(DesignTimeBuild)' != 'true'"
           Inputs="@(SltPlayerSource)" Outputs="$(SltPlayerBinary)">
-    <Exec Command="cargo build --locked --release --target x86_64-pc-windows-msvc --features documents,text-tools" WorkingDirectory="$(SltPlayerRoot)" />
+    <Exec Command="cargo build --locked --release --target x86_64-pc-windows-msvc --features documents,text-tools" WorkingDirectory="$(SltPlayerRoot)"
+          EnvironmentVariables="CARGO_ENCODED_RUSTFLAGS=--remap-path-prefix=$(SltCargoHome)=cargo" />
   </Target>
 </Project>
