@@ -261,6 +261,76 @@ public class EndToEndTests : IAsyncLifetime
         Assert.Equal(3, lidos.Count);
     }
 
+    /// <summary>
+    /// Mais de 120 quadros, tempos quebrados e transparência. O Magick lia o APNG chamando um FFmpeg
+    /// do PATH, que o cliente pode não ter, e a otimização do GIF enchia o fundo transparente.
+    /// </summary>
+    [Theory]
+    [InlineData("gif", true, 12)]
+    [InlineData("gif", false, 12)]
+    [InlineData("webp", true, 130)]
+    public async Task JpegXl_AnimadoGuardaQuadrosTemposETransparencia(string formato, bool transparente, int total)
+    {
+        if (SmellsLikeTech.Converter.Engine.Image.JpegXlTools.Find() is not { } tools) return;
+        var fundo = transparente ? ImageMagick.MagickColors.Transparent : ImageMagick.MagickColors.Blue;
+        var gif = Path.Combine(root, "quadrados.gif");
+        using (var quadros = new ImageMagick.MagickImageCollection())
+        {
+            for (var i = 0; i < total; i++)
+            {
+                var q = new ImageMagick.MagickImage(fundo, 32, 32)
+                {
+                    AnimationDelay = (uint)(3 + i % 3), GifDisposeMethod = ImageMagick.GifDisposeMethod.Background,
+                };
+                using var quadrado = new ImageMagick.MagickImage(ImageMagick.MagickColors.Red, 8, 8);
+                q.Composite(quadrado, i % 4 * 8, 0, ImageMagick.CompositeOperator.Over);
+                quadros.Add(q);
+            }
+            quadros.Write(gif, ImageMagick.MagickFormat.Gif);
+        }
+        var jxl = Path.Combine(root, "quadrados.jxl");
+        tools.Encode(gif, jxl, 0, 3);
+
+        var saida = await ConverterImagem(jxl, new ImageConvertOptions { OutputFormat = formato }, "quadrados");
+
+        using var lidos = new ImageMagick.MagickImageCollection(saida);
+        Assert.Equal(total, lidos.Count);
+        Assert.Equal(Enumerable.Range(0, total).Sum(i => (3 + i % 3) * 10), lidos.Sum(q => q.AnimationDelay * 1000.0 / q.AnimationTicksPerSecond), 0.5);
+        // As cores vêm do Skia: o leitor de WebP animado do Magick descarta a transparência.
+        using var codec = SkiaSharp.SKCodec.Create(saida);
+        var info = new SkiaSharp.SKImageInfo(32, 32, SkiaSharp.SKColorType.Rgba8888, SkiaSharp.SKAlphaType.Unpremul);
+        for (var i = 0; i < 8; i++)
+        {
+            using var quadro = new SkiaSharp.SKBitmap(info);
+            Assert.Equal(SkiaSharp.SKCodecResult.Success, codec.GetPixels(info, quadro.GetPixels(), new SkiaSharp.SKCodecOptions(i)));
+            for (var x = 0; x < 4; x++)
+            {
+                var cor = quadro.GetPixel(x * 8 + 4, 4);
+                if (x == i % 4) Assert.True(cor is { Red: > 235, Alpha: 255 }, $"quadro {i}, coluna {x}: {cor}");
+                else Assert.True(transparente ? cor.Alpha == 0 : cor is { Red: < 20, Blue: > 235, Alpha: 255 }, $"quadro {i}, coluna {x}: {cor}");
+            }
+        }
+    }
+
+    /// <summary>"Fundo" no APNG limpa só a área do quadro.</summary>
+    [Fact]
+    public void Apng_LeitorProprioCompoeQuadrosParciais()
+    {
+        var quadros = PlayerApngInfo.EnumerateFrames(Path.Combine(AppContext.BaseDirectory, "Fixtures", "quadros-parciais.apng"), 10, CancellationToken.None).ToList();
+        Assert.Equal(3, quadros.Count);
+        string[] esperado = ["azul azul azul", "vermelho azul azul", "vazio azul verde"];
+        for (var i = 0; i < 3; i++)
+        {
+            using var imagem = new ImageMagick.MagickImage(quadros[i].Png);
+            using var pontos = imagem.GetPixels();
+            string Cor(int x) => pontos.GetPixel(x, 4).ToColor()! switch
+            {
+                { A: 0 } => "vazio", { R: > 60000 } => "vermelho", { G: > 60000 } => "verde", { B: > 60000 } => "azul", _ => "outra",
+            };
+            Assert.Equal(esperado[i], $"{Cor(4)} {Cor(12)} {Cor(20)}");
+        }
+    }
+
     [Fact]
     public void JpegXl_PerfisBatemComOJs()
     {
