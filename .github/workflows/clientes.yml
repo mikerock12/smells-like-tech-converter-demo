@@ -20,6 +20,13 @@ jobs:
           python-version: '3.14'
       - run: npm ci --no-audit --no-fund
       - run: npm run check
+  motor-remoto:
+    name: Motor remoto — preparo e trabalho em Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 desktop/remote/testar_no_linux.py
   windows:
     runs-on: windows-latest
     timeout-minutes: 25
