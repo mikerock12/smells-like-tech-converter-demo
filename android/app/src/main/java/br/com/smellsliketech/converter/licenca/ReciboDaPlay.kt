@@ -21,7 +21,7 @@ object ReciboDaPlay {
     /** A licença vitalícia do app: produto único, criado no Play Console com este id. */
     const val PRODUTO = "android_vitalicio"
 
-    /** A assinatura mensal (R$ 19,90, renovação automática pela Play), criada no Play Console com este id. */
+    /** A assinatura mensal (R$ 19,99, renovação automática pela Play), criada no Play Console com este id. */
     const val PRODUTO_MENSAL = "android_mensal"
 
     /** `mensal`: recibo da assinatura. Ele não traz vencimento: quem diz se continua ativa é a Play. */

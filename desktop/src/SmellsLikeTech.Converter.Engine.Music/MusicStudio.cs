@@ -4,6 +4,7 @@ using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
 using SmellsLikeTech.Converter.Core;
 using SmellsLikeTech.Converter.Core.Music;
+using SmellsLikeTech.Converter.Core.Remote;
 using SmellsLikeTech.Converter.Infrastructure.Execution;
 
 namespace SmellsLikeTech.Converter.Engine.Music;
@@ -91,7 +92,7 @@ public sealed class MusicLibrary(string root)
 }
 
 /// <summary>Importacao, exportacao, separacao e limpeza da criacao musical (FFmpeg + nucleo comum).</summary>
-public sealed partial class MusicTools(Func<string> ffmpegPath, ProcessRunner runner, string tempRoot, string modelsRoot, bool useLegacyRockPath = false)
+public sealed partial class MusicTools(Func<string> ffmpegPath, ProcessRunner runner, string tempRoot, string modelsRoot, bool useLegacyRockPath = false, MusicVstLibrary? vstLibrary = null, IRemoteMotor? remote = null)
 {
     private async Task FfmpegAsync(IReadOnlyList<string> arguments, CancellationToken token)
     {
@@ -223,7 +224,7 @@ public sealed partial class MusicTools(Func<string> ffmpegPath, ProcessRunner ru
         return results;
     }
 
-    private static (float[] Left, float[] Right) RenderExport(MusicProject project,
+    private (float[] Left, float[] Right) RenderExport(MusicProject project,
         Dictionary<string, IMusicSource> sources, long start, int frames, string? trackId, CancellationToken token)
     {
         var efeitos = project.Tracks.SelectMany(faixa => faixa.Effects)
@@ -235,7 +236,7 @@ public sealed partial class MusicTools(Func<string> ffmpegPath, ProcessRunner ru
         if (!MusicNative.HasVst3)
             throw new ConversionException("vst3_unavailable", "A exportação deste projeto precisa do host VST3 do Windows.");
 
-        var instalados = MusicNative.ScanPlugins();
+        var instalados = vstLibrary is not null ? vstLibrary.Scan() : MusicNative.ScanPlugins();
         foreach (var efeito in efeitos)
         {
             if (efeito.Extra is not null && efeito.Extra.TryGetValue("caminho", out var caminho) &&
@@ -502,7 +503,7 @@ public sealed partial class MusicTools(Func<string> ffmpegPath, ProcessRunner ru
         int strength = 2, bool splitVoice = true, bool refineHighs = false, IDictionary<string, string>? presence = null,
         bool splitGuitar = false, bool useDrumSpecialist = false, bool useBackingSpecialist = false, bool useVocalDuet = false)
     {
-        if (!RockReady)
+        if (!RockUsable)
             throw new ConversionException("model_missing", "Configure os pesos verificados do Rock Precision para o ensaio local.");
         if (strength is < 0 or > 3)
             throw new ConversionException("invalid_profile", "Intensidade da recuperação de bateria inválida.");
@@ -515,6 +516,8 @@ public sealed partial class MusicTools(Func<string> ffmpegPath, ProcessRunner ru
         bool refineHighs, RoFormerManifest manifest, string? model, bool splitVoice, int strength, IDictionary<string, string>? presence,
         bool splitGuitar = false, bool useDrumSpecialist = false, bool useBackingSpecialist = false, bool useVocalDuet = false)
     {
+        if (UsesRemote)
+            return await SeparateRemotelyAsync(input, outputFolder, rate, progress, token, refineHighs, manifest, splitVoice, strength, presence, splitGuitar, useVocalDuet && splitVoice);
         if (!MusicNative.HasComplexStft || string.IsNullOrEmpty(model) || !File.Exists(model))
             throw new ConversionException("model_missing", "O RoFormer experimental não está instalado.");
         progress?.Report(("Conferindo o modelo RoFormer", 0));

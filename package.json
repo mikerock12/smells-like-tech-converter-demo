@@ -55,6 +55,7 @@
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "6.0.2",
     "@vitejs/plugin-rsc": "^0.5.39",
+    "axe-core": "^4.14.1",
     "drizzle-kit": "0.31.10",
     "eslint": "9.39.4",
     "eslint-plugin-jsx-a11y": "6.10.2",
@@ -66,10 +67,18 @@
     "react-server-dom-webpack": "19.3.1",
     "tailwindcss": "4.2.1",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.59.3",
+    "typescript-eslint": "8.76.0",
     "vinext": "1.4.7",
     "vite": "^8.4.0",
     "wrangler": "^4.169.0"
   },
-  "type": "module"
+  "type": "module",
+  "overrides": {
+    "semver@^6": "6.3.2",
+    "semver@^7": "7.8.6",
+    "fflate@^0.7": "0.7.5",
+    "@esbuild-kit/core-utils": {
+      "esbuild": "0.25.12"
+    }
+  }
 }

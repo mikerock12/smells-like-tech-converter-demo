@@ -74,7 +74,18 @@ export default function PaginaDeTermos() {
         </section>
 
         <section className="plugin-page__secao">
-          <h2 className="panel__title">5. Software de terceiros</h2>
+          <h2 className="panel__title">5. SLT Cloud Sync e backups portáveis</h2>
+          <p>
+            A sincronização via SLT Cloud Sync é opcional e utiliza exclusivamente a área privada do aplicativo no
+            Google Drive do próprio usuário, sujeita à cota e aos termos do Google. Itens enviados à lixeira permanecem
+            recuperáveis por 90 dias a partir da confirmação e são removidos automaticamente após esse prazo enquanto
+            houver autorização válida. Backups portáveis <code>.sltbackup</code> protegidos por senha utilizam
+            criptografia local sem recuperação de senha perdida.
+          </p>
+        </section>
+
+        <section className="plugin-page__secao">
+          <h2 className="panel__title">6. Software de terceiros</h2>
           <p>
             O produto usa componentes de código aberto, entre eles FFmpeg (LGPL, no aplicativo e no plugin), whisper.cpp,
             Tesseract, pdf.js, pdf-lib, mediabunny, jSquash, lamejs, UTIF.js (MIT) e libheif (LGPL-3.0), cada um sob a
@@ -85,10 +96,10 @@ export default function PaginaDeTermos() {
         </section>
 
         <section className="plugin-page__secao">
-          <h2 className="panel__title">6. Foro</h2>
+          <h2 className="panel__title">7. Foro</h2>
           <p>
             Aplicam-se os direitos e o foro que a legislação assegura ao consumidor. Quando a escolha de foro for permitida,
-            fica eleito o foro de Porto Alegre/RS. Última atualização: 11 de novembro de 2026.
+            fica eleito o foro de Porto Alegre/RS. Última atualização: 6 de dezembro de 2026.
           </p>
         </section>
       </main>

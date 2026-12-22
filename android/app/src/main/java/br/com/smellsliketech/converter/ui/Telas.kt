@@ -1,6 +1,8 @@
 package br.com.smellsliketech.converter.ui
 
 import br.com.smellsliketech.converter.traduz
+import br.com.smellsliketech.converter.player.DestinoDoPlayer
+import br.com.smellsliketech.converter.player.TelaPlayer
 
 import br.com.smellsliketech.converter.conversao.Repeticoes
 import android.app.Activity
@@ -39,6 +41,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -47,6 +50,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,6 +80,7 @@ import br.com.smellsliketech.converter.conversao.ModoDeDividir
 import br.com.smellsliketech.converter.conversao.Opcoes
 import br.com.smellsliketech.converter.conversao.PerfisJxl
 import br.com.smellsliketech.converter.conversao.Proporcao
+import br.com.smellsliketech.converter.conversao.RecuperacaoDeTrabalho
 import br.com.smellsliketech.converter.conversao.Relogio
 import br.com.smellsliketech.converter.conversao.Resultado
 import br.com.smellsliketech.converter.conversao.Tipo
@@ -94,6 +99,100 @@ private const val CODIGO_ABERTO = "https://converter.smellsliketech.com.br/codig
 @Composable
 fun Oficina(modelo: OficinaViewModel, escolher: (Array<String>) -> Unit) {
     val escolherArquivos = { escolher(arrayOf("*/*")) }
+    val contextoRaiz = LocalContext.current
+    var confirmarSaidaComTrabalho by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        modelo.verificarRecuperacaoPendente()
+    }
+
+    if (modelo.trabalhosRecuperaveis.isNotEmpty()) {
+        val pendentes = modelo.trabalhosRecuperaveis
+        val foiQueda = pendentes.any { it.estado == RecuperacaoDeTrabalho.ESTADO_RODANDO }
+        val resumo = RecuperacaoDeTrabalho.descrever(pendentes)
+        AlertDialog(
+            onDismissRequest = { /* Escolha explícita: continuar ou descartar */ },
+            title = {
+                Text(
+                    traduz(
+                        if (foiQueda) "O aplicativo foi fechado inesperadamente"
+                        else "Trabalho pausado para continuar depois",
+                    ),
+                )
+            },
+            text = {
+                Text(
+                    if (foiQueda) {
+                        "${traduz("O aplicativo foi fechado inesperadamente enquanto executava:")}\n\n• $resumo\n\n${traduz("Deseja continuar de onde parou?")}"
+                    } else {
+                        "${traduz("Há um processo pausado para continuar depois:")}\n\n• $resumo\n\n${traduz("Deseja retomar agora?")}"
+                    },
+                )
+            },
+            confirmButton = {
+                Button(onClick = { modelo.retomarRecuperaveis(pendentes) }) {
+                    Text(traduz("Continuar agora"))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { modelo.descartarRecuperaveis() }) {
+                    Text(traduz("Descartar"))
+                }
+            },
+        )
+    }
+
+    if (confirmarSaidaComTrabalho) {
+        val descricao = modelo.resumoTrabalhoEmAndamento()
+        AlertDialog(
+            onDismissRequest = { confirmarSaidaComTrabalho = false },
+            title = { Text(traduz("Trabalho em andamento")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "${traduz("O aplicativo está trabalhando em segundo plano em")} “$descricao”.\n\n${traduz("O trabalho pode continuar em segundo plano depois de fechar: ele termina e se encerra sozinho, com o andamento na notificação.")}",
+                    )
+                    Button(
+                        onClick = {
+                            confirmarSaidaComTrabalho = false
+                            contextoRaiz.atividade()?.finish()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(traduz("Fechar e continuar em segundo plano"))
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            confirmarSaidaComTrabalho = false
+                            modelo.pausarTudoParaContinuarDepois()
+                            contextoRaiz.atividade()?.finish()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(traduz("Pausar p/ continuar depois e fechar"))
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            confirmarSaidaComTrabalho = false
+                            modelo.cancelarTudoELimpar()
+                            contextoRaiz.atividade()?.finish()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(traduz("Cancelar e fechar"))
+                    }
+                    TextButton(
+                        onClick = { confirmarSaidaComTrabalho = false },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(traduz("Continuar rodando"))
+                    }
+                }
+            },
+            confirmButton = {},
+        )
+    }
+
     if (modelo.mostrarLicenca) {
         BackHandler { modelo.mostrarLicenca = false }
         TelaDaLicenca(modelo) { modelo.mostrarLicenca = false }
@@ -102,6 +201,29 @@ fun Oficina(modelo: OficinaViewModel, escolher: (Array<String>) -> Unit) {
     if (modelo.mostrarModelos) {
         BackHandler { modelo.mostrarModelos = false }
         TelaDosModelos(modelo) { modelo.mostrarModelos = false }
+        return
+    }
+    if (modelo.mostrarCloudSync) {
+        TelaCloudSync(
+            ticketRecebido = modelo.cloudSyncTicket,
+            consumirTicket = { modelo.cloudSyncTicket = null },
+            abrirProjeto = { moduleId, projectId ->
+                modelo.mostrarCloudSync = false
+                when (moduleId) {
+                    "music-studio" -> modelo.tela = OficinaViewModel.Tela.MUSICA
+                    "stickers" -> modelo.mostrarFigurinhas = true
+                    "video-studio" -> {
+                        modelo.projetoDeVideoParaAbrir = projectId
+                        modelo.tela = OficinaViewModel.Tela.ESTUDIO
+                    }
+                    "image-editor" -> {
+                        modelo.projetoDeImagemParaAbrir = projectId
+                        modelo.tela = OficinaViewModel.Tela.IMAGEM
+                    }
+                }
+            },
+            voltar = { modelo.mostrarCloudSync = false },
+        )
         return
     }
     if (modelo.mostrarFigurinhas) {
@@ -114,44 +236,96 @@ fun Oficina(modelo: OficinaViewModel, escolher: (Array<String>) -> Unit) {
         return
     }
     modelo.textoParaNarrar?.let { inicial -> DialogoDeNarracao(modelo, inicial, aoFechar = { modelo.textoParaNarrar = null }) }
+    fun voltarDoEstudio(destino: DestinoDoPlayer) {
+        val envio = modelo.envioDoPlayer?.takeIf { it.destino == destino }
+        val avulso = envio != null && modelo.envioDoPlayerAvulso
+        if (envio != null) { modelo.envioDoPlayer = null; modelo.envioDoPlayerAvulso = false }
+        // Veio do Player avulso: o arquivo reabre lá, e o Converter volta à tela inicial.
+        if (avulso) br.com.smellsliketech.converter.player.PlayerActivity.abrir(contextoRaiz, envio!!.uri)
+        modelo.tela = if (envio != null && !avulso) OficinaViewModel.Tela.PLAYER else OficinaViewModel.Tela.INICIO
+    }
+    fun marcarEnvioImportado() { modelo.envioDoPlayer = modelo.envioDoPlayer?.copy(importado = true) }
+
     when (modelo.tela) {
         OficinaViewModel.Tela.INICIO -> {
+            BackHandler(enabled = modelo.temTrabalhoEmAndamento()) {
+                confirmarSaidaComTrabalho = true
+            }
             TelaInicial(
                 situacao = modelo.situacao,
                 abrirLicenca = { modelo.mostrarLicenca = true },
                 converter = { modelo.tela = OficinaViewModel.Tela.CONVERTER },
+                // Pela tela inicial o Player abre vazio, com a lista de recentes, e nunca o último arquivo.
+                player = { modelo.arquivoDoPlayer = null; modelo.tela = OficinaViewModel.Tela.PLAYER },
                 estudio = { modelo.tela = OficinaViewModel.Tela.ESTUDIO },
                 musica = { modelo.tela = OficinaViewModel.Tela.MUSICA },
                 imagem = { modelo.tela = OficinaViewModel.Tela.IMAGEM },
                 transcrever = { modelo.transcreverAoReceber = true; escolher(arrayOf("audio/*", "video/*")) },
                 narrar = { modelo.textoParaNarrar = "" },
                 figurinhas = { modelo.mostrarFigurinhas = true },
+                cloudSync = { modelo.mostrarCloudSync = true },
                 modelos = { modelo.mostrarModelos = true },
             )
             return
         }
+        OficinaViewModel.Tela.PLAYER -> {
+            // O Player fica fora do Surface do app; sem isto o texto simples sairia preto no fundo escuro.
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+                TelaPlayer(
+                    uri = modelo.arquivoDoPlayer,
+                    selecionar = { modelo.arquivoDoPlayer = it },
+                    voltar = { modelo.arquivoDoPlayer = null; modelo.tela = OficinaViewModel.Tela.INICIO },
+                    converter = { uri, intervalo -> modelo.adicionarDoPlayer(uri, intervalo) },
+                    encaminhar = { envio ->
+                        modelo.envioDoPlayer = envio
+                        modelo.tela = when (envio.destino) {
+                            DestinoDoPlayer.VIDEO -> OficinaViewModel.Tela.ESTUDIO
+                            DestinoDoPlayer.IMAGEM -> OficinaViewModel.Tela.IMAGEM
+                            DestinoDoPlayer.MUSICA -> OficinaViewModel.Tela.MUSICA
+                        }
+                    },
+                )
+            }
+            return
+        }
         OficinaViewModel.Tela.IMAGEM -> {
-            EditorDeImagem(voltar = { modelo.tela = OficinaViewModel.Tela.INICIO },
+            val destino = DestinoDoPlayer.IMAGEM
+            EditorDeImagem(voltar = { voltarDoEstudio(destino) },
                 ampliadorPago = modelo.situacao.podeConverter && modelo.situacao !is br.com.smellsliketech.converter.licenca.Acesso.Situacao.Teste,
-                podeExportar = modelo.situacao.podeConverter, abrirLicenca = { modelo.mostrarLicenca = true })
+                podeExportar = modelo.situacao.podeConverter, abrirLicenca = { modelo.mostrarLicenca = true },
+                projetoInicial = modelo.projetoDeImagemParaAbrir,
+                aoConsumirProjetoInicial = { modelo.projetoDeImagemParaAbrir = null },
+                envioDoPlayer = modelo.envioDoPlayer?.takeIf { it.destino == destino },
+                aoImportarDoPlayer = ::marcarEnvioImportado,
+                abrirNoPlayer = { uri, nome -> modelo.retornarExportacaoAoPlayer(uri, nome) })
             return
         }
         OficinaViewModel.Tela.ESTUDIO -> {
+            val destino = DestinoDoPlayer.VIDEO
             TelaDoEstudio(
                 viewModel(),
                 podeExportar = modelo.situacao.podeConverter,
                 abrirLicenca = { modelo.mostrarLicenca = true },
                 abrirModelos = { modelo.mostrarModelos = true },
-                voltar = { modelo.tela = OficinaViewModel.Tela.INICIO },
+                voltar = { voltarDoEstudio(destino) },
+                projetoInicial = modelo.projetoDeVideoParaAbrir,
+                aoConsumirProjetoInicial = { modelo.projetoDeVideoParaAbrir = null },
+                envioDoPlayer = modelo.envioDoPlayer?.takeIf { it.destino == destino },
+                aoImportarDoPlayer = ::marcarEnvioImportado,
+                abrirNoPlayer = { uri, nome -> modelo.retornarExportacaoAoPlayer(uri, nome) },
             )
             return
         }
         OficinaViewModel.Tela.MUSICA -> {
+            val destino = DestinoDoPlayer.MUSICA
             TelaDaMusica(
                 viewModel(),
                 podeCriar = modelo.situacao.podeConverter,
                 abrirLicenca = { modelo.mostrarLicenca = true },
-                voltar = { modelo.tela = OficinaViewModel.Tela.INICIO },
+                voltar = { voltarDoEstudio(destino) },
+                envioDoPlayer = modelo.envioDoPlayer?.takeIf { it.destino == destino },
+                aoImportarDoPlayer = ::marcarEnvioImportado,
+                abrirNoPlayer = { uri, nome -> modelo.retornarExportacaoAoPlayer(uri, nome) },
             )
             return
         }
@@ -380,7 +554,8 @@ private fun Ajustes(modelo: OficinaViewModel, ferramenta: Ferramenta, opcoes: Op
             if (instalados.isEmpty()) {
                 Text(traduz("Nenhum modelo do Whisper no celular ainda."), color = Cores.amarelo, fontSize = 13.sp)
             } else {
-                Escolha("Modelo", instalados.map { it.id }, opcoes.modelo, { id -> ModeloWhisper.de(id)?.rotulo ?: id }) { mudar(opcoes.copy(modelo = it)) }
+                Escolha("Qualidade da transcrição", instalados.map { it.id }, opcoes.modelo, { id -> ModeloWhisper.de(id)?.let { traduz(it.rotulo) } ?: id }) { mudar(opcoes.copy(modelo = it)) }
+                ModeloWhisper.de(opcoes.modelo)?.let { Text("${traduz(it.porque)} · ${traduz("motor {0}", it.tecnico)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             OutlinedButton(onClick = { modelo.mostrarModelos = true }) { Text(if (instalados.isEmpty()) "Baixar um modelo" else "Modelos de transcrição") }
             Escolha("Idioma", Listas.IDIOMAS.keys.toList(), opcoes.idioma, { Listas.IDIOMAS[it] ?: it }) { mudar(opcoes.copy(idioma = it)) }
@@ -448,9 +623,10 @@ private fun AjustesDaFala(opcoes: Opcoes, mudar: (Opcoes) -> Unit) {
     }
     // O modelo Kokoro fp32 ocupa ~320 MB carregado; com pouca RAM o Android pode encerrar o app.
     if (poucaMemoria) Dica(traduz("Este celular tem pouca memória para a voz Kokoro: a narração pode demorar bastante ou ser interrompida. Feche outros apps antes e prefira textos mais curtos."))
-    Escolha("Voz Kokoro-82M", listOf("pf_dora", "pm_alex", "pm_santa"), opcoes.vozDaNarracao, {
+    Escolha("Voz", listOf("pf_dora", "pm_alex", "pm_santa"), opcoes.vozDaNarracao, {
         when (it) { "pf_dora" -> "Dora"; "pm_alex" -> "Alex"; else -> "Santa" }
     }) { mudar(opcoes.copy(vozDaNarracao = it)) }
+    Text(traduz("Motor Kokoro-82M, no seu aparelho."), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Escolha("Velocidade da fala", listOf(0.75f, 1f, 1.25f, 1.5f), opcoes.velocidadeDaFala, { "${decimal(it)}x" }) { mudar(opcoes.copy(velocidadeDaFala = it)) }
     if (!Listas.semPerda(opcoes.formato)) {
         Escolha("Bitrate", listOf(0, 64, 128, 192), opcoes.bitrate, { if (it == 0) "Padrão" else "$it kbps" }) { mudar(opcoes.copy(bitrate = it)) }
@@ -534,7 +710,7 @@ private fun CartaoDoTrabalho(trabalho: br.com.smellsliketech.converter.conversao
             BarraDeCompartilhar(resultado)
         }
         val resto = trabalho.resultados.size - RESULTADOS_NA_TELA
-        if (resto > 0) Text(traduz("E mais \$resto {0}.", (if (resto == 1) "arquivo" else "arquivos").toString()), fontSize = 13.sp)
+        if (resto > 0) Text(traduz(if (resto == 1) "E mais {0} arquivo." else "E mais {0} arquivos.", resto), fontSize = 13.sp)
         if (trabalho.resultados.isNotEmpty() && trabalho.erro == null) {
             Text(traduz("Salvo em Downloads/SmellsLikeTech."), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         }
@@ -767,7 +943,8 @@ private fun TelaDosModelos(modelo: OficinaViewModel, fechar: () -> Unit) {
                         Text(traduz(item.rotulo), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         Text(tamanho(item.bytes), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                     }
-                    Text(item.nota, fontSize = 13.sp)
+                    Text(traduz(item.porque), fontSize = 13.sp)
+                    Text(traduz("motor {0}", item.tecnico), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     when (estado) {
                         ModelosWhisper.Estado.Ausente -> Button(onClick = { modelo.baixarModelo(item) }, enabled = cabe) { Text(if (cabe) "Baixar" else "Falta espaço") }
                         is ModelosWhisper.Estado.Baixando -> {

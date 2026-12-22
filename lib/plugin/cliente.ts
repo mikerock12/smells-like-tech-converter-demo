@@ -210,6 +210,47 @@ export class PluginClient {
     }
   }
 
+  async playerCapabilities(): Promise<Record<string, unknown>> {
+    const resposta = await this.buscar("/v1/player/capabilities", { method: "GET" });
+    if (!resposta.ok) throw await this.erro(resposta);
+    return await resposta.json() as Record<string, unknown>;
+  }
+
+  async playerProtocol(pedido: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const resposta = await this.buscar("/v1/player/protocol", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(pedido),
+    });
+    if (!resposta.ok) throw await this.erro(resposta);
+    return await resposta.json() as Record<string, unknown>;
+  }
+
+  async playerRemote(url: string): Promise<File> {
+    const resposta = await this.buscar("/v1/player/remoto", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }),
+    });
+    if (!resposta.ok) throw await this.erro(resposta);
+    const disposition = resposta.headers.get("content-disposition") ?? "";
+    const name = /filename\*?=(?:UTF-8''|")?([^";]+)/i.exec(disposition)?.[1];
+    return new File([await resposta.blob()], name ? decodeURIComponent(name.replace(/"/g, "")) : "remoto");
+  }
+
+  async playerImage(file: File, signal?: AbortSignal): Promise<Blob> {
+    const resposta = await this.buscar(`/v1/player/imagem?nome=${encodeURIComponent(file.name)}`, {
+      method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file, signal,
+    });
+    if (!resposta.ok) throw await this.erro(resposta);
+    if (!resposta.headers.get("content-type")?.includes("application/zip")) throw new Error("A ponte devolveu uma prévia inválida.");
+    return await resposta.blob();
+  }
+
+  async playerImageCopy(file: File, removeMetadata: boolean): Promise<File> {
+    const resposta = await this.buscar(`/v1/player/imagem/copia?removerMetadados=${removeMetadata ? "1" : "0"}&nome=${encodeURIComponent(file.name)}`, {
+      method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file,
+    });
+    if (!resposta.ok) throw await this.erro(resposta);
+    return new File([await resposta.blob()], file.name, { type: file.type });
+  }
+
   async modelosMusicais(perfil?: "legacy" | "maximum" | "rock-precision-v1" | "dueto" | "guitarra", acao?: "baixar" | "excluir", signal?: AbortSignal) {
     const caminho = perfil && acao ? `/v1/musica/modelos/${perfil}/${acao}` : "/v1/musica/modelos";
     const resposta = await this.buscar(caminho, { method: acao ? "POST" : "GET", signal });

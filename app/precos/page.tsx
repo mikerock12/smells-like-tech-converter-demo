@@ -14,19 +14,19 @@ export const metadata: Metadata = {
   alternates: { canonical: "/precos" },
   title: "Preços: grátis de verdade, Pro, Windows e Android",
   description:
-    "Grátis sem marca d'água e sem cadastro. Pro por R$ 19,90/mês ou R$ 149/ano. Windows e Android com 7 dias grátis. Ou tudo, para sempre, por R$ 349.",
+    "Grátis sem marca d'água e sem cadastro. Pro por R$ 19,99 a cada 31 dias ou R$ 149 por 366 dias. Windows e Android com 7 dias grátis. Ou os dois apps para sempre, com 1 ano de Pro, por R$ 349.",
 };
 
 const perguntas = [
   {
     pergunta: "O grátis tem marca d'água ou limite de qualidade?",
     resposta:
-      "Nunca. O grátis converte com a mesma qualidade do Pro. Os limites são de volume: 5 arquivos por vez, vídeo até 10 minutos no navegador, PDF até 50 páginas e 5 conversões pesadas por dia pelo plugin. No estúdio, 3 exportações por dia, projetos de até 1 minuto e remoção de fundo em fotos, stickers e GIFs. E dá para desligar a internet e continuar convertendo.",
+      "Nunca. O grátis converte com a mesma qualidade do Pro. Os limites são de volume: 5 arquivos por vez, vídeo até 10 minutos no navegador, PDF até 50 páginas e 5 conversões pesadas por dia pelo plugin. No Estúdio de Vídeo, 3 exportações por dia, projetos de até 1 minuto e remoção de fundo em fotos, stickers e GIFs. E dá para desligar a internet e continuar convertendo.",
   },
   {
-    pergunta: "Por que não tem assinatura automática?",
+    pergunta: "Por que não tem renovação automática no site e no Windows?",
     resposta:
-      "Porque cancelar assinatura é a reclamação número um dos conversores por aí. Aqui cada pagamento libera um período: 31 dias ou 366 dias, no Pro e também no aplicativo para Windows. Acabou, você decide se paga de novo. Não existe o que cancelar, e ninguém cobra sem você clicar. A única exceção é a assinatura mensal do app para Android, que a Google Play renova e que você cancela na própria Play, a qualquer momento.",
+      "Porque cancelar assinatura é a reclamação número um dos conversores por aí. No site e no Windows, cada pagamento libera um período: 31 dias ou 366 dias, no Pro e também no aplicativo para Windows. Acabou, você decide se paga de novo. Não existe o que cancelar, e ninguém cobra sem você clicar. A única exceção é o mensal do Android: assinatura mensal de R$ 19,99 que renova automaticamente pela Google Play; cancele quando quiser na Play.",
   },
   {
     pergunta: "Preciso criar conta?",
@@ -41,7 +41,12 @@ const perguntas = [
   {
     pergunta: "O que é 'vitalício' exatamente?",
     resposta:
-      `Pagou uma vez, é seu. A licença do aplicativo vale em até ${MAQUINAS_POR_LICENCA} computadores seus, não vence, e inclui todas as atualizações. O pacote “Tudo, para sempre” estende o vitalício também ao Pro do site e do plugin e ao app para Android.`,
+      `Pagou uma vez, é seu. A licença do aplicativo para Windows vale em até ${MAQUINAS_POR_LICENCA} computadores seus, não vence, e inclui todas as atualizações. A do Android vale nos celulares com a mesma conta Google. O Pro não tem versão vitalícia: é por 31 ou 366 dias. O pacote “Tudo, para sempre” deixa os dois aplicativos vitalícios e inclui 1 ano de Pro no site e no plugin.`,
+  },
+  {
+    pergunta: "Quantos aparelhos o pacote ativa?",
+    resposta:
+      "No computador: até 3 ativações somando Windows, site e plugin. No celular: o Android vale nos celulares da mesma conta Google e não entra nessa conta de 3. A chave do pacote é ativada no app para Android em Licença → “Ativar uma chave”.",
   },
   {
     pergunta: "E se eu perder a chave?",
@@ -51,7 +56,7 @@ const perguntas = [
   {
     pergunta: "Tem garantia?",
     resposta:
-      "Sete dias. Se não servir, mande um e-mail com o número do pedido e devolvemos. O aplicativo ainda tem 7 dias de teste completo antes de pedir licença, então dá para conferir tudo antes de pagar.",
+      "Sete dias nas compras do site. Se não servir, mande um e-mail com o número do pedido e devolvemos. O aplicativo ainda tem 7 dias de teste completo antes de pedir licença, então dá para conferir tudo antes de pagar. Compras do Android feitas pela Google Play seguem a política de reembolso da Google Play, e você também pode nos escrever dentro de 7 dias que ajudamos a pedir.",
   },
 ];
 
@@ -68,15 +73,15 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
   // O app para Android é vendido dentro dele, pela Google Play: aqui é apresentado, com o
   // caminho da compra, e o "Tudo, para sempre" (vendido aqui) também o libera.
   const { total, noNavegador } = contagem();
-  // Quanto o pacote completo economiza em relação a comprar cada parte para sempre (o Pro, que
-  // não tem vitalício avulso, entra com um ano).
+  // Quanto o pacote completo economiza em relação a comprar as mesmas partes separadas: os dois
+  // aplicativos vitalícios e um ano de Pro (o pacote inclui 1 ano de Pro, não um Pro vitalício).
   const separado = app.centavos + android.centavos + anual.centavos;
   const economia = separado - completo.centavos;
   const opcoes: { nome: string; site: string; windows: string; celular: string; preco: string; destaque?: boolean }[] = [
-    { nome: PLANOS.completo.nome, site: "Pro vitalício", windows: "Vitalício", celular: "Vitalício", preco: `${formatarReais(completo.centavos)}, uma vez`, destaque: true },
-    { nome: "Só o celular", site: "Grátis", windows: "—", celular: "Vitalício ou mensal", preco: `${formatarReais(android.centavos)} uma vez, ou ${formatarReais(androidMensal.centavos)}/mês` },
-    { nome: "Só o Windows", site: "Grátis", windows: "Vitalício ou mensal", celular: "—", preco: `${formatarReais(app.centavos)} uma vez, ou ${formatarReais(appMensal.centavos)} por 31 dias` },
-    { nome: "Só o site e o plugin", site: "Pro", windows: "—", celular: "—", preco: `${formatarReais(mensal.centavos)}/mês ou ${formatarReais(anual.centavos)}/ano` },
+    { nome: PLANOS.completo.nome, site: "Pro por 1 ano incluído", windows: "Vitalício", celular: "Vitalício", preco: `${formatarReais(completo.centavos)}, uma vez`, destaque: true },
+    { nome: "Só o celular", site: "Grátis", windows: "—", celular: "Vitalício ou mensal", preco: `${formatarReais(android.centavos)} uma vez, ou ${formatarReais(androidMensal.centavos)}/mês pela Google Play` },
+    { nome: "Só o Windows", site: "Grátis", windows: "Vitalício ou 31 dias", celular: "—", preco: `${formatarReais(app.centavos)} uma vez, ou ${formatarReais(appMensal.centavos)} por 31 dias` },
+    { nome: "Só o site e o plugin", site: "Pro", windows: "—", celular: "—", preco: `${formatarReais(mensal.centavos)} por 31 dias ou ${formatarReais(anual.centavos)} por 366 dias` },
     { nome: PLANOS.gratis.nome, site: "Com limites de volume", windows: `${DIAS_DE_TESTE_DO_APP} dias de teste`, celular: `${DIAS_DE_TESTE_DO_APP} dias de teste`, preco: "R$ 0" },
   ];
 
@@ -95,8 +100,9 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
             <li><Texto mensagem={"Pix"} /></li>
             <li><Texto mensagem={"Cartão"} /></li>
             <li><Texto mensagem={"Boleto"} /></li>
-            <li><Texto mensagem={"Sem assinatura automática"} /></li>
+            <li><Texto mensagem={"Sem renovação automática no site e no Windows"} /></li>
           </ul></AtributosTraduzidos>
+          <p className="precos__nota-selo"><Texto mensagem={"Única exceção: mensal do Android, que renova automaticamente pela Google Play e pode ser cancelado lá."} /></p>
           <p className="precos__processado">
             <span><Texto mensagem={"Pagamentos processados pelo"} /></span>
             {/* SVG oficial do Mercado Pago, sem edição: o next/image não acrescenta nada a um vetor. */}
@@ -118,8 +124,8 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
               <li><Texto mensagem={"Sem marca d'água, sem cadastro, sem anúncio"} /></li>
               <li><Texto mensagem={"5 arquivos por vez · vídeo até 10 min · PDF até 50 páginas"} /></li>
               <li><Texto mensagem={"Plugin gratuito: 5 conversões pesadas por dia"} /></li>
-              <li><Texto mensagem={"Estúdio de vídeo e áudio: 3 exportações por dia, projetos de até 1 minuto"} /></li>
-              <li><Texto mensagem={"Estúdio de imagem: 3 exportações por dia em um contador próprio"} /></li>
+              <li><Texto mensagem={"Estúdio de Vídeo: 3 exportações por dia, projetos de até 1 minuto"} /></li>
+              <li><Texto mensagem={"Estúdio de Imagem: 3 exportações por dia em um contador próprio"} /></li>
               <li><Texto mensagem={"Transcrição, narração e OCR para experimentar"} /></li>
             </ul>
             <a className="button button--ghost plano__acao" href="/converter"><Texto mensagem={"Usar agora, sem conta"} /></a>
@@ -130,20 +136,20 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
             <p className="plano__nome">{PLANOS.pro.nome}</p>
             <p className="plano__preco">
               <strong>{formatarReais(mensal.centavos)}</strong>
-              <span><Texto mensagem={"por mês · ou "} />{formatarReais(anual.centavos)}<Texto mensagem={" por ano ("} />{economiaDoAnual()}<Texto mensagem={"% menos)"} /></span>
+              <span><Texto mensagem={"por 31 dias · ou "} />{formatarReais(anual.centavos)}<Texto mensagem={" por 366 dias ("} />{economiaDoAnual()}<Texto mensagem={"% menos)"} /></span>
             </p>
             <p className="plano__chamada"><Texto mensagem={PLANOS.pro.chamada} /></p>
             <ul className="plano__lista">
               <li><Texto mensagem={"Tudo do grátis, sem nenhum limite de volume"} /></li>
               <li><Texto mensagem={"Transcrição e legenda em português, sem contador"} /></li>
               <li><Texto mensagem={"Narração, OCR em lote e PDF → Word"} /></li>
-              <li><Texto mensagem={"Estúdio sem limite: exportações, duração e fundo removido também em vídeo"} /></li>
+              <li><Texto mensagem={"Estúdio de Vídeo sem limite: exportações, duração e fundo removido também em vídeo"} /></li>
               <li><Texto mensagem={"Presets salvos e fila prioritária"} /></li>
               <li><Texto mensagem={"Vale no site e no plugin, neste e em qualquer computador"} /></li>
             </ul>
             <div className="plano__acoes">
-              <BotaoDeCompra produto={mensal.id} rotulo={`Pro mensal · ${formatarReais(mensal.centavos)}`} destaque origem={origem} />
-              <BotaoDeCompra produto={anual.id} rotulo={`Pro anual · ${formatarReais(anual.centavos)}`} origem={origem} />
+              <BotaoDeCompra produto={mensal.id} rotulo={`Pro 31 dias · ${formatarReais(mensal.centavos)}`} destaque origem={origem} />
+              <BotaoDeCompra produto={anual.id} rotulo={`Pro 366 dias · ${formatarReais(anual.centavos)}`} origem={origem} />
             </div>
             <p className="plano__nota">{mensal.nota}</p>
           </article>
@@ -152,7 +158,7 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
             <p className="plano__nome">{PLANOS.app.nome}</p>
             <p className="plano__preco">
               <strong>{formatarReais(app.centavos)}</strong>
-              <span><Texto mensagem={"pagamento único · ou "} />{formatarReais(appMensal.centavos)}<Texto mensagem={" por mês"} /></span>
+              <span><Texto mensagem={"pagamento único · ou "} />{formatarReais(appMensal.centavos)}<Texto mensagem={" por 31 dias"} /></span>
             </p>
             <p className="plano__chamada"><Texto mensagem={PLANOS.app.chamada} /></p>
             <ul className="plano__lista">
@@ -164,10 +170,10 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
             </ul>
             <div className="plano__acoes">
               <BotaoDeCompra produto={app.id} rotulo={`Licença vitalícia · ${formatarReais(app.centavos)}`} destaque origem={origem} />
-              <BotaoDeCompra produto={appMensal.id} rotulo={`Mensal · ${formatarReais(appMensal.centavos)} por 31 dias`} origem={origem} />
+              <BotaoDeCompra produto={appMensal.id} rotulo={`31 dias · ${formatarReais(appMensal.centavos)}`} origem={origem} />
               <a className="button button--ghost" href="/aplicativo"><Texto mensagem={"Baixar e testar por "} />{DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias"} /></a>
             </div>
-            <p className="plano__nota">{app.nota}<Texto mensagem={" Mensal: "} />{appMensal.nota}</p>
+            <p className="plano__nota">{app.nota}<Texto mensagem={" 31 dias: "} /><Texto mensagem={appMensal.nota} /></p>
           </article>
         </section></AtributosTraduzidos>
 
@@ -177,7 +183,7 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
               <p className="converter__eyebrow">{PLANOS.android.nome}<Texto mensagem={" · Google Play"} /></p>
               <h2 id="android-titulo"><Texto mensagem={"O conversor inteiro no celular. "} /><em>{DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias grátis para testar."} /></em>
               </h2>
-              <p><Texto mensagem={"Converter, estúdio de vídeo, criação musical, figurinhas do WhatsApp, transcrição, narração e OCR, no próprio celular e sem internet. O plugin é só para Windows: no celular, é este app que faz tudo."} /></p>
+              <p><Texto mensagem={"Converter, Estúdio de Vídeo, Estúdio de Imagem, Estúdio Musical, figurinhas do WhatsApp, transcrição, narração e OCR, no próprio celular e sem internet. O plugin é só para Windows: no celular, é este app que faz tudo."} /></p>
             </div>
             <div className="android-planos__opcoes">
               <article className="plano">
@@ -188,8 +194,7 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
                 </p>
                 <p className="plano__chamada"><Texto mensagem={"Para começar pagando pouco."} /></p>
                 <ul className="plano__lista">
-                  <li><Texto mensagem={"Renova sozinha todo mês, pela Google Play"} /></li>
-                  <li><Texto mensagem={"Cancele quando quiser, na própria Play"} /></li>
+                  <li><Texto mensagem={"Assinatura mensal de R$ 19,99 que renova automaticamente pela Google Play; cancele quando quiser na Play."} /></li>
                   <li><Texto mensagem={"Troque pela vitalícia a qualquer momento"} /></li>
                 </ul>
               </article>
@@ -202,7 +207,7 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
                 </p>
                 <p className="plano__chamada"><Texto mensagem={"Para quem vai usar sempre."} /></p>
                 <ul className="plano__lista">
-                  <li><Texto mensagem={"Compra única, que não vence"} /></li>
+                  <li><Texto mensagem={"Pagamento único, que não vence"} /></li>
                   <li><Texto mensagem={"Todas as atualizações incluídas"} /></li>
                   <li><Texto mensagem={"Vale nos celulares com a mesma conta Google"} /></li>
                 </ul>
@@ -212,7 +217,7 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
               <h3><Texto mensagem={"Como assinar ou comprar"} /></h3>
               <ol>
                 <li><strong><Texto mensagem={"Instale pela Google Play."} /></strong><Texto mensagem={" O app sai só pela loja oficial, e as atualizações chegam sozinhas."} /></li>
-                <li><strong><Texto mensagem={"Use tudo por "} />{DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias."} /></strong><Texto mensagem={" Sem cartão, sem cadastro, sem marca d'água."} /></li>
+                <li><strong><Texto mensagem={"Use tudo por "} />{DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias."} /></strong><Texto mensagem={" Sem cartão, sem criar conta no app, sem marca d'água."} /></li>
                 <li>
                   <strong><Texto mensagem={"No app, abra Licença"} /></strong><Texto mensagem={" e toque em “Assinar por mês” ou “Licença vitalícia, uma vez”. O pagamento é pela Google Play, com a forma de pagamento da sua conta Google."} /></li>
                 <li>
@@ -228,14 +233,14 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
 
         <section className="combo" aria-labelledby="combo-titulo">
           <div>
-            <p className="converter__eyebrow">{PLANOS.completo.nome}</p>
+            <p className="converter__eyebrow">{PLANOS.completo.nome}<Texto mensagem={" · apps vitalícios + 1 ano de Pro"} /></p>
             <h2 id="combo-titulo">
               <Texto mensagem={PLANOS.completo.chamada} />. <em>{formatarReais(completo.centavos)}<Texto mensagem={", uma vez."} /></em>
             </h2>
             <p>
-              <Texto mensagem={PLANOS.completo.descricao} /><Texto mensagem={" Comprando cada parte para sempre (Windows "} />{formatarReais(app.centavos)}<Texto mensagem={", Android"} />{" "}
-              {formatarReais(android.centavos)}<Texto mensagem={" e um ano de Pro "} />{formatarReais(anual.centavos)}<Texto mensagem={"), seriam"} />{" "}
-              {formatarReais(separado)}<Texto mensagem={": o pacote economiza "} /><strong>{formatarReais(economia)}</strong><Texto mensagem={", e nunca mais aparece uma cobrança. No celular, a chave é ativada no app, em Licença → “Ativar uma chave”."} /></p>
+              <Texto mensagem={PLANOS.completo.descricao} /><Texto mensagem={" Comprando as mesmas partes separadas (Windows vitalício "} />{formatarReais(app.centavos)}<Texto mensagem={", Android vitalício"} />{" "}
+              {formatarReais(android.centavos)}<Texto mensagem={" e 1 ano de Pro "} />{formatarReais(anual.centavos)}<Texto mensagem={"), seriam"} />{" "}
+              {formatarReais(separado)}<Texto mensagem={": o pacote economiza "} /><strong>{formatarReais(economia)}</strong><Texto mensagem={". Os aplicativos não vencem; o Pro vale 1 ano a partir da compra e depois pode ser renovado à parte, se você quiser. No celular, a chave é ativada no app, em Licença → “Ativar uma chave”."} /></p>
           </div>
           <div className="combo__acao">
             <BotaoDeCompra produto={completo.id} rotulo={`Levar tudo · ${formatarReais(completo.centavos)}`} destaque origem={origem} />

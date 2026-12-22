@@ -73,12 +73,13 @@ Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortugue
 Name: "iniciarcomwindows"; Description: "Ligar o plugin junto com o Windows"; GroupDescription: "Como o plugin funciona:"
 
 [Files]
+Source: "..\..\public\licencas\player\*.txt"; DestDir: "{app}\Licenses"; Flags: ignoreversion
 Source: "{#PayloadDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "Licenses\*"; DestDir: "{app}\Licenses"; Flags: ignoreversion recursesubdirs
 
 [Icons]
 ; Sem atalho na area de trabalho: o plugin nao e um programa que se "abre".
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; Check: NaoEnsaio
 
 [Registry]
 ; Inicio automatico no logon, sem servico do Windows e sem exigir administrador.
@@ -99,6 +100,12 @@ Type: filesandordirs; Name: "{app}\Assets"
 Type: dirifempty; Name: "{app}"
 
 [Code]
+// Ensaio silencioso do build (/ENSAIO=1): instala numa pasta temporária sem atalhos no menu Iniciar,
+// sem associações e sem início automático, para não mexer no perfil de quem roda o build.
+function NaoEnsaio: Boolean;
+begin
+  Result := ExpandConstant('{param:ENSAIO|0}') <> '1';
+end;
 // O plugin so serve para as funcoes pesadas, e todas elas passam pelo FFmpeg.
 // Sem ele o programa liga, mas nao entrega o que promete: melhor dizer na hora.
 function FfmpegEncontrado(): Boolean;

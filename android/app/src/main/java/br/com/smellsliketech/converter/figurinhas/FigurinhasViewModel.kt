@@ -84,7 +84,7 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
         private set
 
 
-    // ---- Som da figurinha (preparado para a API de som do WhatsApp) ----
+    // ---- Som da figurinha ----
 
     private val editorDeSom = SomDoEditor(aplicacao)
     var som by mutableStateOf<SomDaFigurinha?>(null)
@@ -93,17 +93,86 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
     var trabalhandoNoSom by mutableStateOf<String?>(null)
 
     private fun novoSom(bruto: SomDoEditor.Bruto, origem: SomDaFigurinha.Origem, credito: String? = null) {
+        editorDeSom.pararTocador()
+        descartarBrutoDoSom()
         brutoDoSom = bruto
-        som = SomDaFigurinha(origem, bruto.arquivo.name, 0.0, minOf(SomDaFigurinha.duracaoMaxima(saiAnimada), bruto.segundos), credito = credito)
-            .normalizado(saiAnimada, bruto.segundos)
+        som = SomDaFigurinha(origem, bruto.arquivo.name, 0.0, minOf(SomDaFigurinha.DURACAO_MAX, bruto.segundos), credito = credito)
+            .normalizado(bruto.segundos)
     }
 
+    private var trabalhoDoSom: Job? = null
+
     private fun comSom(rotulo: String, acao: suspend () -> Unit) {
-        viewModelScope.launch {
+        if (trabalhandoNoSom != null || gravandoSom || ocupado != null) return
+        trabalhoDoSom = viewModelScope.launch {
             trabalhandoNoSom = rotulo
             try { acao() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { aviso = e.message ?: "Não deu para preparar o som." }
-            finally { trabalhandoNoSom = null }
+            finally { if (coroutineContext[Job]?.isActive == true) trabalhandoNoSom = null }
         }
+    }
+
+    /** O bruto do som só é apagado quando é uma cópia do som; o vídeo de uma camada fica. */
+    private fun descartarBrutoDoSom() {
+        val arquivo = brutoDoSom?.arquivo ?: return
+        val videos = (listOf(origem) + camadas.map { it.origem }).mapNotNull { it?.copia }
+        if (arquivo.name.startsWith("som-") && arquivo !in videos) arquivo.delete()
+    }
+
+    /** Há uma camada de vídeo para dar o som à figurinha. */
+    val temVideoParaOSom get() = videoParaOSom() != null
+
+    /** A camada de vídeo que dá o som: a selecionada, se for vídeo; senão a principal ou o primeiro vídeo. */
+    private fun videoParaOSom(): String? {
+        val selecionadaVideo = camadaSelecionada?.takeIf { id -> camadas.any { it.id == id && it.visivel && it.origem?.tipo == TipoDaOrigem.VIDEO } }
+        return selecionadaVideo
+            ?: "principal".takeIf { origem?.tipo == TipoDaOrigem.VIDEO }
+            ?: camadas.firstOrNull { it.visivel && it.origem?.tipo == TipoDaOrigem.VIDEO }?.id
+    }
+
+    /** Arquivo, início e fim do trecho da camada de vídeo do som. */
+    private fun trechoDaCamadaDoSom(id: String?): Triple<File, Double, Double>? {
+        if (id == "principal") {
+            val arquivo = origem?.takeIf { it.tipo == TipoDaOrigem.VIDEO }?.copia ?: return null
+            return Triple(arquivo, inicio, fim)
+        }
+        val camada = camadas.firstOrNull { it.id == id } ?: return null
+        val arquivo = camada.origem?.takeIf { it.tipo == TipoDaOrigem.VIDEO }?.copia ?: return null
+        return Triple(arquivo, camada.inicio, camada.fim ?: (camada.inicio + duracaoDaComposicao))
+    }
+
+    /** O nome da camada que dá o som, para mostrar na aba Som. */
+    fun nomeDaCamadaDoSom(): String? {
+        val id = som?.camada ?: return null
+        return if (id == "principal") origem?.nome else camadas.firstOrNull { it.id == id }?.nome
+    }
+
+    /** Um ciclo da animação, em segundos: é o tamanho do laço do som do vídeo. */
+    private fun cicloDaAnimacao(encurtada: Double? = null) = (encurtada ?: duracaoDaComposicao).coerceIn(0.1, SomDaFigurinha.DURACAO_MAX)
+
+    /**
+     * O que vai ser tocado: o bruto e o trecho. Com o áudio do vídeo, o trecho é recalculado a
+     * cada vez a partir do corte atual da camada (mudar o corte muda o som junto). Com o projeto
+     * reaberto, o bruto é o áudio guardado do trecho, que começa no mesmo ponto do vídeo.
+     */
+    private fun somParaTocar(encurtada: Double? = null): Triple<File, SomDaFigurinha, Double?>? {
+        val atual = som ?: return null
+        if (!atual.doVideo) return Triple(brutoDoSom?.arquivo ?: return null, atual, null)
+        val ciclo = cicloDaAnimacao(encurtada)
+        val (video, ini, fimDaCamada) = trechoDaCamadaDoSom(atual.camada) ?: return null
+        val bruto = brutoDoSom?.arquivo?.takeIf { it.isFile } ?: video
+        return Triple(bruto, EdicaoDoSom.trechoDoVideo(atual, ini, fimDaCamada, ciclo), ciclo)
+    }
+
+    /** "Usar o áudio do vídeo": o som da figurinha passa a ser o da cena, nas minutagens do corte. */
+    fun usarAudioDoVideo() = comSom("Lendo o áudio do vídeo…") {
+        val id = videoParaOSom() ?: throw ErroDeConversao("Ponha um vídeo na figurinha para usar o áudio dele.")
+        val (video, _, _) = trechoDaCamadaDoSom(id) ?: throw ErroDeConversao("Não deu para ler o vídeo desta camada.")
+        if (!withContext(Dispatchers.IO) { editorDeSom.temAudio(video) }) throw ErroDeConversao("Este vídeo não tem áudio.")
+        editorDeSom.pararTocador()
+        descartarBrutoDoSom()
+        val anterior = som?.takeIf { it.doVideo || it.efeitos != EfeitosDoSom() }?.efeitos ?: EfeitosDoSom()
+        brutoDoSom = SomDoEditor.Bruto(video, withContext(Dispatchers.IO) { editorDeSom.duracao(video) })
+        som = SomDaFigurinha(SomDaFigurinha.Origem.VIDEO, "", efeitos = anterior, camada = id)
     }
 
     fun somDaGaleria(uri: Uri) = comSom("Abrindo o áudio…") { novoSom(editorDeSom.daGaleria(uri), SomDaFigurinha.Origem.GALERIA) }
@@ -124,18 +193,24 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
 
     fun mudarSom(mudanca: (SomDaFigurinha) -> SomDaFigurinha) {
         val atual = som ?: return
-        som = mudanca(atual).normalizado(saiAnimada, brutoDoSom?.segundos ?: atual.duracao)
+        val novo = mudanca(atual)
+        // Com o áudio do vídeo, o trecho segue a camada; só os efeitos mudam aqui.
+        som = if (atual.doVideo) novo.copy(efeitos = novo.efeitos.normalizado(), inicio = atual.inicio, duracao = atual.duracao)
+        else novo.normalizado(brutoDoSom?.segundos ?: atual.duracao)
     }
 
     fun ouvirSom() {
-        val atual = som ?: return
-        val bruto = brutoDoSom?.arquivo ?: return
-        comSom("Aplicando os efeitos…") { editorDeSom.ouvir(bruto, atual, saiAnimada) }
+        val (bruto, trecho, laco) = somParaTocar() ?: return
+        comSom("Aplicando os efeitos…") { editorDeSom.ouvir(bruto, trecho, laco) }
     }
 
     fun removerSom() {
+        trabalhoDoSom?.cancel()
+        trabalhoDoSom = null
+        trabalhandoNoSom = null
         editorDeSom.pararTudo()
         gravandoSom = false
+        descartarBrutoDoSom()
         som = null
         brutoDoSom = null
     }
@@ -223,6 +298,10 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
         val animada: Boolean,
         val encurtada: Boolean,
         internal val assinatura: Any,
+        /** O som pronto para o WhatsApp (o mesmo Opus que o Salvar grava), ou nulo sem som. */
+        val som: File? = null,
+        /** Com o áudio do vídeo, o som tem um ciclo exato e recomeça junto a cada repetição. */
+        val somEmLaco: Boolean = false,
     )
     var previaFinal by mutableStateOf<PreviaFinal?>(null)
         private set
@@ -715,6 +794,9 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
         private set
     private var trabalhoDoEfeito: Job? = null
     private var comecoDoEfeito = 0L
+    /** O som tocando junto com a prévia ao vivo (o mesmo que o Salvar grava). */
+    private var somDaPreviaAoVivo: android.media.MediaPlayer? = null
+    private var arquivoDoSomAoVivo: File? = null
 
     /**
      * Toca a composição na prévia, em laço, com o estado mais recente: trocar de efeito aparece
@@ -726,6 +808,7 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
         tocandoEfeito = true
         trabalhoDoEfeito = viewModelScope.launch {
             try {
+                tocarSomDaPrevia()
                 while (true) {
                     val lista = composicao()
                     if (lista.isEmpty()) break
@@ -746,6 +829,39 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
     private fun cancelarEfeito() {
         trabalhoDoEfeito?.cancel()
         tocandoEfeito = false
+        pararSomDaPrevia()
+    }
+
+    /**
+     * Prepara o som da figurinha (mesmo trecho, efeitos e laço do Salvar) e começa a tocar junto
+     * com o primeiro quadro: o relógio da prévia recomeça no instante em que o som sai.
+     */
+    private suspend fun tocarSomDaPrevia() {
+        pararSomDaPrevia()
+        if (som == null) return
+        val (bruto, trecho, ciclo) = somParaTocar() ?: return
+        val laco = if (saiAnimada) ciclo else null
+        val arquivo = runCatching { editorDeSom.processar(bruto, trecho, laco, File.createTempFile("previa-ao-vivo-", ".opus", contexto.cacheDir)) }
+            .getOrElse { if (it is CancellationException) throw it; return }
+        arquivoDoSomAoVivo = arquivo
+        withContext(Dispatchers.Main) {
+            somDaPreviaAoVivo = runCatching {
+                android.media.MediaPlayer().apply {
+                    setDataSource(arquivo.absolutePath)
+                    isLooping = laco != null
+                    prepare()
+                    start()
+                }
+            }.getOrNull()
+            comecoDoEfeito = SystemClock.elapsedRealtime()
+        }
+    }
+
+    private fun pararSomDaPrevia() {
+        somDaPreviaAoVivo?.runCatching { stop(); release() }
+        somDaPreviaAoVivo = null
+        arquivoDoSomAoVivo?.delete()
+        arquivoDoSomAoVivo = null
     }
 
     /** Volta à figura parada, a que se edita (com fade in, o instante 0 seria uma tela vazia). */
@@ -898,7 +1014,11 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
      * `nomeDoNovo`. No fim abre o pacote, pronto para ir ao WhatsApp.
      */
     fun salvar(destino: PacoteDeFigurinhas?, nomeDoNovo: String) {
-        val atual = origem ?: return
+        if (origem == null) return
+        if (gravandoSom || trabalhandoNoSom != null) {
+            aviso = "Termine a gravação ou aguarde o áudio antes de salvar."
+            return
+        }
         pararEfeito()
         trabalho?.cancel()
         trabalho = viewModelScope.launch {
@@ -914,25 +1034,39 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
                     saiAnimada -> gerarAnimadaEmCamadas().also { if (it.encurtada) encurtada = it.segundos }.webp
                     else -> gerarEstatica()
                 }
+                // O som que tocou na prévia final é o que vai para o pacote, sem codificar de novo.
+                val somPronto = pronta?.som?.takeIf { som != null && it.isFile }
+                val opus = if (somPronto != null) withContext(Dispatchers.IO) { somPronto.readBytes().also { OpusDaFigurinha.validar(it) } }
+                else som?.let {
+                    relatar(0.98, "Preparando o som para o WhatsApp…")
+                    // O laço do som do vídeo usa a duração real da animação, também quando ela encurtou.
+                    val (bruto, trecho, laco) = somParaTocar(if (saiAnimada) encurtada else null)
+                        ?: throw ErroDeConversao("Escolha o som de novo.")
+                    editorDeSom.exportar(bruto, trecho, if (saiAnimada) laco else null)
+                }
                 val alvo = editando
                 val (atualizado, arquivo) = if (alvo != null) {
                     val pacote = pacotes.ler(alvo.first) ?: throw ErroDeConversao("O pacote desta figurinha não existe mais.")
                     val figurinha = pacote.figurinhas.firstOrNull { it.arquivo == alvo.second } ?: throw ErroDeConversao("A figurinha saiu do pacote.")
                     if (pacote.animado != saiAnimada) throw ErroDeConversao(
                         if (pacote.animado) "Este pacote é de figurinhas animadas: deixe a figurinha animada." else "Este pacote é de figurinhas estáticas: deixe a figurinha estática.")
-                    withContext(Dispatchers.IO) { pacotes.substituir(pacote, figurinha, webp, emojis) } to figurinha.arquivo
+                    withContext(Dispatchers.IO) { pacotes.substituir(pacote, figurinha, webp, emojis, opus) } to figurinha.arquivo
                 } else {
                     val pacote = destino?.let { pacotes.ler(it.id) } ?: pacotes.criar(nomeDoNovo, saiAnimada)
-                    val novo = withContext(Dispatchers.IO) { pacotes.adicionar(pacote, webp, emojis) }
+                    val novo = withContext(Dispatchers.IO) { pacotes.adicionar(pacote, webp, emojis, opus) }
                     novo to novo.figurinhas.last().arquivo
                 }
                 relatar(0.99, "Guardando para editar depois…")
-                runCatching { guardarProjeto(atualizado, arquivo) }.onFailure { android.util.Log.w("Figurinhas", "projeto não guardado", it) }
+                val projeto = runCatching { guardarProjeto(atualizado, arquivo) }.onFailure {
+                    if (it is kotlinx.coroutines.CancellationException) throw it
+                    android.util.Log.w("Figurinhas", "projeto não guardado", it)
+                }
                 WhatsApp.avisarMudanca(contexto)
                 recarregar()
                 pacoteAberto = atualizado
                 fecharEditor()
-                aviso = (if (alvo != null) "Figurinha atualizada em “${atualizado.nome}”."
+                aviso = (if (projeto.isFailure) "Figurinha salva, mas não foi possível guardar a edição para reabrir."
+                else if (alvo != null) "Figurinha atualizada em “${atualizado.nome}”."
                 else if (atualizado.prontoParaWhatsApp) "Figurinha salva em “${atualizado.nome}”."
                 else "Figurinha salva. ${if (atualizado.faltam == 1) "Falta" else "Faltam"} ${atualizado.faltam} para o WhatsApp aceitar o pacote (mínimo ${Regras.MINIMO}).") +
                     (encurtada?.let {
@@ -1088,7 +1222,6 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
     }
 
     fun fecharEditor() {
-        removerSom()
         limparEditor()
         origem?.copia?.delete()
         origem = null
@@ -1096,6 +1229,7 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
     }
 
     private fun limparEditor() {
+        removerSom()
         cancelarEfeito()
         historico.limpar(); atualizarHistorico()
         copiasRetidas.forEach { it.delete() }; copiasRetidas.clear()
@@ -1103,7 +1237,7 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
         trabalhoDaBase?.cancel()
         trabalhoDaPrevia?.cancel()
         trechos.keys.toList().forEach(::esquecerTrecho)
-        previaFinal?.arquivo?.delete()
+        previaFinal?.let { it.arquivo.delete(); it.som?.delete() }
         previaFinal = null
         exibindoPreviaFinal = false
         guias = emptyList()
@@ -1209,7 +1343,7 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
     // ---- Prévia final ----
 
     /** Tudo o que muda a figurinha gerada: se nada mudou desde a prévia final, o Salvar a reaproveita. */
-    private fun assinatura(): Any = listOf(composicao(), corDeFundo, corFinalDoFundo, inicio, fim, duracaoEscolhida, saiAnimada, quadrosPorSegundo, repeticoes)
+    private fun assinatura(): Any = listOf(composicao(), corDeFundo, corFinalDoFundo, inicio, fim, duracaoEscolhida, saiAnimada, quadrosPorSegundo, repeticoes, som)
 
     /** Gera a figurinha exatamente como o Salvar faria e mostra (animada, com duração e tamanho). */
     fun verComoFica() {
@@ -1227,8 +1361,17 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
                 val gerada = if (animadaAgora) gerarAnimadaEmCamadas() else Producao.Animada(gerarEstatica(), 0.0, false)
                 val arquivo = File.createTempFile("previa-final-", ".webp", contexto.cacheDir)
                 withContext(Dispatchers.IO) { arquivo.writeBytes(gerada.webp) }
-                previaFinal?.arquivo?.delete()
-                previaFinal = PreviaFinal(arquivo, gerada.segundos, gerada.webp.size, quadrosPorSegundo, animadaAgora, gerada.encurtada, assinada)
+                // O som da prévia é o mesmo que o Salvar grava: mesmo trecho, efeitos e laço.
+                var laco: Double? = null
+                val somDaPrevia = som?.let {
+                    ocupado = "Preparando o som…"
+                    val (bruto, trecho, ciclo) = somParaTocar(if (animadaAgora && gerada.encurtada) gerada.segundos else null) ?: return@let null
+                    laco = if (animadaAgora) ciclo else null
+                    editorDeSom.processar(bruto, trecho, laco, File.createTempFile("previa-final-", ".opus", contexto.cacheDir))
+                }
+                previaFinal?.let { it.arquivo.delete(); it.som?.delete() }
+                previaFinal = PreviaFinal(arquivo, gerada.segundos, gerada.webp.size, quadrosPorSegundo, animadaAgora, gerada.encurtada, assinada,
+                    somDaPrevia, laco != null)
                 exibindoPreviaFinal = true
             } catch (erro: CancellationException) {
                 throw erro
@@ -1297,8 +1440,14 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
                 mascaraManualPrincipal = projeto.principal.mascara != null
                 camadas = restauradas
                 projeto.som?.let { salvo ->
-                    val copia = copiaDeTrabalho(salvo.arquivoOriginal)
-                    brutoDoSom = SomDoEditor.Bruto(copia, maxOf(salvo.inicio + salvo.duracao, salvo.duracao))
+                    // O som do vídeo guarda o áudio do trecho: começa no mesmo ponto do vídeo guardado.
+                    val copia = copiaDeTrabalho(salvo.arquivoOriginal).let { arquivo ->
+                        if (!salvo.doVideo) arquivo
+                        else File(arquivo.parentFile, "som-video-" + arquivo.name).also { arquivo.renameTo(it); copias += it }
+                    }
+                    brutoDoSom = SomDoEditor.Bruto(copia, withContext(Dispatchers.IO) {
+                        maxOf(salvo.inicio + salvo.duracao, editorDeSom.duracao(copia))
+                    })
                     som = salvo
                 }
                 editando = pacote.id to figurinha.arquivo
@@ -1373,12 +1522,24 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
             duracao = duracaoEscolhida,
             repeticoes = repeticoes,
             som = som?.let { atual ->
+                if (atual.doVideo) {
+                    // O vídeo guardado no projeto é só a imagem: o áudio do trecho vai num arquivo próprio,
+                    // do início do corte da camada, como o vídeo guardado.
+                    val (video, ini, fimDaCamada) = trechoDaCamadaDoSom(atual.camada) ?: return@let null
+                    val bruto = brutoDoSom?.arquivo?.takeIf { it.isFile } ?: video
+                    val nome = "som-original.m4a"
+                    val segundos = (fimDaCamada - ini).coerceIn(0.2, Regras.ANIMADA_MAX_SEGUNDOS)
+                    val ok = runCatching {
+                        Ffmpeg.executar(contexto, EdicaoDoSom.comandoDoAudioDoTrecho(bruto.absolutePath,
+                            File(temporaria, nome).absolutePath, ini, segundos), segundos)
+                    }.isSuccess && File(temporaria, nome).length() > 0
+                    if (!ok) return@let null
+                    return@let atual.copy(arquivoOriginal = nome)
+                }
                 val bruto = brutoDoSom?.arquivo ?: return@let null
-                // O bruto vai inteiro (para editar de novo) e o Opus pronto ao lado, já no
-                // formato da figurinha com som do WhatsApp, para quando a API abrir.
+                // Só o editor usa o original. O Opus já foi gravado no pacote.
                 val nome = "som-original.${bruto.extension.lowercase().ifBlank { "m4a" }}"
                 withContext(Dispatchers.IO) { bruto.copyTo(File(temporaria, nome), overwrite = true) }
-                runCatching { editorDeSom.processar(bruto, atual, animadaAgora, File(temporaria, "som.ogg")) }
                 atual.copy(arquivoOriginal = nome)
             },
         )
@@ -1423,7 +1584,7 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
                 WhatsApp.avisarMudanca(contexto)
                 recarregar()
                 val avulsa = WhatsApp.intencaoDeEnviarUma(contexto, whatsapp, atualizado, figurinha)
-                abrir(if (WhatsApp.aceitaUma(contexto, whatsapp)) avulsa else WhatsApp.intencaoDeAdicionar(contexto, whatsapp, atualizado))
+                abrir(if (!atualizado.temSom && WhatsApp.aceitaUma(contexto, whatsapp)) avulsa else WhatsApp.intencaoDeAdicionar(contexto, whatsapp, atualizado))
             } catch (erro: android.content.ActivityNotFoundException) {
                 adicionarAoWhatsApp(pacote, whatsapp, abrir)
             } catch (erro: Exception) {
@@ -1454,6 +1615,9 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
     }
 
     override fun onCleared() {
+        pararSomDaPrevia()
+        removerSom()
+        previaFinal?.let { it.arquivo.delete(); it.som?.delete() }
         origem?.copia?.delete()
         camadas.forEach { it.origem?.copia?.delete() }
         trechos.keys.toList().forEach(::esquecerTrecho)

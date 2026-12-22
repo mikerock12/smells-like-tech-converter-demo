@@ -233,6 +233,22 @@ public sealed partial class BatchGroupCard : UserControl
         OptionsView.ShowFor(alvo, model.Files.FirstOrDefault()?.File, options, allowTrackChoice: false);
     }
 
+    public void ApplyInitialRange(TimeSpan start, TimeSpan duration)
+    {
+        if (groupOperation is null || duration <= TimeSpan.Zero) return;
+        var current = SafeBuild();
+        JobOptions? updated = current switch
+        {
+            Core.Options.VideoConvertOptions v => v with { TrimStart = start, TrimDuration = duration },
+            Core.Options.AudioConvertOptions a => a with { TrimStart = start, TrimDuration = duration },
+            Core.Options.ExtractAudioOptions e => e with { TrimStart = start, TrimDuration = duration },
+            _ => null,
+        };
+        if (updated is null) return;
+        groupOptions = updated;
+        ShowOptionsFor(groupOperation, groupOptions);
+    }
+
     private void SelectOperation(OperationDescriptor operation)
     {
         if (OperationCombo.ItemsSource is not IEnumerable<OperationItemViewModel> items)

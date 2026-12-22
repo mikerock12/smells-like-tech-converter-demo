@@ -27,6 +27,13 @@ class InferenciaOnnx(caminho: String, threads: Int, economizarMemoria: Boolean =
         executarComEscalares(sessao, entrada, forma, nomeDaEntrada, escalares.values.toFloatArray(), escalares.keys.toTypedArray(), nomeDaSaida)
             ?: error("O modelo não devolveu resultado.")
 
+    /** Tradutor de legendas: estado do codificador OPUS-MT, [1, n, d] achatado. */
+    fun codificarTraducao(ids: LongArray): FloatArray = codificarTraducao(sessao, ids) ?: error("O modelo não devolveu resultado.")
+
+    /** Tradutor de legendas: logits da última posição para a saída parcial `ids`. */
+    fun decodificarTraducao(ids: LongArray, oculto: FloatArray, comprimento: Int): FloatArray =
+        decodificarTraducao(sessao, ids, oculto, comprimento) ?: error("O modelo não devolveu resultado.")
+
     override fun close() {
         fechar(sessao)
         sessao = 0
@@ -46,5 +53,7 @@ class InferenciaOnnx(caminho: String, threads: Int, economizarMemoria: Boolean =
         @JvmStatic external fun executarComEscalares(sessao: Long, entrada: FloatArray, forma: LongArray, nomeDaEntrada: String,
                                                      escalares: FloatArray, nomesDosEscalares: Array<String>, nomeDaSaida: String): FloatArray?
         @JvmStatic external fun fechar(sessao: Long)
+        @JvmStatic external fun codificarTraducao(sessao: Long, ids: LongArray): FloatArray?
+        @JvmStatic external fun decodificarTraducao(sessao: Long, ids: LongArray, oculto: FloatArray, comprimento: Int): FloatArray?
     }
 }

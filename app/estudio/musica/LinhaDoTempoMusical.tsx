@@ -6,15 +6,18 @@ import { createPortal } from "react-dom";
 
 import { PERFIS_DO_RESTAURADOR } from "@/packages/converter-core/restaurador.mjs";
 
-import { AJUSTE_MAXIMO_DB, AJUSTE_MINIMO_DB, PASSOS_DA_MUSICA, duracaoEmQuadros, novaFaixa, percentualParaVolume, quadroDaBatida, quadrosPorBatida, quadrosPorCompasso, textoDoPan, volumeParaPercentual, type Clipe, type Faixa, type ProjetoMusical } from "@/packages/converter-core/musica.mjs";
+import { AJUSTE_MAXIMO_DB, AJUSTE_MINIMO_DB, PASSOS_DA_MUSICA, dbParaLinear, duracaoEmQuadros, novaFaixa, percentualParaVolume, quadroDaBatida, quadrosPorBatida, quadrosPorCompasso, textoDoPan, volumeParaPercentual, type Clipe, type Faixa, type ProjetoMusical } from "@/packages/converter-core/musica.mjs";
 import type { EstadoDoMotor } from "@/lib/musica/motor";
 import { QUADROS_POR_PICO } from "@/lib/musica/picos";
+import { QUADROS_POR_ONDA } from "@/lib/musica/ondas";
 import { novoId, type Mudar, type Selecao } from "./CriacaoMusical";
 import { AjusteMusical } from "./AjusteMusical";
 
 type Props = {
   projeto: ProjetoMusical;
   picos: Map<string, Float32Array>;
+  /** A onda de cada faixa depois de volume, pan e efeitos (colunas de QUADROS_POR_ONDA da linha do tempo). */
+  ondas?: Map<string, Float32Array>;
   estado: EstadoDoMotor;
   zoom: number;
   mudar: Mudar;
@@ -44,7 +47,11 @@ function mudarFaixa(mudar: Mudar, id: string, f: (faixa: Faixa) => Faixa, juntar
   mudar((p) => ({ ...p, faixas: p.faixas.map((faixa) => (faixa.id === id ? f(faixa) : faixa)) }), juntar);
 }
 
-function Onda({ picos, clipe, largura, cor }: { picos: Float32Array | undefined; clipe: Clipe; largura: number; cor: string }) {
+/**
+ * A onda do clipe como soa: a da faixa processada (volume, pan, ganho do clipe e efeitos), ou, até
+ * ela ficar pronta, a da mídia com o volume da faixa e do clipe. Acima de 0 dBFS ela fica vermelha.
+ */
+function Onda({ picos, onda, clipe, largura, cor, ganho }: { picos: Float32Array | undefined; onda: Float32Array | undefined; clipe: Clipe; largura: number; cor: string; ganho: number }) {
   const tela = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = tela.current;
@@ -55,27 +62,40 @@ function Onda({ picos, clipe, largura, cor }: { picos: Float32Array | undefined;
     c.height = h;
     const ctx = c.getContext("2d")!;
     ctx.clearRect(0, 0, w, h);
-    if (!picos) return;
-    ctx.fillStyle = cor;
-    const colunas = picos.length / 2;
+    const processada = onda && !clipe.mudo ? onda : undefined;
+    if (!processada && !picos) return;
     for (let x = 0; x < w; x += 1) {
-      const de = clipe.inicioNaMidia + (x / w) * clipe.duracao * (clipe.velocidade ?? 1);
-      const ate = clipe.inicioNaMidia + ((x + 1) / w) * clipe.duracao * (clipe.velocidade ?? 1);
       let min = 0;
       let max = 0;
-      for (let k = Math.floor(de / QUADROS_POR_PICO); k <= Math.min(colunas - 1, Math.floor(ate / QUADROS_POR_PICO)); k += 1) {
-        min = Math.min(min, picos[k * 2]);
-        max = Math.max(max, picos[k * 2 + 1]);
+      if (processada) {
+        const colunas = processada.length / 2;
+        const de = clipe.inicio + (x / w) * clipe.duracao;
+        const ate = clipe.inicio + ((x + 1) / w) * clipe.duracao;
+        for (let k = Math.floor(de / QUADROS_POR_ONDA); k <= Math.min(colunas - 1, Math.floor(ate / QUADROS_POR_ONDA)); k += 1) {
+          min = Math.min(min, processada[k * 2]);
+          max = Math.max(max, processada[k * 2 + 1]);
+        }
+      } else if (picos) {
+        const colunas = picos.length / 2;
+        const de = clipe.inicioNaMidia + (x / w) * clipe.duracao * (clipe.velocidade ?? 1);
+        const ate = clipe.inicioNaMidia + ((x + 1) / w) * clipe.duracao * (clipe.velocidade ?? 1);
+        for (let k = Math.floor(de / QUADROS_POR_PICO); k <= Math.min(colunas - 1, Math.floor(ate / QUADROS_POR_PICO)); k += 1) {
+          min = Math.min(min, picos[k * 2]);
+          max = Math.max(max, picos[k * 2 + 1]);
+        }
+        min *= ganho;
+        max *= ganho;
       }
-      const y0 = ((1 - max) / 2) * h;
-      const y1 = ((1 - min) / 2) * h;
+      ctx.fillStyle = max > 1 || min < -1 ? "#ff4d4d" : cor;
+      const y0 = ((1 - Math.min(1, Math.max(-1, max))) / 2) * h;
+      const y1 = ((1 - Math.min(1, Math.max(-1, min))) / 2) * h;
       ctx.fillRect(x, y0, 1, Math.max(1, y1 - y0));
     }
-  }, [picos, clipe.inicioNaMidia, clipe.duracao, clipe.velocidade, largura, cor]);
+  }, [picos, onda, clipe.inicio, clipe.inicioNaMidia, clipe.duracao, clipe.velocidade, clipe.mudo, largura, cor, ganho]);
   return <canvas ref={tela} className="musica__onda" aria-hidden />;
 }
 
-export default function LinhaDoTempoMusical({ projeto, picos, estado, zoom, mudar, irPara, selecao, selecionar, gravando, exportarFaixa, abrirEfeitos, limparClipe, restaurarClipe, aplicarEfeitoAoTrecho }: Props) {
+export default function LinhaDoTempoMusical({ projeto, picos, ondas, estado, zoom, mudar, irPara, selecao, selecionar, gravando, exportarFaixa, abrirEfeitos, limparClipe, restaurarClipe, aplicarEfeitoAoTrecho }: Props) {
   const [perfilDoRestaurador, setPerfilDoRestaurador] = useState("auto");
   const [menu, setMenu] = useState<string | null>(null);
   const [clipeDoMenu, setClipeDoMenu] = useState<string | null>(null);
@@ -84,6 +104,9 @@ export default function LinhaDoTempoMusical({ projeto, picos, estado, zoom, muda
   const [ganho, setGanho] = useState(-3);
   const [efeito, setEfeito] = useState("passa-alta");
   const [aplicando, setAplicando] = useState(false);
+  const [acompanhar, setAcompanhar] = useState(true);
+  const rolagem = useRef<HTMLDivElement>(null);
+  const [vista, setVista] = useState({ esquerda: 0, largura: 1, total: 1 });
   const arraste = useRef<{ clipe: Clipe; faixa: string; x0: number; ancora: number; mover: boolean } | null>(null);
   const taxa = projeto.taxa;
   const px = (quadro: number) => (quadro / taxa) * zoom;
@@ -91,6 +114,24 @@ export default function LinhaDoTempoMusical({ projeto, picos, estado, zoom, muda
   const total = Math.max(duracaoEmQuadros(projeto) + taxa * 30, taxa * 60, estado.quadro + taxa * 10);
   const largura = px(total);
   const visiveis = projeto.faixas.filter((f) => !f.oculta);
+  const cursorPx = px(estado.quadro);
+
+  // A barra de rolagem acompanha a rolagem da grade (também a feita pelo trackpad ou pela roda).
+  const lerVista = () => {
+    const r = rolagem.current;
+    if (r) setVista({ esquerda: r.scrollLeft, largura: r.clientWidth, total: Math.max(1, r.scrollWidth) });
+  };
+  useEffect(lerVista, [largura]);
+  // Tocando, a linha do tempo acompanha o cursor quando ele sai da parte visível.
+  useEffect(() => {
+    const r = rolagem.current;
+    if (!acompanhar || !estado.tocando || !r) return;
+    const cabeca = r.scrollWidth - largura;
+    const x = cabeca + cursorPx;
+    const visivel = r.clientWidth - cabeca;
+    if (visivel <= 0) return;
+    if (x < r.scrollLeft + cabeca || x > r.scrollLeft + cabeca + visivel * 0.9) r.scrollLeft = Math.max(0, cursorPx - visivel / 10);
+  }, [acompanhar, estado.tocando, cursorPx, largura]);
   const ocultas = projeto.faixas.filter((f) => f.oculta);
 
   // Régua: compassos, com batidas quando o zoom deixa.
@@ -213,9 +254,17 @@ export default function LinhaDoTempoMusical({ projeto, picos, estado, zoom, muda
       <div className="musica__barra-do-tempo">
         <button type="button" className="button button--ghost" onClick={() => mudar((p) => ({ ...p, faixas: [...p.faixas, novaFaixa(novoId("faixa"), `Faixa ${p.faixas.length + 1}`, p.faixas.length)] }))}><Texto mensagem={"+ Faixa"} /></button>
         <label className="estudio__chave"><input type="checkbox" checked={encaixe} onChange={(e) => setEncaixe(e.target.checked)} /><Texto mensagem={" Encaixar nas batidas"} /></label>
+        <label className="estudio__chave"><input type="checkbox" checked={acompanhar} onChange={(e) => setAcompanhar(e.target.checked)} /><Texto mensagem={" Acompanhar a reprodução"} /></label>
         {ocultas.length > 0 && <span className="estudio__dica"><Texto mensagem={"Ocultas: "} />{ocultas.map((f) => <button key={f.id} type="button" className="estudio__chip" onClick={() => mudarFaixa(mudar, f.id, (x) => ({ ...x, oculta: false }))}>{f.nome}</button>)}</span>}
       </div>
-      <div className="musica__rolagem">
+      <div className="musica__barra-de-rolagem">
+        <AtributosTraduzidos atributos={["aria-label"]}><input type="range" aria-label="Rolar a linha do tempo" min={0} max={Math.max(0, vista.total - vista.largura)} step={1}
+          value={Math.min(vista.esquerda, Math.max(0, vista.total - vista.largura))}
+          style={{ ["--musica-vista" as string]: `${Math.min(100, (vista.largura / vista.total) * 100)}%` }}
+          onChange={(e) => { const r = rolagem.current; if (r) { r.scrollLeft = Number(e.target.value); lerVista(); } }} /></AtributosTraduzidos>
+        <span className="musica__barra-cursor" aria-hidden style={{ left: `${Math.min(100, ((vista.total - largura + cursorPx) / vista.total) * 100)}%` }} />
+      </div>
+      <div className="musica__rolagem" ref={rolagem} onScroll={lerVista}>
         <div className="musica__grade" style={{ width: `calc(var(--musica-cabeca) + ${largura}px)` }}>
           <AtributosTraduzidos atributos={["aria-label"]}><div className="musica__regua" style={{ marginLeft: "var(--musica-cabeca)", width: largura }} onPointerDown={(e) => irPara(ajustarAoTempo(quadroDe(e.clientX - (e.currentTarget as HTMLElement).getBoundingClientRect().left)))} role="slider" aria-label="Posição" aria-valuenow={Math.round(estado.quadro / taxa)} tabIndex={0}>
             {projeto.loop.fim > projeto.loop.inicio && <div className={`musica__loop${projeto.loop.ligado ? " musica__loop--ligado" : ""}`} style={{ left: px(projeto.loop.inicio), width: px(projeto.loop.fim - projeto.loop.inicio) }} />}
@@ -262,7 +311,7 @@ export default function LinhaDoTempoMusical({ projeto, picos, estado, zoom, muda
                       onContextMenu={(e) => { e.preventDefault(); setClipeDoMenu(clipe.id); setMenu(faixa.id); }}
                       role="button" tabIndex={0} aria-label={`${clipe.nome ?? "Clipe"} em ${(clipe.inicio / taxa).toFixed(2)} s`}>
                       <span className="musica__clipe-nome">{clipe.nome ?? "Clipe"}{(clipe.mudo ? <Texto mensagem={" (mudo)"} /> : "")}</span>
-                      <Onda picos={picos.get(clipe.midia)} clipe={clipe} largura={px(clipe.duracao)} cor={faixa.cor} />
+                      <Onda picos={picos.get(clipe.midia)} onda={ondas?.get(faixa.id)} clipe={clipe} largura={px(clipe.duracao)} cor={faixa.cor} ganho={dbParaLinear(faixa.ganhoDb + clipe.ganhoDb)} />
                       {intervalo?.id === clipe.id && <span aria-hidden style={{ position: "absolute", insetBlock: 0,
                         left: px(intervalo.inicio - clipe.inicio), width: px(intervalo.fim - intervalo.inicio),
                         background: "rgba(255, 190, 80, .32)", border: "1px solid #ffbe50", pointerEvents: "none" }} />}

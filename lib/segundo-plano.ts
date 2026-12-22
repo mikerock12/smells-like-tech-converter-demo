@@ -3,6 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { estimarRestante, textoDoAndamento, type EstadoDoAndamento } from "@/packages/converter-core/andamento.mjs";
+import {
+  atualizarProgressoRecuperavel,
+  concluirTrabalhoRecuperavel,
+  registrarTrabalhoRecuperavel,
+  type TipoTrabalhoRecuperavel,
+} from "./recuperacao";
 
 /**
  * Acompanhamento das tarefas longas do site (conversões, separação de faixas, exportações):
@@ -126,15 +132,48 @@ export async function pedirNotificacoes(): Promise<void> {
 
 export class Acompanhamento {
   private readonly ativo: Ativo;
+  private readonly recoveryId: string | null;
   private encerrado = false;
 
-  constructor(titulo: string) {
+  constructor(
+    titulo: string,
+    opcoes?: {
+      registrarRecuperacao?: boolean;
+      kind?: TipoTrabalhoRecuperavel;
+      route?: string;
+      onCancel?: () => void;
+    },
+  ) {
     ouvirVisibilidade();
     this.ativo = { id: proximo++, titulo, andamento: { etapa: "", fracao: 0, segundos: null, texto: textoDoAndamento(0, null) }, estado: {} };
     ativos.set(this.ativo.id, this.ativo);
     void pedirNotificacoes();
     void manterTelaAcesa();
     atualizarTitulo();
+
+    if (opcoes?.registrarRecuperacao !== false && typeof window !== "undefined") {
+      const id = `task-${this.ativo.id}-${Date.now()}`;
+      this.recoveryId = id;
+      const route = opcoes?.route ?? window.location.pathname;
+      const kind: TipoTrabalhoRecuperavel = opcoes?.kind ?? (
+        route.startsWith("/estudio/musica") ? "music-studio"
+          : route.startsWith("/estudio") ? "video-studio"
+            : route.startsWith("/editor/imagem") ? "image-editor"
+              : "task"
+      );
+      registrarTrabalhoRecuperavel({
+        id,
+        kind,
+        title: titulo,
+        route,
+        onCancel: () => {
+          opcoes?.onCancel?.();
+          this.terminar();
+        },
+      });
+    } else {
+      this.recoveryId = null;
+    }
   }
 
   /**
@@ -149,6 +188,9 @@ export class Acompanhamento {
     const estimado = estimarRestante(this.ativo.estado, f);
     const restante = segundos ?? estimado;
     this.ativo.andamento = { etapa, fracao: f, segundos: restante, texto: textoDoAndamento(f, restante) };
+    if (this.recoveryId) {
+      atualizarProgressoRecuperavel(this.recoveryId, Math.round(f * 100), etapa);
+    }
     atualizarTitulo();
     void notificar();
     return this.ativo.andamento;
@@ -167,6 +209,9 @@ export class Acompanhamento {
     if (this.encerrado) return;
     this.encerrado = true;
     ativos.delete(this.ativo.id);
+    if (this.recoveryId) {
+      concluirTrabalhoRecuperavel(this.recoveryId);
+    }
     atualizarTitulo();
     if (ativos.size === 0 && trava) {
       void trava.release().catch(() => undefined);

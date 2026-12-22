@@ -5,6 +5,7 @@ import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from "fflate";
 import { lerWav } from "@/packages/converter-core/musica-master.mjs";
 import type { ProjetoMusical } from "@/packages/converter-core/musica.mjs";
 import { caminhoDaMidia, comprimirEntrada, conferirEntradas, conferirProjetoDoArquivo } from "@/packages/converter-core/musica-arquivo.mjs";
+import { avisarProjetoSalvo } from "@/lib/cloud-sync/ao-salvar";
 
 /**
  * Onde a criação musical guarda tudo no navegador: o armazenamento privado da origem (OPFS),
@@ -112,6 +113,7 @@ export async function salvarProjeto(projeto: ProjetoMusical): Promise<void> {
   const texto = JSON.stringify(projeto);
   await escrever(dir, "projeto.json.tmp", texto);
   await escrever(dir, "projeto.json", texto);
+  avisarProjetoSalvo();
 }
 
 /** Uma pasta só com gravações vira um projeto novo, uma faixa por arquivo. */

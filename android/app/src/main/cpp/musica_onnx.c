@@ -239,3 +239,100 @@ Java_br_com_smellsliketech_converter_musica_InferenciaOnnx_comAcelerador(JNIEnv 
     (void) classe;
     return ultimoComAcelerador ? JNI_TRUE : JNI_FALSE;
 }
+
+// ------------------------------------------------------------------ tradutor de legendas do Player
+// Codificador e decodificador OPUS-MT (entradas int64). O decodificador recebe o estado do
+// codificador de volta e devolve os logits da última posição; a busca gulosa fica no Kotlin.
+
+static OrtValue *tensor_int64(JNIEnv *jni, const OrtMemoryInfo *memoria, int64_t *dados, int64_t linhas, int64_t colunas) {
+    int64_t forma[2] = {linhas, colunas};
+    OrtValue *tensor = NULL;
+    if (falhou(jni, api->CreateTensorWithDataAsOrtValue(memoria, dados, (size_t) (linhas * colunas) * sizeof(int64_t), forma, 2,
+        ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64, &tensor))) return NULL;
+    return tensor;
+}
+
+static jfloatArray saida_float(JNIEnv *jni, OrtValue *resultado) {
+    float *valores = NULL;
+    OrtTensorTypeAndShapeInfo *info = NULL;
+    size_t quantidade = 0;
+    jfloatArray saida = NULL;
+    if (!falhou(jni, api->GetTensorMutableData(resultado, (void **) &valores))
+        && !falhou(jni, api->GetTensorTypeAndShape(resultado, &info))) {
+        api->GetTensorShapeElementCount(info, &quantidade);
+        api->ReleaseTensorTypeAndShapeInfo(info);
+        saida = (*jni)->NewFloatArray(jni, (jsize) quantidade);
+        if (saida != NULL) (*jni)->SetFloatArrayRegion(jni, saida, 0, (jsize) quantidade, valores);
+    }
+    return saida;
+}
+
+/** ids [1, n] e máscara de uns → last_hidden_state [1, n, d], achatado. */
+JNIEXPORT jfloatArray JNICALL
+Java_br_com_smellsliketech_converter_musica_InferenciaOnnx_codificarTraducao(JNIEnv *jni, jclass classe, jlong ponteiro, jlongArray ids) {
+    (void) classe;
+    OrtSession *sessao = (OrtSession *) (intptr_t) ponteiro;
+    const jsize n = (*jni)->GetArrayLength(jni, ids);
+    if (n <= 0 || n > 4096) return NULL;
+    int64_t *entrada = malloc((size_t) n * sizeof(int64_t));
+    int64_t *mascara = malloc((size_t) n * sizeof(int64_t));
+    OrtMemoryInfo *memoria = NULL;
+    OrtValue *tensores[2] = {NULL, NULL};
+    OrtValue *resultado = NULL;
+    jfloatArray saida = NULL;
+    if (entrada != NULL && mascara != NULL && !falhou(jni, api->CreateCpuMemoryInfo(OrtArenaAllocator, OrtMemTypeDefault, &memoria))) {
+        (*jni)->GetLongArrayRegion(jni, ids, 0, n, (jlong *) entrada);
+        for (jsize i = 0; i < n; ++i) mascara[i] = 1;
+        const char *nomes[2] = {"input_ids", "attention_mask"};
+        const char *nomeDaSaida = "last_hidden_state";
+        if ((tensores[0] = tensor_int64(jni, memoria, entrada, 1, n)) != NULL
+            && (tensores[1] = tensor_int64(jni, memoria, mascara, 1, n)) != NULL
+            && !falhou(jni, api->Run(sessao, NULL, nomes, (const OrtValue *const *) tensores, 2, &nomeDaSaida, 1, &resultado)))
+            saida = saida_float(jni, resultado);
+    }
+    if (resultado != NULL) api->ReleaseValue(resultado);
+    for (int i = 0; i < 2; ++i) if (tensores[i] != NULL) api->ReleaseValue(tensores[i]);
+    if (memoria != NULL) api->ReleaseMemoryInfo(memoria);
+    free(entrada);
+    free(mascara);
+    return saida;
+}
+
+/** Saída parcial [1, t], estado [1, s, d] e máscara de uns [1, s] → logits [1, vocabulário]. */
+JNIEXPORT jfloatArray JNICALL
+Java_br_com_smellsliketech_converter_musica_InferenciaOnnx_decodificarTraducao(JNIEnv *jni, jclass classe, jlong ponteiro, jlongArray ids,
+                                                                              jfloatArray oculto, jint comprimento) {
+    (void) classe;
+    OrtSession *sessao = (OrtSession *) (intptr_t) ponteiro;
+    const jsize t = (*jni)->GetArrayLength(jni, ids);
+    const jsize elementos = (*jni)->GetArrayLength(jni, oculto);
+    if (t <= 0 || t > 4096 || comprimento <= 0 || elementos % comprimento != 0) return NULL;
+    const int64_t largura = elementos / comprimento;
+    int64_t *entrada = malloc((size_t) t * sizeof(int64_t));
+    int64_t *mascara = malloc((size_t) comprimento * sizeof(int64_t));
+    jfloat *estado = (*jni)->GetFloatArrayElements(jni, oculto, NULL);
+    OrtMemoryInfo *memoria = NULL;
+    OrtValue *tensores[3] = {NULL, NULL, NULL};
+    OrtValue *resultado = NULL;
+    jfloatArray saida = NULL;
+    if (entrada != NULL && mascara != NULL && estado != NULL && !falhou(jni, api->CreateCpuMemoryInfo(OrtArenaAllocator, OrtMemTypeDefault, &memoria))) {
+        (*jni)->GetLongArrayRegion(jni, ids, 0, t, (jlong *) entrada);
+        for (jint i = 0; i < comprimento; ++i) mascara[i] = 1;
+        int64_t forma[3] = {1, comprimento, largura};
+        const char *nomes[3] = {"input_ids", "encoder_hidden_states", "encoder_attention_mask"};
+        const char *nomeDaSaida = "logits";
+        if ((tensores[0] = tensor_int64(jni, memoria, entrada, 1, t)) != NULL
+            && !falhou(jni, api->CreateTensorWithDataAsOrtValue(memoria, estado, (size_t) elementos * sizeof(float), forma, 3,
+                ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &tensores[1]))
+            && (tensores[2] = tensor_int64(jni, memoria, mascara, 1, comprimento)) != NULL
+            && !falhou(jni, api->Run(sessao, NULL, nomes, (const OrtValue *const *) tensores, 3, &nomeDaSaida, 1, &resultado)))
+            saida = saida_float(jni, resultado);
+    }
+    if (resultado != NULL) api->ReleaseValue(resultado);
+    for (int i = 0; i < 3; ++i) if (tensores[i] != NULL) api->ReleaseValue(tensores[i]);
+    if (memoria != NULL) api->ReleaseMemoryInfo(memoria);
+    if (estado != NULL) (*jni)->ReleaseFloatArrayElements(jni, oculto, estado, JNI_ABORT);
+    free(entrada);
+    free(mascara);
+    return saida;
+}

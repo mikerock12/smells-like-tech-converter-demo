@@ -38,8 +38,8 @@ android {
         minSdk = 28
         // A Google Play exige o Android 16 como alvo desde 31/08/2026.
         targetSdk = 36
-        versionCode = 62
-        versionName = "1.0.37"
+        versionCode = 84
+        versionName = "1.0.59"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         if (providers.gradleProperty("validacaoR8").orNull == "true")
             testApplicationId = "br.com.smellsliketech.converter.validacao.test"
@@ -133,7 +133,14 @@ android {
     }
     sourceSets.getByName("main").assets.directories.add("../../packages/converter-core/musica-catalogo")
     sourceSets.getByName("main").assets.directories.add("../../packages/converter-core/idiomas")
+    sourceSets.getByName("main").assets.directories.add("../../public/licencas/player")
+    // Catálogo do tradutor de legendas do Player (modelos.json, o mesmo do site e do Windows).
+    sourceSets.getByName("main").assets.directories.add("../../packages/converter-core/player-traducao")
     sourceSets.getByName("androidTest").assets.directories.add("../../public/idiomas/v1")
+    sourceSets.getByName("androidTest").assets.directories.add("../../fixtures/player/documents")
+    sourceSets.getByName("androidTest").assets.directories.add("../../fixtures/player/subtitles")
+    sourceSets.getByName("androidTest").assets.directories.add("../../packages/player-contracts/fixtures")
+    sourceSets.getByName("androidTest").assets.directories.add("../../fixtures/player/images")
     packaging {
         resources.excludes += setOf("META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*")
         // O FFmpeg é um executável (libffmpeg.so): o Android precisa extraí-lo para a pasta
@@ -144,6 +151,46 @@ android {
 
 kotlin {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
+}
+
+abstract class CompilarPlayer : Exec() {
+    @get:OutputDirectory abstract val bibliotecas: DirectoryProperty
+}
+
+abstract class PrepararVideoPlayer : DefaultTask() {
+    @get:InputFiles abstract val videos: ConfigurableFileCollection
+    @get:OutputDirectory abstract val assets: DirectoryProperty
+
+    @TaskAction
+    fun copiar() {
+        val pasta = assets.get().asFile.apply { mkdirs() }
+        for (origem in videos.files) origem.copyTo(pasta.resolve(origem.name), overwrite = true)
+    }
+}
+
+val prepararVideoPlayer by tasks.registering(PrepararVideoPlayer::class) {
+    val fixtures = rootProject.layout.projectDirectory.dir("../fixtures/player")
+    videos.from(fixtures.file("two-audio-tracks.webm"), fixtures.file("av/flash.mp4"), fixtures.file("av/flash.webm"),
+        fixtures.file("av/hdr-pq.webm"), fixtures.file("av/hdr-hlg.webm"))
+    assets.set(layout.buildDirectory.dir("player/test-assets"))
+}
+
+val ndkDoPlayer = androidComponents.sdkComponents.ndkDirectory
+val compilarPlayer by tasks.registering(CompilarPlayer::class) {
+    val repo = rootProject.projectDir.parentFile
+    workingDir(repo)
+    inputs.files(fileTree(repo.resolve("native/slt-player")) { include("src/**/*.rs", "Cargo.*") })
+    inputs.file(repo.resolve("scripts/player/build.mjs"))
+    inputs.property("ndkVersion", "27.0.12077973")
+    bibliotecas.set(layout.buildDirectory.dir("player/jniLibs"))
+    doFirst {
+        commandLine("node", "scripts/player/build.mjs", "android", bibliotecas.get().asFile.absolutePath,
+            ndkDoPlayer.get().asFile.absolutePath)
+    }
+}
+androidComponents.onVariants { variant ->
+    variant.sources.jniLibs?.addGeneratedSourceDirectory(compilarPlayer, CompilarPlayer::bibliotecas)
+    variant.androidTest?.sources?.assets?.addGeneratedSourceDirectory(prepararVideoPlayer, PrepararVideoPlayer::assets)
 }
 
 val verificarPesosDoEditor by tasks.registering(Exec::class) {
@@ -158,7 +205,9 @@ dependencies {
     implementation(files("libs/sherpa-onnx-1.13.8.aar"))
     implementation("com.google.oboe:oboe:1.11.0")
     implementation("androidx.core:core-ktx:1.17.0")
+    implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
@@ -180,6 +229,7 @@ dependencies {
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     // HTML e EPUB (documentos): um leitor que aguenta HTML malformado.
     implementation("org.jsoup:jsoup:1.18.3")
+    implementation("com.caverock:androidsvg:1.4")
 
     // A compra na versão da Google Play. Fala com a Play Store por IPC: quem acessa a rede é a
     // Play Store, não o app.

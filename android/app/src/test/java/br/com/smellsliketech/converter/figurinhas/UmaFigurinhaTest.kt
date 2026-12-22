@@ -25,6 +25,17 @@ class UmaFigurinhaTest {
     }
 
     @Test
+    fun copiaDoSomAcompanhaAImagemSemDuplicarOArquivo() {
+        val misto = pacote(2).copy(figurinhas = listOf(
+            Figurinha("01.webp", listOf("😀"), EstadoDoSom.PRONTO),
+            Figurinha("02.webp", listOf("😀")),
+        ))
+        assertTrue(misto.temSom)
+        assertEquals(listOf("01.opus", null, "01-copia2.opus"), misto.figurinhasParaOWhatsApp.map { it.nomeDoSom })
+        assertEquals("01.opus", PacoteDeFigurinhas.original("01-copia2.opus"))
+    }
+
+    @Test
     fun pacoteVazioNaoVai() {
         assertFalse(pacote(0).prontoParaWhatsApp)
         assertTrue(pacote(0).figurinhasParaOWhatsApp.isEmpty())

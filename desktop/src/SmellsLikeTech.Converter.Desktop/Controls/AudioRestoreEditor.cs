@@ -58,7 +58,7 @@ public sealed class AudioRestoreEditor : UserControl
         root.Children.Add(new InfoBar
         {
             IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Informational, Title = Linguagem.T("Experimental"),
-            Message = Linguagem.T("Processado neste computador. A restauração estima e limpa; não recria o master original nem devolve o que a compressão ou a gravação cortaram. O original não muda."),
+            Message = (App.Services.MusicTools.UsesRemote ? Linguagem.T("O Apollo roda na sua máquina remota; o resto, neste computador.") + " " : "") + Linguagem.T(App.Services.MusicTools.UsesRemote ? "A restauração estima e limpa; não recria o master original nem devolve o que a compressão ou a gravação cortaram. O original não muda." : "Processado neste computador. A restauração estima e limpa; não recria o master original nem devolve o que a compressão ou a gravação cortaram. O original não muda."),
         });
         if (!MusicNative.HasAudioRestoration)
             root.Children.Add(new InfoBar { IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Warning, Title = Linguagem.T("Núcleo de áudio ausente"), Message = Linguagem.T("Reinstale o aplicativo para usar o restaurador.") });
@@ -112,7 +112,11 @@ public sealed class AudioRestoreEditor : UserControl
             ai.Unchecked += (_, _) => { options = options with { Ai = false }; Build(); };
             root.Children.Add(ai);
         }
-        if (options.Ai || (options.Profile == "manual" && options.Steps.GetValueOrDefault("compressao") > 0)) root.Children.Add(ApolloModel());
+        if (options.Ai || (options.Profile == "manual" && options.Steps.GetValueOrDefault("compressao") > 0))
+        {
+            if (RemoteMotorToggle.Create(Build) is { } remote) root.Children.Add(remote);
+            if (!App.Services.MusicTools.UsesRemote) root.Children.Add(ApolloModel());
+        }
 
         root.Children.Add(Label("O formato vem da lista acima (WAV 24 bits, FLAC 24 bits ou MP3 320 kbps). Salvar em WAV ou FLAC não melhora a qualidade por si: só evita perder mais na hora de gravar."));
         var keep = new CheckBox { Content = Linguagem.T("Manter o volume da entrada (o mesmo loudness em LUFS: mais alto parece melhor sem ser). Desligado, sai em −14 LUFS. Nos dois, o pico fica abaixo de −1 dBTP"), IsChecked = options.KeepVolume };

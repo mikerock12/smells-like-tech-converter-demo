@@ -1,7 +1,10 @@
 "use client";
 
 import { Texto, AtributosTraduzidos } from "@/app/IdiomaDoSite";
+import OsTresEstudios from "../OsTresEstudios";
+import { DialogoDeExclusaoNoEstudio, PesquisaDeProjetos, combinaComAPesquisa } from "@/app/cloud-sync/ExclusaoNoEstudio";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
+import { rangeWithinMedia, takePlayerTransfer, type PlayerTransfer } from "@/lib/player/handoff";
 
 import {
   BPM_MAXIMO,
@@ -45,6 +48,7 @@ import {
 import { registrarCriacao } from "@/lib/musica/cota";
 import { MotorDaMusica, canaisCompartilhados, type EstadoDoMotor, type ResultadoDaEntrada } from "@/lib/musica/motor";
 import { calcularPicos } from "@/lib/musica/picos";
+import { assinaturaDaOnda, calcularOndaDaFaixa } from "@/lib/musica/ondas";
 import { guardarSalvamentoAutomatico, salvarAutomaticamente } from "@/lib/musica/preferencias";
 import { usePlano } from "@/lib/plano/usePlano";
 import BotaoDeCompra from "../../precos/BotaoDeCompra";
@@ -63,10 +67,15 @@ let contador = 0;
 export const novoId = (prefixo: string) => `${prefixo}-${Date.now().toString(36)}${(contador++).toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
 export default function CriacaoMusical() {
+  const [entradaDoPlayer, setEntradaDoPlayer] = useState<PlayerTransfer>();
   const { plano, pronto } = usePlano();
   const [lista, setLista] = useState<ResumoDoProjeto[] | null>(null);
   const [projeto, setProjeto] = useState<ProjetoMusical | null>(null);
   const [picos, setPicos] = useState<Map<string, Float32Array>>(() => new Map());
+  /** A onda de cada faixa como ela soa (volume, pan, ganho dos clipes e efeitos). */
+  const [ondas, setOndas] = useState<Map<string, Float32Array>>(() => new Map());
+  const assinaturasDasOndas = useRef(new Map<string, string>());
+  const [versaoDasTransformadas, setVersaoDasTransformadas] = useState(0);
   const [estado, setEstado] = useState<EstadoDoMotor>({ quadro: 0, tocando: false, medidores: {} });
   const [gravando, setGravando] = useState<string | null>(null);
   const [entrada, setEntrada] = useState<ResultadoDaEntrada | null>(null);
@@ -78,6 +87,9 @@ export default function CriacaoMusical() {
   const [erro, setErro] = useState<string | null>(null);
   const [bloqueio, setBloqueio] = useState<string | null>(null);
   const [salvo, setSalvo] = useState<"salvo" | "salvando" | "erro" | "pendente">("salvo");
+  const [pesquisa, setPesquisa] = useState("");
+  const [excluindo, setExcluindo] = useState<{ id: string; titulo: string } | null>(null);
+  const [avisoDaLista, setAvisoDaLista] = useState<string | null>(null);
   const [automatico, setAutomatico] = useState(salvarAutomaticamente);
   const [saidaPendente, setSaidaPendente] = useState(false);
   const [soltas, setSoltas] = useState<{ id: string; quadros: number; canais: number }[]>([]);
@@ -104,7 +116,11 @@ export default function CriacaoMusical() {
 
   useEffect(() => {
     let vivo = true;
-    queueMicrotask(() => setArmazenamento(temArmazenamento()));
+    queueMicrotask(() => {
+      if (!vivo) return;
+      setArmazenamento(temArmazenamento());
+      setEntradaDoPlayer(takePlayerTransfer("music-studio"));
+    });
     (temArmazenamento() ? listarProjetos().catch(() => []) : Promise.resolve([])).then((l) => {
       if (vivo) setLista(l);
     });
@@ -151,6 +167,7 @@ export default function CriacaoMusical() {
           setErro(e instanceof Error ? e.message : String(e));
         } finally {
           if (numero === preparacao.current) setCarregando(null);
+          setVersaoDasTransformadas((v) => v + 1);
           resolve();
         }
       }, espera);
@@ -232,6 +249,8 @@ export default function CriacaoMusical() {
       for (const id of [...midias.current.keys()]) m.removerMidia(id);
       midias.current.clear();
       setPicos(new Map());
+      setOndas(new Map());
+      assinaturasDasOndas.current.clear();
       historico.current = { antes: [], depois: [], ultima: 0, chave: null };
       setPassos({ desfazer: 0, refazer: 0 });
       atual.current = p;
@@ -303,7 +322,7 @@ export default function CriacaoMusical() {
   }, [abrir, plano]);
 
   /** Cada arquivo de áudio vira uma faixa nova, no cursor; o original não é tocado. */
-  const importarAudios = useCallback(async (arquivos: File[]) => {
+  const importarAudios = useCallback(async (arquivos: File[], entrada?: PlayerTransfer) => {
     const p = atual.current;
     if (!p) return;
     const m = await garantirMotor();
@@ -319,9 +338,12 @@ export default function CriacaoMusical() {
         await salvarMidia(p.id, midiaId, canais, TAXA);
         await carregarMidia(p.id, midiaId, canais);
         const inicio = Math.max(0, Math.round(m.estado.quadro));
+        const intervalo = arquivo === entrada?.file ? rangeWithinMedia(entrada.range, buffer.duration, TAXA) : undefined;
         mudar((q) => {
           const nome = arquivo.name.replace(/\.[^.]+$/, "").slice(0, 60);
-          const faixa: Faixa = { ...novaFaixa(novoId("faixa"), nome, q.faixas.length), clipes: [{ id: novoId("clipe"), midia: midiaId, inicio, inicioNaMidia: 0, duracao: canais[0].length, ganhoDb: 0, entradaSuave: 0, saidaSuave: 0, mudo: false, nome }] };
+          const faixa: Faixa = { ...novaFaixa(novoId("faixa"), nome, q.faixas.length), clipes: [{ id: novoId("clipe"), midia: midiaId, inicio,
+            inicioNaMidia: intervalo?.from ?? 0, duracao: intervalo ? intervalo.to - intervalo.from : canais[0].length,
+            ganhoDb: 0, entradaSuave: 0, saidaSuave: 0, mudo: false, nome }] };
           return { ...q, midias: [...q.midias, { id: midiaId, nome: arquivo.name, formato: "wav", taxa: TAXA, canais: canais.length, quadros: canais[0].length, bits: 32, origem: arquivo.name }], faixas: [...q.faixas, faixa] };
         });
       } catch (e) {
@@ -546,14 +568,49 @@ export default function CriacaoMusical() {
     return mapa;
   }, [prepararTransformacoes]);
 
+  // Recalcula, sem pressa e uma faixa por vez, a onda das faixas que mudaram.
+  useEffect(() => {
+    const p = projeto;
+    if (!p) return;
+    let cancelado = false;
+    const temporizador = setTimeout(async () => {
+      const mapa = new Map<string, FonteDeAudio>();
+      for (const [id, canais] of midias.current) mapa.set(id, fonteDaMemoria(canais));
+      for (const [id, canais] of transformadas.current) mapa.set(id, fonteDaMemoria(canais));
+      const prontas = new Set(transformadas.current.keys());
+      const carregadas = new Set(picos.keys());
+      const novas = new Map<string, Float32Array>();
+      let mudou = false;
+      for (const faixa of p.faixas) {
+        const assinatura = assinaturaDaOnda(p, faixa, prontas, carregadas);
+        if (assinaturasDasOndas.current.get(faixa.id) === assinatura) continue;
+        const onda = await calcularOndaDaFaixa(p, faixa, mapa, () => cancelado);
+        if (cancelado) return;
+        assinaturasDasOndas.current.set(faixa.id, assinatura);
+        if (onda) novas.set(faixa.id, onda);
+        else novas.set(faixa.id, new Float32Array(0));
+        mudou = true;
+      }
+      if (!mudou) return;
+      setOndas((anterior) => {
+        const proximo = new Map(anterior);
+        for (const [id, onda] of novas) if (onda.length) proximo.set(id, onda); else proximo.delete(id);
+        for (const id of [...proximo.keys()]) if (!p.faixas.some((f) => f.id === id)) proximo.delete(id);
+        return proximo;
+      });
+    }, 350);
+    return () => { cancelado = true; clearTimeout(temporizador); };
+  }, [projeto, picos, versaoDasTransformadas]);
+
   // ==================== tela ====================
 
   if (!projeto) {
     return (
       <section className="estudio musica">
-        <a className="estudio__voltar musica__voltar" href="/estudio"><Texto mensagem={"← Estúdio de vídeo"} /></a>
-        <span className="estudio__selo"><Texto mensagem={"Estúdio · Criação musical"} /></span>
+        <OsTresEstudios atual="musica" />
+        <span className="estudio__selo"><Texto mensagem={"Estúdio Musical"} /></span>
         <h1><Texto mensagem={"Grave, mixe e separe faixas no navegador"} /></h1>
+        {entradaDoPlayer && <p className="estudio__dica" role="status"><Texto mensagem="Arquivo do SLT Player" /> · {entradaDoPlayer.file.name}</p>}
         <p className="estudio__dica"><Texto mensagem={"Grave uma faixa ouvindo as outras, importe áudios, separe voz, bateria e baixo por IA, aplique efeitos e exporte. Tudo fica neste aparelho: nenhum arquivo é enviado. Use fones com fio (ou uma interface de áudio): com fone Bluetooth o atraso varia e a gravação sai fora do tempo."} /></p>
         {!armazenamento && <p className="estudio__erro"><Texto mensagem={"Este navegador não tem armazenamento local para projetos (OPFS). Use o Chrome, o Edge, o Firefox ou o Safari atualizados."} /></p>}
         {pronto && plano === "gratis" && <p className="estudio__dica"><Texto mensagem={"No grátis cabe "} /><strong><Texto mensagem={"um projeto musical novo por semana"} /></strong><Texto mensagem={"; reabrir, gravar mais e exportar o mesmo projeto não contam. O Pro não tem limite."} /></p>}
@@ -579,19 +636,30 @@ export default function CriacaoMusical() {
         {lista && lista.length > 0 && (
           <div className="estudio__rede">
             <h2><Texto mensagem={"Projetos neste aparelho"} /></h2>
+            <PesquisaDeProjetos valor={pesquisa} mudar={setPesquisa} />
+            {lista.every((r) => !combinaComAPesquisa(r.titulo, pesquisa)) && <p className="estudio__dica"><Texto mensagem={"Nenhum projeto com esse nome."} /></p>}
             <ul className="musica__projetos">
-              {lista.map((r) => (
+              {lista.filter((r) => combinaComAPesquisa(r.titulo, pesquisa)).map((r) => (
                 <li key={r.id}>
                   <button type="button" className="estudio__cartao" onClick={() => void abrirSalvo(r)} disabled={!!carregando}>
                     <strong><Texto mensagem={r.titulo} /></strong>
                     <span>{(r.semProjeto ? <Texto mensagem={"O arquivo do projeto se perdeu; as tomadas ficaram. Toque para recuperar."} /> : `${r.faixas} ${r.faixas === 1 ? "faixa" : "faixas"} · ${new Date(r.atualizado).toLocaleString("pt-BR")}`)}</span>
                   </button>
-                  <button type="button" className="estudio__icone" aria-label={`Apagar ${r.titulo}`} onClick={async () => { if (confirm(`Apagar “${r.titulo}” e as gravações dele deste aparelho? Não dá para desfazer.`)) { await apagarProjeto(r.id); await recarregarLista(); } }}>✕</button>
+                  <button type="button" className="estudio__icone" aria-label={`Excluir ${r.titulo}`} onClick={() => setExcluindo({ id: r.id, titulo: r.titulo })}>✕</button>
                 </li>
               ))}
             </ul>
           </div>
         )}
+        {excluindo && (
+          <DialogoDeExclusaoNoEstudio
+            alvo={excluindo}
+            apagarLocal={() => apagarProjeto(excluindo.id)}
+            aoConcluir={(msg) => { setExcluindo(null); void recarregarLista(); setAvisoDaLista(msg); }}
+            cancelar={() => setExcluindo(null)}
+          />
+        )}
+        {avisoDaLista && <p className="estudio__dica" role="status">{avisoDaLista}</p>}
       </section>
     );
   }
@@ -620,6 +688,10 @@ export default function CriacaoMusical() {
           <AtributosTraduzidos atributos={["title"]}><button type="button" className="button button--ghost" onClick={refazer} disabled={!passos.refazer} title="Refazer (Ctrl+Shift+Z)"><Texto mensagem={"↷ Refazer"} /></button></AtributosTraduzidos>
           <label className="button button--ghost"><Texto mensagem={"Importar áudio"} /><input type="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg,.opus,.aac" multiple hidden onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ""; if (f.length) void importarAudios(f); }} />
           </label>
+          {entradaDoPlayer && <button type="button" className="button button--ghost" disabled={!!carregando} onClick={() => {
+            setEntradaDoPlayer(undefined);
+            void importarAudios([entradaDoPlayer.file], entradaDoPlayer);
+          }}><Texto mensagem="Adicionar arquivo do SLT Player" /> · {entradaDoPlayer.file.name}</button>}
           <button type="button" className="button button--ghost" onClick={() => void baixarProjeto()}><Texto mensagem={"Salvar .sltmusic"} /></button>
         </div>
       </header>
@@ -680,7 +752,7 @@ export default function CriacaoMusical() {
       )}
       {carregando && <p className="estudio__dica" aria-live="polite">{carregando}…</p>}
 
-      <LinhaDoTempoMusical projeto={projeto} picos={picos} estado={estado} zoom={zoom} mudar={mudar} irPara={irPara} selecao={selecao} selecionar={setSelecao} gravando={gravando}
+      <LinhaDoTempoMusical projeto={projeto} picos={picos} ondas={ondas} estado={estado} zoom={zoom} mudar={mudar} irPara={irPara} selecao={selecao} selecionar={setSelecao} gravando={gravando}
         aplicarEfeitoAoTrecho={async (faixa, clipe, inicio, fim, efeito) => {
           const canais = midias.current.get(clipe.midia);
           if (!canais) return false;

@@ -61,6 +61,8 @@ internal class MiniaturasDoCatalogo(contexto: Context, personalizarTransporte: (
         .diskCache(null)
         .build()
 
+    init { br.com.smellsliketech.converter.MemoriaDoApp.registrar(this) { it.carregador.memoryCache?.clear() } }
+
     suspend fun carregar(item: StickerDoCatalogo): Drawable {
         val dado = if (item.fonte == "noto") "file:///android_asset/${item.previa}" else item.previa
         val politica = if (item.fonte == "giphy") CachePolicy.DISABLED else CachePolicy.ENABLED

@@ -1,6 +1,10 @@
 package br.com.smellsliketech.converter.imagem
 
+import android.app.Application
 import android.graphics.Color
+import android.net.Uri
+import br.com.smellsliketech.converter.ui.EditorImagemModelo
+import com.awxkee.jxlcoder.JxlCoder
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertArrayEquals
@@ -15,6 +19,54 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class ProjetoImagemNoAparelhoTest {
+    @Test fun exportaColagemJxlValidaAntesDeEscolherDestino() {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val app = inst.targetContext.applicationContext as Application
+        val modelo = EditorImagemModelo(app)
+        val pasta = File(app.cacheDir, "teste-colagem-jxl").apply { mkdirs() }
+        val fotos = List(4) { i ->
+            val foto = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
+            foto.eraseColor(Color.rgb(80 + 20 * i, 40, 140))
+            val arquivo = File(pasta, "$i.png")
+            arquivo.outputStream().use { foto.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            foto.recycle()
+            Uri.fromFile(arquivo)
+        }
+        fun executar(bloco: () -> Unit) {
+            inst.runOnMainSync(bloco)
+            repeat(1200) {
+                var terminou = false
+                inst.runOnMainSync { terminou = !modelo.ocupado }
+                if (terminou) return
+                Thread.sleep(100)
+            }
+            error(modelo.operacao)
+        }
+        try {
+            for (tema in TemaDaColagem.entries) {
+                executar { modelo.criarColagem(tema, fotos.take(tema.espacos.size)) }
+                assertTrue(modelo.mensagem, modelo.documento != null)
+                var pronta: String? = null
+                executar { modelo.prepararExportacao("jxl", false, 0) { pronta = it } }
+                val nome = checkNotNull(pronta) { modelo.mensagem }
+                val temporaria = File(app.cacheDir, nome)
+                val bytes = temporaria.readBytes()
+                assertTrue(bytes.isNotEmpty())
+                val destino = File(pasta, "colagem.jxl").apply { writeBytes(byteArrayOf()) }
+                executar { modelo.concluirExportacao(Uri.fromFile(destino), nome) }
+                assertEquals(modelo.mensagem, Uri.fromFile(destino), modelo.ultimaExportacaoUri)
+                assertTrue(!temporaria.exists())
+                assertArrayEquals(bytes, destino.readBytes())
+                val imagem = JxlCoder.decode(destino.readBytes())
+                assertEquals(tema.largura, imagem.width)
+                assertEquals(tema.altura, imagem.height)
+                imagem.recycle()
+            }
+            executar { modelo.prepararExportacao("invalido", false, 480) { error("Abriu o seletor sem imagem") } }
+            assertTrue(modelo.mensagem.isNotBlank() && modelo.ultimaExportacaoUri == null)
+        } finally { pasta.deleteRecursively() }
+    }
+
     @Test fun todosOsTemasGeramColagensEditaveisQueReabrem() {
         val cores = List(4) { i -> Color.rgb(14 + 31 * i, 112, 215 - 32 * i) }
         val fotos = List(4) { i ->

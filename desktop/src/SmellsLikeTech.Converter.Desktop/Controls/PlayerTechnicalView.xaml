@@ -1,0 +1,23 @@
+<UserControl
+    x:Class="SmellsLikeTech.Converter.Desktop.Controls.PlayerTechnicalView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:i="using:SmellsLikeTech.Converter.Desktop">
+    <StackPanel Spacing="8">
+        <Button x:Name="Toggle" Content="{i:Traducao Original='Informações técnicas'}" Click="OnToggle" />
+        <StackPanel x:Name="Panel" Spacing="10" Visibility="Collapsed">
+            <TextBox x:Name="RemoteUrl" PlaceholderText="https://exemplo.com/midia" MaxLength="2048"
+                     AutomationProperties.Name="{i:Traducao Original='Abrir URL HTTP(S) pública'}" />
+            <Button x:Name="OpenRemote" Content="{i:Traducao Original='Abrir URL'}" Click="OnOpenRemote" />
+            <TextBlock Text="{i:Traducao Original='Sem cookies nem abertura automática. Redes locais e privadas são bloqueadas; cada redirect e DNS é revalidado.'}"
+                       TextWrapping="Wrap" Opacity="0.75" />
+            <TextBlock x:Name="Error" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock x:Name="Metrics" TextWrapping="Wrap" AutomationProperties.Name="{i:Traducao Original='Métricas locais'}" />
+            <Button Content="{i:Traducao Original='Atualizar métricas'}" Click="OnRefresh" />
+            <Button Content="{i:Traducao Original='Exportar diagnóstico'}" Click="OnExport" />
+            <Button Content="{i:Traducao Original='Consultar capabilities'}" Click="OnCapabilities" />
+            <TextBlock x:Name="Capabilities" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="360"
+                       ScrollViewer.VerticalScrollBarVisibility="Auto" IsTextSelectionEnabled="True" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

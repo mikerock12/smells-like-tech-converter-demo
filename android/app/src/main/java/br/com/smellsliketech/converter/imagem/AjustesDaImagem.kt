@@ -270,8 +270,12 @@ internal object AjustesDaImagem {
         return saida
     }
 
-    /** Três caixas separáveis aproximam a gaussiana da prévia em tempo linear no número de pixels. */
-    private fun desfoqueDaPrevia(canal: DoubleArray, w: Int, h: Int, sigma: Double): DoubleArray {
+    /**
+     * Acima de σ = 2, três caixas separáveis aproximam a gaussiana em tempo linear no número de pixels,
+     * na prévia e na exportação (a gaussiana exata levava minutos numa foto grande). A mesma conta do
+     * `desfocar` do núcleo JS e do C#.
+     */
+    private fun desfoqueEmCaixas(canal: DoubleArray, w: Int, h: Int, sigma: Double): DoubleArray {
         val ideal = sqrt(4 * sigma * sigma + 1)
         val menor = max(1, floor(ideal).toInt() or 1).let { if (it > ideal) it - 2 else it }
         val maiores = ((3 * (4 * sigma * sigma + 1 - menor * menor)) / (4 * menor + 4) + 0.5).toInt().coerceIn(0, 3)
@@ -299,6 +303,7 @@ internal object AjustesDaImagem {
     }
 
     /** A camada inteira (RGBA8 sem pré-multiplicar) pelos ajustes, no lugar. */
+    @Suppress("UNUSED_PARAMETER") // A prévia e a exportação usam o mesmo desfoque desde a 1.0.56.
     fun aplicar(pixels: ByteArray, w: Int, h: Int, a: Ajustes, semente: Int, previa: Boolean = false, inicioY: Int = 0, alturaInteira: Int = h) {
         if (a.neutro) return
         val tabelas = tabelasTonais(a)
@@ -323,7 +328,7 @@ internal object AjustesDaImagem {
                 for (k in 0..2) canais[k][i] = rgb[k]
             }
             val sigma = a.desfoque / 2
-            if (sigma > 0) for (k in 0..2) canais[k] = if (previa && sigma > 2) desfoqueDaPrevia(canais[k], w, h, sigma)
+            if (sigma > 0) for (k in 0..2) canais[k] = if (sigma > 2) desfoqueEmCaixas(canais[k], w, h, sigma)
                 else gauss(canais[k], w, h, sigma)
             if (a.nitidez > 0) for (k in 0..2) {
                 val suave = gauss(canais[k], w, h, 1.0)

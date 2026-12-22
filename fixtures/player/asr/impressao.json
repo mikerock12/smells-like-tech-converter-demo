@@ -1,0 +1,30 @@
+{
+  "formula": "SHA-256(\"slt-player-asr-v1\\n\" + tamanho + \"\\n\" + modelo + \"\\n\" + idioma + \"\\n\" + primeiro MiB + último MiB sem sobrepor)",
+  "byte": "(i * 31 + 7) & 255",
+  "cases": [
+    {
+      "size": 0,
+      "model": "small",
+      "language": "pt",
+      "key": "a1daa6a60bd16290f6aa5af59be00587a8f3216fba88fbb0ee4ee8503d27153c"
+    },
+    {
+      "size": 10,
+      "model": "tiny",
+      "language": "auto",
+      "key": "d839933c6cdba3d90d6db3a477e7b10026ea6e1938487043b3a71f86c3f7b2ef"
+    },
+    {
+      "size": 1048586,
+      "model": "base",
+      "language": "pt",
+      "key": "3ccb7c80ff8ed61ef7a6a69d17c2c387a3e6164075bed3fd56e7eb93c6da93e9"
+    },
+    {
+      "size": 3145733,
+      "model": "large-v3-turbo",
+      "language": "en",
+      "key": "d4afcd3ad2a0514165983a7d4407e1a8ad36f8083351c50da4e16b4a74c0a0cc"
+    }
+  ]
+}

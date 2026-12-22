@@ -52,6 +52,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Checkbox
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
+import br.com.smellsliketech.converter.figurinhas.EstadoDoSom
 import br.com.smellsliketech.converter.figurinhas.EfeitosDoSom
 import br.com.smellsliketech.converter.figurinhas.PresetDoSom
 import br.com.smellsliketech.converter.figurinhas.SomDaFigurinha
@@ -70,6 +71,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -277,6 +281,11 @@ private fun DetalheDoPacote(
                 val editavel = remember(pacote.id, pacote.versao, figurinha.arquivo) { modelo.podeEditar(pacote, figurinha) }
                 Box(Modifier.size(96.dp).clip(RoundedCornerShape(8.dp)).fundoXadrez().clickable { editar(pacote, figurinha) }) {
                     if (imagem != null) Image(imagem.asImageBitmap(), contentDescription = traduz("Editar figurinha {0}", (figurinha.emojis.joinToString(" ")).toString()), modifier = Modifier.fillMaxSize())
+                    if (figurinha.som != EstadoDoSom.SEM_SOM) {
+                        Text("♪", color = Color.White, fontSize = 16.sp,
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(3.dp).clip(CircleShape)
+                                .background(Color(0x99000000)).padding(horizontal = 6.dp))
+                    }
                     if (editavel) {
                         Text(
                             "✎", color = Color.White, fontSize = 13.sp,
@@ -297,6 +306,7 @@ private fun DetalheDoPacote(
                 ) { Text("＋", fontSize = 28.sp) }
             }
         }
+        if (pacote.temSom) Dica(traduz("O som vai no pacote. Use o WhatsApp 2.26.48.10 ou mais recente. Versões anteriores importam só a imagem."))
         if (instalados.isEmpty()) {
             Aviso(traduz("O WhatsApp não está instalado neste celular."))
         } else if (!pacote.prontoParaWhatsApp) {
@@ -307,7 +317,7 @@ private fun DetalheDoPacote(
         val enviarUma = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { resultado ->
             if (resultado.resultCode == Activity.RESULT_OK) modelo.aviso = "Figurinha enviada ao WhatsApp."
         }
-        if (pacote.figurinhas.size == 1) instalados.forEach { whatsapp ->
+        if (pacote.figurinhas.size == 1 && !pacote.temSom) instalados.forEach { whatsapp ->
             if (remember(whatsapp) { WhatsApp.aceitaUma(contexto, whatsapp) }) OutlinedButton(
                 onClick = { modelo.enviarUmaAoWhatsApp(pacote, pacote.figurinhas.first(), whatsapp) { enviarUma.launch(it) } },
                 modifier = Modifier.fillMaxWidth(),
@@ -321,7 +331,11 @@ private fun DetalheDoPacote(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 val nome = if (whatsapp == WhatsApp.BUSINESS) "WhatsApp Business" else "WhatsApp"
-                Text(if (jaEsta) "Já está no $nome (atualizado sozinho)" else "Adicionar ao $nome")
+                Text(when {
+                    jaEsta && pacote.temSom -> traduz("Atualizar pacote no {0}", nome)
+                    jaEsta -> "Já está no $nome (atualizado sozinho)"
+                    else -> "Adicionar ao $nome"
+                })
             }
         }
         if (pacote.figurinhas.isNotEmpty()) Dica(traduz("Toque numa figurinha para editar de novo."))
@@ -776,22 +790,55 @@ internal fun GuiasDoEnquadramento(modelo: FigurinhasViewModel) {
 @Composable
 private fun PreviaFinal(modelo: FigurinhasViewModel, salvar: () -> Unit) {
     val previa = modelo.previaFinal ?: return
+    // Cada "Ver de novo" recomeça a animação e o som juntos, como no WhatsApp.
+    var rodada by remember(previa) { mutableIntStateOf(0) }
+    var tocando by remember(previa) { mutableStateOf<android.media.MediaPlayer?>(null) }
+    DisposableEffect(previa) {
+        val tocador = previa.som?.let { som ->
+            runCatching {
+                android.media.MediaPlayer().apply {
+                    setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                    setDataSource(som.absolutePath)
+                    // Com o áudio do vídeo, o som tem exatamente um ciclo e volta junto com o primeiro quadro.
+                    isLooping = previa.somEmLaco
+                    prepare()
+                }
+            }.getOrNull()
+        }
+        tocando = tocador
+        onDispose { tocador?.runCatching { stop(); release() }; tocando = null }
+    }
     AlertDialog(
         onDismissRequest = { modelo.exibindoPreviaFinal = false },
         title = { Text(traduz("Assim vai ficar")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)).fundoXadrez()) {
-                    AndroidView(
-                        factory = { contexto -> android.widget.ImageView(contexto).apply { scaleType = android.widget.ImageView.ScaleType.FIT_CENTER } },
-                        update = { vista ->
-                            val desenho = android.graphics.ImageDecoder.decodeDrawable(android.graphics.ImageDecoder.createSource(previa.arquivo))
-                            vista.setImageDrawable(desenho)
-                            // Sem forçar a repetição: a prévia toca as vezes que a figurinha tem gravadas.
-                            (desenho as? android.graphics.drawable.AnimatedImageDrawable)?.start()
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)).fundoXadrez()
+                    .semantics { contentDescription = traduz(if (previa.som != null) "Prévia da figurinha com som" else "Prévia da figurinha") }) {
+                    key(rodada) {
+                        AndroidView(
+                            factory = { contexto -> android.widget.ImageView(contexto).apply { scaleType = android.widget.ImageView.ScaleType.FIT_CENTER } },
+                            update = { vista ->
+                                val desenho = android.graphics.ImageDecoder.decodeDrawable(android.graphics.ImageDecoder.createSource(previa.arquivo))
+                                vista.setImageDrawable(desenho)
+                                val animada = desenho as? android.graphics.drawable.AnimatedImageDrawable
+                                val tocador = tocando
+                                if (animada != null && tocador != null) {
+                                    // Quando a figurinha para (repetições contadas), o som para junto.
+                                    animada.registerAnimationCallback(object : android.graphics.drawable.Animatable2.AnimationCallback() {
+                                        override fun onAnimationEnd(drawable: android.graphics.drawable.Drawable?) {
+                                            if (previa.somEmLaco) tocador.runCatching { pause() }
+                                        }
+                                    })
+                                }
+                                tocador?.runCatching { seekTo(0); start() }
+                                // Sem forçar a repetição: a prévia toca as vezes que a figurinha tem gravadas.
+                                animada?.start()
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
                 val kb = (previa.bytes + 1023) / 1024
                 Text(
@@ -799,6 +846,12 @@ private fun PreviaFinal(modelo: FigurinhasViewModel, salvar: () -> Unit) {
                     else "Estática · $kb KB de ${Regras.ESTATICA_MAX_BYTES / 1024} KB",
                     fontSize = 13.sp,
                 )
+                if (previa.som != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(traduz("Com som, como vai tocar no WhatsApp."), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { rodada++ }) { Text(traduz("Ver de novo")) }
+                    }
+                }
                 if (previa.encurtada) {
                     Text(
                         "A animação tem movimento demais para os 500 KB do WhatsApp: para manter ${previa.quadrosPorSegundo} quadros/s, ela ficou com " +
@@ -895,8 +948,7 @@ private fun Modifier.fundoXadrez(): Modifier = this.background(Color(0xFF2A2A33)
 
 /**
  * O som da figurinha: galeria, som livre sorteado do catálogo e gravação na hora, com
- * edição rápida. O WhatsApp ainda não abriu a API de figurinhas com som para outros apps;
- * o som fica guardado na figurinha e vai junto quando a API sair.
+ * edição rápida e prévia do trecho que acompanha o pacote.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -906,8 +958,10 @@ private fun AbaDoSom(modelo: FigurinhasViewModel) {
     val microfone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) modelo.alternarGravacaoDoSom() else modelo.aviso = "Sem a permissão do microfone não dá para gravar o som."
     }
-    Dica(traduz("O WhatsApp acabou de lançar as figurinhas com som, mas ainda não liberou para outros apps. O som fica guardado nesta figurinha e vai junto assim que liberar; por enquanto ela vai ao WhatsApp sem som."))
+    Dica(traduz("Escolha ou grave até 10 s de áudio. Adicione o pacote ao WhatsApp e toque na figurinha na conversa para ouvir."))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (modelo.temVideoParaOSom) Button(onClick = modelo::usarAudioDoVideo,
+            enabled = modelo.trabalhandoNoSom == null && !modelo.gravandoSom) { Text(traduz("Usar o áudio do vídeo")) }
         OutlinedButton(onClick = { galeria.launch("audio/*") }, enabled = modelo.trabalhandoNoSom == null && !modelo.gravandoSom) { Text(traduz("Da galeria")) }
         OutlinedButton(onClick = modelo::somAleatorio, enabled = modelo.trabalhandoNoSom == null && !modelo.gravandoSom) { Text(traduz("Som aleatório livre")) }
         Button(onClick = {
@@ -916,11 +970,16 @@ private fun AbaDoSom(modelo: FigurinhasViewModel) {
         }, enabled = modelo.trabalhandoNoSom == null) { Text(if (modelo.gravandoSom) "Parar a gravação" else "Gravar agora") }
     }
     modelo.trabalhandoNoSom?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp) }
-    if (modelo.gravandoSom) Text(traduz("Gravando… até {0} s.", (SomDaFigurinha.DURACAO_MAX_ESTATICA.toInt()).toString()), color = Cores.amarelo, fontSize = 13.sp)
+    if (modelo.gravandoSom) Text(traduz("Gravando… até {0} s.", (SomDaFigurinha.DURACAO_MAX.toInt()).toString()), color = Cores.amarelo, fontSize = 13.sp)
     val som = modelo.som ?: return
     val total = modelo.brutoDoSom?.segundos ?: som.duracao
-    Text(
-        "${when (som.origem) { SomDaFigurinha.Origem.GALERIA -> "Da galeria"; SomDaFigurinha.Origem.CATALOGO_LIVRE -> "Som livre"; SomDaFigurinha.Origem.GRAVACAO -> "Gravado agora" }} · " +
+    if (som.doVideo) {
+        Text(traduz("Áudio do vídeo") + (modelo.nomeDaCamadaDoSom()?.let { " · $it" } ?: ""), fontWeight = FontWeight.SemiBold)
+        Text(traduz("O som acompanha o corte da camada de vídeo e recomeça junto com a animação a cada repetição."),
+            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+    } else Text(
+        "${when (som.origem) { SomDaFigurinha.Origem.GALERIA -> "Da galeria"; SomDaFigurinha.Origem.CATALOGO_LIVRE -> "Som livre"
+            SomDaFigurinha.Origem.GRAVACAO -> "Gravado agora"; SomDaFigurinha.Origem.VIDEO -> "Áudio do vídeo" }} · " +
             "trecho de ${"%.1f".format(som.duracao)} s de ${"%.1f".format(total)} s",
         fontWeight = FontWeight.SemiBold,
     )
@@ -929,13 +988,13 @@ private fun AbaDoSom(modelo: FigurinhasViewModel) {
         Button(onClick = modelo::ouvirSom, enabled = modelo.trabalhandoNoSom == null) { Text(traduz("Ouvir")) }
         OutlinedButton(onClick = modelo::removerSom) { Text(traduz("Tirar o som")) }
     }
-    Rotulado("Começo do trecho") {
+    if (!som.doVideo) Rotulado("Começo do trecho: ${"%.1f".format(som.inicio)} s") {
         Slider(value = som.inicio.toFloat(), onValueChange = { v -> modelo.mudarSom { it.copy(inicio = v.toDouble()) } },
             valueRange = 0f..(total - 0.1).coerceAtLeast(0.1).toFloat())
     }
-    Rotulado("Duração (até ${SomDaFigurinha.duracaoMaxima(modelo.animada).toInt()} s)") {
+    if (!som.doVideo) Rotulado("Duração: ${"%.1f".format(som.duracao)} s (até ${SomDaFigurinha.DURACAO_MAX.toInt()} s)") {
         Slider(value = som.duracao.toFloat(), onValueChange = { v -> modelo.mudarSom { it.copy(duracao = v.toDouble()) } },
-            valueRange = 0.1f..SomDaFigurinha.duracaoMaxima(modelo.animada).toFloat())
+            valueRange = 0.1f..SomDaFigurinha.DURACAO_MAX.toFloat())
     }
     Rotulado("Efeitos prontos") {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -957,9 +1016,9 @@ private fun AbaDoSom(modelo: FigurinhasViewModel) {
             Timbre.entries.forEach { t -> FilterChip(e.timbre == t, { mudar(e.copy(timbre = t)) }, { Text(traduz(t.rotulo)) }) }
         }
     }
-    Rotulado("Reverb") { Slider(value = e.reverb.toFloat(), onValueChange = { mudar(e.copy(reverb = it.toDouble())) }) }
-    Rotulado("Eco") { Slider(value = e.eco.toFloat(), onValueChange = { mudar(e.copy(eco = it.toDouble())) }) }
-    Rotulado("Tremolo") { Slider(value = e.tremolo.toFloat(), onValueChange = { mudar(e.copy(tremolo = it.toDouble())) }) }
+    Rotulado("Reverb: ${(e.reverb * 100).toInt()}%") { Slider(value = e.reverb.toFloat(), onValueChange = { mudar(e.copy(reverb = it.toDouble())) }) }
+    Rotulado("Eco: ${(e.eco * 100).toInt()}%") { Slider(value = e.eco.toFloat(), onValueChange = { mudar(e.copy(eco = it.toDouble())) }) }
+    Rotulado("Tremolo: ${(e.tremolo * 100).toInt()}%") { Slider(value = e.tremolo.toFloat(), onValueChange = { mudar(e.copy(tremolo = it.toDouble())) }) }
     Rotulado("Volume: ${(e.volume * 100).toInt()}%") { Slider(value = e.volume.toFloat(), onValueChange = { mudar(e.copy(volume = it.toDouble())) }, valueRange = 0f..2f) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Checkbox(e.reduzirRuido, { mudar(e.copy(reduzirRuido = it)) }); Text(traduz("Reduzir ruído"))

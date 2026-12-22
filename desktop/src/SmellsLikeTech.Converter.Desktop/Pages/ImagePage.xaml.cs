@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Navigation;
 using SmellsLikeTech.Converter.Composition;
 using SmellsLikeTech.Converter.Desktop.Services;
 using SmellsLikeTech.Converter.Engine.Image;
@@ -69,6 +70,33 @@ public sealed partial class ImagePage : Page
         BuildControls();
     }
 
+    private string? lastExportedImagePath;
+
+    protected override async void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        var handoff = Services.PlayerHandoffService.Take("image-editor");
+        if (handoff is not null && !string.IsNullOrWhiteSpace(handoff.FilePath))
+            await Work(() => OpenPathAsync(handoff.FilePath));
+        else if (e.Parameter is Windows.Storage.StorageFile { Path.Length: > 0 } fromPlayer)
+            await Work(() => OpenPathAsync(fromPlayer.Path));
+        else if (e.Parameter is string docId && !string.IsNullOrWhiteSpace(docId))
+        {
+            var dir = Path.Combine(App.Services.Paths.Root, "imagem", docId);
+            if (File.Exists(Path.Combine(dir, "manifest.json")))
+            {
+                await Work(async () =>
+                {
+                    project = await Task.Run(() => ImageProject.OpenFromDirectory(dir));
+                    undo.Clear();
+                    redo.Clear();
+                    selectedId = project.Document.Layers.LastOrDefault()?.Id;
+                    await Refresh();
+                });
+            }
+        }
+    }
+
     private void BuildControls()
     {
         BlendMode.ItemsSource = BlendLabels;
@@ -83,6 +111,7 @@ public sealed partial class ImagePage : Page
         {
             var s = new Slider { Header = label, Minimum = min, Maximum = max, StepFrequency = step };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(s, label);
+            Controls.SliderValue.InHeader(s);
             adjust[key] = s;
             AdjustPanel.Children.Add(s);
         }
@@ -123,10 +152,19 @@ public sealed partial class ImagePage : Page
             for (var k = 0; k < 3; k++)
             {
                 var s = new Slider { Header = parts[k], Minimum = k == 0 ? -180 : -1, Maximum = k == 0 ? 180 : 1, StepFrequency = k == 0 ? 1 : 0.01 };
+                Controls.SliderValue.InHeader(s, k == 0 ? v => $"{v:0}°" : Controls.SliderValue.Percent);
                 hsl[i, k] = s;
                 HslPanel.Children.Add(s);
             }
         }
+        Controls.SliderValue.InHeader(EraserSize, v => $"{v:0} px");
+        Controls.SliderValue.InHeader(OpacitySlider, Controls.SliderValue.Percent);
+        Controls.SliderValue.InHeader(LayerScale, Controls.SliderValue.Percent);
+        Controls.SliderValue.InHeader(Angle, v => $"{v:0}°");
+        Controls.SliderValue.InHeader(LineHeight);
+        Controls.SliderValue.InHeader(MaskSoftness, Controls.SliderValue.Percent);
+        Controls.SliderValue.InHeader(BrushSize, v => $"{v:0} px");
+        Controls.SliderValue.InHeader(BrushHardness, Controls.SliderValue.Percent);
         BrushTool.Checked += (_, _) => RemoveTool.IsChecked = false;
         RemoveTool.Checked += (_, _) => BrushTool.IsChecked = false;
         // Toda mudança no painel agenda a aplicação na camada.
@@ -157,7 +195,7 @@ public sealed partial class ImagePage : Page
     {
         if (busy) return;
         busy = true;
-        Toolbar.IsEnabled = Inspector.IsEnabled = false;
+        Toolbar.IsEnabled = Inspector.IsEnabled = CompositionGroup.IsEnabled = false;
         Status.Text = Linguagem.T("Processando…");
         try { await action(); if (Status.Text == Linguagem.T("Processando…")) Status.Text = ""; }
         catch (Exception e) { Status.Text = e.Message; }
@@ -166,7 +204,7 @@ public sealed partial class ImagePage : Page
             busy = false;
             Toolbar.IsEnabled = true;
             var open = project != null;
-            SaveButton.IsEnabled = ExportButton.IsEnabled = AddTextButton.IsEnabled = AddShape.IsEnabled = RotateButton.IsEnabled = CropButton.IsEnabled = open;
+            SaveButton.IsEnabled = ExportButton.IsEnabled = AddTextButton.IsEnabled = AddShape.IsEnabled = RotateButton.IsEnabled = CompositionGroup.IsEnabled = open;
             var layer = CurrentLayer();
             Inspector.IsEnabled = UpButton.IsEnabled = DownButton.IsEnabled = DuplicateButton.IsEnabled = DeleteButton.IsEnabled = BrushTool.IsEnabled = layer is not null;
             RemoveTool.IsEnabled = layer?.Tipo == "foto";
@@ -186,13 +224,24 @@ public sealed partial class ImagePage : Page
         Layers.SelectedIndex = index < 0 ? -1 : layers.Length - 1 - index;
         loading = false;
         if (index >= 0) LoadLayer(layers[index]);
-        CanvasBackground.Text = p.Document.Canvas.Fundo ?? "";
+        BuildComposition();
         var data = await Task.Run(() => p.Render(MagickFormat.Png));
         using var stream = new MemoryStream(data).AsRandomAccessStream();
         var bmp = new BitmapImage();
         await bmp.SetSourceAsync(stream);
         Preview.Source = bmp;
         EmptyText.Visibility = Visibility.Collapsed;
+        var snapshot = p;
+        var targetDir = Path.Combine(App.Services.Paths.Root, "imagem", snapshot.Document.DocumentId);
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                snapshot.SaveToDirectory(targetDir);
+                App.Services.CloudSync.NotifyProjectSaved();
+            }
+            catch { }
+        });
     }
 
     private static void Remember(List<ImageDocument> stack, ImageDocument doc)
@@ -385,6 +434,11 @@ public sealed partial class ImagePage : Page
         var picker = new FileOpenPicker(App.MainWindow!.AppWindow.Id) { FileTypeFilter = { ".png", ".jpg", ".jpeg", ".webp", ".jxl", ".sltimage" } };
         var path = (await picker.PickSingleFileAsync())?.Path;
         if (path is null) return;
+        await OpenPathAsync(path);
+    });
+
+    private async Task OpenPathAsync(string path)
+    {
         if (Path.GetExtension(path).Equals(".sltimage", StringComparison.OrdinalIgnoreCase))
         {
             if (project != null && await new ContentDialog { XamlRoot = XamlRoot, Title = Linguagem.T("Abrir outro projeto?"),
@@ -409,7 +463,7 @@ public sealed partial class ImagePage : Page
         }
         selectedId = project.Document.Layers.LastOrDefault()?.Id;
         await Refresh();
-    });
+    }
 
     private async Task AddLayer(ImageLayer c)
     {
@@ -530,19 +584,11 @@ public sealed partial class ImagePage : Page
     {
         var old = project!.Document;
         project.RotateCanvas90();
+        project.Apply(ImageComposition.Cover(project.Document, project.PhotoSize));
         Remember(undo, old);
         redo.Clear();
         await Refresh();
     });
-
-    private async void CanvasBackgroundChanged(object sender, RoutedEventArgs e)
-    {
-        if (project is null) return;
-        var text = CanvasBackground.Text.Trim();
-        string? fundo = text.Length == 0 ? null : Regex.IsMatch(text, @"\A#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?\z") ? text : project.Document.Canvas.Fundo;
-        if (fundo == project.Document.Canvas.Fundo) return;
-        await Work(() => Change(project.Document with { Canvas = project.Document.Canvas with { Fundo = fundo } }));
-    }
 
     private async void ResetPerspective(object sender, RoutedEventArgs e)
     {
@@ -569,31 +615,6 @@ public sealed partial class ImagePage : Page
         var layers = project.Document.Layers.ToArray();
         layers[i] = layers[i] with { Mascara = m with { Tracos = edit(m.Tracos!) } };
         await ChangeLayers(layers);
-    });
-
-    private async void CropClick(object sender, RoutedEventArgs e) => await Work(async () =>
-    {
-        var doc = project!.Document;
-        var panel = new StackPanel { Spacing = 4 };
-        panel.Children.Add(new TextBlock { Text = Linguagem.T("{0} × {1} px", $"{doc.Canvas.Width}", $"{doc.Canvas.Height}") });
-        NumberBox MarginField(string name)
-        {
-            var box = new NumberBox { Header = name + " (px)", Minimum = 0, Maximum = 16384, Value = 0 };
-            panel.Children.Add(box);
-            return box;
-        }
-        var left = MarginField("Esquerda");
-        var top = MarginField("Topo");
-        var right = MarginField("Direita");
-        var bottom = MarginField("Base");
-        var dialog = new ContentDialog { XamlRoot = XamlRoot, Title = Linguagem.T("Recortar composição"), Content = panel, PrimaryButtonText = Linguagem.T("Aplicar recorte"), CloseButtonText = Linguagem.T("Cancelar") };
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
-        static int Pixels(NumberBox box) => double.IsFinite(box.Value) && box.Value == Math.Truncate(box.Value)
-            ? checked((int)box.Value) : throw new InvalidDataException("Digite a margem em pixels inteiros.");
-        project.Crop(Pixels(left), Pixels(top), Pixels(right), Pixels(bottom));
-        Remember(undo, doc);
-        redo.Clear();
-        await Refresh();
     });
 
     private Task History(List<ImageDocument> from, List<ImageDocument> to) => Work(async () =>
@@ -705,6 +726,13 @@ public sealed partial class ImagePage : Page
         var format = (string)Format.SelectedItem;
         var ext = editable ? "sltimage" : format.ToLowerInvariant();
         var enlarge = !editable && EnlargeExport.IsChecked == true;
+        // O limite do ampliador vale antes de escolher o arquivo e de desenhar a composição inteira.
+        var canvas = project!.Document.Canvas;
+        if (enlarge && !SltiUpscaler.Fits(canvas.Width, canvas.Height))
+        {
+            Status.Text = Linguagem.T("Para ampliar 2×, a imagem pode ter até 4 megapixels antes da ampliação (esta tem {0} × {1} px). Diminua o tamanho da imagem na aba Composição.", canvas.Width, canvas.Height);
+            return;
+        }
         var upscaler = enlarge ? await SltiModelInstall.LoadAsync() : null;
         var path = await NativeSaveDialog.PickAsync(WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow),
             editable ? "Salvar projeto" : "Exportar imagem", Path.GetFileNameWithoutExtension(project!.Document.Title) + (enlarge ? "-2x" : ""), ext);
@@ -723,7 +751,19 @@ public sealed partial class ImagePage : Page
             });
             File.Move(temp, path, true);
             Status.Text = "Salvo em " + path;
+            if (!editable)
+            {
+                lastExportedImagePath = path;
+                OpenExportInPlayerButton.Visibility = Visibility.Visible;
+            }
         }
         finally { if (File.Exists(temp)) File.Delete(temp); }
     });
+
+    private async void OnOpenExportInPlayer(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(lastExportedImagePath) || !File.Exists(lastExportedImagePath)) return;
+        Services.PlayerHandoffService.OfferReturnToPlayer(lastExportedImagePath, "image");
+        if (App.MainWindow is MainWindow main) await main.OpenPlayerAsync([lastExportedImagePath]);
+    }
 }

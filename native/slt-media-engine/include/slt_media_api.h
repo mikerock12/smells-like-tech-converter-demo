@@ -41,7 +41,7 @@ extern "C" {
 
 /* Versão da ABI: maior << 16 | menor. A maior muda quando algo deixa de ser compatível. */
 #define SLT_API_VERSION_MAJOR 1u
-#define SLT_API_VERSION_MINOR 7u
+#define SLT_API_VERSION_MINOR 8u
 #define SLT_API_VERSION ((SLT_API_VERSION_MAJOR << 16) | SLT_API_VERSION_MINOR)
 
 typedef enum slt_result {
@@ -74,6 +74,7 @@ typedef enum slt_result {
 #define SLT_CAP_AUDIO_CHAIN   (1u << 14) /* restaurador v4: medição BS.1770, cadeia pre/post sobre o arquivo inteiro, ABI 1.5 */
 #define SLT_CAP_IMAGE_INPAINT (1u << 15) /* preenchimento de áreas da imagem (Telea, marcha rápida), ABI 1.6 */
 #define SLT_CAP_ROCK_PRECISION (1u << 16) /* reconciliação espectral de voz e bateria, ABI 1.7 */
+#define SLT_CAP_VST3_EDITOR   (1u << 17) /* editor nativo e parâmetros VST3 detalhados, ABI 1.8 */
 
 SLT_API uint32_t slt_get_api_version(void);
 SLT_API uint32_t slt_get_capabilities(void);
@@ -384,8 +385,10 @@ typedef struct slt_plugin_parameter {
     uint32_t flags;        /* ParameterInfo::flags do VST3 */
     double default_value; /* normalizado, de 0 a 1 */
     double value;
+    int32_t step_count;   /* 0 = contínuo; N > 0 = N + 1 posições igualmente espaçadas */
     char name[128];
     char units[64];
+    char value_text[256]; /* valor formatado pelo próprio plugin, UTF-8 */
 } slt_plugin_parameter;
 
 /* path nulo pesquisa os diretórios padrão do SDK. A capacidade pode ser zero. */
@@ -394,13 +397,22 @@ SLT_API slt_result slt_plugin_open(const char* path, const char* class_id, uint3
 SLT_API void slt_plugin_close(slt_plugin_handle* plugin);
 SLT_API uint32_t slt_plugin_latency(const slt_plugin_handle* plugin);
 SLT_API uint32_t slt_plugin_parameter_count(const slt_plugin_handle* plugin);
-SLT_API slt_result slt_plugin_get_parameter(const slt_plugin_handle* plugin, uint32_t index, slt_plugin_parameter* parameter);
+SLT_API slt_result slt_plugin_get_parameter(slt_plugin_handle* plugin, uint32_t index, slt_plugin_parameter* parameter);
 SLT_API slt_result slt_plugin_set_parameter(slt_plugin_handle* plugin, uint32_t id, double value);
+/* Também atualiza o IEditController; chame só na thread de interface, nunca no callback. */
+SLT_API slt_result slt_plugin_set_parameter_ui(slt_plugin_handle* plugin, uint32_t id, double value);
+SLT_API slt_result slt_plugin_format_parameter(slt_plugin_handle* plugin, uint32_t id, double value, char* text, uint32_t capacity);
 /* Buffers float32 planares no lugar. Em falha, preserva a entrada. */
 SLT_API slt_result slt_plugin_process(slt_plugin_handle* plugin, float* left, float* right, uint32_t frame_count);
 /* Estado do processador e do controlador, versionado. Chame fora do processamento. */
 SLT_API slt_result slt_plugin_get_state(slt_plugin_handle* plugin, void* data, uint32_t capacity, uint32_t* size);
 SLT_API slt_result slt_plugin_set_state(slt_plugin_handle* plugin, const void* data, uint32_t size);
+/* Editor nativo HWND, sempre na thread de interface. O pai é opcional e funciona como dono.
+ * A janela pode ser fechada pelo usuário; slt_plugin_editor_is_open informa se continua aberta. */
+SLT_API uint32_t slt_plugin_has_editor(slt_plugin_handle* plugin);
+SLT_API slt_result slt_plugin_open_editor(slt_plugin_handle* plugin, void* owner, const char* title);
+SLT_API slt_result slt_plugin_close_editor(slt_plugin_handle* plugin);
+SLT_API uint32_t slt_plugin_editor_is_open(const slt_plugin_handle* plugin);
 #endif
 
 /* ------------------------------------------------------------------ refino dos agudos (ABI 1.2) */

@@ -66,7 +66,8 @@ yarn-error.log*
 # saidas de build do desktop: publish (~250 MB) e instalador (~73 MB)
 /desktop/artifacts/
 /.dev.vars
-/public/motores/
+/public/motores/*
+!/public/motores/player/
 
 # Vídeos gerados pelos scripts de marketing: saem de novo com `node .../gerar.mjs`.
 /marketing/**/saida/
@@ -79,3 +80,9 @@ yarn-error.log*
 
 # Núcleo nativo: saída do CMake e toolchains baixados
 /build/nativo/
+/build/player/
+# Saídas de trabalho dos agentes: o Tailwind varre tudo que o Git não ignora, e discos de emulador
+# e pacotes aqui travavam o build do site. Só o código de build/ é versionado.
+/build/*
+!/build/*.ts
+/build/player-*.log

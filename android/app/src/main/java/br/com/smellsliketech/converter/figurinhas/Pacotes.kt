@@ -12,6 +12,7 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.UUID
+import br.com.smellsliketech.converter.cloudsync.ServicoDeCloudSync
 
 /**
  * As regras do WhatsApp para pacotes de figurinhas de outros apps. Valem para o pacote
@@ -39,7 +40,11 @@ object Regras {
     const val NOME_MAX = 128
 }
 
-data class Figurinha(val arquivo: String, val emojis: List<String>)
+enum class EstadoDoSom { SEM_SOM, NO_PROJETO, PRONTO }
+
+data class Figurinha(val arquivo: String, val emojis: List<String>, val som: EstadoDoSom = EstadoDoSom.SEM_SOM) {
+    val nomeDoSom: String? get() = if (som == EstadoDoSom.PRONTO) arquivo.removeSuffix(".webp") + ".opus" else null
+}
 
 data class PacoteDeFigurinhas(
     val id: String,
@@ -56,6 +61,7 @@ data class PacoteDeFigurinhas(
      * figurinha não precisa inventar outras duas.
      */
     val prontoParaWhatsApp: Boolean get() = figurinhas.size in 1..Regras.MAXIMO
+    val temSom: Boolean get() = figurinhas.any { it.som != EstadoDoSom.SEM_SOM }
     val cheio: Boolean get() = figurinhas.size >= Regras.MAXIMO
     /** Sempre zero agora; mantido para os textos antigos. */
     val faltam: Int get() = if (figurinhas.isEmpty()) 1 else 0
@@ -108,7 +114,20 @@ class Pacotes(private val contexto: Context) {
                 figurinhas = (0 until lista.length()).map { indice ->
                     val item = lista.getJSONObject(indice)
                     val emojis = item.getJSONArray("emojis")
-                    Figurinha(item.getString("arquivo"), (0 until emojis.length()).map { emojis.getString(it) })
+                    val nome = item.getString("arquivo")
+                    require(NOME_WEBP.matches(nome))
+                    val som = when {
+                        item.optBoolean("som") -> EstadoDoSom.PRONTO
+                        item.has("som") -> EstadoDoSom.SEM_SOM
+                        else -> {
+                            // Versão 6 do projeto, anterior ao contrato de som do WhatsApp.
+                            val projeto = File(pasta(id), "projetos/" + nome.removeSuffix(".webp"))
+                            if (File(projeto, Projetos.ARQUIVO).isFile && projeto.list()?.any {
+                                    it == "som.ogg" || it.startsWith("som-original.")
+                                } == true) EstadoDoSom.NO_PROJETO else EstadoDoSom.SEM_SOM
+                        }
+                    }
+                    Figurinha(nome, (0 until emojis.length()).map { emojis.getString(it) }, som)
                 },
             )
         }.getOrNull()
@@ -132,17 +151,18 @@ class Pacotes(private val contexto: Context) {
         pacote.copy(nome = nomeLimpo(nome), versao = pacote.versao + 1).also(::gravar)
 
     /** Acrescenta uma figurinha já pronta (WebP 512×512 dentro do limite de tamanho). */
-    fun adicionar(pacote: PacoteDeFigurinhas, webp: ByteArray, emojis: List<String>): PacoteDeFigurinhas {
+    fun adicionar(pacote: PacoteDeFigurinhas, webp: ByteArray, emojis: List<String>, opus: ByteArray? = null): PacoteDeFigurinhas {
         require(!pacote.cheio) { "O pacote já tem ${Regras.MAXIMO} figurinhas, o máximo do WhatsApp." }
         val limite = if (pacote.animado) Regras.ANIMADA_MAX_BYTES else Regras.ESTATICA_MAX_BYTES
         require(webp.size <= limite) { "A figurinha passou de ${limite / 1024} KB." }
         val usados = pacote.figurinhas.map { it.arquivo }.toSet()
         val nome = generateSequence(pacote.figurinhas.size + 1) { it + 1 }
-            .map { "%02d.webp".format(it) }.first { it !in usados }
+            .map { "%02d.webp".format(java.util.Locale.ROOT, it) }.first { it !in usados }
         val pronta = if (pacote.animado) WebpAnimado.normalizar(webp) else webp
+        val som = salvarSom(pacote, nome, opus)
         File(pasta(pacote.id), nome).writeBytes(pronta)
         val atualizado = pacote.copy(
-            figurinhas = pacote.figurinhas + Figurinha(nome, emojis.filter { it.isNotBlank() }.take(Regras.EMOJIS_MAX).ifEmpty { listOf(EMOJI_PADRAO) }),
+            figurinhas = pacote.figurinhas + Figurinha(nome, emojis.filter { it.isNotBlank() }.take(Regras.EMOJIS_MAX).ifEmpty { listOf(EMOJI_PADRAO) }, som),
             versao = pacote.versao + 1,
         )
         gravar(atualizado)
@@ -154,20 +174,32 @@ class Pacotes(private val contexto: Context) {
      * Troca a imagem (e os emojis) de uma figurinha que já está no pacote, depois de editada de
      * novo. O nome do arquivo e a posição continuam; a versão sobe para o WhatsApp buscar de novo.
      */
-    fun substituir(pacote: PacoteDeFigurinhas, figurinha: Figurinha, webp: ByteArray, emojis: List<String>): PacoteDeFigurinhas {
+    fun substituir(pacote: PacoteDeFigurinhas, figurinha: Figurinha, webp: ByteArray, emojis: List<String>, opus: ByteArray? = null): PacoteDeFigurinhas {
         require(figurinha in pacote.figurinhas) { "A figurinha não está mais no pacote." }
         val limite = if (pacote.animado) Regras.ANIMADA_MAX_BYTES else Regras.ESTATICA_MAX_BYTES
         require(webp.size <= limite) { "A figurinha passou de ${limite / 1024} KB." }
         val pronta = if (pacote.animado) WebpAnimado.normalizar(webp) else webp
+        val som = salvarSom(pacote, figurinha.arquivo, opus)
         val destino = File(pasta(pacote.id), figurinha.arquivo)
         val temporario = File(pasta(pacote.id), "${figurinha.arquivo}.tmp")
         temporario.writeBytes(pronta)
         if (!temporario.renameTo(destino)) { destino.delete(); check(temporario.renameTo(destino)) { "Não deu para trocar a figurinha. Tente de novo." } }
-        val nova = Figurinha(figurinha.arquivo, emojis.filter { it.isNotBlank() }.take(Regras.EMOJIS_MAX).ifEmpty { listOf(EMOJI_PADRAO) })
+        val nova = Figurinha(figurinha.arquivo, emojis.filter { it.isNotBlank() }.take(Regras.EMOJIS_MAX).ifEmpty { listOf(EMOJI_PADRAO) }, som)
         val atualizado = pacote.copy(figurinhas = pacote.figurinhas.map { if (it == figurinha) nova else it }, versao = pacote.versao + 1)
         gravar(atualizado)
+        if (opus == null) figurinha.nomeDoSom?.let { arquivo(pacote, it).delete() }
         if (atualizado.figurinhas.firstOrNull()?.arquivo == figurinha.arquivo) gerarBandeja(atualizado)
         return atualizado
+    }
+
+    private fun salvarSom(pacote: PacoteDeFigurinhas, nome: String, opus: ByteArray?): EstadoDoSom {
+        if (opus == null) return EstadoDoSom.SEM_SOM
+        OpusDaFigurinha.validar(opus)
+        val destino = arquivo(pacote, nome.removeSuffix(".webp") + ".opus")
+        val temporario = File(destino.parentFile, destino.name + ".tmp")
+        temporario.writeBytes(opus)
+        check(temporario.renameTo(destino)) { "Não deu para salvar o som da figurinha." }
+        return EstadoDoSom.PRONTO
     }
 
     /** Onde fica o projeto de uma figurinha (para reabrir no editor), ao lado do pacote. */
@@ -176,6 +208,7 @@ class Pacotes(private val contexto: Context) {
 
     fun remover(pacote: PacoteDeFigurinhas, figurinha: Figurinha): PacoteDeFigurinhas {
         File(pasta(pacote.id), figurinha.arquivo).delete()
+        figurinha.nomeDoSom?.let { arquivo(pacote, it).delete() }
         pastaDoProjeto(pacote, figurinha.arquivo).deleteRecursively()
         val atualizado = pacote.copy(figurinhas = pacote.figurinhas - figurinha, versao = pacote.versao + 1)
         gravar(atualizado)
@@ -191,12 +224,12 @@ class Pacotes(private val contexto: Context) {
 
     /**
      * Corrige também os pacotes criados antes da atualização, antes de abrir o WhatsApp.
-     * Mantém identificador, imagens e emojis; muda a versão só se algum tempo for ajustado.
+     * Mantém o identificador e atualiza a versão quando corrige tempos ou incorpora sons.
      */
-    fun prepararParaWhatsApp(pacote: PacoteDeFigurinhas): PacoteDeFigurinhas {
+    suspend fun prepararParaWhatsApp(pacote: PacoteDeFigurinhas): PacoteDeFigurinhas {
         require(pacote.prontoParaWhatsApp) { "O pacote precisa ter de 1 a 30 figurinhas." }
         val alteradas = mutableListOf<Pair<File, ByteArray>>()
-        pacote.figurinhas.forEach { figurinha ->
+        val preparadas = pacote.figurinhas.map { figurinha ->
             val arquivo = arquivo(pacote, figurinha.arquivo)
             val bytes = arquivo.readBytes()
             if (pacote.animado) {
@@ -210,6 +243,26 @@ class Pacotes(private val contexto: Context) {
                 require(bytes.size <= Regras.ESTATICA_MAX_BYTES && medidas.outMimeType == "image/webp" &&
                     medidas.outWidth == Regras.LADO && medidas.outHeight == Regras.LADO) { "A figurinha ${figurinha.arquivo} não está no formato do WhatsApp." }
             }
+            when (figurinha.som) {
+                EstadoDoSom.SEM_SOM -> figurinha
+                EstadoDoSom.PRONTO -> {
+                    val audio = arquivo(pacote, requireNotNull(figurinha.nomeDoSom))
+                    require(audio.length() in 1L..SomDaFigurinha.MAX_BYTES.toLong()) {
+                        "Som ausente ou inválido em ${figurinha.arquivo}. Edite a figurinha e salve de novo."
+                    }
+                    OpusDaFigurinha.validar(audio.readBytes())
+                    figurinha
+                }
+                EstadoDoSom.NO_PROJETO -> {
+                    // Reaplica o corte e os efeitos, inclusive se o antigo som.ogg falhou.
+                    val pasta = pastaDoProjeto(pacote, figurinha.arquivo)
+                    val som = requireNotNull(Projetos.ler(pasta)?.som) {
+                        "Abra ${figurinha.arquivo} no editor para recuperar o som."
+                    }
+                    val opus = SomDoEditor(contexto).exportar(File(pasta, som.arquivoOriginal), som)
+                    figurinha.copy(som = salvarSom(pacote, figurinha.arquivo, opus))
+                }
+            }
         }
         alteradas.forEach { (arquivo, corrigida) ->
             val temporario = File(arquivo.parentFile, "${arquivo.name}.tmp")
@@ -217,7 +270,9 @@ class Pacotes(private val contexto: Context) {
             check(temporario.renameTo(arquivo)) { "Não deu para atualizar a figurinha. Tente de novo." }
         }
         if (!arquivo(pacote, BANDEJA).isFile) gerarBandeja(pacote)
-        return if (alteradas.isNotEmpty()) pacote.copy(versao = pacote.versao + 1).also(::gravar) else pacote
+        return if (alteradas.isNotEmpty() || preparadas != pacote.figurinhas) {
+            pacote.copy(versao = pacote.versao + 1, figurinhas = preparadas).also(::gravar)
+        } else pacote
     }
 
     /**
@@ -245,7 +300,9 @@ class Pacotes(private val contexto: Context) {
             .put("animado", pacote.animado)
             .put("versao", pacote.versao)
             .put("figurinhas", JSONArray(pacote.figurinhas.map { figurinha ->
-                JSONObject().put("arquivo", figurinha.arquivo).put("emojis", JSONArray(figurinha.emojis))
+                JSONObject().put("arquivo", figurinha.arquivo).put("emojis", JSONArray(figurinha.emojis)).apply {
+                    if (figurinha.som != EstadoDoSom.NO_PROJETO) put("som", figurinha.som == EstadoDoSom.PRONTO)
+                }
             }))
         val destino = File(pasta(pacote.id), ARQUIVO)
         val temporario = File(pasta(pacote.id), "$ARQUIVO.tmp")
@@ -254,16 +311,18 @@ class Pacotes(private val contexto: Context) {
             destino.delete()
             temporario.renameTo(destino)
         }
+        ServicoDeCloudSync.aoSalvarProjeto(contexto)
     }
 
     companion object {
+        private val NOME_WEBP = Regex("""\p{Nd}{1,10}\.webp""")
         const val ARQUIVO = "pacote.json"
         const val BANDEJA = "bandeja.png"
         const val AUTOR_PADRAO = "Smells Like Tech Converter"
         const val EMOJI_PADRAO = "😀"
 
         /** O WhatsApp aceita só letras, números, "_", "-", "." e espaço no identificador. */
-        fun idValido(id: String) = id.isNotEmpty() && id.length <= 128 && id.all { it.isLetterOrDigit() || it in "_-. " }
+        fun idValido(id: String) = id.isNotBlank() && id != "." && id != ".." && id.length <= 128 && id.all { it.isLetterOrDigit() || it in "_-. " }
 
         fun nomeLimpo(nome: String) = nome.trim().replace(Regex("\\s+"), " ").take(Regras.NOME_MAX).ifBlank { "Minhas figurinhas" }
     }

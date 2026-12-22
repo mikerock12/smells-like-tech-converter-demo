@@ -1,5 +1,7 @@
 package br.com.smellsliketech.converter.ui
 
+import br.com.smellsliketech.converter.documento.EditorDeDocumentoActivity
+import androidx.compose.ui.platform.LocalContext
 import br.com.smellsliketech.converter.traduz
 
 import androidx.compose.foundation.BorderStroke
@@ -45,22 +47,29 @@ fun TelaInicial(
     situacao: Acesso.Situacao,
     abrirLicenca: () -> Unit,
     converter: () -> Unit,
+    player: () -> Unit,
     estudio: () -> Unit,
     musica: () -> Unit,
     imagem: () -> Unit,
     transcrever: () -> Unit,
     narrar: () -> Unit,
     figurinhas: () -> Unit,
+    cloudSync: () -> Unit,
     modelos: () -> Unit,
 ) {
+    val contexto = LocalContext.current
     val caminhos = listOf(
+        Caminho("▶", "SLT Player", traduz("Abra áudio, vídeo, imagem, PDF ou texto deste aparelho."), false, player),
         Caminho("▧", traduz("Estúdio de imagem"), traduz("Edite fotos e texto em camadas e salve um projeto .sltimage."), false, imagem),
         Caminho("⇄", traduz("Converter uma mídia"), traduz("Troque o formato, comprima, corte ou junte vídeos, áudios, imagens, PDFs e documentos."), true, converter),
-        Caminho("✦", traduz("Criar no estúdio"), traduz("Monte vídeo, GIF, imagem ou áudio para Instagram, TikTok, YouTube, WhatsApp e outras redes: cortes, textos e música."), true, estudio),
+        Caminho("✦", traduz("Estúdio de Vídeo"), traduz("Monte vídeo, GIF, imagem ou áudio para Instagram, TikTok, YouTube, WhatsApp e outras redes: cortes, textos e música."), true, estudio),
         Caminho("♫", traduz("Criação musical"), traduz("Grave várias faixas ouvindo as outras, separe voz, bateria e baixo por IA, mixe com efeitos e exporte."), false, musica),
+        Caminho("¶", traduz("Editor de documentos"), traduz("Escreva e formate textos com títulos, listas, tabelas, imagens, formas e gráficos. Exporte para Word e PDF."), false,
+            { EditorDeDocumentoActivity.abrir(contexto) }),
         Caminho("✎", traduz("Transcrever áudio ou vídeo"), traduz("A fala vira texto ou legenda, sem enviar nada para a nuvem."), false, transcrever),
         Caminho("♪", traduz("Narrar um texto"), traduz("Seu texto vira áudio com vozes naturais em português."), false, narrar),
         Caminho("☺", traduz("Figurinhas do WhatsApp"), traduz("Imagens, GIFs e vídeos viram figurinhas, com recorte, texto e fundo removido."), false, figurinhas),
+        Caminho("☁", traduz("SLT Cloud"), traduz("Sincronize projetos no seu Google Drive, restaure da lixeira de 90 dias ou exporte backups .sltbackup."), false, cloudSync),
     )
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyVerticalGrid(
@@ -85,6 +94,10 @@ fun TelaInicial(
                         Text(traduz(texto), fontSize = 12.sp, color = if (alerta) Cores.amarelo else MaterialTheme.colorScheme.onSurface)
                     }
                 }
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                // Aviso discreto: a sincronização ao abrir segue em segundo plano; os detalhes ficam no SLT Cloud.
+                IndicadorDoSltCloud(Modifier.clickable(onClick = cloudSync))
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

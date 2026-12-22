@@ -1,0 +1,29 @@
+[package]
+name = "slt-player"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "GPL-3.0-or-later"
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[features]
+documents = ["dep:roxmltree", "dep:zip"]
+text-tools = ["dep:regex", "dep:pulldown-cmark", "dep:encoding_rs", "dep:roxmltree"]
+
+[dependencies]
+serde = { version = "=1.0.228", default-features = false, features = ["derive", "alloc"] }
+serde_json = { version = "=1.0.157", default-features = false, features = ["alloc"] }
+encoding_rs = { version = "=0.8.35", default-features = false, features = ["alloc"], optional = true }
+pulldown-cmark = { version = "=0.13.6", default-features = false, optional = true }
+regex = { version = "=1.12.2", default-features = false, features = ["std", "unicode-case", "unicode-perl", "perf-dfa", "perf-inline", "perf-literal"], optional = true }
+roxmltree = { version = "=0.21.2", default-features = false, features = ["std"], optional = true }
+zip = { version = "=9.0.5", default-features = false, features = ["deflate-flate2-zlib-rs"], optional = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = { version = "=0.21.1", default-features = false }
+
+[profile.release]
+lto = true
+strip = "symbols"

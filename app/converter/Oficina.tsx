@@ -1,6 +1,7 @@
 "use client";
 
 import { Texto, AtributosTraduzidos } from "@/app/IdiomaDoSite";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent, type DragEvent } from "react";
 
 import { kindOf, getFormat } from "@/packages/converter-core/index.mjs";
@@ -19,8 +20,16 @@ import { opcoesPadrao, type Opcoes } from "@/lib/converter/ferramentas";
 import { linhaDoLimiteGratis } from "@/packages/converter-core/paginas.mjs";
 import { conferirLimites, minutosDaTranscricao } from "@/lib/converter/limites";
 import { Oficina as FilaLocal, identificar, type Job } from "@/lib/converter/queue";
+import {
+  consumirTrabalhoRecuperavel,
+  lerArquivosEstagiados,
+  limparArquivosEstagiados,
+  obterTrabalhoRecuperavelPorId,
+} from "@/lib/recuperacao";
 import { anotarUso } from "@/lib/conta/uso";
 import { receberCompartilhados } from "@/lib/pwa/compartilhados";
+import { canReturnPlayerSubtitle, returnPlayerSubtitle, takePlayerTransfer } from "@/lib/player/handoff";
+import { asrFingerprint, cachedSubtitle } from "@/lib/player/asr-cache";
 import { registrarUso, restanteHoje } from "@/lib/plano/contadores";
 import { usePlano } from "@/lib/plano/usePlano";
 import { usePlugin } from "@/lib/plugin/usePlugin";
@@ -33,6 +42,7 @@ import GrupoDeArquivos, { type Grupo, type Item } from "./GrupoDeArquivos";
 import PluginPanel from "./PluginPanel";
 import StatusOffline from "../StatusOffline";
 import KokoroPanel from "./KokoroPanel";
+import { AVISO_DE_MEMORIA } from "./avisos";
 
 const NO_JOBS: Job[] = [];
 const SEM_OPCOES: Readonly<Opcoes> = Object.freeze({});
@@ -74,6 +84,7 @@ export default function Oficina({
 
   const { plano, pro } = usePlano();
   const { cliente, estado, ligado, apresentacao } = usePlugin();
+  const router = useRouter();
 
   const fila = useMemo(() => new FilaLocal(), []);
   const jobs = useSyncExternalStore(fila.subscribe, fila.getSnapshot, () => NO_JOBS);
@@ -165,6 +176,17 @@ export default function Oficina({
   // Arquivos compartilhados com o app (Android: Compartilhar → Converter) entram como se
   // tivessem sido soltos aqui. Eles vêm do Cache Storage do aparelho, não da rede.
   useEffect(() => {
+    const fromPlayer = takePlayerTransfer("converter");
+    if (fromPlayer) void addFiles([fromPlayer.file]).then(() => {
+      const parameters = fromPlayer.parameters;
+      if (parameters?.ferramenta !== "video.cortar") return;
+      const ferramenta = buscarFerramenta(parameters.ferramenta);
+      if (!ferramenta) return;
+      setGrupos((atuais) => atuais.map((grupo) => grupo.itens.some((item) => item.arquivo === fromPlayer.file) ? {
+        ...grupo, ferramenta: ferramenta.id,
+        opcoes: { ...opcoesPadrao(ferramenta.id, null), inicio: Number(parameters.inicio), fim: Number(parameters.fim) },
+      } : grupo));
+    });
     void receberCompartilhados().then((recebidos) => {
       if (!recebidos) return;
       if (recebidos.falhou) {
@@ -174,6 +196,40 @@ export default function Oficina({
       void addFiles(recebidos.arquivos);
     });
   }, [addFiles]);
+
+  // Retomada automática de uma conversão interrompida ou pausada (`?retomar=<id>`).
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const retomarId = params.get("retomar");
+    if (!retomarId) return;
+
+    params.delete("retomar");
+    const novaUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ""}${window.location.hash}`;
+    window.history.replaceState(null, "", novaUrl);
+
+    const registro = obterTrabalhoRecuperavelPorId(retomarId);
+    consumirTrabalhoRecuperavel(retomarId);
+    if (!registro || registro.kind !== "conversion" || !registro.payload?.ferramenta) return;
+
+    const ferramentaId = registro.payload.ferramenta;
+    const opcoes = (registro.payload.opcoes ?? {}) as Opcoes;
+    const staged = registro.payload.stagedFiles ?? [];
+
+    void (async () => {
+      if (staged.length > 0) {
+        const arquivos = await lerArquivosEstagiados(retomarId, staged);
+        await limparArquivosEstagiados(retomarId);
+        if (arquivos.length > 0) {
+          await fila.add(ferramentaId, arquivos, opcoes);
+          return;
+        }
+      }
+      setAviso(
+        `Processo recuperado (“${registro.title}”): o navegador não manteve o arquivo original após fechar a aba. Escolha-o novamente abaixo para continuar.`,
+      );
+    })();
+  }, [fila]);
 
   const onDrop = useCallback(
     (event: DragEvent<HTMLDivElement>) => {
@@ -326,7 +382,16 @@ export default function Oficina({
           const opcoes = opcoesDoPlugin(ferramenta, grupo.opcoes);
           for (const item of grupo.itens) {
             const id = crypto.randomUUID();
-            setTrabalhosDoPlugin((atuais) => [...atuais, { id, titulo: ferramenta.titulo, nome: item.nome, bytes: item.bytes, trabalho: null, erro: null }]);
+            const playerSource = ferramenta.id === "voz.transcrever" && canReturnPlayerSubtitle(item.arquivo) ? item.arquivo : undefined;
+            // Legenda para o Player: a mesma mídia, modelo e idioma já transcritos voltam do cache deste navegador.
+            const asrKey = playerSource ? await asrFingerprint(playerSource, String(opcoes.Model), String(opcoes.Language)).catch(() => undefined) : undefined;
+            const cached = asrKey ? await cachedSubtitle(asrKey).catch(() => undefined) : undefined;
+            if (playerSource && cached &&
+                returnPlayerSubtitle(new File([cached], `${item.nome.replace(/\.[^.]+$/, "")}.srt`, { type: "application/x-subrip" }), playerSource)) {
+              router.push("/player");
+              return;
+            }
+            setTrabalhosDoPlugin((atuais) => [...atuais, { id, titulo: ferramenta.titulo, nome: item.nome, bytes: item.bytes, trabalho: null, erro: null, playerSource, asrKey }]);
             try {
               const nomeDeSaida = item.nome.replace(/\.[^.]+$/, "");
               const criado = item.caminho
@@ -355,7 +420,7 @@ export default function Oficina({
         mudarGrupo(grupo.id, { convertendo: false, aviso: erro instanceof Error ? erro.message : "Não foi possível começar." });
       }
     },
-    [acompanhar, apresentacao, cliente, fecharGrupo, fila, ligado, mudarGrupo, plano, pro],
+    [acompanhar, apresentacao, cliente, fecharGrupo, fila, ligado, mudarGrupo, plano, pro, router],
   );
 
   const cancelarNoPlugin = useCallback(
@@ -393,6 +458,12 @@ export default function Oficina({
           <p className="converter__lead"><Texto mensagem={"Solte o arquivo, escolha o que fazer, baixe. Tudo acontece dentro do seu navegador, no seu computador. Sem upload, sem cadastro, sem marca d'água. "} /><strong><Texto mensagem={"Depois da preparação, pode desligar a internet e continuar convertendo."} /></strong>{" "}<AtributosTraduzidos atributos={["aria-label"]}><a href="#nota-offline" aria-label="Condições do uso sem internet">*</a></AtributosTraduzidos>
           </p>
         )}
+        {inicial?.id === "voz.transcrever" && (
+          <p className="converter__beneficio">
+            <strong><Texto mensagem={"Transcreva com qualidade máxima, sem mandar o áudio para servidor."} /></strong>{" "}
+            <span className="selo-tecnico"><Texto mensagem={"motor Whisper · modelo Large disponível"} /></span>
+          </p>
+        )}
         <StatusOffline />
       </header>
 
@@ -407,6 +478,7 @@ export default function Oficina({
       >
         <p className="dropzone__title"><Texto mensagem={"Arraste seus arquivos aqui"} /></p>
         <p className="dropzone__hint">{dica}</p>
+        {inicial?.id === "audio.separar-faixas" && !ligado && <p className="notice notice--warning dropzone__aviso" role="note"><Texto mensagem={AVISO_DE_MEMORIA} /></p>}
         <button type="button" className="button button--primary" onClick={() => inputRef.current?.click()}><Texto mensagem={"Escolher arquivos"} /></button>
         <AtributosTraduzidos atributos={["aria-label"]}><input ref={inputRef} type="file" accept={ligado ? undefined : ACEITOS} multiple hidden onChange={onSelect} aria-label="Escolher arquivos para converter" /></AtributosTraduzidos>
       </div>

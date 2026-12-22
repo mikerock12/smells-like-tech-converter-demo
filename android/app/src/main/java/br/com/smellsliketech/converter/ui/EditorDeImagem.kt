@@ -1,5 +1,6 @@
 package br.com.smellsliketech.converter.ui
 
+import android.net.Uri
 import br.com.smellsliketech.converter.traduz
 
 import androidx.activity.compose.BackHandler
@@ -84,7 +85,7 @@ private val PAINEIS = linkedMapOf(
     "Cor seletiva (HSL)" to "Escolha uma cor para ajustar seu tom, sua intensidade ou sua luminosidade.",
     "Correções e retoques" to "Remova o fundo ou objetos. Retoque áreas da foto e aplique maquiagem com o pincel.",
     "Pincéis e seleção" to "Use a máscara para revelar ou esconder áreas da camada sem apagar pixels.",
-    "Composição" to "Gire ou recorte a imagem inteira e escolha a cor do fundo.",
+    "Composição" to "Recorte na foto, mude o tamanho da imagem e escolha o fundo.",
     "Adicionar" to "Inclua outra foto, um texto ou uma forma na composição.",
     "Posição" to "Arraste na prévia para mover a camada ou ajuste posição, tamanho e rotação.",
     "Texto" to "Edite o conteúdo da camada e escolha fonte, alinhamento e estilo.",
@@ -196,9 +197,32 @@ private fun OpcoesDeColagem(tema: TemaDaColagem?, escolher: (TemaDaColagem) -> U
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun EditorDeImagem(voltar: () -> Unit, podeExportar: Boolean, ampliadorPago: Boolean, abrirLicenca: () -> Unit, modelo: EditorImagemModelo = viewModel()) {
+fun EditorDeImagem(
+    voltar: () -> Unit,
+    podeExportar: Boolean,
+    ampliadorPago: Boolean,
+    abrirLicenca: () -> Unit,
+    projetoInicial: String? = null,
+    aoConsumirProjetoInicial: () -> Unit = {},
+    modelo: EditorImagemModelo = viewModel(),
+    envioDoPlayer: br.com.smellsliketech.converter.player.EnvioDoPlayer? = null,
+    aoImportarDoPlayer: () -> Unit = {},
+    abrirNoPlayer: ((Uri, String) -> Unit)? = null,
+) {
+    LaunchedEffect(projetoInicial) {
+        val pid = projetoInicial
+        if (!pid.isNullOrBlank()) {
+            aoConsumirProjetoInicial()
+            modelo.abrirDaBiblioteca(pid)
+        } else {
+            modelo.recarregarBiblioteca()
+        }
+    }
     var painel by rememberSaveable { mutableStateOf("") }
     var menuAberto by rememberSaveable { mutableStateOf(true) }
+    // O recorte desenhado na tela (fica só enquanto o painel Composição está aberto).
+    var recorte by remember { mutableStateOf<EstadoDoRecorte?>(null) }
+    LaunchedEffect(painel) { if (painel != "Composição") recorte = null }
     var pincel by rememberSaveable { mutableStateOf(false) }
     var remover by rememberSaveable { mutableStateOf(false) }
     var borracha by rememberSaveable { mutableFloatStateOf(24f) }
@@ -210,7 +234,7 @@ fun EditorDeImagem(voltar: () -> Unit, podeExportar: Boolean, ampliadorPago: Boo
     var confirmarColagem by rememberSaveable { mutableStateOf(false) }
     var texto by rememberSaveable { mutableStateOf("") }
     var formato by rememberSaveable { mutableStateOf("jxl") }
-    var destino by rememberSaveable { mutableStateOf("sltimage") }
+    var imagemPronta by rememberSaveable { mutableStateOf<String?>(null) }
     var ampliar by rememberSaveable { mutableStateOf(false) }
     var resolucao by rememberSaveable { mutableIntStateOf(0) }
     var confirmarSaida by rememberSaveable { mutableStateOf(false) }
@@ -242,15 +266,15 @@ fun EditorDeImagem(voltar: () -> Unit, podeExportar: Boolean, ampliadorPago: Boo
     val salvar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val fechar = sairDepoisDeSalvar
         sairDepoisDeSalvar = false
-        if (uri != null) {
-            modelo.salvar(uri, destino, ampliar && ampliadorPago && destino != "sltimage", resolucao,
-                aoSalvar = if (fechar) ::sairDoEstudio else null)
-        }
+        val pronta = imagemPronta
+        imagemPronta = null
+        if (pronta != null) modelo.concluirExportacao(uri, pronta)
+        else if (uri != null) modelo.salvarProjeto(uri, aoSalvar = if (fechar) ::sairDoEstudio else null)
     }
 
     fun salvarProjeto(sair: Boolean) {
         val titulo = doc?.getString("title") ?: return
-        destino = "sltimage"
+        imagemPronta = null
         sairDepoisDeSalvar = sair
         confirmarSaida = false
         salvar.launch("$titulo.sltimage")
@@ -370,7 +394,7 @@ fun EditorDeImagem(voltar: () -> Unit, podeExportar: Boolean, ampliadorPago: Boo
                         }
                     }
                 }
-                Image(previa.asImageBitmap(), "Prévia da composição",
+                Image(previa.asImageBitmap(), traduz("Prévia da composição, {0} × {1} px", "$largura", "$altura"),
                         contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                     if (riscos.isNotEmpty()) {
                         Canvas(Modifier.fillMaxSize()) {
@@ -387,6 +411,7 @@ fun EditorDeImagem(voltar: () -> Unit, podeExportar: Boolean, ampliadorPago: Boo
                             else drawPath(d, cor, style = Stroke(2 * raio, cap = StrokeCap.Round, join = StrokeJoin.Round))
                         }
                     }
+                    recorte?.takeIf { it.largura == largura && it.altura == altura }?.let { SobreposicaoDoRecorte(it) }
                     if (arraste.isNotEmpty()) {
                         Surface(Modifier.align(Alignment.BottomCenter).padding(6.dp), color = MaterialTheme.colorScheme.surface) {
                             Text(arraste, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
@@ -445,24 +470,30 @@ fun EditorDeImagem(voltar: () -> Unit, podeExportar: Boolean, ampliadorPago: Boo
                                 AjudaDaImagem(paineis.getValue(aberto))
                                 when (aberto) {
                                     "Composição" -> {
-                                        val fundo = if (quadro.isNull("fundo")) "" else quadro.getString("fundo")
-                                        Text(traduz("{0} × {1} px", (quadro.getInt("width")).toString(), (quadro.getInt("height")).toString()))
-                                        TextButton(onClick = modelo::girar, enabled = livre) { Text(traduz("Girar 90°")) }
-                                        Interruptor("Usar uma cor de fundo", fundo.isNotEmpty(), livre) { modelo.fundo(if (it) "#ffffff" else null) }
-                                        if (fundo.isNotEmpty()) CampoDeCor("Cor do fundo", fundo, livre, modelo::fundo)
-                                        AjudaDaImagem("No recorte, digite quantos pixels tirar de cada borda. Use zero para preservar a borda.")
-                                        val margens = remember(quadro.getInt("width"), quadro.getInt("height")) { mutableStateListOf("0", "0", "0", "0") }
-                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            listOf("Esquerda", "Topo", "Direita", "Base").forEachIndexed { i, nome ->
-                                                OutlinedTextField(value = margens[i], onValueChange = { valor ->
-                                                    if (valor.length <= 5 && valor.all { it in '0'..'9' }) margens[i] = valor
-                                                }, label = { Text(traduz("$nome (px)")) }, singleLine = true, modifier = Modifier.width(112.dp),
-                                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                                        val w = quadro.getInt("width")
+                                        val h = quadro.getInt("height")
+                                        val emCurso = recorte?.takeIf { it.largura == w && it.altura == h }
+                                        Text(traduz("Recortar"), style = MaterialTheme.typography.titleMedium)
+                                        if (emCurso == null) {
+                                            AjudaDaImagem("Recorte em retângulo, círculo ou à mão livre, direto na foto.")
+                                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                listOf("retangulo" to "Recortar em retângulo", "circulo" to "Recortar em círculo", "livre" to "Recortar à mão livre")
+                                                    .forEach { (forma, nome) ->
+                                                        OutlinedButton(enabled = livre, onClick = {
+                                                            recorte = EstadoDoRecorte(w, h).also { it.escolherForma(forma) }
+                                                        }) { Text(traduz(nome)) }
+                                                    }
                                             }
-                                        }
-                                        TextButton(enabled = livre && margens.all { it.isNotEmpty() } && margens.any { it.toInt() > 0 }, onClick = {
-                                            modelo.recortar(margens[0].toInt(), margens[1].toInt(), margens[2].toInt(), margens[3].toInt())
-                                        }) { Text(traduz("Aplicar recorte")) }
+                                        } else ControlesDoRecorte(emCurso, livre, aplicar = {
+                                            modelo.recortarNaTela(emCurso.forma, emCurso.area,
+                                                emCurso.contorno.map { doubleArrayOf(it.x.toDouble(), it.y.toDouble()) })
+                                            recorte = null
+                                        }, cancelar = { recorte = null })
+                                        TextButton(onClick = modelo::girar, enabled = livre) { Text(traduz("Girar 90°")) }
+                                        HorizontalDivider()
+                                        ControlesDoTamanho(quadro, livre, modelo::tamanho)
+                                        HorizontalDivider()
+                                        ControlesDoFundo(doc, livre, modelo)
                                     }
                                     "Adicionar" -> {
                                         Button(onClick = { abrir.launch(arrayOf("*/*")) }, enabled = livre) { Text(traduz("Abrir foto ou projeto")) }
@@ -493,9 +524,13 @@ fun EditorDeImagem(voltar: () -> Unit, podeExportar: Boolean, ampliadorPago: Boo
                                         AjudaDaImagem("As opções menores limitam o lado maior da imagem exportada e usam menos memória.")
                                         Button(onClick = {
                                             if (podeExportar) {
-                                                destino = formato
-                                                sairDepoisDeSalvar = false
-                                                salvar.launch(doc.getString("title") + (if (ampliar && ampliadorPago) "-2x." else ".") + formato)
+                                                val dobrar = ampliar && ampliadorPago
+                                                val nome = doc.getString("title") + (if (dobrar) "-2x." else ".") + formato
+                                                modelo.prepararExportacao(formato, dobrar, resolucao) { pronta ->
+                                                    sairDepoisDeSalvar = false
+                                                    imagemPronta = pronta
+                                                    salvar.launch(nome)
+                                                }
                                             } else abrirLicenca()
                                         }, enabled = livre) { Text(traduz("Exportar imagem")) }
 
@@ -786,6 +821,8 @@ fun EditorDeImagem(voltar: () -> Unit, podeExportar: Boolean, ampliadorPago: Boo
             dismissButton = { TextButton(onClick = ::sairDoEstudio) { Text(traduz("Sair sem salvar")) } },
         )
     }
+    var pesquisaDeProjetos by remember { mutableStateOf("") }
+    var excluindoImagem by remember { mutableStateOf<ProjetoImagemLocal?>(null) }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -794,12 +831,56 @@ fun EditorDeImagem(voltar: () -> Unit, podeExportar: Boolean, ampliadorPago: Boo
                 Text(traduz("Estúdio de imagem"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 if (doc != null) TextButton(onClick = { menuAberto = true; painel = "Salvar e exportar" }) { Text(traduz("Salvar")) }
             }
+            ImportarDoPlayer(envioDoPlayer, habilitado = livre) { uri ->
+                br.com.smellsliketech.converter.player.CoordenadorDeHandoff.consumir("image-editor")
+                aoImportarDoPlayer()
+                pincel = false
+                remover = false
+                modelo.abrir(uri)
+            }
+            if (abrirNoPlayer != null) {
+                modelo.ultimaExportacaoUri?.let { uriExportada ->
+                    OutlinedButton(onClick = { abrirNoPlayer(uriExportada, "imagem-exportada") }) {
+                        Text(traduz("Abrir no SLT Player"))
+                    }
+                }
+            }
             if (doc == null) {
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(traduz("Comece com suas fotos"), style = MaterialTheme.typography.headlineSmall)
                     AjudaDaImagem("Abra uma imagem ou retome um projeto .sltimage para editar em camadas.")
                     Button(enabled = livre, onClick = { abrir.launch(arrayOf("*/*")) }) { Text(traduz("Abrir foto ou projeto .sltimage")) }
+                    if (modelo.projetosLocais.isNotEmpty()) {
+                        HorizontalDivider()
+                        Text(traduz("Projetos salvos e sincronizados"), style = MaterialTheme.typography.titleMedium)
+                        PesquisaDeProjetos(pesquisaDeProjetos, { pesquisaDeProjetos = it })
+                        val achados = modelo.projetosLocais.filter { combinaComAPesquisa(it.titulo, pesquisaDeProjetos) }
+                        if (achados.isEmpty()) Text(traduz("Nenhum projeto com esse nome."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        achados.forEach { item ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedButton(
+                                    enabled = livre,
+                                    onClick = { modelo.abrirDaBiblioteca(item.id) },
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text(item.titulo, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                TextButton(enabled = livre, onClick = { excluindoImagem = item },
+                                    modifier = Modifier.semantics { contentDescription = "Excluir ${item.titulo}" }) { Text(traduz("Excluir")) }
+                            }
+                        }
+                        excluindoImagem?.let { alvo ->
+                            val ctx = androidx.compose.ui.platform.LocalContext.current
+                            DialogoDeExcluirNoEstudio(
+                                projectId = alvo.id,
+                                titulo = alvo.titulo,
+                                apagarLocal = { modelo.apagarDaBiblioteca(alvo.id) },
+                                aoConcluir = { msg -> excluindoImagem = null; modelo.recarregarBiblioteca(); android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_LONG).show() },
+                                cancelar = { excluindoImagem = null },
+                            )
+                        }
+                    }
                     HorizontalDivider()
                     Text(traduz("Criar colagem"), style = MaterialTheme.typography.titleLarge)
                     AjudaDaImagem("Escolha o tema antes de selecionar as fotos.")
