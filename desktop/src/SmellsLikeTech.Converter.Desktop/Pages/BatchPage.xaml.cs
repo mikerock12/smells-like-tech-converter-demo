@@ -48,10 +48,20 @@ public sealed partial class BatchPage : Page
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-
+        var handoff = PlayerHandoffService.Take("converter");
         if (e.Parameter is IReadOnlyList<string> paths && paths.Count > 0)
         {
             await AddAsync(paths);
+        }
+        else if (handoff is not null && !string.IsNullOrWhiteSpace(handoff.FilePath))
+        {
+            await AddAsync([handoff.FilePath]);
+        }
+        if (handoff?.Selection is { IsValid: true } range)
+        {
+            var start = TimeSpan.FromTicks(range.StartUs * 10);
+            var duration = TimeSpan.FromTicks((range.EndUs - range.StartUs) * 10);
+            foreach (var card in cards) card.ApplyInitialRange(start, duration);
         }
     }
 

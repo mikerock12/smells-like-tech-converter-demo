@@ -119,7 +119,7 @@ export default function PaginaDoPlugin() {
               <strong><Texto mensagem={"Só Windows 10 ou 11, 64 bits. No celular, o plugin não funciona."} /></strong><Texto mensagem={" Para ter no celular as funções pesadas, sem depender do computador, "} />{(ANDROID_NA_PLAY ? <Texto mensagem={"existe o"} /> : <Texto mensagem={"chega em breve o"} />)}{" "}
               <a href="/android"><Texto mensagem={"app para Android"} /></a><Texto mensagem={", na Google Play."} /></li>
             <li>
-              <strong><Texto mensagem={"O plugin é grátis; os limites são do plano."} /></strong><Texto mensagem={" No grátis, 5 conversões pesadas por dia e alguns minutos de transcrição para experimentar. O "} /><a href="/precos"><Texto mensagem={"Pro"} /></a><Texto mensagem={" tira os contadores."} /></li>
+              <strong><Texto mensagem={"O plugin é grátis; os limites são do plano."} /></strong><Texto mensagem={" No grátis, 5 conversões pesadas por dia e 3 min de transcrição por dia para experimentar. O "} /><a href="/precos"><Texto mensagem={"Pro"} /></a><Texto mensagem={" tira os contadores."} /></li>
             <li>
               <strong><Texto mensagem={"Ele não se atualiza sozinho."} /></strong><Texto mensagem={" Trocar de versão é baixar aqui e instalar por cima."} /></li>
           </ul>

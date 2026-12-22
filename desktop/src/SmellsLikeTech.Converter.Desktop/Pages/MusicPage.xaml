@@ -5,29 +5,50 @@
     Background="{StaticResource BrandBackgroundBrush}">
 
     <!-- A criação musical monta a tela no código (MusicPage.xaml.cs): as faixas, os canais
-         do mixer e os efeitos mudam com o projeto. Aqui ficam só as duas vistas. -->
+         do mixer e os efeitos mudam com o projeto. A vista do editor fica dentro de um
+         ScrollViewer vertical para permitir expandir a tabela de faixas para baixo e rolar
+         a página inteira com facilidade pela barra do canto direito. -->
     <Grid Padding="16">
         <ScrollViewer x:Name="StartView" VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="StartPanel" Spacing="12" MaxWidth="1100" HorizontalAlignment="Left" />
         </ScrollViewer>
-        <Grid x:Name="EditorView" Visibility="Collapsed" RowSpacing="8">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" MinHeight="180" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="320" />
-            </Grid.RowDefinitions>
-            <StackPanel x:Name="HeaderPanel" Grid.Row="0" Orientation="Horizontal" Spacing="8" />
-            <StackPanel x:Name="TransportPanel" Grid.Row="1" Orientation="Horizontal" Spacing="8" Padding="8" CornerRadius="10" Background="{StaticResource BrandSurfaceBrush}" BorderBrush="{StaticResource BrandStrokeBrush}" BorderThickness="1" />
-            <InfoBar x:Name="StatusBar" Grid.Row="2" IsOpen="False" IsClosable="True" />
-            <Grid x:Name="TimelineGrid" Grid.Row="3" FlowDirection="LeftToRight" CornerRadius="10" BorderBrush="{StaticResource BrandStrokeBrush}" BorderThickness="1" Background="{StaticResource BrandSurfaceBrush}" />
-            <ScrollViewer Grid.Row="4" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto"
-                          VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
-                <StackPanel x:Name="ClipPanel" Orientation="Horizontal" Spacing="10" />
-            </ScrollViewer>
-            <TabView x:Name="Panels" Grid.Row="5" IsAddTabButtonVisible="False" CanReorderTabs="False" CanDragTabs="False" TabWidthMode="SizeToContent" />
-        </Grid>
+        <ScrollViewer x:Name="EditorView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <Grid RowSpacing="8" Padding="0,0,12,16">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <ScrollViewer Grid.Row="0" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+                    <StackPanel x:Name="HeaderPanel" Orientation="Horizontal" Spacing="8" />
+                </ScrollViewer>
+                <StackPanel x:Name="TransportPanel" Grid.Row="1" Spacing="8" Padding="10,8" CornerRadius="10" Background="{StaticResource BrandSurfaceBrush}" BorderBrush="{StaticResource BrandStrokeBrush}" BorderThickness="1" />
+                <InfoBar x:Name="StatusBar" Grid.Row="2" IsOpen="False" IsClosable="True" />
+                <Grid x:Name="TimelineGrid" Grid.Row="3" Height="360" MinHeight="200" FlowDirection="LeftToRight" CornerRadius="10" BorderBrush="{StaticResource BrandStrokeBrush}" BorderThickness="1" Background="{StaticResource BrandSurfaceBrush}" />
+                <Grid x:Name="TimelineResizeBar" Grid.Row="4" Padding="8,2" ColumnSpacing="8" Background="Transparent">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border x:Name="TimelineResizeHandle" Grid.Column="0" Height="18" CornerRadius="6" Background="{StaticResource BrandSurfaceAltBrush}" BorderBrush="{StaticResource BrandStrokeBrush}" BorderThickness="1" ToolTipService.ToolTip="Arraste para baixo ou para cima para ajustar a altura da área de faixas">
+                        <TextBlock Text="⋯ Arraste para ajustar a altura das faixas ⋯" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource BrandTextMutedBrush}" IsHitTestVisible="False" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                        <Button x:Name="TimelineShrinkButton" Content="−" Padding="8,1" FontSize="11" ToolTipService.ToolTip="Diminuir altura das faixas" Click="OnTimelineShrinkClick" />
+                        <Button x:Name="TimelineGrowButton" Content="+" Padding="8,1" FontSize="11" ToolTipService.ToolTip="Aumentar altura das faixas" Click="OnTimelineGrowClick" />
+                        <Button x:Name="TimelineFitButton" Content="Ajustar às faixas" Padding="8,1" FontSize="11" ToolTipService.ToolTip="Ajustar altura para mostrar todas as faixas" Click="OnTimelineFitClick" />
+                    </StackPanel>
+                </Grid>
+                <ScrollViewer Grid.Row="5" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto"
+                              VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+                    <StackPanel x:Name="ClipPanel" Orientation="Horizontal" Spacing="10" />
+                </ScrollViewer>
+                <TabView x:Name="Panels" Grid.Row="6" MinHeight="360" IsAddTabButtonVisible="False" CanReorderTabs="False" CanDragTabs="False" TabWidthMode="SizeToContent" />
+            </Grid>
+        </ScrollViewer>
     </Grid>
 </Page>

@@ -87,3 +87,25 @@
 
 /* Rastro da borracha de "Remover objeto": a área que será preenchida. */
 .foto-palco svg .foto-rastro { fill: none; stroke: rgb(255 60 60 / 45%); stroke-linecap: round; stroke-linejoin: round; }
+
+/* Composição: recorte na tela, arco-íris e tamanho (igual ao Android e ao Windows). */
+.foto-palco svg.foto-recorte { pointer-events: auto; touch-action: none; cursor: crosshair; }
+.foto-recorte__fora { fill: rgb(0 0 0 / 55%); }
+.foto-recorte__linha { fill: none; stroke: #fff; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.foto-recorte__guia, .foto-recorte__guia line { fill: none; stroke: rgb(255 255 255 / 45%); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.foto-recorte__alca { fill: #fff; stroke: #1c1c22; stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.foto-composicao { display: grid; gap: 8px; margin: 8px 0; }
+.foto-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.foto-chip[aria-pressed="true"] { background: var(--orange, #ff7a00); color: #111; border-color: var(--orange, #ff7a00); }
+.foto-primario { background: var(--orange, #ff7a00); color: #111; font-weight: 600; }
+.foto-fino { display: grid; grid-template-columns: 1fr auto 72px auto; gap: 6px; align-items: center; }
+.foto-fino:has(input[type="range"]) { grid-template-columns: auto 1fr auto; }
+.foto-area aside .foto-fino input[type=range] { grid-column: auto; min-width: 0; }
+.foto-fino output { text-align: center; }
+.foto-fino-titulo { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.foto-fino-titulo strong { flex: 1; }
+.foto-barra-de-cor { position: relative; height: 36px; border-radius: 8px; border: 1px solid rgb(255 255 255 / 50%); cursor: pointer; touch-action: none; }
+.foto-barra-de-cor:focus-visible { outline: 2px solid var(--orange, #ff7a00); outline-offset: 2px; }
+.foto-barra-de-cor span { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: #fff; box-shadow: 0 0 0 2px #000; pointer-events: none; }
+.foto-amostra { display: inline-block; width: 40px; height: 40px; border-radius: 50%; border: 2px solid #fff; vertical-align: middle; }
+.foto-amostra--pequena { width: 14px; height: 14px; border: 1px solid #888; }

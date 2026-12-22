@@ -50,7 +50,8 @@
             PaneDisplayMode="Left"
             OpenPaneLength="230"
             Background="{StaticResource BrandBackgroundBrush}"
-            SelectionChanged="OnNavigationSelectionChanged">
+            SelectionChanged="OnNavigationSelectionChanged"
+            ItemInvoked="OnNavigationItemInvoked">
 
             <muxc:NavigationView.MenuItems>
                 <muxc:NavigationViewItem Content="{idiomas:Traducao Original='Início'}" Tag="start" IsSelected="True">
@@ -63,7 +64,8 @@
                         <FontIcon Glyph="&#xE8AB;" />
                     </muxc:NavigationViewItem.Icon>
                 </muxc:NavigationViewItem>
-                <muxc:NavigationViewItem Content="{idiomas:Traducao Original='Estúdio'}" Tag="studio">
+                <muxc:NavigationViewItem Content="SLT Player" Tag="player" Icon="Play" />
+                <muxc:NavigationViewItem Content="{idiomas:Traducao Original='Estúdio de Vídeo'}" Tag="studio">
                     <muxc:NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE714;" />
                     </muxc:NavigationViewItem.Icon>
@@ -74,6 +76,7 @@
                         <FontIcon Glyph="&#xE8D6;" />
                     </muxc:NavigationViewItem.Icon>
                 </muxc:NavigationViewItem>
+                <muxc:NavigationViewItem Content="{idiomas:Traducao Original='Editor de documentos'}" Tag="document" Icon="Document" SelectsOnInvoked="False" />
                 <muxc:NavigationViewItem Content="{idiomas:Traducao Original='Vários arquivos'}" Tag="batch">
                     <muxc:NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE8B7;" />
@@ -92,6 +95,11 @@
                 <muxc:NavigationViewItem Content="{idiomas:Traducao Original='Histórico'}" Tag="history">
                     <muxc:NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE81C;" />
+                    </muxc:NavigationViewItem.Icon>
+                </muxc:NavigationViewItem>
+                <muxc:NavigationViewItem Content="{idiomas:Traducao Original='SLT Cloud'}" Tag="cloud">
+                    <muxc:NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE753;" />
                     </muxc:NavigationViewItem.Icon>
                 </muxc:NavigationViewItem>
                 <muxc:NavigationViewItem Content="{idiomas:Traducao Original='Configurações'}" Tag="settings">

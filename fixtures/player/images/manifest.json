@@ -1,0 +1,91 @@
+{
+  "schema": "slt.player.image-fixtures.v1",
+  "jxl": {
+    "rgb-10.jxl": {
+      "bit_depth": 10,
+      "float": false,
+      "alpha": false,
+      "grayscale": false,
+      "frames": 1,
+      "sample_rgba16": [
+        65535,
+        0,
+        0,
+        65535
+      ]
+    },
+    "rgb-12.jxl": {
+      "bit_depth": 12,
+      "float": false,
+      "alpha": false,
+      "grayscale": false,
+      "frames": 1,
+      "sample_rgba16": [
+        65535,
+        0,
+        0,
+        65535
+      ]
+    },
+    "rgb-16.jxl": {
+      "bit_depth": 16,
+      "float": false,
+      "alpha": false,
+      "grayscale": false,
+      "frames": 1,
+      "sample_rgba16": [
+        65535,
+        0,
+        0,
+        65535
+      ]
+    },
+    "gray-16.jxl": {
+      "bit_depth": 16,
+      "float": false,
+      "alpha": false,
+      "grayscale": true,
+      "frames": 1,
+      "sample_rgba16": [
+        0,
+        0,
+        0,
+        65535
+      ]
+    },
+    "alpha.jxl": {
+      "bit_depth": 16,
+      "float": false,
+      "alpha": true,
+      "grayscale": false,
+      "frames": 1,
+      "sample_rgba16": [
+        65535,
+        0,
+        0,
+        20560
+      ]
+    },
+    "hdr-float.jxl": {
+      "bit_depth": 32,
+      "float": true,
+      "alpha": false,
+      "grayscale": false,
+      "frames": 1,
+      "color_space": "Rec2100PQ"
+    },
+    "animated.jxl": {
+      "bit_depth": 8,
+      "float": false,
+      "alpha": true,
+      "grayscale": false,
+      "frames": 3,
+      "durations_ms": [
+        80,
+        120,
+        160
+      ],
+      "loops": 2
+    }
+  }
+}

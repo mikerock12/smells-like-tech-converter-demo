@@ -28,7 +28,7 @@ const CACHE_DE_ESTADO = "slt-estado";
 const CACHE_DOS_COMPARTILHADOS = "slt-compartilhados";
 
 /** As páginas que abrem sem internet desde a primeira visita. */
-const CASCA = ["/", "/converter", "/ferramentas", "/instalar", "/chave"];
+const CASCA = ["/", "/converter", "/ferramentas", "/instalar", "/chave", "/player"];
 const PAGINAS_GUARDADAS = 40;
 /** Quanto a página espera a rede antes de mostrar a versão guardada (internet ruim). */
 const ESPERA_DA_REDE_MS = 4000;
@@ -44,7 +44,7 @@ function rota(url, metodo, modo, origemDoSite) {
   if (metodo === "POST" && endereco.pathname === "/compartilhar") return "compartilhar";
   if (metodo !== "GET") return "rede";
   if (/^\/(api|baixar|cdn-cgi)(\/|$)/.test(endereco.pathname) || endereco.pathname === "/sw.js") return "rede";
-  if (modo === "navigate") return /^\/(admin|conta)(\/|$)/.test(endereco.pathname) ? "rede" : "pagina";
+  if (modo === "navigate") return /^\/(admin|conta|cloud-sync)(\/|$)/.test(endereco.pathname) ? "rede" : "pagina";
   if (endereco.pathname.startsWith("/_next/static/")) return "build";
   if (endereco.pathname.startsWith("/motores/")) return "motores";
   if (/\.(png|webp|svg|ico|jpg|webmanifest)$/.test(endereco.pathname)) return "publico";
@@ -83,6 +83,11 @@ self.addEventListener("fetch", (evento) => {
   else if (qual === "motores") evento.respondWith(primeiroDoCache(CACHE_DO_BUILD, pedido));
   else if (qual === "publico") evento.respondWith(guardadoERevalidado(evento));
   else if (qual === "compartilhar") evento.respondWith(receberCompartilhados(pedido));
+  else if (pedido.mode === "navigate" && evento.preloadResponse) {
+    // Consome a resposta já pré-carregada pelo Chromium para evitar requisição dupla
+    // em callbacks de uso único (como /api/cloud-sync/v1/auth/callback).
+    evento.respondWith((async () => (await evento.preloadResponse) ?? fetch(pedido))());
+  }
 });
 
 self.addEventListener("message", (evento) => {

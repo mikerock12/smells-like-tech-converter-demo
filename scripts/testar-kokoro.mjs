@@ -135,7 +135,7 @@ try {
     await page.locator('input[type="file"]').setInputFiles(entrada);
     const grupo = page.locator(".grupo").first();
     await grupo.locator(".grupo__ferramenta select").selectOption("voz.narrar");
-    for (const [rotulo, valor] of [["Voz Kokoro-82M", voz], ["Formato de saída", formato]])
+    for (const [rotulo, valor] of [["Voz", voz], ["Formato de saída", formato]])
       await grupo.locator("label").filter({ has: page.getByText(rotulo, { exact: true }) }).locator("select").selectOption(valor);
     await grupo.locator(".grupo__acoes button").click();
     // Uma fixture de 12 páginas pode exceder o teto dos testes curtos em CPU/WASM.

@@ -28,6 +28,8 @@ class PreviaDoEstudio(private val contexto: Context) {
         override fun sizeOf(chave: String, valor: Bitmap) = valor.byteCount
     }
 
+    init { br.com.smellsliketech.converter.MemoriaDoApp.registrar(this) { it.quadros.evictAll() } }
+
     /** O quadro do projeto em `t`, com o lado maior em `ladoMaximo` px. */
     suspend fun quadro(projeto: Projeto, t: Double, ladoMaximo: Int = 720): Bitmap = withContext(Dispatchers.Default) {
         if (projeto.clipes.isNotEmpty() && (Estudio.usaCamadas(projeto) || Estudio.temTransicoes(projeto))) {

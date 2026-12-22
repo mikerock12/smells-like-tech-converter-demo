@@ -70,11 +70,16 @@ internal object JpegXl {
     /** Bitmap → JXL com o perfil (distância → qualidade, a conta da libjxl), o esforço e a profundidade do Bitmap. */
     fun gravar(imagem: Bitmap, parametros: PerfisJxl.Parametros, destino: OutputStream) {
         conferir(imagem.width, imagem.height)
-        destino.write(JxlCoder.encode(imagem, channelsConfiguration = JxlChannelsConfiguration.RGBA,
+        val dados = JxlCoder.encode(imagem, channelsConfiguration = JxlChannelsConfiguration.RGBA,
             compressionOption = if (parametros.semPerdas) JxlCompressionOption.LOSSLESS else JxlCompressionOption.LOSSY,
             effort = esforco(parametros.esforco),
             quality = if (parametros.semPerdas) 100 else floor(parametros.qualidade).coerceIn(1, 99),
-            decodingSpeed = JxlDecodingSpeed.SLOWEST))
+            decodingSpeed = JxlDecodingSpeed.SLOWEST)
+        val tamanho = if (ehJxl(dados)) JxlCoder.getSize(dados) else null
+        if (tamanho == null || tamanho.width != imagem.width || tamanho.height != imagem.height) {
+            throw ErroDeConversao("O codificador não gerou uma imagem JPEG XL válida. Tente reduzir a resolução.")
+        }
+        destino.write(dados)
     }
 
     private fun floor(v: Double) = kotlin.math.floor(v + 0.5).toInt()

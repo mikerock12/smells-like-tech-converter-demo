@@ -1,6 +1,7 @@
 "use client";
 
 import { Texto as TextoDaInterface, AtributosTraduzidos } from "@/app/IdiomaDoSite";
+import OsTresEstudios from "./OsTresEstudios";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 
 import {
@@ -45,16 +46,18 @@ import { temEfeitos } from "@/packages/converter-core/estudio-efeitos.mjs";
 import { pedidoParaOPlugin } from "@/lib/estudio/plugin";
 import { aprenderVelocidade, pesoDaComposicao, SEGUNDOS_POR_QUADRO, QUALIDADES, qualidadePorId, quadrosRecortados, tempoEstimado, tempoLegivel, aplicarQualidade, VELOCIDADE_PADRAO, type Qualidade, type Velocidade } from "@/packages/converter-core/estudio-qualidade.mjs";
 import { salvarProjeto } from "@/lib/estudio/projetos";
+import { loadVideoProjectFromOpfs, saveVideoProjectToOpfs } from "@/lib/cloud-sync/opfs-studios";
 import { PreviaDoEstudio } from "@/lib/estudio/previa";
 import { duracaoDaMidia } from "@/lib/converter/limites";
 import { registrarUso, restanteHoje, usoDeHoje } from "@/lib/plano/contadores";
 import { usePlano } from "@/lib/plano/usePlano";
 import { usePlugin } from "@/lib/plugin/usePlugin";
+import { rangeWithinMedia, takePlayerTransfer, type PlayerTransfer } from "@/lib/player/handoff";
 import Paywall from "../converter/Paywall";
 import ControlesDeCamada from "./ControlesDeCamada";
 import LinhaDoTempo from "./LinhaDoTempo";
 import ProjetosDoEstudio from "./ProjetosDoEstudio";
-import ResultadoFinal from "./ResultadoFinal";
+import ResultadoFinal, { type ResultadoDoEstudio } from "./ResultadoFinal";
 import NarracaoDoEstudio from "./NarracaoDoEstudio";
 import BibliotecaOpenverse from "./BibliotecaOpenverse";
 import PainelDeCamadas from "./PainelDeCamadas";
@@ -63,7 +66,6 @@ import { CampoDeTempo, Deslizante } from "./Deslizante";
 type Etapa = "destino" | "saida" | "editor";
 type Aba = "clipes" | "camadas" | "textos" | "audio" | "exportar";
 type Info = { nome: string; duracao: number | null };
-type Resultado = { nome: string; url: string; bytes: number; doPlugin: boolean };
 type Andamento = { etapa: string; fracao: number; restante: number | null; cancelar: () => void };
 /** O que arrastar na prévia move: `comecar` guarda o estado do toque e devolve quem anda com ele. */
 type Alvo = { comecar: () => (dx: number, dy: number) => void; zoom?: (fator: number) => void };
@@ -94,10 +96,16 @@ export default function Estudio() {
   const acompanhamento = useRef<Acompanhamento | null>(null);
   useEffect(() => {
     if (!andamento) { acompanhamento.current?.terminar(); acompanhamento.current = null; return; }
-    acompanhamento.current ??= new Acompanhamento(`Estúdio: ${andamento.etapa}`);
+    acompanhamento.current ??= new Acompanhamento(`Estúdio de Vídeo: ${andamento.etapa}`);
     acompanhamento.current.atualizar(andamento.etapa, andamento.fracao, andamento.restante);
   }, [andamento]);
-  const [resultado, setResultado] = useState<Resultado | null>(null);
+  const [resultado, setResultado] = useState<ResultadoDoEstudio | null>(null);
+  const [entradaDoPlayer, setEntradaDoPlayer] = useState<PlayerTransfer>();
+  useEffect(() => {
+    let ativo = true;
+    queueMicrotask(() => { if (ativo) setEntradaDoPlayer(takePlayerTransfer("video-studio")); });
+    return () => { ativo = false; };
+  }, []);
   const [verResultado, setVerResultado] = useState(false);
   const [confirmarSaida, setConfirmarSaida] = useState(false);
   const [menuSalvar, setMenuSalvar] = useState(false);
@@ -118,6 +126,7 @@ export default function Estudio() {
   // 600 ms (arrastar um controle ou a camada na prévia) viram um passo só.
   const atual = useRef(projeto);
   useLayoutEffect(() => { atual.current = projeto; }, [projeto]);
+  const cloudProjectId = useRef<string>("");
   const historico = useRef<{ antes: Projeto[]; depois: Projeto[]; ultima: number }>({ antes: [], depois: [], ultima: 0 });
   const [passos, setPassos] = useState({ desfazer: 0, refazer: 0 });
   const [sujo, setSujo] = useState(false);
@@ -210,26 +219,30 @@ export default function Estudio() {
   }, [temConteudo]);
   const sairDaPagina = () => { if (!saidaPara) return; saindo.current = true; location.assign(saidaPara); };
 
-  const adicionarArquivos = async (lista: readonly File[]) => {
-    const midias = lista.filter((arquivo) => arquivo.type.startsWith("video/") || arquivo.type.startsWith("image/") || IMAGEM.test(arquivo.name));
+  const adicionarArquivos = async (lista: readonly File[], entrada?: PlayerTransfer) => {
+    const midias = lista.filter((arquivo) => arquivo === entrada?.file && (entrada.kind === "video" || entrada.kind === "image") ||
+      arquivo.type.startsWith("video/") || arquivo.type.startsWith("image/") || IMAGEM.test(arquivo.name));
     if (midias.length === 0) {
       setErro("Escolha vídeos ou fotos. Músicas entram pela aba Áudio.");
       return;
     }
-    const novosArquivos = new Map(arquivos);
+    const novosArquivos = new Map<string, File>();
     const novasInfos: Record<string, Info> = {};
     const clipes: Clipe[] = [];
     for (const arquivo of midias) {
       const chave = novoId("a");
       novosArquivos.set(chave, arquivo);
-      const foto = arquivo.type.startsWith("image/") || IMAGEM.test(arquivo.name);
+      const entregue = arquivo === entrada?.file ? entrada : undefined;
+      const foto = entregue?.kind ? entregue.kind === "image" : arquivo.type.startsWith("image/") || IMAGEM.test(arquivo.name);
       const duracao = foto ? null : await duracaoDaMidia(arquivo);
       novasInfos[chave] = { nome: arquivo.name, duracao };
+      const intervalo = rangeWithinMedia(entregue?.range, duracao ?? 10);
       clipes.push(foto
         ? { id: novoId("c"), arquivo: chave, tipo: "imagem", duracao: 3, ajuste: "caber-desfocado" }
-        : { id: novoId("c"), arquivo: chave, tipo: "video", inicio: 0, fim: duracao ?? 10, ajuste: "caber-desfocado", volume: 1 });
+        : { id: novoId("c"), arquivo: chave, tipo: "video", inicio: (intervalo?.from ?? 0) / 1_000_000,
+          fim: intervalo ? intervalo.to / 1_000_000 : duracao ?? 10, ajuste: "caber-desfocado", volume: 1 });
     }
-    setArquivos(novosArquivos);
+    setArquivos((atuais) => new Map([...atuais, ...novosArquivos]));
     setInfos((atuais) => ({ ...atuais, ...novasInfos }));
     mudar((p) => ({ ...p, clipes: [...p.clipes, ...clipes] }));
   };
@@ -309,6 +322,36 @@ export default function Estudio() {
     for(const [ref,f] of midias) novasInfos[ref]={nome:f.name,duracao:IMAGEM.test(f.name)?null:await duracaoDaMidia(f).catch(()=>null)};
     setTocando(false);setProjeto(p);setArquivos(midias);setInfos(novasInfos);setInstante(0);setResultado(null);setErro(null);setEtapa("editor");zerarHistorico();
   };
+
+  // Abre projeto sincronizado via SLT Cloud (?projeto=<id>) quando presente na URL
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const pid = new URLSearchParams(window.location.search).get("projeto");
+    if (!pid) return;
+    let cancelado = false;
+    void loadVideoProjectFromOpfs(pid).then(async (loaded) => {
+      if (cancelado || !loaded) return;
+      cloudProjectId.current = pid;
+      await abrirSalvo(loaded.projeto, loaded.arquivos);
+    });
+    return () => { cancelado = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Persiste rascunho no OPFS para backup e sincronização automática pelo SLT Cloud
+  useEffect(() => {
+    if (!projeto) return;
+    const temConteudo = projeto.clipes.length > 0 || (projeto.camadas?.length ?? 0) > 0 || projeto.textos.length > 0 || projeto.audios.length > 0;
+    if (!temConteudo) return;
+    if (!cloudProjectId.current) {
+      cloudProjectId.current = `video-${crypto.randomUUID()}`;
+    }
+    const id = cloudProjectId.current;
+    const timer = window.setTimeout(() => {
+      void saveVideoProjectToOpfs(id, projeto, arquivos).catch(() => false);
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [projeto, arquivos]);
   const projetos = <ProjetosDoEstudio projeto={projeto} arquivos={arquivos} instante={instante} mudar={mudar} abrir={abrirSalvo} ocupado={!!andamento}/>;
 
   const comecarDeNovo = (forcar = false) => {
@@ -458,8 +501,9 @@ export default function Estudio() {
           guardarVelocidade(nova);
         }
         if (!pro) registrarUso("estudio");
-        const url = URL.createObjectURL(new Blob([pronto.bytes], { type: pronto.mime }));
-        setResultado({ nome: pronto.nome, url, bytes: pronto.bytes.byteLength, doPlugin: false });
+        const arquivo = new File([pronto.bytes], pronto.nome, { type: pronto.mime });
+        const url = URL.createObjectURL(arquivo);
+        setResultado({ nome: pronto.nome, url, bytes: arquivo.size, doPlugin: false, arquivo });
         setVerResultado(true);
         setSujo(false);
       }
@@ -476,6 +520,8 @@ export default function Estudio() {
     return (
       <main className="estudio">
         {projetos}
+        {entradaDoPlayer && <p className="estudio__dica" role="status"><TextoDaInterface mensagem="Arquivo do SLT Player" /> · {entradaDoPlayer.file.name}</p>}
+        {!pro && <p className="estudio__dica"><TextoDaInterface mensagem={"Grátis: 3 exportações por dia · projetos até 1 min"} /> · <a href="/precos?origem=estudio"><TextoDaInterface mensagem={"Pro sem limite"} /></a></p>}
         <EscolhaDoDestino
           atual={projeto?.destino ?? null}
           voltar={projeto ? () => setEtapa("editor") : null}
@@ -621,6 +667,10 @@ export default function Estudio() {
           {aba === "clipes" && (
             <div className="estudio__lista">
               <EscolherArquivos rotulo="Adicionar vídeos ou fotos" aceita="video/*,image/*" multiplos aoEscolher={adicionarArquivos} />
+              {entradaDoPlayer && <button type="button" className="button" onClick={() => {
+                setEntradaDoPlayer(undefined);
+                void adicionarArquivos([entradaDoPlayer.file], entradaDoPlayer);
+              }}><TextoDaInterface mensagem="Adicionar arquivo do SLT Player" /> · {entradaDoPlayer.file.name}</button>}
               {projeto.clipes.length === 0 && <p className="estudio__dica"><TextoDaInterface mensagem={"Os clipes tocam um depois do outro, na ordem da lista. Também dá para arrastar arquivos para a prévia."} /></p>}
               {projeto.clipes.map((clipe, indice) => (
                 <CartaoDoClipe
@@ -788,17 +838,10 @@ function EscolhaDoDestino({
   return (
     <section className="estudio__assistente" aria-labelledby="destino-titulo">
       {voltar && <button type="button" className="estudio__voltar" onClick={voltar}><TextoDaInterface mensagem={"← Voltar ao editor"} /></button>}
-      <span className="estudio__selo"><TextoDaInterface mensagem={"Estúdio · no seu computador"} /></span>
+      {!voltar && <OsTresEstudios atual="video" />}
+      <span className="estudio__selo"><TextoDaInterface mensagem={"Estúdio de Vídeo"} /></span>
       <h1 id="destino-titulo"><TextoDaInterface mensagem={"Para onde é?"} /></h1>
-      {!voltar && <a className="estudio__cartao" href="/editor/imagem"><strong><TextoDaInterface mensagem={"Estúdio de imagem"} /></strong>
-        <span><TextoDaInterface mensagem={"Edite fotos e texto em camadas e exporte em JPEG XL, PNG, JPEG ou WebP."} /></span></a>}
       <p className="estudio__dica"><TextoDaInterface mensagem={"Escolha a rede e o formato: o estúdio ajusta o tamanho do quadro e avisa se passar do tempo que ela costuma aceitar. Nada é enviado para a internet."} /></p>
-      {!voltar && (
-        <a className="estudio__cartao estudio__musica" href="/estudio/musica">
-          <strong><TextoDaInterface mensagem={"Criação musical (novo)"} /></strong>
-          <span><TextoDaInterface mensagem={"Grave e separe faixas por IA, mude velocidade e tonalidade, identifique BPM e tom, sincronize ritmos e exporte em WAV, FLAC ou MP3."} /></span>
-        </a>
-      )}
       {grupos.map(([rede, lista]) => (
         <div key={rede} className="estudio__rede">
           <h2>{rede}</h2>

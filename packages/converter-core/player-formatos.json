@@ -1,0 +1,394 @@
+{
+  "versao": 1,
+  "descricao": "Formatos que o SLT Player abre e oferece em 'Abrir com' (instalador do Windows, app do Windows e site). O Android usa os mesmos tipos por família (audio/*, video/*, image/* e os documentos).",
+  "familias": [
+    {
+      "id": "audio",
+      "rotulo": "Música",
+      "formatos": [
+        {
+          "extensao": ".mp3",
+          "mime": "audio/mpeg"
+        },
+        {
+          "extensao": ".m4a",
+          "mime": "audio/mp4"
+        },
+        {
+          "extensao": ".aac",
+          "mime": "audio/aac"
+        },
+        {
+          "extensao": ".wav",
+          "mime": "audio/wav"
+        },
+        {
+          "extensao": ".flac",
+          "mime": "audio/flac"
+        },
+        {
+          "extensao": ".ogg",
+          "mime": "audio/ogg"
+        },
+        {
+          "extensao": ".oga",
+          "mime": "audio/ogg"
+        },
+        {
+          "extensao": ".opus",
+          "mime": "audio/opus"
+        },
+        {
+          "extensao": ".wma",
+          "mime": "audio/x-ms-wma"
+        },
+        {
+          "extensao": ".aif",
+          "mime": "audio/aiff"
+        },
+        {
+          "extensao": ".aiff",
+          "mime": "audio/aiff"
+        },
+        {
+          "extensao": ".mka",
+          "mime": "audio/x-matroska"
+        },
+        {
+          "extensao": ".weba",
+          "mime": "audio/webm"
+        },
+        {
+          "extensao": ".amr",
+          "mime": "audio/amr"
+        },
+        {
+          "extensao": ".ac3",
+          "mime": "audio/ac3"
+        },
+        {
+          "extensao": ".eac3",
+          "mime": "audio/eac3"
+        },
+        {
+          "extensao": ".dts",
+          "mime": "audio/vnd.dts"
+        },
+        {
+          "extensao": ".ape",
+          "mime": "audio/x-ape"
+        },
+        {
+          "extensao": ".wv",
+          "mime": "audio/x-wavpack"
+        },
+        {
+          "extensao": ".mpc",
+          "mime": "audio/x-musepack"
+        },
+        {
+          "extensao": ".tta",
+          "mime": "audio/x-tta"
+        },
+        {
+          "extensao": ".caf",
+          "mime": "audio/x-caf"
+        },
+        {
+          "extensao": ".au",
+          "mime": "audio/basic"
+        },
+        {
+          "extensao": ".ra",
+          "mime": "audio/x-pn-realaudio"
+        },
+        {
+          "extensao": ".mp2",
+          "mime": "audio/mpeg"
+        },
+        {
+          "extensao": ".m4b",
+          "mime": "audio/mp4"
+        },
+        {
+          "extensao": ".dsf",
+          "mime": "audio/x-dsf"
+        },
+        {
+          "extensao": ".dff",
+          "mime": "audio/x-dff"
+        }
+      ]
+    },
+    {
+      "id": "video",
+      "rotulo": "Vídeo",
+      "formatos": [
+        {
+          "extensao": ".mp4",
+          "mime": "video/mp4"
+        },
+        {
+          "extensao": ".m4v",
+          "mime": "video/x-m4v"
+        },
+        {
+          "extensao": ".mkv",
+          "mime": "video/x-matroska"
+        },
+        {
+          "extensao": ".webm",
+          "mime": "video/webm"
+        },
+        {
+          "extensao": ".mov",
+          "mime": "video/quicktime"
+        },
+        {
+          "extensao": ".avi",
+          "mime": "video/x-msvideo"
+        },
+        {
+          "extensao": ".wmv",
+          "mime": "video/x-ms-wmv"
+        },
+        {
+          "extensao": ".mpg",
+          "mime": "video/mpeg"
+        },
+        {
+          "extensao": ".mpeg",
+          "mime": "video/mpeg"
+        },
+        {
+          "extensao": ".ts",
+          "mime": "video/mp2t"
+        },
+        {
+          "extensao": ".m2ts",
+          "mime": "video/mp2t"
+        },
+        {
+          "extensao": ".mts",
+          "mime": "video/mp2t"
+        },
+        {
+          "extensao": ".3gp",
+          "mime": "video/3gpp"
+        },
+        {
+          "extensao": ".flv",
+          "mime": "video/x-flv"
+        },
+        {
+          "extensao": ".ogv",
+          "mime": "video/ogg"
+        },
+        {
+          "extensao": ".asf",
+          "mime": "video/x-ms-asf"
+        },
+        {
+          "extensao": ".rm",
+          "mime": "application/vnd.rn-realmedia"
+        },
+        {
+          "extensao": ".rmvb",
+          "mime": "application/vnd.rn-realmedia-vbr"
+        },
+        {
+          "extensao": ".vob",
+          "mime": "video/dvd"
+        },
+        {
+          "extensao": ".divx",
+          "mime": "video/divx"
+        },
+        {
+          "extensao": ".f4v",
+          "mime": "video/x-f4v"
+        },
+        {
+          "extensao": ".3g2",
+          "mime": "video/3gpp2"
+        },
+        {
+          "extensao": ".mxf",
+          "mime": "application/mxf"
+        },
+        {
+          "extensao": ".wtv",
+          "mime": "video/x-ms-wtv"
+        },
+        {
+          "extensao": ".dv",
+          "mime": "video/dv"
+        },
+        {
+          "extensao": ".m2v",
+          "mime": "video/mpeg"
+        },
+        {
+          "extensao": ".ogm",
+          "mime": "video/ogg"
+        },
+        {
+          "extensao": ".nut",
+          "mime": "video/x-nut"
+        },
+        {
+          "extensao": ".bik",
+          "mime": "video/x-bink"
+        }
+      ]
+    },
+    {
+      "id": "image",
+      "rotulo": "Imagem",
+      "formatos": [
+        {
+          "extensao": ".jpg",
+          "mime": "image/jpeg"
+        },
+        {
+          "extensao": ".jpeg",
+          "mime": "image/jpeg"
+        },
+        {
+          "extensao": ".png",
+          "mime": "image/png"
+        },
+        {
+          "extensao": ".gif",
+          "mime": "image/gif"
+        },
+        {
+          "extensao": ".webp",
+          "mime": "image/webp"
+        },
+        {
+          "extensao": ".bmp",
+          "mime": "image/bmp"
+        },
+        {
+          "extensao": ".tif",
+          "mime": "image/tiff"
+        },
+        {
+          "extensao": ".tiff",
+          "mime": "image/tiff"
+        },
+        {
+          "extensao": ".heic",
+          "mime": "image/heic"
+        },
+        {
+          "extensao": ".heif",
+          "mime": "image/heif"
+        },
+        {
+          "extensao": ".avif",
+          "mime": "image/avif"
+        },
+        {
+          "extensao": ".jxl",
+          "mime": "image/jxl"
+        },
+        {
+          "extensao": ".svg",
+          "mime": "image/svg+xml"
+        },
+        {
+          "extensao": ".ico",
+          "mime": "image/x-icon"
+        }
+      ]
+    },
+    {
+      "id": "document",
+      "rotulo": "Documento",
+      "formatos": [
+        {
+          "extensao": ".pdf",
+          "mime": "application/pdf"
+        },
+        {
+          "extensao": ".docx",
+          "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        },
+        {
+          "extensao": ".xlsx",
+          "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        },
+        {
+          "extensao": ".pptx",
+          "mime": "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        },
+        {
+          "extensao": ".odt",
+          "mime": "application/vnd.oasis.opendocument.text"
+        },
+        {
+          "extensao": ".ods",
+          "mime": "application/vnd.oasis.opendocument.spreadsheet"
+        },
+        {
+          "extensao": ".odp",
+          "mime": "application/vnd.oasis.opendocument.presentation"
+        },
+        {
+          "extensao": ".epub",
+          "mime": "application/epub+zip"
+        },
+        {
+          "extensao": ".rtf",
+          "mime": "application/rtf"
+        },
+        {
+          "extensao": ".txt",
+          "mime": "text/plain"
+        },
+        {
+          "extensao": ".md",
+          "mime": "text/markdown"
+        },
+        {
+          "extensao": ".csv",
+          "mime": "text/csv"
+        },
+        {
+          "extensao": ".tsv",
+          "mime": "text/tab-separated-values"
+        },
+        {
+          "extensao": ".json",
+          "mime": "application/json"
+        },
+        {
+          "extensao": ".xml",
+          "mime": "application/xml"
+        },
+        {
+          "extensao": ".log",
+          "mime": "text/plain"
+        },
+        {
+          "extensao": ".srt",
+          "mime": "application/x-subrip"
+        },
+        {
+          "extensao": ".vtt",
+          "mime": "text/vtt"
+        },
+        {
+          "extensao": ".yaml",
+          "mime": "application/yaml"
+        },
+        {
+          "extensao": ".yml",
+          "mime": "application/yaml"
+        }
+      ]
+    }
+  ]
+}

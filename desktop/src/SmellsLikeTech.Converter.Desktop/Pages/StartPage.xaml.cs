@@ -17,7 +17,8 @@ public sealed partial class StartPage : Page
     private static readonly Caminho[] Caminhos =
     [
         new("\uE8AB", "Converter uma mídia", "Troque o formato, comprima, corte ou junte vídeos, áudios, imagens, PDFs e documentos.", true, "home"),
-        new("\uE714", "Criar no estúdio", "Monte vídeo, GIF, imagem ou áudio para Instagram, TikTok, YouTube, WhatsApp e outras redes: cortes, textos e música.", true, "studio"),
+        new("\uE714", Linguagem.T("Estúdio de Vídeo"), "Monte vídeo, GIF, imagem ou áudio para Instagram, TikTok, YouTube, WhatsApp e outras redes: cortes, textos e música.", true, "studio"),
+        new("\uE768", "SLT Player", Linguagem.T("Abra ou arraste seus arquivos"), false, "player"),
         new("\uEB9F", "Estúdio de imagem", "Edite fotos e texto em camadas, salve o projeto e exporte em JPEG XL.", false, "image"),
         new("\uE189", "Criação musical", "Grave, edite e exporte faixas de áudio.", false, "music"),
         new("\uE720", "Transcrever áudio ou vídeo", "A fala vira texto ou legenda com o Whisper, neste computador.", false, "transcribe"),

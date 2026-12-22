@@ -40,9 +40,9 @@ public sealed class HardwareProbe(ConverterPaths paths, ProcessRunner processRun
         "h264_amf", "hevc_amf", "av1_amf"
     ];
 
-    public async Task<HardwareInfo> DescribeAsync(string ffmpegPath, CancellationToken cancellationToken)
+    public async Task<HardwareInfo> DescribeAsync(string ffmpegPath, CancellationToken cancellationToken, bool detectEncoders = true)
     {
-        var encoders = await DetectEncodersAsync(ffmpegPath, cancellationToken);
+        IReadOnlyList<string> encoders = detectEncoders ? await DetectEncodersAsync(ffmpegPath, cancellationToken) : [];
         return new HardwareInfo
         {
             CpuName = ReadCpuName(),

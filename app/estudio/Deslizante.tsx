@@ -1,6 +1,7 @@
 "use client";
 
 import { Texto } from "@/app/IdiomaDoSite";
+import { valorLegivel } from "@/app/estudio/musica/AjusteMusical";
 /**
  * Um controle deslizante com − e + ao lado, para o ajuste fino que o dedo e o mouse não acertam:
  * cada toque anda um passo. É o DeslizanteComAjusteFino do Android.
@@ -13,6 +14,7 @@ export function Deslizante({ valor, min, max, passo, mudar, rotulo }: {
     <button type="button" className="estudio__fino" onClick={() => andar(-1)} disabled={valor <= min} aria-label={`${rotulo}: diminuir`}>−</button>
     <input type="range" min={min} max={max} step={passo} value={valor} aria-label={rotulo} onChange={(e) => mudar(Number(e.target.value))} />
     <button type="button" className="estudio__fino" onClick={() => andar(1)} disabled={valor >= max} aria-label={`${rotulo}: aumentar`}>+</button>
+    <output className="estudio__valor" aria-hidden="true">{valorLegivel(valor, min, max)}</output>
   </span>;
 }
 

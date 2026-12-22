@@ -44,7 +44,7 @@ SLT_API uint32_t slt_get_capabilities(void) {
         SLT_CAP_STEM_REFINE | SLT_CAP_AUDIO_DIAGNOSTICS | SLT_CAP_AUDIO_REPAIR | SLT_CAP_AUDIO_DELIMIT | SLT_CAP_AUDIO_HISS | SLT_CAP_AUDIO_CHAIN | SLT_CAP_IMAGE_INPAINT |
         SLT_CAP_ROCK_PRECISION | (SLT_COM_DISPOSITIVO ? SLT_CAP_DEVICE : 0u);
 #if defined(SLT_COM_VST3)
-    capacidades |= SLT_CAP_VST3;
+    capacidades |= SLT_CAP_VST3 | SLT_CAP_VST3_EDITOR;
 #endif
     return capacidades;
 }

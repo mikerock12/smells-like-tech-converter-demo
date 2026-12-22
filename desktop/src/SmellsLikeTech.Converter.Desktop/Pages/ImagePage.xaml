@@ -19,8 +19,6 @@
                     <Button x:Name="UndoButton" Content="{idiomas:Traducao Original='Desfazer'}" Click="Undo" IsEnabled="False" ToolTipService.ToolTip="{idiomas:Traducao Original='Ctrl+Z'}"/>
                     <Button x:Name="RedoButton" Content="{idiomas:Traducao Original='Refazer'}" Click="Redo" IsEnabled="False" ToolTipService.ToolTip="{idiomas:Traducao Original='Ctrl+Y'}"/>
                     <Button x:Name="RotateButton" Content="{idiomas:Traducao Original='Girar a tela 90°'}" Click="RotateCanvas" IsEnabled="False"/>
-                    <Button x:Name="CropButton" Content="{idiomas:Traducao Original='Recortar composição'}" Click="CropClick" IsEnabled="False"/>
-                    <TextBox x:Name="CanvasBackground" PlaceholderText="{idiomas:Traducao Original='Fundo: transparente'}" Width="170" AutomationProperties.Name="{idiomas:Traducao Original='Cor do fundo da tela (#rrggbb ou vazio)'}" LostFocus="CanvasBackgroundChanged"/>
                     <ToggleButton x:Name="BrushTool" Content="{idiomas:Traducao Original='Pincel de máscara'}" IsEnabled="False"/>
                     <ToggleButton x:Name="RemoveTool" Content="{idiomas:Traducao Original='Remover objeto'}" IsEnabled="False"
                                   ToolTipService.ToolTip="{idiomas:Traducao Original='Pinte sobre o que quer tirar da foto: a área é preenchida com o que há em volta'}"/>
@@ -51,9 +49,15 @@
             <Border Grid.Column="1" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="6">
                 <Grid><TextBlock x:Name="EmptyText" Text="{idiomas:Traducao Original='Abra uma foto ou um projeto .sltimage'}" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 <Image x:Name="Preview" Stretch="Uniform" AutomationProperties.Name="{idiomas:Traducao Original='Prévia da composição'}"
-                       PointerPressed="PreviewPressed" PointerMoved="PreviewMoved" PointerReleased="PreviewReleased" PointerCanceled="PreviewReleased"/></Grid>
+                       PointerPressed="PreviewPressed" PointerMoved="PreviewMoved" PointerReleased="PreviewReleased" PointerCanceled="PreviewReleased" SizeChanged="PreviewSizeChanged"/>
+                <Canvas x:Name="CropOverlay" Visibility="Collapsed" Background="Transparent"
+                        AutomationProperties.Name="{idiomas:Traducao Original='Área do recorte: arraste as alças para ajustar'}"
+                        PointerPressed="CropPressed" PointerMoved="CropMoved" PointerReleased="CropReleased" PointerCanceled="CropReleased"/></Grid>
             </Border>
-            <ScrollViewer Grid.Column="2">
+            <ScrollViewer Grid.Column="2"><StackPanel Spacing="8">
+                <Expander x:Name="CompositionGroup" Header="{idiomas:Traducao Original='Composição'}" IsExpanded="True" IsEnabled="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <StackPanel Spacing="8" x:Name="CompositionPanel"/>
+                </Expander>
                 <ContentControl x:Name="Inspector" IsEnabled="False" HorizontalContentAlignment="Stretch"><StackPanel Spacing="8" x:Name="InspectorPanel">
                     <Expander Header="{idiomas:Traducao Original='Camada'}" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                         <StackPanel Spacing="6">
@@ -153,8 +157,11 @@
                         </StackPanel>
                     </Expander>
                 </StackPanel></ContentControl>
-            </ScrollViewer>
+            </StackPanel></ScrollViewer>
         </Grid>
-        <TextBlock x:Name="Status" Grid.Row="2" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
+            <TextBlock x:Name="Status" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+            <Button x:Name="OpenExportInPlayerButton" Content="{idiomas:Traducao Original='Abrir no SLT Player'}" Click="OnOpenExportInPlayer" Visibility="Collapsed"/>
+        </StackPanel>
     </Grid>
 </Page>

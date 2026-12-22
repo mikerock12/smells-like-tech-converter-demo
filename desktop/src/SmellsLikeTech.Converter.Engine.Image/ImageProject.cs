@@ -199,6 +199,17 @@ public sealed class ImageProject
         }
     }
 
+    /// <summary>Confere um documento pelas mesmas regras do site e do Android (lança se não servir).</summary>
+    public static ImageDocument CheckDocument(ImageDocument doc) { Validate(doc); return doc; }
+
+    /// <summary>O documento no JSON do manifest.json (o mesmo formato do site e do Android).</summary>
+    public static string ToJson(ImageDocument doc) => JsonSerializer.Serialize(doc, Json);
+    public static ImageDocument ParseDocument(string json) => Migrate(JsonSerializer.Deserialize<ImageDocument>(json, Json) ?? throw new InvalidDataException());
+
+    /// <summary>Largura e altura originais de uma foto do projeto, ou nulo se não estiver carregada.</summary>
+    public (int Width, int Height)? PhotoSize(string? asset) =>
+        asset is not null && sizes.TryGetValue(asset, out var s) ? (s.Width, s.Height) : null;
+
     public void Apply(ImageDocument doc)
     {
         Validate(doc);
@@ -421,6 +432,46 @@ public sealed class ImageProject
             Write("assets/" + id, assets[id]);
     }
 
+    /// <summary>Grava o projeto em pasta local (`manifest.json` + `assets/&lt;sha256&gt;`) para biblioteca e SLT Cloud.</summary>
+    public void SaveToDirectory(string directory)
+    {
+        Directory.CreateDirectory(directory);
+        var assetsDir = Path.Combine(directory, "assets");
+        Directory.CreateDirectory(assetsDir);
+        foreach (var id in Document.Layers.Where(c => c.Tipo == "foto").Select(c => c.Asset!).Distinct())
+        {
+            var dest = Path.Combine(assetsDir, id);
+            if (!File.Exists(dest))
+            {
+                var tmp = $"{dest}.{Guid.NewGuid():N}.tmp";
+                File.WriteAllBytes(tmp, assets[id]);
+                File.Move(tmp, dest, overwrite: true);
+            }
+        }
+        var mfPath = Path.Combine(directory, "manifest.json");
+        var mfTmp = $"{mfPath}.{Guid.NewGuid():N}.tmp";
+        File.WriteAllBytes(mfTmp, JsonSerializer.SerializeToUtf8Bytes(Document, Json));
+        File.Move(mfTmp, mfPath, overwrite: true);
+    }
+
+    /// <summary>Abre um projeto salvo em pasta local (`manifest.json` + `assets/&lt;sha256&gt;`).</summary>
+    public static ImageProject OpenFromDirectory(string directory)
+    {
+        var mfPath = Path.Combine(directory, "manifest.json");
+        if (!File.Exists(mfPath)) throw new FileNotFoundException("Projeto de imagem não encontrado.", mfPath);
+        var doc = Migrate(JsonSerializer.Deserialize<ImageDocument>(File.ReadAllBytes(mfPath), Json) ?? throw new InvalidDataException());
+        Validate(doc);
+        var project = new ImageProject(doc);
+        var assetsDir = Path.Combine(directory, "assets");
+        foreach (var id in doc.Layers.Where(c => c.Tipo == "foto").Select(c => c.Asset!).Distinct())
+        {
+            var assetPath = Path.Combine(assetsDir, id);
+            if (!File.Exists(assetPath)) throw new FileNotFoundException("Uma foto do projeto está ausente.", assetPath);
+            Check(project.Import(File.ReadAllBytes(assetPath)).Id == id, "foto corrompida");
+        }
+        return project;
+    }
+
     /* ------------------------------------------------------------------ desenho */
 
     private sealed record Raster(SKBitmap Bitmap, double OriginX, double OriginY, double Width, double Height) : IDisposable
@@ -539,6 +590,9 @@ public sealed class ImageProject
         return new Raster(bitmap, -m, -m, f.Largura, f.Altura);
     }
 
+    /// <summary>O σ máximo, em pixels, de um desfoque feito na cópia reduzida da foto.</summary>
+    private const double ReducedSigma = 8;
+
     private Raster? PhotoRaster(ImageLayer c)
     {
         if (c.Asset is null || !assets.TryGetValue(c.Asset, out var bytes)) return null;
@@ -564,6 +618,25 @@ public sealed class ImageProject
         var info = new SKImageInfo(r.Bitmap.Width, r.Bitmap.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
         var plain = new SKBitmap(info);
         using (var image = SKImage.FromBitmap(r.Bitmap)) image.ReadPixels(info, plain.GetPixels(), info.RowBytes, 0, 0);
+        // Um desfoque forte (o fundo desfocado da composição) já apaga os detalhes finos: a foto é
+        // desfocada numa cópia reduzida, com σ de até 8 pixels, e volta ao tamanho com filtro, como no
+        // Android e no site. Grão e nitidez precisam do tamanho real.
+        var sigma = c.Ajustes.Desfoque / 2;
+        if (c.Tipo == "foto" && sigma > ReducedSigma && c.Ajustes.Granulacao == 0 && c.Ajustes.Nitidez == 0)
+        {
+            var scale = ReducedSigma / sigma;
+            var small = new SKImageInfo(Math.Max(1, (int)Math.Round(info.Width * scale)), Math.Max(1, (int)Math.Round(info.Height * scale)), SKColorType.Rgba8888, SKAlphaType.Unpremul);
+            var sampling = new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear);
+            using var reduced = plain.Resize(small, sampling);
+            var data = new byte[small.BytesSize];
+            System.Runtime.InteropServices.Marshal.Copy(reduced.GetPixels(), data, 0, data.Length);
+            ImageAdjustments.Apply(data, small.Width, small.Height, c.Ajustes with { Desfoque = c.Ajustes.Desfoque * small.Width / info.Width }, ImageAdjustments.SeedOf(c.Id));
+            System.Runtime.InteropServices.Marshal.Copy(data, 0, reduced.GetPixels(), data.Length);
+            var back = reduced.Resize(info, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None));
+            plain.Dispose();
+            r.Dispose();
+            return r with { Bitmap = back };
+        }
         var buffer = new byte[info.BytesSize];
         System.Runtime.InteropServices.Marshal.Copy(plain.GetPixels(), buffer, 0, buffer.Length);
         ImageAdjustments.Apply(buffer, info.Width, info.Height, c.Ajustes, ImageAdjustments.SeedOf(c.Id));

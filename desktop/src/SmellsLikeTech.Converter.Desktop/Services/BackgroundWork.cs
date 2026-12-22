@@ -48,8 +48,9 @@ public static class BackgroundWork
             taskbar = (ITaskbarList3)new TaskbarList();
             taskbar.HrInit();
         }
-        catch (COMException)
+        catch (Exception e) when (e is COMException or NotImplementedException)
         {
+            // Sem barra de tarefas (Explorer fechado) o Windows responde E_NOTIMPL; o app abre mesmo assim.
             taskbar = null;
         }
     }

@@ -1,0 +1,33 @@
+import type { Ajustes, Camada, Documento, Ponto } from "./imagem-documento.mjs";
+
+export type Area = { esquerda: number; topo: number; direita: number; base: number };
+export type EfeitoDoFundo = "desfocada" | "granulada" | "negativa" | "estourada" | "preto-e-branco" | "natural";
+export type TamanhoDaFoto = (asset: string | undefined) => [number, number] | null | undefined;
+
+export declare const PREFIXO_DO_FUNDO: "fundo-";
+export declare const EFEITOS_DO_FUNDO: { id: EfeitoDoFundo; rotulo: string }[];
+export declare function ehFundo(c: Camada): boolean;
+export declare function limitar(area: Area, largura: number, altura: number): Area;
+export declare function recortarRetangulo(doc: Documento, area: Area, tamanhoDaFoto: TamanhoDaFoto): Documento;
+export declare function recortarElipse(doc: Documento, area: Area, tamanhoDaFoto: TamanhoDaFoto): { documento: Documento; puladas: number };
+export declare function tracosQuePreenchem(poligono: Ponto[], largura: number, altura: number): { raio: number; dureza: number; apagar: boolean; pontos: Ponto[] }[];
+export declare function recortarLivre(doc: Documento, contorno: Ponto[], tamanhoDaFoto: TamanhoDaFoto): { documento: Documento; puladas: number };
+export declare function tamanhoNaProporcao(largura: number, altura: number, razao: number): [number, number];
+export declare function enquadrar(doc: Documento, largura: number, altura: number, tamanhoDaFoto: TamanhoDaFoto): Documento;
+export declare function cobrirComOFundo(doc: Documento, tamanhoDaFoto: TamanhoDaFoto): Documento;
+export declare function ajustesDoEfeito(efeito: EfeitoDoFundo, intensidade: number, ladoMaior: number): Ajustes;
+export declare function fotoDeBase(doc: Documento): string | null;
+export declare function fundoAtual(doc: Documento): Camada | null;
+export declare function semFundoDaFoto(doc: Documento): Documento;
+export declare function fundoDaFoto(doc: Documento, efeito: EfeitoDoFundo, intensidade: number, tamanhoDaFoto: TamanhoDaFoto, id: string): Documento;
+export declare function lerFundo(c: Camada): { efeito: EfeitoDoFundo; intensidade: number } | null;
+export declare function corDoArcoIris(matiz: number, luz: number): string;
+export declare function matizELuz(cor: string): [number, number];
+export type Alca = "mover" | "no" | "ne" | "so" | "se" | "n" | "s" | "o" | "l";
+export declare const PROPORCOES_DO_RECORTE: [string, number | null][];
+export declare const PROPORCOES_DA_TELA: [string, number][];
+export declare const TAMANHOS_PRONTOS: [number, number][];
+export declare function areaInicial(largura: number, altura: number): Area;
+export declare function areaTravada(largura: number, altura: number, razao: number): Area;
+export declare function empurrar(a: Area, borda: 0 | 1 | 2 | 3, passo: number, largura: number, altura: number): Area;
+export declare function arrastarAlca(a: Area, alca: Alca, dx: number, dy: number, largura: number, altura: number, proporcao: number | null): Area;

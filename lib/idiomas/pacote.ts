@@ -1,4 +1,5 @@
 import indice from "@/packages/converter-core/idiomas/indice.json";
+import textosDoPlayer from "@/packages/converter-core/idiomas/player.json";
 
 export type Idioma = { id: string; nome: string; rtl: boolean; bytes?: number; sha256?: string };
 export type Mensagens = Record<string, string>;
@@ -21,7 +22,8 @@ export async function validarPacote(idioma: Idioma, bytes: ArrayBuffer): Promise
   if (dados.versao !== indice.versao || dados.idioma !== idioma.id || !dados.mensagens || Array.isArray(dados.mensagens)) {
     throw new Error("Pacote de idioma incompatível.");
   }
-  return dados.mensagens as Mensagens;
+  const adicionais = (textosDoPlayer as Record<string, Mensagens>)[idioma.id];
+  return { ...adicionais, ...dados.mensagens } as Mensagens;
 }
 
 export async function obterPacote(idioma: Idioma, sinal: AbortSignal) {

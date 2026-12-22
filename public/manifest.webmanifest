@@ -10,33 +10,330 @@
   "display": "standalone",
   "background_color": "#0e0e12",
   "theme_color": "#0e0e12",
-  "categories": ["utilities", "productivity", "photo"],
+  "categories": [
+    "utilities",
+    "productivity",
+    "photo"
+  ],
+  "file_handlers": [
+    {
+      "action": "/player",
+      "accept": {
+        "audio/mpeg": [
+          ".mp3",
+          ".mp2"
+        ],
+        "audio/mp4": [
+          ".m4a",
+          ".m4b"
+        ],
+        "audio/aac": [
+          ".aac"
+        ],
+        "audio/wav": [
+          ".wav"
+        ],
+        "audio/flac": [
+          ".flac"
+        ],
+        "audio/ogg": [
+          ".ogg",
+          ".oga"
+        ],
+        "audio/opus": [
+          ".opus"
+        ],
+        "audio/x-ms-wma": [
+          ".wma"
+        ],
+        "audio/aiff": [
+          ".aif",
+          ".aiff"
+        ],
+        "audio/x-matroska": [
+          ".mka"
+        ],
+        "audio/webm": [
+          ".weba"
+        ],
+        "audio/amr": [
+          ".amr"
+        ],
+        "audio/ac3": [
+          ".ac3"
+        ],
+        "audio/eac3": [
+          ".eac3"
+        ],
+        "audio/vnd.dts": [
+          ".dts"
+        ],
+        "audio/x-ape": [
+          ".ape"
+        ],
+        "audio/x-wavpack": [
+          ".wv"
+        ],
+        "audio/x-musepack": [
+          ".mpc"
+        ],
+        "audio/x-tta": [
+          ".tta"
+        ],
+        "audio/x-caf": [
+          ".caf"
+        ],
+        "audio/basic": [
+          ".au"
+        ],
+        "audio/x-pn-realaudio": [
+          ".ra"
+        ],
+        "audio/x-dsf": [
+          ".dsf"
+        ],
+        "audio/x-dff": [
+          ".dff"
+        ],
+        "video/mp4": [
+          ".mp4"
+        ],
+        "video/x-m4v": [
+          ".m4v"
+        ],
+        "video/x-matroska": [
+          ".mkv"
+        ],
+        "video/webm": [
+          ".webm"
+        ],
+        "video/quicktime": [
+          ".mov"
+        ],
+        "video/x-msvideo": [
+          ".avi"
+        ],
+        "video/x-ms-wmv": [
+          ".wmv"
+        ],
+        "video/mpeg": [
+          ".mpg",
+          ".mpeg",
+          ".m2v"
+        ],
+        "video/mp2t": [
+          ".ts",
+          ".m2ts",
+          ".mts"
+        ],
+        "video/3gpp": [
+          ".3gp"
+        ],
+        "video/x-flv": [
+          ".flv"
+        ],
+        "video/ogg": [
+          ".ogv",
+          ".ogm"
+        ],
+        "video/x-ms-asf": [
+          ".asf"
+        ],
+        "application/vnd.rn-realmedia": [
+          ".rm"
+        ],
+        "application/vnd.rn-realmedia-vbr": [
+          ".rmvb"
+        ],
+        "video/dvd": [
+          ".vob"
+        ],
+        "video/divx": [
+          ".divx"
+        ],
+        "video/x-f4v": [
+          ".f4v"
+        ],
+        "video/3gpp2": [
+          ".3g2"
+        ],
+        "application/mxf": [
+          ".mxf"
+        ],
+        "video/x-ms-wtv": [
+          ".wtv"
+        ],
+        "video/dv": [
+          ".dv"
+        ],
+        "video/x-nut": [
+          ".nut"
+        ],
+        "video/x-bink": [
+          ".bik"
+        ],
+        "image/jpeg": [
+          ".jpg",
+          ".jpeg"
+        ],
+        "image/png": [
+          ".png"
+        ],
+        "image/gif": [
+          ".gif"
+        ],
+        "image/webp": [
+          ".webp"
+        ],
+        "image/bmp": [
+          ".bmp"
+        ],
+        "image/tiff": [
+          ".tif",
+          ".tiff"
+        ],
+        "image/heic": [
+          ".heic"
+        ],
+        "image/heif": [
+          ".heif"
+        ],
+        "image/avif": [
+          ".avif"
+        ],
+        "image/jxl": [
+          ".jxl"
+        ],
+        "image/svg+xml": [
+          ".svg"
+        ],
+        "image/x-icon": [
+          ".ico"
+        ],
+        "application/pdf": [
+          ".pdf"
+        ],
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [
+          ".docx"
+        ],
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [
+          ".xlsx"
+        ],
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation": [
+          ".pptx"
+        ],
+        "application/vnd.oasis.opendocument.text": [
+          ".odt"
+        ],
+        "application/vnd.oasis.opendocument.spreadsheet": [
+          ".ods"
+        ],
+        "application/vnd.oasis.opendocument.presentation": [
+          ".odp"
+        ],
+        "application/epub+zip": [
+          ".epub"
+        ],
+        "application/rtf": [
+          ".rtf"
+        ],
+        "text/plain": [
+          ".txt",
+          ".log"
+        ],
+        "text/markdown": [
+          ".md"
+        ],
+        "text/csv": [
+          ".csv"
+        ],
+        "text/tab-separated-values": [
+          ".tsv"
+        ],
+        "application/json": [
+          ".json"
+        ],
+        "application/xml": [
+          ".xml"
+        ],
+        "application/x-subrip": [
+          ".srt"
+        ],
+        "text/vtt": [
+          ".vtt"
+        ],
+        "application/yaml": [
+          ".yaml",
+          ".yml"
+        ]
+      }
+    }
+  ],
   "icons": [
-    { "src": "/marca/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/marca/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/marca/icone-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/marca/icone-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/marca/icone-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/marca/icone-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
     {
       "name": "Foto do iPhone (HEIC) para JPG",
       "short_name": "HEIC para JPG",
       "url": "/converter/heic-para-jpg?origem=app",
-      "icons": [{ "src": "/marca/icone-192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [
+        {
+          "src": "/marca/icone-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     },
     {
       "name": "Comprimir imagem",
       "url": "/converter/comprimir-imagem?origem=app",
-      "icons": [{ "src": "/marca/icone-192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [
+        {
+          "src": "/marca/icone-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     },
     {
       "name": "Comprimir PDF",
       "url": "/converter/comprimir-pdf?origem=app",
-      "icons": [{ "src": "/marca/icone-192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [
+        {
+          "src": "/marca/icone-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     },
     {
       "name": "Vídeo para MP3",
       "url": "/converter/mp4-para-mp3?origem=app",
-      "icons": [{ "src": "/marca/icone-192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [
+        {
+          "src": "/marca/icone-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ],
   "share_target": {

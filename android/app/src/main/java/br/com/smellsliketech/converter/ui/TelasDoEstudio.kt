@@ -107,7 +107,25 @@ import java.util.Locale
  * O mesmo projeto e as mesmas regras do site e do aplicativo para Windows (docs/estudio.md).
  */
 @Composable
-fun TelaDoEstudio(modelo: EstudioViewModel, podeExportar: Boolean, abrirLicenca: () -> Unit, abrirModelos: () -> Unit, voltar: () -> Unit) {
+fun TelaDoEstudio(
+    modelo: EstudioViewModel,
+    podeExportar: Boolean,
+    abrirLicenca: () -> Unit,
+    abrirModelos: () -> Unit,
+    voltar: () -> Unit,
+    projetoInicial: String? = null,
+    aoConsumirProjetoInicial: () -> Unit = {},
+    envioDoPlayer: br.com.smellsliketech.converter.player.EnvioDoPlayer? = null,
+    aoImportarDoPlayer: () -> Unit = {},
+    abrirNoPlayer: ((Uri, String) -> Unit)? = null,
+) {
+    LaunchedEffect(projetoInicial) {
+        val pid = projetoInicial
+        if (!pid.isNullOrBlank()) {
+            aoConsumirProjetoInicial()
+            modelo.abrirProjetoDaBiblioteca(pid)
+        }
+    }
     var confirmarSaida by rememberSaveable { mutableStateOf(false) }
     val salvarESair = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         uri?.let { modelo.salvarProjeto(it); confirmarSaida = false; voltar() }
@@ -126,7 +144,7 @@ fun TelaDoEstudio(modelo: EstudioViewModel, podeExportar: Boolean, abrirLicenca:
                 }
                 EstudioViewModel.Etapa.EDITOR -> {
                     BackHandler(onBack = pedirSaida)
-                    Editor(modelo, podeExportar, abrirLicenca, abrirModelos, pedirSaida)
+                    Editor(modelo, podeExportar, abrirLicenca, abrirModelos, pedirSaida, envioDoPlayer, aoImportarDoPlayer, abrirNoPlayer)
                 }
             }
         }
@@ -164,6 +182,7 @@ private fun EscolhaDoDestino(modelo: EstudioViewModel, voltar: () -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             TextButton(onClick = voltar) { Text(traduz("← Voltar")) }
+            Text(traduz("Estúdio de Vídeo"), style = MaterialTheme.typography.titleMedium)
             ProjetosDoEstudio(modelo)
             Text(traduz("Para onde é?"), fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
             Text(
@@ -264,7 +283,9 @@ private enum class AbaDoEstudio(val titulo: String) { CLIPES("Clipes"), CAMADAS(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Editor(modelo: EstudioViewModel, podeExportar: Boolean, abrirLicenca: () -> Unit, abrirModelos: () -> Unit, voltar: () -> Unit) {
+private fun Editor(modelo: EstudioViewModel, podeExportar: Boolean, abrirLicenca: () -> Unit, abrirModelos: () -> Unit,
+    voltar: () -> Unit, envioDoPlayer: br.com.smellsliketech.converter.player.EnvioDoPlayer?, aoImportarDoPlayer: () -> Unit,
+    abrirNoPlayer: ((Uri, String) -> Unit)?) {
     val projeto = modelo.projeto ?: return
     var aba by rememberSaveable { mutableStateOf(AbaDoEstudio.CLIPES) }
     var confirmarNovo by remember { mutableStateOf(false) }
@@ -313,6 +334,11 @@ private fun Editor(modelo: EstudioViewModel, podeExportar: Boolean, abrirLicenca
             AbaDoEstudio.CLIPES -> {
                 item {
                     Button(onClick = { adicionarMidias.launch(arrayOf("video/*", "image/*")) }, modifier = Modifier.fillMaxWidth()) { Text(traduz("Adicionar vídeos ou fotos")) }
+                    ImportarDoPlayer(envioDoPlayer, habilitado = modelo.ocupado == null) { uri ->
+                        val lease = br.com.smellsliketech.converter.player.CoordenadorDeHandoff.consumir("video-studio")
+                        aoImportarDoPlayer()
+                        modelo.adicionarMidias(listOf(uri), lease?.intervalo ?: envioDoPlayer?.intervalo)
+                    }
                     if (projeto.clipes.isEmpty()) Dica(traduz("Os clipes tocam um depois do outro, na ordem da lista. Toque num clipe para cortar, enquadrar e ajustar o som."))
                 }
                 items(projeto.clipes, key = { it.id }) { clipe -> CartaoDoClipe(modelo, projeto, clipe) }
@@ -338,7 +364,7 @@ private fun Editor(modelo: EstudioViewModel, podeExportar: Boolean, abrirLicenca
                 items(projeto.audios, key = { it.id }) { audio -> CartaoDoAudio(modelo, audio) }
             }
             AbaDoEstudio.CAMADAS -> item { PainelDeCamadasDoEstudio(modelo) }
-            AbaDoEstudio.EXPORTAR -> item { ProjetosDoEstudio(modelo); PainelDeExportar(modelo, projeto, podeExportar, abrirLicenca, abrirModelos) }
+            AbaDoEstudio.EXPORTAR -> item { ProjetosDoEstudio(modelo); PainelDeExportar(modelo, projeto, podeExportar, abrirLicenca, abrirModelos, abrirNoPlayer) }
         }
     }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -689,7 +715,7 @@ private fun CartaoDoAudio(modelo: EstudioViewModel, audio: AudioExtra) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PainelDeExportar(modelo: EstudioViewModel, projeto: Projeto, podeExportar: Boolean, abrirLicenca: () -> Unit, abrirModelos: () -> Unit) {
+private fun PainelDeExportar(modelo: EstudioViewModel, projeto: Projeto, podeExportar: Boolean, abrirLicenca: () -> Unit, abrirModelos: () -> Unit, abrirNoPlayer: ((Uri, String) -> Unit)?) {
     val contexto = LocalContext.current
     val problemas = Estudio.problemas(projeto)
     val avisos = Estudio.avisos(projeto, modelo.presets)
@@ -712,9 +738,12 @@ private fun PainelDeExportar(modelo: EstudioViewModel, projeto: Projeto, podeExp
                 Text(traduz("Para transcrever, baixe um modelo do Whisper uma vez."), fontSize = 13.sp, color = Cores.amarelo)
                 OutlinedButton(onClick = abrirModelos) { Text(traduz("Modelos de transcrição")) }
             } else {
-                Text(traduz("Modelo de transcrição"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(traduz("Qualidade da transcrição"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     instalados.forEach { m -> FilterChip(selected = escolhido == m.id, onClick = { modeloWhisper = m.id }, label = { Text(traduz(m.rotulo), fontSize = 12.sp) }) }
+                }
+                instalados.firstOrNull { it.id == escolhido }?.let { m ->
+                    Text("${traduz(m.porque)} · ${traduz("motor {0}", m.tecnico)}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -751,7 +780,7 @@ private fun PainelDeExportar(modelo: EstudioViewModel, projeto: Projeto, podeExp
     modelo.resultado?.let { resultado ->
         // Abre sozinho ao terminar a exportação; depois de fechar, o botão reabre.
         var aberto by remember(resultado.uri) { mutableStateOf(true) }
-        if (aberto) ResultadoFinal(resultado, Estudio.preset(modelo.presets, projeto.destino)) { aberto = false }
+        if (aberto) ResultadoFinal(resultado, Estudio.preset(modelo.presets, projeto.destino), abrirNoPlayer) { aberto = false }
         else OutlinedButton(onClick = { aberto = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text(traduz("Ver o resultado de novo")) }
     }
 }

@@ -2,10 +2,12 @@
 
 import { Texto, AtributosTraduzidos } from "@/app/IdiomaDoSite";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { offerPlayerFile } from "@/lib/player/handoff";
 
 import type { Preset } from "@/packages/converter-core/estudio.mjs";
 
-export type ResultadoDoEstudio = { nome: string; url: string; bytes: number; doPlugin: boolean };
+export type ResultadoDoEstudio = { nome: string; url: string; bytes: number; doPlugin: boolean; arquivo?: File };
 
 const LOJA = "https://play.google.com/store/apps/details?id=br.com.smellsliketech.converter";
 const CORREIO = "converter@smellsliketech.com.br";
@@ -30,6 +32,7 @@ export default function ResultadoFinal({ resultado, preset, abrirPasta, fechar }
   abrirPasta?: () => void;
   fechar: () => void;
 }) {
+  const router = useRouter();
   const [compartilhavel, setCompartilhavel] = useState(false);
   const [erro, setErro] = useState("");
   const [nome, setNome] = useState("");
@@ -87,6 +90,11 @@ export default function ResultadoFinal({ resultado, preset, abrirPasta, fechar }
         <div className="estudio__linha">
           {compartilhavel && <button type="button" className="button button--primary" onClick={() => void compartilhar()}><Texto mensagem={"Compartilhar"} /></button>}
           <a className="button" href={resultado.url} download={resultado.nome}><Texto mensagem={"Baixar"} /></a>
+          {resultado.arquivo && tipo !== "outro" && <button type="button" className="button" onClick={() => {
+            if (!resultado.arquivo) return;
+            offerPlayerFile("player", resultado.arquivo);
+            router.push("/player");
+          }}><Texto mensagem="Abrir no SLT Player" /></button>}
           {resultado.doPlugin && abrirPasta && <button type="button" className="button" onClick={abrirPasta}><Texto mensagem={"Abrir a pasta"} /></button>}
         </div>
         {compartilhavel && rede && <small><Texto mensagem={"Escolha o "} />{rede}<Texto mensagem={" na lista do seu aparelho, que já aparece em primeiro; para outras redes, continue na mesma lista ou baixe o arquivo."} /></small>}

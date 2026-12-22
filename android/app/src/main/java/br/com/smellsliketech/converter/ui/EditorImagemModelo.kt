@@ -1,5 +1,6 @@
 package br.com.smellsliketech.converter.ui
 
+import br.com.smellsliketech.converter.traduz
 import android.app.Application
 import android.graphics.Bitmap
 import android.net.Uri
@@ -9,6 +10,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import br.com.smellsliketech.converter.conversao.Imagem
 import br.com.smellsliketech.converter.imagem.AmpliadorSlti
+import br.com.smellsliketech.converter.imagem.ComposicaoDaImagem
 import br.com.smellsliketech.converter.imagem.DocumentoDeImagem
 import br.com.smellsliketech.converter.imagem.FonteImagem
 import br.com.smellsliketech.converter.imagem.ProjetoImagem
@@ -22,16 +24,114 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.util.UUID
+import br.com.smellsliketech.converter.cloudsync.ServicoDeCloudSync
 
 /** O maior lado da prévia na tela; a exportação desenha no tamanho do documento. */
 private const val LADO_DA_PREVIA = 960
+
+data class ProjetoImagemLocal(val id: String, val titulo: String)
 
 class EditorImagemModelo(app: Application) : AndroidViewModel(app) {
     var documento by mutableStateOf<JSONObject?>(null)
         private set
     var preview by mutableStateOf<Bitmap?>(null)
         private set
+    var projetosLocais by mutableStateOf<List<ProjetoImagemLocal>>(emptyList())
+        private set
+    private val bibliotecaDir = File(app.filesDir, "imagem")
+
+    init {
+        recarregarBiblioteca()
+    }
+
+    fun recarregarBiblioteca() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val encontrados = if (bibliotecaDir.isDirectory) {
+                bibliotecaDir.listFiles { f -> f.isDirectory }.orEmpty()
+                    .mapNotNull { dir ->
+                        val mf = File(dir, "manifest.json").takeIf { it.isFile } ?: return@mapNotNull null
+                        runCatching {
+                            val obj = JSONObject(mf.readText(Charsets.UTF_8))
+                            val id = obj.optString("documentId").ifBlank { dir.name }
+                            val titulo = obj.optString("title").ifBlank { "Projeto de imagem" }
+                            mf.lastModified() to ProjetoImagemLocal(id, titulo)
+                        }.getOrNull()
+                    }
+                    .sortedByDescending { it.first }
+                    .map { it.second }
+            } else emptyList()
+            withContext(Dispatchers.Main) { projetosLocais = encontrados }
+        }
+    }
+
+    /** Apaga a cópia deste aparelho (o SLT Cloud decide o resto: ver DialogoDeExcluirNoEstudio). */
+    fun apagarDaBiblioteca(id: String) {
+        if (id.isBlank() || id.contains("/") || id.contains("..")) return
+        File(bibliotecaDir, id).takeIf { it.isDirectory }?.deleteRecursively()
+        recarregarBiblioteca()
+    }
+
+    private fun salvarNaBiblioteca(doc: JSONObject, midias: Map<String, FonteImagem>) {
+        val docId = doc.optString("documentId").takeIf { it.isNotBlank() && !it.contains("/") && !it.contains("..") } ?: return
+        val copiaJson = doc.toString()
+        val assetsUsados = mutableSetOf<String>()
+        val camadas = doc.optJSONArray("layers") ?: JSONArray()
+        for (i in 0 until camadas.length()) {
+            val a = camadas.getJSONObject(i).optString("asset")
+            if (a.matches(Regex("^[a-f0-9]{64}$"))) assetsUsados.add(a)
+        }
+        val snapshots = assetsUsados.mapNotNull { id -> midias[id]?.let { id to it.bytes } }
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val pasta = File(bibliotecaDir, docId).apply { mkdirs() }
+                val assetsDir = File(pasta, "assets").apply { mkdirs() }
+                for ((id, bytes) in snapshots) {
+                    val dst = File(assetsDir, id)
+                    if (!dst.isFile) {
+                        val tmp = File(assetsDir, "$id.${UUID.randomUUID()}.tmp")
+                        tmp.writeBytes(bytes)
+                        if (!tmp.renameTo(dst)) { dst.writeBytes(bytes); tmp.delete() }
+                    }
+                }
+                val mf = File(pasta, "manifest.json")
+                val tmpMf = File(pasta, "manifest.json.${UUID.randomUUID()}.tmp")
+                tmpMf.writeText(copiaJson, Charsets.UTF_8)
+                if (!tmpMf.renameTo(mf)) { mf.writeText(copiaJson, Charsets.UTF_8); tmpMf.delete() }
+            }.onSuccess { ServicoDeCloudSync.aoSalvarProjeto(getApplication()) }
+            recarregarBiblioteca()
+        }
+    }
+
+    fun abrirDaBiblioteca(documentId: String) = tarefa("Abrindo projeto salvo…") {
+        val pasta = File(bibliotecaDir, documentId)
+        val mf = File(pasta, "manifest.json")
+        require(mf.isFile) { "Projeto de imagem não encontrado localmente. Sincronize primeiro no SLT Cloud." }
+        val (doc, midias) = withContext(Dispatchers.IO) {
+            val parsed = DocumentoDeImagem.migrar(JSONObject(mf.readText(Charsets.UTF_8)))
+            ProjetoImagem.conferir(parsed)
+            val assetsDir = File(pasta, "assets")
+            val loaded = mutableMapOf<String, FonteImagem>()
+            val camadas = parsed.getJSONArray("layers")
+            for (i in 0 until camadas.length()) {
+                val c = camadas.getJSONObject(i)
+                if (c.getString("tipo") != "foto") continue
+                val id = c.getString("asset")
+                if (id in loaded) continue
+                val af = File(assetsDir, id)
+                require(af.isFile) { "Uma imagem deste projeto está ausente." }
+                val f = ProjetoImagem.fonte(af.readBytes())
+                require(f.id == id) { "Uma imagem do projeto está corrompida." }
+                loaded[id] = f
+            }
+            parsed to loaded
+        }
+        mostrar(doc, midias, doc.getJSONArray("layers").length() - 1)
+        marcarComoSalvo(doc)
+        anteriores.clear()
+        posteriores.clear()
+    }
     var indice by mutableIntStateOf(0)
     var ocupado by mutableStateOf(false)
         private set
@@ -85,6 +185,7 @@ class EditorImagemModelo(app: Application) : AndroidViewModel(app) {
         // A prévia antiga não é reciclada aqui: o Compose ainda pode desenhá-la neste quadro.
         preview = pixels
         indice = selecionar.coerceIn(0, (doc.getJSONArray("layers").length() - 1).coerceAtLeast(0))
+        salvarNaBiblioteca(doc, midias)
     }
 
     fun abrir(uri: Uri) = tarefa("Abrindo imagem…") {
@@ -155,7 +256,45 @@ class EditorImagemModelo(app: Application) : AndroidViewModel(app) {
 
     fun recortar(esquerda: Int, topo: Int, direita: Int, base: Int) = documentoNovo({ ProjetoImagem.recortar(it, esquerda, topo, direita, base) })
 
-    fun girar() = documentoNovo({ DocumentoDeImagem.girar90(it) })
+    fun girar() = documentoNovo({ ComposicaoDaImagem.cobrirComOFundo(DocumentoDeImagem.girar90(it), tamanhoDaFoto) })
+
+    private val tamanhoDaFoto: (String) -> Pair<Int, Int>? = { id -> fontes[id]?.let { it.largura to it.altura } }
+
+    private fun avisarPuladas(puladas: Int) {
+        if (puladas > 0) mensagem = "Recortado. $puladas camada(s) já tinham máscara e ficaram com a delas."
+    }
+
+    /** Recorte na tela: retângulo, círculo (elipse no retângulo) ou contorno livre, em pixels do documento. */
+    internal fun recortarNaTela(forma: String, area: ComposicaoDaImagem.Area, contorno: List<DoubleArray>) = tarefa("Recortando…") {
+        val doc = JSONObject(documento!!.toString())
+        val (novo, puladas) = withContext(Dispatchers.Default) {
+            when (forma) {
+                "circulo" -> ComposicaoDaImagem.recortarElipse(doc, area, tamanhoDaFoto)
+                "livre" -> ComposicaoDaImagem.recortarLivre(doc, contorno, tamanhoDaFoto)
+                else -> ComposicaoDaImagem.recortarRetangulo(doc, area, tamanhoDaFoto) to 0
+            }
+        }
+        atualizar(novo, fontes, indice)
+        avisarPuladas(puladas)
+    }
+
+    /** Muda o tamanho da imagem; o conteúdo cabe inteiro no centro e o resto vira fundo. */
+    fun tamanho(largura: Int, altura: Int) = documentoNovo({ ComposicaoDaImagem.enquadrar(it, largura, altura, tamanhoDaFoto) })
+
+    /** Fundo feito da própria foto, com um efeito; fica embaixo de tudo. */
+    internal fun fundoDaFoto(efeito: ComposicaoDaImagem.Efeito, intensidade: Double) {
+        val doc = documento ?: return
+        val tinha = ComposicaoDaImagem.fundoAtual(doc) != null
+        documentoNovo({ ComposicaoDaImagem.fundoDaFoto(it, efeito, intensidade, tamanhoDaFoto) }, if (tinha) indice else indice + 1)
+    }
+
+    /** Fundo transparente, de cor ou da foto: só um vale por vez. */
+    fun fundoSem(cor: String?) {
+        val doc = documento ?: return
+        val tinha = ComposicaoDaImagem.fundoAtual(doc) != null
+        documentoNovo({ ComposicaoDaImagem.semFundoDaFoto(it).apply { getJSONObject("canvas").put("fundo", cor ?: JSONObject.NULL) } },
+            if (tinha) (indice - 1).coerceAtLeast(0) else indice)
+    }
 
     fun fundo(cor: String?) = documentoNovo({ it.apply { getJSONObject("canvas").put("fundo", cor ?: JSONObject.NULL) } })
 
@@ -293,26 +432,82 @@ class EditorImagemModelo(app: Application) : AndroidViewModel(app) {
         posteriores.clear()
     }
 
-    fun salvar(uri: Uri, formato: String, ampliar: Boolean, maxLado: Int = 0, aoSalvar: (() -> Unit)? = null) =
-        tarefa(if (formato == "sltimage") "Salvando projeto…" else "Exportando imagem…", aoSalvar) {
-            val doc = documento ?: error("Abra um projeto antes de salvar.")
-            withContext(Dispatchers.IO) {
-                if (formato == "sltimage") {
-                    resolver.openOutputStream(uri, "wt")?.use { arquivo -> ProjetoImagem.salvar(doc, fontes, arquivo) }
-                        ?: error("Não foi possível gravar o arquivo escolhido.")
-                } else {
-                    val img = withContext(Dispatchers.Default) { ProjetoImagem.render(doc, fontes, maxLado, previa = false) }
-                    try {
-                        val saida = if (ampliar) AmpliadorSlti.ampliar(getApplication(), img) else img
-                        try {
-                            resolver.openOutputStream(uri, "wt")?.use { arquivo ->
-                                Imagem.comprimir(saida, formato, if (formato == "jxl") 100 else 92, arquivo)
-                            } ?: error("Não foi possível gravar o arquivo escolhido.")
-                        } finally { if (saida !== img) saida.recycle() }
-                    } finally { img.recycle() }
+    var ultimaExportacaoUri by mutableStateOf<Uri?>(null)
+        private set
+
+    fun salvarProjeto(uri: Uri, aoSalvar: (() -> Unit)? = null) = tarefa("Salvando projeto…", aoSalvar) {
+        val doc = documento ?: error("Abra um projeto antes de salvar.")
+        withContext(Dispatchers.IO) {
+            resolver.openOutputStream(uri, "wt")?.use { arquivo -> ProjetoImagem.salvar(doc, fontes, arquivo) }
+                ?: error("Não foi possível gravar o arquivo escolhido.")
+        }
+        marcarComoSalvo(doc)
+        mensagem = "Projeto salvo."
+    }
+
+    // ACTION_CREATE_DOCUMENT já cria um arquivo vazio. Só abrir o seletor com a imagem pronta.
+    fun prepararExportacao(formato: String, ampliar: Boolean, maxLado: Int, pronta: (String) -> Unit) {
+        val nome = "imagem-${UUID.randomUUID()}.tmp"
+        val temporaria = File(getApplication<Application>().cacheDir, nome)
+        tarefa("Preparando imagem…", { pronta(nome) }) {
+            ultimaExportacaoUri = null
+            val doc = documento ?: error("Abra um projeto antes de exportar.")
+            // O limite do ampliador vale antes de desenhar: senão o aviso só vinha depois de toda a renderização.
+            if (ampliar) {
+                val (w, h) = ProjetoImagem.tamanhoDaExportacao(doc, maxLado)
+                require(AmpliadorSlti.cabe(w, h)) {
+                    traduz("Para ampliar 2×, a imagem pode ter até 4 megapixels antes da ampliação (esta tem {0} × {1} px). Escolha “Até 2.048 px” em Resolução de exportação.", w, h)
                 }
             }
-            if (formato == "sltimage") marcarComoSalvo(doc)
-            mensagem = if (formato == "sltimage") "Projeto salvo." else "Imagem exportada."
+            var completa = false
+            try {
+                operacao = "Desenhando as camadas…"
+                val img = withContext(Dispatchers.Default) { ProjetoImagem.render(doc, fontes, maxLado, previa = false) }
+                try {
+                    if (ampliar) operacao = "Ampliando 2×…"
+                    val saida = if (ampliar) AmpliadorSlti.ampliar(getApplication(), img) else img
+                    try {
+                        operacao = if (formato == "jxl") "Gravando o JPEG XL…" else "Gravando a imagem…"
+                        withContext(Dispatchers.IO) {
+                            temporaria.outputStream().buffered().use {
+                                Imagem.comprimir(saida, formato, if (formato == "jxl") 100 else 92, it)
+                            }
+                            check(temporaria.length() > 0) { "A imagem gerada está vazia." }
+                        }
+                    } finally { if (saida !== img) saida.recycle() }
+                } finally { img.recycle() }
+                completa = true
+            } finally {
+                if (!completa) temporaria.delete()
+            }
         }
+    }
+
+    fun concluirExportacao(uri: Uri?, nome: String) {
+        require(nome.matches(Regex("""imagem-[0-9a-f-]{36}\.tmp""")))
+        val temporaria = File(getApplication<Application>().cacheDir, nome)
+        if (uri == null) {
+            temporaria.delete()
+            return
+        }
+        tarefa("Gravando imagem…") {
+            withContext(Dispatchers.IO) {
+                try {
+                    val bytes = temporaria.length()
+                    check(bytes > 0) { "A prévia de exportação expirou. Exporte novamente." }
+                    val copiados = resolver.openOutputStream(uri, "w")?.use { destino ->
+                        temporaria.inputStream().use { it.copyTo(destino) }
+                    }
+                    check(copiados == bytes) { "Não foi possível gravar a imagem completa." }
+                    // Nem todo provedor de documentos informa o tamanho (pipes e nuvem).
+                    val tamanho = runCatching { resolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull()
+                    check(tamanho == null || tamanho < 0 || tamanho == bytes) {
+                        "O destino não gravou a imagem completa. Exporte em outra pasta."
+                    }
+                } finally { temporaria.delete() }
+            }
+            ultimaExportacaoUri = uri
+            mensagem = "Imagem exportada."
+        }
+    }
 }

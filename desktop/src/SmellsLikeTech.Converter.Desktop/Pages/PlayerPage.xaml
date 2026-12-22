@@ -1,0 +1,356 @@
+<Page
+    x:Class="SmellsLikeTech.Converter.Desktop.Pages.PlayerPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:i="using:SmellsLikeTech.Converter.Desktop"
+    xmlns:controls="using:SmellsLikeTech.Converter.Desktop.Controls">
+    <Grid x:Name="RootGrid" Padding="24" RowSpacing="12" ColumnSpacing="16" AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop" Unloaded="OnUnload" PreviewKeyDown="OnPageKeyDown">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="210"/></Grid.ColumnDefinitions>
+        <ScrollViewer Grid.ColumnSpan="2" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto"
+                      VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+        <StackPanel Orientation="Horizontal" Spacing="12">
+            <TextBlock x:Name="PlayerTitle" Text="SLT Player" Style="{StaticResource TitleTextBlockStyle}" />
+            <Button x:Name="OpenFiles" Content="{i:Traducao Original='Abrir arquivos'}" Click="OnPick" />
+            <Button x:Name="FullScreenButton" Click="OnFullScreen" ToolTipService.ToolTip="F11"
+                    AutomationProperties.Name="{i:Traducao Original='Tela cheia'}">
+                <FontIcon x:Name="FullScreenGlyph" Glyph="&#xE740;" />
+            </Button>
+            <ToggleButton x:Name="ShowSettings" Content="{i:Traducao Original='Mostrar configurações'}" IsChecked="True" Click="OnShowSettings" />
+            <Button x:Name="ToStudio" Content="{i:Traducao Original='Editar no estúdio'}" Click="OnToStudio" Visibility="Collapsed" />
+            <Button Content="{i:Traducao Original='Formatos do SLT Player'}" Click="OnDefaultApps" />
+            <Button x:Name="PlaybackOptions" Content="{i:Traducao Original='Controles avançados'}" Click="OnPlaybackOptions"
+                    Visibility="Collapsed" IsEnabled="False" />
+            <Button x:Name="AudioMode" Content="{i:Traducao Original='Usar áudio avançado'}" Click="OnAudioMode"
+                    Visibility="Collapsed" IsEnabled="False" />
+            <Button x:Name="OnlyAudioMode" Content="{i:Traducao Original='Ouvir só o áudio'}" Click="OnOnlyAudioMode"
+                    Visibility="Collapsed" IsEnabled="False" />
+        </StackPanel>
+        </ScrollViewer>
+        <TextBlock x:Name="Status" Grid.Row="1" TextWrapping="Wrap" />
+        <controls:PlayerTechnicalView x:Name="Technical" Grid.Row="1" Grid.Column="1" />
+        <Border x:Name="StageBorder" Grid.Row="2" Background="#121217" CornerRadius="12">
+            <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                <controls:PlayerVideoViewport x:Name="VideoViewport" SizeChanged="OnVideoViewportSizeChanged">
+                <MediaPlayerElement x:Name="Media" AreTransportControlsEnabled="True" Visibility="Collapsed" Stretch="Uniform">
+                    <MediaPlayerElement.TransportControls>
+                        <!-- Compacto: play, barra, volume e tela cheia na mesma linha, a tela cheia ao lado da barra. -->
+                        <MediaTransportControls IsCompact="True" IsPlaybackRateButtonVisible="True" IsPlaybackRateEnabled="True"
+                                                IsStopButtonVisible="True" IsStopEnabled="True"
+                                                IsSkipBackwardButtonVisible="True" IsSkipBackwardEnabled="True"
+                                                IsSkipForwardButtonVisible="True" IsSkipForwardEnabled="True"
+                                                IsZoomButtonVisible="False" />
+                    </MediaPlayerElement.TransportControls>
+                </MediaPlayerElement>
+                <Image x:Name="VideoFiltered" Visibility="Collapsed" IsHitTestVisible="False" />
+                </controls:PlayerVideoViewport>
+                <Button x:Name="VideoFilterPlay" Visibility="Collapsed" AutomationProperties.Name="{i:Traducao Original='Reproduzir'}"
+                        HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="16" Click="OnVideoFilterPlay">
+                    <FontIcon x:Name="VideoFilterGlyph" Glyph="&#xE768;" />
+                </Button>
+                <Border x:Name="SubtitleTop" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="24,16,24,0" Padding="12,4"
+                        Background="#C0000000" CornerRadius="6" Visibility="Collapsed" IsHitTestVisible="False">
+                    <TextBlock x:Name="SubtitleTopText" Foreground="White" FontSize="20" TextAlignment="Center" TextWrapping="Wrap"
+                               AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{i:Traducao Original='Legenda 2'}" />
+                </Border>
+                <Border x:Name="SubtitleBottom" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="24,0,24,96" Padding="12,4"
+                        Background="#C0000000" CornerRadius="6" Visibility="Collapsed" IsHitTestVisible="False">
+                    <TextBlock x:Name="SubtitleBottomText" Foreground="White" FontSize="22" TextAlignment="Center" TextWrapping="Wrap"
+                               AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{i:Traducao Original='Legenda 1'}" />
+                </Border>
+                <Button x:Name="ExitFullScreen" Click="OnFullScreen" AutomationProperties.Name="{i:Traducao Original='Sair da tela cheia'}"
+                        ToolTipService.ToolTip="{i:Traducao Original='Sair da tela cheia'}"
+                        Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="16" Canvas.ZIndex="10"
+                        Background="#99000000" Foreground="White">
+                    <FontIcon Glyph="&#xE73F;" />
+                </Button>
+                <Image x:Name="Picture" Stretch="Uniform" Visibility="Collapsed" SizeChanged="OnPdfLayerSizeChanged" />
+                <!-- Seleção sobre a página do PDF: arraste com o mouse ou o dedo; alças nas pontas; Copiar e Selecionar tudo. -->
+                <Canvas x:Name="PdfSelectionLayer" Background="Transparent" Visibility="Collapsed" IsTabStop="True"
+                        AutomationProperties.Name="{i:Traducao Original='Texto da página: arraste para selecionar'}"
+                        PointerPressed="OnPdfSelectionPressed" PointerMoved="OnPdfSelectionMoved" PointerReleased="OnPdfSelectionReleased"
+                        PointerCanceled="OnPdfSelectionReleased" DoubleTapped="OnPdfSelectionDoubleTapped" RightTapped="OnPdfSelectionRightTapped"
+                        KeyDown="OnPdfSelectionKeyDown" />
+                <controls:PlayerImageView x:Name="ImageView" />
+                <Grid x:Name="TextHost">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Grid x:Name="Gutter" Visibility="Collapsed" Padding="10,0,6,0" SizeChanged="OnGutterSizeChanged"
+                          AutomationProperties.AccessibilityView="Raw">
+                        <TextBlock x:Name="LineNumbers" FontFamily="Consolas" TextAlignment="Right" IsTextScaleFactorEnabled="False">
+                            <TextBlock.RenderTransform><TranslateTransform x:Name="GutterShift" /></TextBlock.RenderTransform>
+                        </TextBlock>
+                    </Grid>
+                    <TextBox x:Name="TextPreview" Grid.Column="1" Visibility="Collapsed" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
+                             AutomationProperties.Name="Texto" TextChanged="OnTextChanged" Loaded="OnTextPreviewLoaded" Padding="8,6,8,6"
+                             SelectionChanged="OnTextSelectionChanged" PreviewKeyDown="OnTextKeyDown" FontFamily="Consolas" IsTextScaleFactorEnabled="False" />
+                    <ListView x:Name="CodeLines" Grid.ColumnSpan="2" Visibility="Collapsed" SelectionMode="None" IsItemClickEnabled="True"
+                              ItemClick="OnCodeLineClick" ContainerContentChanging="OnCodeLineContent" AutomationProperties.Name="{i:Traducao Original='Realce'}">
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem"><Setter Property="MinHeight" Value="0" /><Setter Property="Padding" Value="8,0,8,0" /></Style>
+                        </ListView.ItemContainerStyle>
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="56"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <TextBlock FontFamily="Consolas" TextAlignment="Right" IsTextScaleFactorEnabled="False" />
+                                    <TextBlock Grid.Column="1" FontFamily="Consolas" TextWrapping="Wrap" IsTextScaleFactorEnabled="False" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <ScrollViewer x:Name="CsvView" Grid.ColumnSpan="2" Visibility="Collapsed" HorizontalScrollBarVisibility="Auto"
+                                  HorizontalScrollMode="Auto" Padding="12">
+                        <StackPanel Spacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button x:Name="CsvPrevious" Content="{i:Traducao Original='Linhas anteriores'}" Click="OnCsvPrevious" />
+                                <TextBlock x:Name="CsvRange" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                                <Button x:Name="CsvNext" Content="{i:Traducao Original='Próximas linhas'}" Click="OnCsvNext" />
+                                <TextBlock x:Name="CsvSeparator" VerticalAlignment="Center" Opacity="0.75" />
+                            </StackPanel>
+                            <Grid x:Name="CsvGrid" ColumnSpacing="4" RowSpacing="4" AutomationProperties.Name="{i:Traducao Original='Tabela'}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                    <ScrollViewer x:Name="MarkdownView" Grid.ColumnSpan="2" Visibility="Collapsed" Padding="24">
+                        <StackPanel x:Name="MarkdownBlocks" Spacing="10" MaxWidth="860" HorizontalAlignment="Left"
+                                    AutomationProperties.Name="{i:Traducao Original='Prévia'}" />
+                    </ScrollViewer>
+                </Grid>
+                <TextBox x:Name="PdfText" Visibility="Collapsed" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
+                         AutomationProperties.Name="{i:Traducao Original='Texto da página'}" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+                <ScrollViewer x:Name="AdvancedAudioPanel" Visibility="Collapsed" Padding="24">
+                    <StackPanel Spacing="16" MaxWidth="576" HorizontalAlignment="Left">
+                        <TextBlock x:Name="AudioClock" AutomationProperties.Name="{i:Traducao Original='Posição da reprodução'}" />
+                        <Button x:Name="SoundOptions" Content="{i:Traducao Original='Ajustes de áudio'}" Click="OnSoundSettings" />
+                        <TextBlock x:Name="AudioMeters" />
+                        <CheckBox Content="{i:Traducao Original='Visualizar áudio'}" Checked="VisualizeAudio" Unchecked="VisualizeAudio" />
+                        <controls:PlayerAudioVisual x:Name="AudioVisual" Visibility="Collapsed" />
+                        <ComboBox x:Name="AudioOutputRate" Header="{i:Traducao Original='Taxa PCM de saída'}" SelectedIndex="0">
+                            <ComboBoxItem Content="{i:Traducao Original='Taxa da fonte'}" />
+                            <ComboBoxItem Content="44,1 kHz" />
+                            <ComboBoxItem Content="48 kHz" />
+                            <ComboBoxItem Content="96 kHz" />
+                            <ComboBoxItem Content="192 kHz" />
+                        </ComboBox>
+                        <TextBlock x:Name="AudioRateInfo" />
+                        <ComboBox Header="{i:Traducao Original='Predefinição de reprodução'}" SelectionChanged="ChangeTempoPreset">
+                            <ComboBoxItem Content="{i:Traducao Original='Estudo musical'}" />
+                            <ComboBoxItem Content="{i:Traducao Original='Vocal'}" />
+                            <ComboBoxItem Content="{i:Traducao Original='Câmera lenta'}" />
+                            <ComboBoxItem Content="{i:Traducao Original='Podcast'}" />
+                            <ComboBoxItem Content="{i:Traducao Original='Fita'}" />
+                        </ComboBox>
+                        <NumberBox x:Name="AudioCents" Header="{i:Traducao Original='Centésimos de semitom'}"
+                                   Minimum="-50" Maximum="50" Value="0" SmallChange="1" SpinButtonPlacementMode="Inline" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Click="OnAudioStop" AutomationProperties.Name="{i:Traducao Original='Parar'}"
+                                    ToolTipService.ToolTip="{i:Traducao Original='Parar'}"><FontIcon Glyph="&#xE71A;" /></Button>
+                            <Button x:Name="AudioPlay" Click="OnAudioPlay" AutomationProperties.Name="{i:Traducao Original='Reproduzir'}"
+                                    Style="{StaticResource AccentButtonStyle}"><FontIcon x:Name="AudioPlayGlyph" Glyph="&#xE768;" /></Button>
+                            <Slider x:Name="AudioVolume" AutomationProperties.Name="{i:Traducao Original='Volume'}"
+                                    Width="140" Minimum="0" Maximum="1" Value="1" StepFrequency="0.01"
+                                    ValueChanged="OnAudioVolumeChanged" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <NumberBox x:Name="AudioPosition" Header="{i:Traducao Original='Posição (s)'}"
+                                       Minimum="0" Value="0" SmallChange="1" SpinButtonPlacementMode="Inline" />
+                            <Button Content="{i:Traducao Original='Ir para posição'}" Click="OnAudioSeek" VerticalAlignment="Bottom" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <NumberBox x:Name="AudioSpeed" Header="{i:Traducao Original='Velocidade'}" Minimum="0.25" Maximum="4"
+                                       Value="1" SmallChange="0.05" SpinButtonPlacementMode="Inline" />
+                            <ComboBox x:Name="AudioPitchMode" Header="{i:Traducao Original='Tonalidade'}" SelectedIndex="0"
+                                      SelectionChanged="OnAudioPitchModeChanged">
+                                <ComboBoxItem Content="{i:Traducao Original='Manter tonalidade'}" />
+                                <ComboBoxItem Content="{i:Traducao Original='Acompanhar velocidade'}" />
+                                <ComboBoxItem Content="{i:Traducao Original='Independente'}" />
+                            </ComboBox>
+                            <NumberBox x:Name="AudioPitch" Header="{i:Traducao Original='Semitons'}" IsEnabled="False"
+                                       Minimum="-12" Maximum="12" Value="0" SmallChange="0.1" SpinButtonPlacementMode="Inline" />
+                        </StackPanel>
+                        <Button Content="{i:Traducao Original='Aplicar ajustes de áudio'}" Click="OnApplyAudioSettings" />
+                    </StackPanel>
+                </ScrollViewer>
+                <ScrollViewer x:Name="RecentsPanel" Padding="24">
+                    <StackPanel Spacing="10" MaxWidth="720" HorizontalAlignment="Left">
+                        <TextBlock Text="{i:Traducao Original='Abertos recentemente'}" Style="{StaticResource SubtitleTextBlockStyle}" Foreground="White" />
+                        <TextBlock x:Name="RecentsEmpty" Text="{i:Traducao Original='Os arquivos que você abrir aparecem aqui. Clique em um para abrir de novo.'}"
+                                   TextWrapping="Wrap" Opacity="0.75" Foreground="White" />
+                        <ListView x:Name="RecentsList" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnRecentClick"
+                                  AutomationProperties.Name="{i:Traducao Original='Abertos recentemente'}" />
+                        <Button x:Name="ClearRecents" Content="{i:Traducao Original='Limpar lista'}" Click="OnClearRecents" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+        <ListView x:Name="Queue" Grid.Column="1" Grid.Row="2" SelectionChanged="OnSelect" AutomationProperties.Name="Fila"
+                  ContainerContentChanging="OnQueueItemContent">
+            <ListView.ItemTemplate><DataTemplate><TextBlock TextTrimming="CharacterEllipsis" /></DataTemplate></ListView.ItemTemplate>
+        </ListView>
+        <ScrollViewer Grid.Row="3" Grid.ColumnSpan="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                      HorizontalScrollMode="Auto" VerticalScrollMode="Disabled">
+        <StackPanel Spacing="6">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button x:Name="CloseTab" Content="{i:Traducao Original='Fechar aba'}" Click="OnCloseTab" AutomationProperties.Name="Fechar aba" />
+            <Button x:Name="Convert" Content="{i:Traducao Original='Converter original'}" Click="OnConvert" IsEnabled="False" />
+            <Button x:Name="EditMusic" Content="{i:Traducao Original='Criação musical'}" Click="OnEditMusic" Visibility="Collapsed" />
+            <Button x:Name="EditImage" Content="{i:Traducao Original='Editar imagem'}" Click="OnEditImage" Visibility="Collapsed" />
+            <Button x:Name="EditVideo" Content="{i:Traducao Original='Estúdio de Vídeo'}" Click="OnEditVideo" Visibility="Collapsed" />
+            <Button x:Name="EditDocument" Content="{i:Traducao Original='Editar documento'}" Click="OnEditDocument" Visibility="Collapsed" />
+            <Button x:Name="SaveText" Content="{i:Traducao Original='Salvar cópia do texto'}" Click="OnSaveText" Visibility="Collapsed" />
+            <Button x:Name="SaveOriginal" Content="{i:Traducao Original='Salvar'}" Click="OnSaveOriginal" Visibility="Collapsed" />
+            <ComboBox x:Name="TextEncoding" Header="{i:Traducao Original='Codificação'}" SelectionChanged="OnTextEncoding" Visibility="Collapsed" MinWidth="160" />
+            <Button x:Name="RestoreDraft" Content="{i:Traducao Original='Restaurar rascunho'}" Click="OnRestoreDraft" Visibility="Collapsed" />
+            <Button x:Name="DiscardDraft" Content="{i:Traducao Original='Descartar rascunho'}" Click="OnDiscardDraft" Visibility="Collapsed" />
+            <Button x:Name="Previous" Content="‹ PDF" Click="OnPrevious" Visibility="Collapsed" />
+            <Button x:Name="Next" Content="PDF ›" Click="OnNext" Visibility="Collapsed" />
+            <Button x:Name="Rotate" Content="{i:Traducao Original='Girar'}" Click="OnRotate" Visibility="Collapsed" />
+            <ToggleButton x:Name="PdfPageText" Content="{i:Traducao Original='Texto da página'}" Click="OnPdfPageText" Visibility="Collapsed" />
+            <Button x:Name="PrintPdf" Content="{i:Traducao Original='Imprimir'}" Click="OnPrintPdf" Visibility="Collapsed" />
+            <StackPanel x:Name="LargeNav" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
+                <Button Content="{i:Traducao Original='Início'}" Click="OnLargeFirst" />
+                <Button x:Name="LargePrevious" Content="{i:Traducao Original='Parte anterior'}" Click="OnLargePrevious" />
+                <TextBlock x:Name="LargePart" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                <Button x:Name="LargeNext" Content="{i:Traducao Original='Próxima parte'}" Click="OnLargeNext" />
+                <Button Content="{i:Traducao Original='Fim'}" Click="OnLargeLast" />
+            </StackPanel>
+        </StackPanel>
+        <controls:PlayerHandoffBar x:Name="HandoffBar" />
+        </StackPanel>
+        </ScrollViewer>
+        <StackPanel x:Name="PdfSearch" Grid.Row="4" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
+            <TextBox x:Name="PdfQuery" PlaceholderText="{i:Traducao Original='Buscar no PDF'}" AutomationProperties.Name="{i:Traducao Original='Buscar no PDF'}"
+                     MaxLength="256" MinWidth="180" KeyDown="OnPdfQueryKeyDown" />
+            <Button x:Name="FindPdfText" Content="{i:Traducao Original='Buscar'}" Click="OnFindPdfText" />
+            <Button x:Name="CancelPdfSearch" Content="{i:Traducao Original='Cancelar'}" Visibility="Collapsed" Click="OnCancelPdfSearch" />
+            <ComboBox x:Name="PdfResults" PlaceholderText="{i:Traducao Original='Páginas encontradas'}" AutomationProperties.Name="{i:Traducao Original='Páginas encontradas'}"
+                      Visibility="Collapsed" SelectionChanged="OnPdfResult" />
+            <TextBlock x:Name="PdfSearchStatus" AutomationProperties.LiveSetting="Polite" VerticalAlignment="Center" />
+        </StackPanel>
+        <ScrollViewer x:Name="TextTools" Grid.Row="5" Grid.ColumnSpan="2" Visibility="Collapsed"
+                      HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalScrollMode="Auto" VerticalScrollMode="Disabled">
+            <StackPanel Spacing="8">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="UndoText" Content="{i:Traducao Original='Desfazer'}" Click="OnUndoText" IsEnabled="False" />
+                    <Button x:Name="RedoText" Content="{i:Traducao Original='Refazer'}" Click="OnRedoText" IsEnabled="False" />
+                    <TextBox x:Name="FindQuery" PlaceholderText="{i:Traducao Original='Localizar'}" AutomationProperties.Name="{i:Traducao Original='Localizar'}"
+                             MaxLength="1000" MinWidth="170" TextChanged="OnFindChanged" KeyDown="OnFindKeyDown" />
+                    <TextBox x:Name="ReplaceWith" PlaceholderText="{i:Traducao Original='Substituir por'}" AutomationProperties.Name="{i:Traducao Original='Substituir por'}" MinWidth="150" />
+                    <CheckBox x:Name="FindRegex" Content="{i:Traducao Original='Expressão regular'}" Click="OnFindOptions" />
+                    <CheckBox x:Name="FindCase" Content="{i:Traducao Original='Diferenciar maiúsculas'}" Click="OnFindOptions" />
+                    <CheckBox x:Name="FindWord" Content="{i:Traducao Original='Palavra inteira'}" Click="OnFindOptions" />
+                    <Button Content="{i:Traducao Original='Anterior'}" Click="OnFindPrevious" />
+                    <Button Content="{i:Traducao Original='Próxima'}" Click="OnFindNext" />
+                    <Button x:Name="ReplaceOne" Content="{i:Traducao Original='Substituir'}" Click="OnReplaceOne" />
+                    <Button x:Name="ReplaceAll" Content="{i:Traducao Original='Substituir tudo'}" Click="OnReplaceAll" />
+                    <TextBlock x:Name="FindStatus" AutomationProperties.Name="{i:Traducao Original='Ocorrências'}" AutomationProperties.LiveSetting="Polite" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <NumberBox x:Name="GoLine" PlaceholderText="{i:Traducao Original='Ir à linha'}" AutomationProperties.Name="{i:Traducao Original='Ir à linha'}"
+                               Minimum="1" SpinButtonPlacementMode="Hidden" MinWidth="110" KeyDown="OnGoLineKeyDown" />
+                    <Button Content="{i:Traducao Original='Ir'}" Click="OnGoLine" />
+                    <CheckBox x:Name="WrapText" Content="{i:Traducao Original='Quebra automática de linha'}" IsChecked="True" Click="OnWrapText" />
+                    <ComboBox x:Name="TextView" AutomationProperties.Name="{i:Traducao Original='Modo de exibição'}" SelectedIndex="0" MinWidth="120">
+                        <ComboBoxItem Content="{i:Traducao Original='Texto'}" />
+                        <ComboBoxItem Content="{i:Traducao Original='Realce'}" />
+                        <ComboBoxItem Content="{i:Traducao Original='Tabela'}" />
+                        <ComboBoxItem Content="{i:Traducao Original='Prévia'}" />
+                    </ComboBox>
+                    <Button Content="A−" Click="OnFontSmaller" ToolTipService.ToolTip="{i:Traducao Original='Diminuir fonte'}"
+                            AutomationProperties.Name="{i:Traducao Original='Diminuir fonte'}" />
+                    <TextBlock x:Name="FontSizeLabel" VerticalAlignment="Center" AutomationProperties.Name="{i:Traducao Original='Tamanho da fonte'}" />
+                    <Button Content="A+" Click="OnFontLarger" ToolTipService.ToolTip="{i:Traducao Original='Aumentar fonte'}"
+                            AutomationProperties.Name="{i:Traducao Original='Aumentar fonte'}" />
+                    <ComboBox x:Name="EditorTheme" AutomationProperties.Name="{i:Traducao Original='Tema do editor'}" SelectionChanged="OnEditorTheme" MinWidth="130">
+                        <ComboBoxItem Content="{i:Traducao Original='Escuro'}" />
+                        <ComboBoxItem Content="{i:Traducao Original='Claro'}" />
+                        <ComboBoxItem Content="{i:Traducao Original='Alto contraste'}" />
+                    </ComboBox>
+                    <Button x:Name="ValidateJson" Content="{i:Traducao Original='Validar JSON'}" Click="OnValidateJson" Visibility="Collapsed" />
+                    <Button x:Name="FormatJson" Content="{i:Traducao Original='Formatar JSON'}" Click="OnFormatJson" Visibility="Collapsed" />
+                    <TextBlock x:Name="CaretInfo" AutomationProperties.Name="{i:Traducao Original='Posição do cursor'}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="TextCount" AutomationProperties.Name="{i:Traducao Original='Contagem'}" VerticalAlignment="Center" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+        <ScrollViewer x:Name="SubtitlePanel" Grid.Row="6" Grid.ColumnSpan="2" Visibility="Collapsed" MaxHeight="320"
+                      HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Auto">
+            <StackPanel Spacing="8">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <ComboBox x:Name="SubtitleSlot" Header="{i:Traducao Original='Trilha de legenda'}" SelectedIndex="0" MinWidth="130">
+                        <ComboBoxItem Content="{i:Traducao Original='Legenda 1'}" />
+                        <ComboBoxItem Content="{i:Traducao Original='Legenda 2'}" />
+                    </ComboBox>
+                    <ComboBox x:Name="SubtitleEncoding" Header="{i:Traducao Original='Codificação da legenda'}" MinWidth="180" />
+                    <Button Content="{i:Traducao Original='Abrir legenda'}" Click="OnOpenSubtitle" VerticalAlignment="Bottom" />
+                    <ComboBox x:Name="EmbeddedTracks" Header="{i:Traducao Original='Legendas do arquivo'}" MinWidth="200"
+                              PlaceholderText="{i:Traducao Original='Procurando legendas…'}" IsEnabled="False" />
+                    <Button x:Name="UseEmbedded" Content="{i:Traducao Original='Usar esta legenda'}" Click="OnUseEmbedded" IsEnabled="False" VerticalAlignment="Bottom" />
+                    <Button x:Name="RemoveSubtitle" Content="{i:Traducao Original='Remover legenda'}" Click="OnRemoveSubtitle" IsEnabled="False" VerticalAlignment="Bottom" />
+                    <NumberBox x:Name="SubtitleOffset" Header="{i:Traducao Original='Atraso (ms)'}" Value="0" SmallChange="100" LargeChange="1000"
+                               Minimum="-3600000" Maximum="3600000" SpinButtonPlacementMode="Inline" IsEnabled="False" />
+                    <NumberBox x:Name="SubtitleScale" Header="{i:Traducao Original='Escala do tempo'}" Value="1" SmallChange="0.001" Minimum="0.5" Maximum="2"
+                               SpinButtonPlacementMode="Inline" IsEnabled="False" />
+                    <Button x:Name="ExportSrt" Content="{i:Traducao Original='Exportar SRT'}" Click="OnExportSubtitle" Tag="1" IsEnabled="False" VerticalAlignment="Bottom" />
+                    <Button x:Name="ExportVtt" Content="{i:Traducao Original='Exportar VTT'}" Click="OnExportSubtitle" Tag="2" IsEnabled="False" VerticalAlignment="Bottom" />
+                    <Button x:Name="ExportAss" Content="{i:Traducao Original='Exportar ASS'}" Click="OnExportSubtitle" Tag="3" IsEnabled="False" VerticalAlignment="Bottom" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <ComboBox x:Name="AsrModel" Header="{i:Traducao Original='Legenda automática'}" MinWidth="170"
+                              PlaceholderText="{i:Traducao Original='Nenhum modelo baixado'}" />
+                    <ComboBox x:Name="AsrLanguage" Header="{i:Traducao Original='Idioma'}" MinWidth="150" />
+                    <Button x:Name="GenerateSubtitles" Content="{i:Traducao Original='Gerar legenda automática'}" Click="OnGenerateSubtitles" VerticalAlignment="Bottom" />
+                    <Button x:Name="CancelSubtitles" Content="{i:Traducao Original='Cancelar'}" Click="OnCancelSubtitles" Visibility="Collapsed" VerticalAlignment="Bottom" />
+                    <ProgressBar x:Name="AsrProgress" Width="140" Maximum="100" Visibility="Collapsed" VerticalAlignment="Center"
+                                 AutomationProperties.Name="{i:Traducao Original='Transcrevendo'}" />
+                    <NumberBox x:Name="SubtitleSize" Header="{i:Traducao Original='Tamanho da legenda'}" Value="22" Minimum="12" Maximum="48" SmallChange="2"
+                               SpinButtonPlacementMode="Inline" />
+                    <ComboBox x:Name="SubtitleColor" Header="{i:Traducao Original='Cor da legenda'}" SelectedIndex="0" MinWidth="120">
+                        <ComboBoxItem Content="{i:Traducao Original='Branco'}" />
+                        <ComboBoxItem Content="{i:Traducao Original='Amarelo'}" />
+                        <ComboBoxItem Content="{i:Traducao Original='Ciano'}" />
+                        <ComboBoxItem Content="{i:Traducao Original='Verde'}" />
+                    </ComboBox>
+                    <NumberBox x:Name="SubtitleBackground" Header="{i:Traducao Original='Opacidade do fundo (%)'}" Value="60" Minimum="0" Maximum="100" SmallChange="10"
+                               SpinButtonPlacementMode="Inline" />
+                    <NumberBox x:Name="SubtitleLift" Header="{i:Traducao Original='Distância da borda'}" Value="96" Minimum="0" Maximum="400" SmallChange="8"
+                               SpinButtonPlacementMode="Inline" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <ComboBox x:Name="TranslationSource" Header="{i:Traducao Original='Idioma da legenda'}" MinWidth="220" SelectionChanged="OnTranslationSource" />
+                    <Button x:Name="TranslateSubtitle" Content="{i:Traducao Original='Traduzir para português'}" Click="OnTranslateSubtitle" IsEnabled="False" VerticalAlignment="Bottom" />
+                    <Button x:Name="CancelTranslation" Content="{i:Traducao Original='Cancelar'}" Click="OnCancelTranslation" Visibility="Collapsed" VerticalAlignment="Bottom" />
+                    <ProgressBar x:Name="TranslationProgress" Width="140" Maximum="1" Visibility="Collapsed" VerticalAlignment="Center"
+                                 AutomationProperties.Name="{i:Traducao Original='Traduzindo…'}" />
+                    <Button x:Name="RemoveTranslator" Content="{i:Traducao Original='Remover tradutor'}" Click="OnRemoveTranslator" Visibility="Collapsed" VerticalAlignment="Bottom" />
+                    <HyperlinkButton Content="{i:Traducao Original='Créditos'}" NavigateUri="https://converter.smellsliketech.com.br/modelos/opus-mt-creditos.txt" VerticalAlignment="Bottom"
+                                     ToolTipService.ToolTip="{i:Traducao Original='Tradução local com OPUS-MT (CC BY 4.0), da Universidade de Helsinque. O texto não sai do aparelho.'}" />
+                </StackPanel>
+                <Grid x:Name="SubtitleEditor" ColumnSpacing="12" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <StackPanel Spacing="6">
+                        <TextBox x:Name="SubtitleSearch" PlaceholderText="{i:Traducao Original='Buscar na legenda'}"
+                                 AutomationProperties.Name="{i:Traducao Original='Buscar na legenda'}" MaxLength="200" TextChanged="OnSubtitleSearch" />
+                        <ListView x:Name="SubtitleCues" Height="200" SelectionMode="Single" SelectionChanged="OnSubtitleCue"
+                                  AutomationProperties.Name="{i:Traducao Original='Trechos da legenda'}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBox x:Name="CueStart" Header="{i:Traducao Original='Início'}" MinWidth="130" />
+                            <TextBox x:Name="CueEnd" Header="{i:Traducao Original='Fim'}" MinWidth="130" />
+                        </StackPanel>
+                        <TextBox x:Name="CueText" Header="{i:Traducao Original='Texto'}" AcceptsReturn="True" TextWrapping="Wrap" Height="72" MaxLength="16384" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="{i:Traducao Original='Aplicar'}" Click="OnApplyCue" />
+                            <Button Content="{i:Traducao Original='Dividir no cursor'}" Click="OnSplitCue" />
+                            <Button Content="{i:Traducao Original='Unir com a seguinte'}" Click="OnMergeCue" />
+                            <Button Content="{i:Traducao Original='Ir ao trecho'}" Click="OnSeekCue" />
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+                <TextBlock x:Name="SubtitleStatus" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+            </StackPanel>
+        </ScrollViewer>
+        <controls:PlayerThemePanel x:Name="ThemePanel" Grid.Row="7" Grid.ColumnSpan="2" />
+    </Grid>
+</Page>

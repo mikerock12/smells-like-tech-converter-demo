@@ -82,6 +82,10 @@ if (-not (Test-Path (Join-Path $payloadDir "Assets\icon.ico"))) {
     throw "Assets\icon.ico ausente no payload: o ícone da bandeja não apareceria."
 }
 
+if (-not (Test-Path -LiteralPath (Join-Path $payloadDir 'slt_player.dll'))) {
+    throw 'O pacote está sem o núcleo do SLT Player.'
+}
+
 $candidates = @(
     "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
     "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
@@ -107,7 +111,7 @@ if (-not $SkipVerify) {
     Write-Host "-> verificando (instalação de teste, silenciosa)…" -ForegroundColor Cyan
     $destino = Join-Path $env:TEMP "verificacao-plugin-$(Get-Random)"
     if (-not [IO.Path]::GetFullPath($destino).StartsWith(([IO.Path]::GetFullPath($env:TEMP).TrimEnd('\') + '\verificacao-plugin-'), [StringComparison]::OrdinalIgnoreCase)) { throw "Pasta de teste fora do destino temporário." }
-    & $setup /VERYSILENT /SUPPRESSMSGBOXES /NORESTART "/DIR=$destino" /TASKS="" | Out-Null
+    & $setup /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ENSAIO=1 "/DIR=$destino" /TASKS="" | Out-Null
     Start-Sleep -Seconds 3
 
     $instalado = Join-Path $destino $exeName

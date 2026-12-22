@@ -182,6 +182,16 @@ internal object ProjetoImagem {
     }
 
     /** A composição (docs/image-editor/ADR-RENDER.md); [maxLado] &gt; 0 desenha uma prévia menor. */
+    /** O tamanho que [render] vai dar com [maxLado], sem desenhar. */
+    fun tamanhoDaExportacao(doc: JSONObject, maxLado: Int): Pair<Int, Int> {
+        val quadro = doc.getJSONObject("canvas")
+        val largura = quadro.getInt("width")
+        val altura = quadro.getInt("height")
+        val maior = maxOf(largura, altura)
+        val s = if (maxLado > 0 && maior > maxLado) maxLado.toDouble() / maior else 1.0
+        return maxOf(1, kotlin.math.round(largura * s).toInt()) to maxOf(1, kotlin.math.round(altura * s).toInt())
+    }
+
     fun render(doc: JSONObject, fontes: Map<String, FonteImagem>, maxLado: Int = 0, previa: Boolean = maxLado > 0): Bitmap =
         CompositorDeImagem.render(doc, fontes, maxLado, previa)
 }

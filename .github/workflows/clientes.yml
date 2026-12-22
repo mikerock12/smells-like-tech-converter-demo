@@ -39,4 +39,16 @@ jobs:
         with:
           python-version: '3.14'
       - run: python scripts/kokoro.py windows
-      - run: dotnet test desktop/tests/SmellsLikeTech.Converter.Tests -c Release
+      - run: ./scripts/libjxl-windows.ps1
+        shell: pwsh
+      # O FFmpeg no PATH ainda é exigido para ler o JPEG XL animado (JXL → APNG → GIF).
+      - run: choco install ffmpeg -y --no-progress
+      # Estes quatro abrem mídia no reprodutor do Windows, que exige um dispositivo de som.
+      # O runner não tem nenhum: rode a suíte sem o filtro num computador comum.
+      - name: Testes .NET
+        shell: pwsh
+        run: |
+          $semSom = 'P01_EquivalenciaMediaFoundationWindows', 'WinRtApresentaVideoComPcmDoRustEDuracaoAjustadaSemJanela',
+            'SystemDecoder_Selects_An_Embedded_Audio_Track_And_Keeps_Position', 'SystemDecoder_Opens_And_Seeks_Local_Wave_Without_Window'
+          $filtro = ($semSom | ForEach-Object { "FullyQualifiedName!~$_" }) -join '&'
+          dotnet test desktop/tests/SmellsLikeTech.Converter.Tests -c Release --filter $filtro

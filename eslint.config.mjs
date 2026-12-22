@@ -28,6 +28,9 @@ const eslintConfig = defineConfig([
     ".wrangler/**",
     "next-env.d.ts",
     "public/motores/**",
+    // Cópia minificada do editor de documentos dos apps, gerada de lib/documento por scripts/documento/editor-apps.mjs.
+    "android/app/src/main/assets/editor-documento/**",
+    "desktop/src/SmellsLikeTech.Converter.Desktop/Assets/EditorDocumento/**",
   ]),
   eslint.configs.recommended,
   ...tseslint.configs.recommended,

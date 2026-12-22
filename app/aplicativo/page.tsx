@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/aplicativo" },
   title: "Aplicativo para Windows com licença vitalícia",
   description:
-    "O programa completo para Windows: vídeo, áudio, imagem, PDF, transcrição e narração, com fila e lote. Pague uma vez, use para sempre.",
+    "O programa completo para Windows: vídeo, áudio, imagem, PDF, transcrição e narração, com fila e lote. Se quiser, use a sua VPS ou o seu Colab como motor. Pague uma vez, use para sempre.",
 };
 
 const passos = [
@@ -38,7 +38,7 @@ const passos = [
   {
     titulo: "Gostou? Ative a licença",
     corpo:
-      "Compre no site a licença vitalícia (nunca vence) ou a mensal (31 dias por pagamento, sem renovação automática) e cole a chave em Configurações → Licença. Vale em até 3 computadores seus.",
+      "Compre no site a licença vitalícia (nunca vence) ou a mensal (31 dias por pagamento, sem renovação automática) e cole a chave em Configurações → Licença. Até 3 ativações somando Windows, site e plugin.",
   },
 ];
 
@@ -59,7 +59,7 @@ export default function PaginaDoAplicativo() {
             <em><Texto mensagem={"pago uma vez só."} /></em>
           </h1>
           <p className="plugin-page__lead"><Texto mensagem={"É o mesmo motor que o plugin usa, com uma janela em volta: fila com histórico, lote a partir de pastas, presets e ajuste fino de cada motor. Depois de instalado, "} /><strong><Texto mensagem={"funciona sem internet"} /></strong><Texto mensagem={" — e continua valendo o de sempre: nenhum arquivo sai do seu computador. Teste tudo por "} />{DIAS_DE_TESTE_DO_APP}{" "}<Texto mensagem={"dias; se ficar, a licença custa "} /><strong>{formatarReais(licenca.centavos)}</strong><Texto mensagem={", para sempre, em até"} />{" "}
-            {MAQUINAS_POR_LICENCA}<Texto mensagem={" computadores. Prefere ir mês a mês? São "} />{formatarReais(mensal.centavos)}<Texto mensagem={" por 31 dias, sem renovação automática."} /></p>
+            {MAQUINAS_POR_LICENCA}<Texto mensagem={" computadores. Prefere pagar a cada 31 dias? São "} />{formatarReais(mensal.centavos)}<Texto mensagem={" por 31 dias, sem renovação automática."} /></p>
 
           {download ? (
             <>
@@ -115,6 +115,33 @@ export default function PaginaDoAplicativo() {
             <div className="cartao">
               <strong><Texto mensagem={"Fala vira texto, texto vira fala"} /></strong>
               <p><Texto mensagem={"Transcrição local com Whisper em TXT, SRT ou VTT, e narração Kokoro-82M com Dora, Alex e Santa já incluídas. Os modelos de transcrição são baixados quando você escolhe usá-los."} /></p>
+            </div>
+            <div className="cartao">
+              <strong><Texto mensagem={"Sua VPS ou seu Colab como motor"} /></strong>
+              <p><Texto mensagem={"Separar faixas de música e recuperar áudio pode demorar em computadores modestos. O aplicativo pode mandar só essa parte pesada para uma máquina sua, mais rápida. É opcional e começa desligado."} /></p>
+            </div>
+          </div>
+        </section>
+
+        <section className="plugin-page__secao" id="motor-remoto">
+          <h2 className="panel__title"><Texto mensagem={"Rode os modelos pesados na sua própria máquina remota"} /></h2>
+          <p><Texto mensagem={"Tem uma VPS mais forte que o seu computador, ou saldo no Google Colab? Conecte em Configurações → Motor remoto. Quando aparecer “VPS conectada e pronta para ser usada como motor dos modelos”, a separação com RoFormer, Rock Precision e Dry Paint e a recuperação de áudio com Apollo passam a rodar nela."} /></p>
+          <div className="grid">
+            <div className="cartao">
+              <strong><Texto mensagem={"Minha VPS"} /></strong>
+              <p><Texto mensagem={"Qualquer Linux recente com acesso SSH, com ou sem placa NVIDIA. O aplicativo cria uma chave só para ele, mostra a identidade do servidor para você conferir e instala o motor na sua pasta, sem pedir a senha da VPS."} /></p>
+            </div>
+            <div className="cartao">
+              <strong><Texto mensagem={"Meu Google Colab"} /></strong>
+              <p><Texto mensagem={"Login na página do Google, escolha da GPU e controle das unidades de computação (CCUs): saldo, taxa por hora, gasto, reserva, teto e desligamento automático. Exige saldo pago no Colab."} /></p>
+            </div>
+            <div className="cartao">
+              <strong><Texto mensagem={"Tudo à vista"} /></strong>
+              <p><Texto mensagem={"Porcentagem, tempo estimado e o uso de GPU, memória, processador e disco da sua máquina, ao vivo, com o registro do que ela está fazendo."} /></p>
+            </div>
+            <div className="cartao">
+              <strong><Texto mensagem={"O áudio não passa por nós"} /></strong>
+              <p><Texto mensagem={"Ele vai direto do seu computador para a sua máquina, por SSH criptografado, e é apagado de lá quando o trabalho termina. No Colab, a conexão passa pelo Google, na sua conta. Sem o motor remoto ligado, nenhum arquivo sai do computador."} /></p>
             </div>
           </div>
         </section>

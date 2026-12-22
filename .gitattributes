@@ -11,4 +11,9 @@ laboratorio/imagem/modelos/*.json text eol=lf
 docs/kokoro-fontes.md text eol=lf
 # PDFs de regressão têm offsets binários e não podem sofrer conversão LF/CRLF.
 android/app/src/androidTest/assets/publicacao/*.pdf -text
+# Os casos do tokenizador comparam texto exato: sem conversão de fim de linha.
+fixtures/player/traducao/** -text
+# A cópia do editor de documentos dos apps é conferida byte a byte (scripts/documento/editor-apps.mjs).
+android/app/src/main/assets/editor-documento/** text eol=lf
+desktop/src/SmellsLikeTech.Converter.Desktop/Assets/EditorDocumento/** text eol=lf
 desktop/remote/** text eol=lf

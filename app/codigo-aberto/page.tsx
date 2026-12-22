@@ -21,7 +21,8 @@ const site: Componente[] = [
   { nome: "UTIF.js", uso: "imagens TIFF", licenca: "MIT", link: "https://github.com/photopea/UTIF.js" },
   { nome: "gifenc", uso: "GIF", licenca: "MIT", link: "https://github.com/mattdesl/gifenc" },
   { nome: "lamejs", uso: "MP3", licenca: "LGPL-3.0", link: "https://www.npmjs.com/package/@breezystack/lamejs" },
-  { nome: "Mediabunny", uso: "áudio e vídeo no navegador", licenca: "MPL-2.0", link: "https://mediabunny.dev" },
+  { nome: "Mediabunny 1.59.1", uso: "áudio e vídeo no navegador", licenca: "MPL-2.0", link: "https://registry.npmjs.org/mediabunny/-/mediabunny-1.59.1.tgz" },
+  { nome: "zip, roxmltree e zlib-rs", uso: "prévia de documentos no SLT Player", licenca: "MIT e Zlib", link: "/licencas/player/player-documentos-licencas.txt" },
   { nome: "fflate", uso: "arquivos ZIP", licenca: "MIT", link: "https://github.com/101arrowz/fflate" },
   { nome: "React", uso: "a interface", licenca: "MIT", link: "https://github.com/facebook/react" },
 ];

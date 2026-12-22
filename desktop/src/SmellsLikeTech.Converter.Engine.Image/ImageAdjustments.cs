@@ -265,6 +265,45 @@ public static class ImageAdjustments
         return outp;
     }
 
+    /// <summary>
+    /// Acima de σ = 2 a gaussiana exata custa (6σ + 1) contas por pixel e travava a exportação de
+    /// fotos grandes: três caixas separáveis dão o mesmo desfoque em tempo linear. A mesma conta, na
+    /// mesma ordem, do <c>desfocar</c> do núcleo JS e do Kotlin.
+    /// </summary>
+    public static double[] Blur(double[] channel, int w, int h, double sigma)
+    {
+        if (!(sigma > 2)) return Gauss(channel, w, h, sigma);
+        var ideal = Math.Sqrt(4 * sigma * sigma + 1);
+        var small = Math.Max(1, (int)Math.Floor(ideal) | 1);
+        if (small > ideal) small -= 2;
+        var larger = Math.Clamp((int)((3 * (4 * sigma * sigma + 1 - small * small)) / (4 * small + 4) + 0.5), 0, 3);
+        var outp = (double[])channel.Clone();
+        var temp = new double[channel.Length];
+        static void Box(double[] from, double[] to, int lines, int size, int step, int stride, int radius)
+        {
+            double divisor = 2 * radius + 1;
+            var last = size - 1;
+            for (var line = 0; line < lines; line++)
+            {
+                var b = line * stride;
+                double sum = 0;
+                for (var i = -radius; i <= radius; i++) sum += from[b + Math.Clamp(i, 0, last) * step];
+                for (var i = 0; i <= last; i++)
+                {
+                    to[b + i * step] = sum / divisor;
+                    sum += from[b + Math.Min(i + radius + 1, last) * step] - from[b + Math.Max(i - radius, 0) * step];
+                }
+            }
+        }
+        for (var i = 0; i < 3; i++)
+        {
+            var radius = (small - 1) / 2 + (i < larger ? 1 : 0);
+            Box(outp, temp, h, w, 1, w, radius);
+            Box(temp, outp, w, h, w, 1, radius);
+        }
+        return outp;
+    }
+
     /// <summary>A camada inteira (RGBA8 sem pré-multiplicar) pelos ajustes, no lugar.</summary>
     public static void Apply(Span<byte> pixels, int w, int h, ImageAdjust a, uint seed)
     {
@@ -283,7 +322,7 @@ public static class ImageAdjustments
             c[1][i] = g;
             c[2][i] = b;
         }
-        if (a.Desfoque > 0) for (var k = 0; k < 3; k++) c[k] = Gauss(c[k], w, h, a.Desfoque / 2);
+        if (a.Desfoque > 0) for (var k = 0; k < 3; k++) c[k] = Blur(c[k], w, h, a.Desfoque / 2);
         if (a.Nitidez > 0)
             for (var k = 0; k < 3; k++)
             {
