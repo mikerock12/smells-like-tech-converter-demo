@@ -1,0 +1,1648 @@
+{
+  "versao": 1,
+  "documentos": [
+    {
+      "nome": "completo",
+      "entrada": {
+        "formato": "slt.documento",
+        "versao": 1,
+        "titulo": "Relatório <trimestral> & \"metas\"",
+        "pagina": {
+          "tamanho": "Carta",
+          "orientacao": "paisagem",
+          "margens": {
+            "topo": 20,
+            "direita": 15.5,
+            "baixo": 20,
+            "esquerda": 15.5
+          }
+        },
+        "estilo": {
+          "fonte": "Georgia",
+          "tamanho": 12,
+          "entrelinhas": 1.5
+        },
+        "cabecalho": {
+          "texto": "Smells Like Tech · \"Converter\"",
+          "alinhamento": "direita"
+        },
+        "rodape": {
+          "texto": "Uso interno",
+          "alinhamento": "centro",
+          "numeroDePagina": true
+        },
+        "midias": {
+          "m1": {
+            "tipo": "image/png",
+            "dados": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+          },
+          "mx": {
+            "tipo": "image/webp",
+            "dados": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+          }
+        },
+        "blocos": [
+          {
+            "id": "b1",
+            "tipo": "paragrafo",
+            "estilo": "titulo1",
+            "alinhamento": "centro",
+            "trechos": [
+              {
+                "texto": "Resultados de 2026"
+              }
+            ]
+          },
+          {
+            "id": "b2",
+            "tipo": "paragrafo",
+            "estilo": "normal",
+            "alinhamento": "justificado",
+            "trechos": [
+              {
+                "texto": "Texto "
+              },
+              {
+                "texto": "negrito",
+                "negrito": true
+              },
+              {
+                "texto": ", "
+              },
+              {
+                "texto": "itálico",
+                "italico": true
+              },
+              {
+                "texto": " e "
+              },
+              {
+                "texto": "colorido",
+                "cor": "#d64545",
+                "realce": "#fff3a0",
+                "fonte": "Arial",
+                "tamanho": 14
+              },
+              {
+                "texto": " com\nquebra e\ttab.",
+                "sublinhado": true,
+                "tachado": true
+              }
+            ]
+          },
+          {
+            "id": "b3",
+            "tipo": "paragrafo",
+            "estilo": "titulo2",
+            "trechos": [
+              {
+                "texto": "Metas"
+              }
+            ]
+          },
+          {
+            "id": "b4",
+            "tipo": "paragrafo",
+            "lista": "marcadores",
+            "nivel": 0,
+            "trechos": [
+              {
+                "texto": "Primeira"
+              }
+            ]
+          },
+          {
+            "id": "b5",
+            "tipo": "paragrafo",
+            "lista": "marcadores",
+            "nivel": 1,
+            "trechos": [
+              {
+                "texto": "Sub"
+              }
+            ]
+          },
+          {
+            "id": "b6",
+            "tipo": "paragrafo",
+            "lista": "numerada",
+            "nivel": 0,
+            "trechos": [
+              {
+                "texto": "Um"
+              }
+            ]
+          },
+          {
+            "id": "b7",
+            "tipo": "paragrafo",
+            "lista": "numerada",
+            "nivel": 0,
+            "trechos": [
+              {
+                "texto": "Dois"
+              }
+            ]
+          },
+          {
+            "id": "b8",
+            "tipo": "paragrafo",
+            "estilo": "citacao",
+            "trechos": [
+              {
+                "texto": "Citação"
+              }
+            ]
+          },
+          {
+            "id": "b9",
+            "tipo": "paragrafo",
+            "lista": "numerada",
+            "nivel": 0,
+            "trechos": [
+              {
+                "texto": "Outra lista"
+              }
+            ]
+          },
+          {
+            "id": "b10",
+            "tipo": "imagem",
+            "midia": "m1",
+            "largura": 40,
+            "altura": 40,
+            "alinhamento": "direita",
+            "legenda": "Figura 1"
+          },
+          {
+            "id": "b11",
+            "tipo": "imagem",
+            "midia": "mx",
+            "largura": 40,
+            "altura": 40
+          },
+          {
+            "id": "b12",
+            "tipo": "tabela",
+            "celulas": [
+              [
+                "Mês",
+                "Valor"
+              ],
+              [
+                "Jan",
+                "10"
+              ],
+              [
+                "Fev"
+              ]
+            ],
+            "cabecalho": true
+          },
+          {
+            "id": "b13",
+            "tipo": "forma",
+            "forma": "estrela",
+            "largura": 30,
+            "altura": 30,
+            "preenchimento": "#f28c28",
+            "contorno": "#1f2937",
+            "espessura": 1.5
+          },
+          {
+            "id": "b14",
+            "tipo": "forma",
+            "forma": "seta",
+            "largura": 50,
+            "altura": 12,
+            "preenchimento": null,
+            "contorno": "#3d8bff",
+            "espessura": 2,
+            "alinhamento": "esquerda"
+          },
+          {
+            "id": "b15",
+            "tipo": "forma",
+            "forma": "linha",
+            "largura": 120,
+            "altura": 0.5,
+            "contorno": "#000000",
+            "espessura": 1
+          },
+          {
+            "id": "b16",
+            "tipo": "quebra"
+          },
+          {
+            "id": "b17",
+            "tipo": "grafico",
+            "grafico": "colunas",
+            "titulo": "Vendas",
+            "rotulos": [
+              "Jan",
+              "Fev",
+              "Mar"
+            ],
+            "series": [
+              {
+                "nome": "Loja",
+                "valores": [
+                  12,
+                  7.5,
+                  18
+                ]
+              },
+              {
+                "nome": "Site",
+                "valores": [
+                  5,
+                  9,
+                  14
+                ]
+              }
+            ],
+            "largura": 150,
+            "altura": 90
+          },
+          {
+            "id": "b18",
+            "tipo": "grafico",
+            "grafico": "pizza",
+            "titulo": "",
+            "rotulos": [
+              "A",
+              "B",
+              "C"
+            ],
+            "series": [
+              {
+                "nome": "Parte",
+                "valores": [
+                  50,
+                  30,
+                  20
+                ]
+              }
+            ],
+            "largura": 80,
+            "altura": 80
+          },
+          {
+            "id": "b19",
+            "tipo": "grafico",
+            "grafico": "linhas",
+            "titulo": "Saldo",
+            "rotulos": [
+              "S1",
+              "S2",
+              "S3",
+              "S4"
+            ],
+            "series": [
+              {
+                "nome": "Saldo",
+                "valores": [
+                  -4,
+                  2,
+                  6.25,
+                  3
+                ]
+              }
+            ],
+            "largura": 120,
+            "altura": 70
+          },
+          {
+            "id": "b20",
+            "tipo": "grafico",
+            "grafico": "barras",
+            "titulo": "Horas",
+            "rotulos": [
+              "Seg",
+              "Ter"
+            ],
+            "series": [
+              {
+                "nome": "Horas",
+                "valores": [
+                  3,
+                  8
+                ]
+              }
+            ],
+            "largura": 100,
+            "altura": 50
+          },
+          {
+            "id": "b21",
+            "tipo": "divisor"
+          },
+          {
+            "tipo": "paragrafo",
+            "trechos": [
+              {
+                "texto": "Sem id"
+              }
+            ]
+          },
+          {
+            "id": "b2",
+            "tipo": "paragrafo",
+            "trechos": [
+              {
+                "texto": "Id repetido"
+              }
+            ]
+          },
+          {
+            "id": "b30",
+            "tipo": "desconhecido"
+          }
+        ]
+      },
+      "documento": {
+        "formato": "slt.documento",
+        "versao": 1,
+        "titulo": "Relatório <trimestral> & \"metas\"",
+        "pagina": {
+          "tamanho": "Carta",
+          "orientacao": "paisagem",
+          "margens": {
+            "topo": 20,
+            "direita": 15.5,
+            "baixo": 20,
+            "esquerda": 15.5
+          }
+        },
+        "estilo": {
+          "fonte": "Georgia",
+          "tamanho": 12,
+          "entrelinhas": 1.5
+        },
+        "cabecalho": {
+          "texto": "Smells Like Tech · \"Converter\"",
+          "alinhamento": "direita"
+        },
+        "rodape": {
+          "texto": "Uso interno",
+          "alinhamento": "centro",
+          "numeroDePagina": true
+        },
+        "midias": {
+          "m1": {
+            "tipo": "image/png",
+            "dados": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+          }
+        },
+        "blocos": [
+          {
+            "id": "b1",
+            "tipo": "paragrafo",
+            "estilo": "titulo1",
+            "alinhamento": "centro",
+            "lista": null,
+            "nivel": 0,
+            "trechos": [
+              {
+                "texto": "Resultados de 2026"
+              }
+            ]
+          },
+          {
+            "id": "b2",
+            "tipo": "paragrafo",
+            "estilo": "normal",
+            "alinhamento": "justificado",
+            "lista": null,
+            "nivel": 0,
+            "trechos": [
+              {
+                "texto": "Texto "
+              },
+              {
+                "texto": "negrito",
+                "negrito": true
+              },
+              {
+                "texto": ", "
+              },
+              {
+                "texto": "itálico",
+                "italico": true
+              },
+              {
+                "texto": " e "
+              },
+              {
+                "texto": "colorido",
+                "fonte": "Arial",
+                "tamanho": 14,
+                "cor": "#D64545",
+                "realce": "#FFF3A0"
+              },
+              {
+                "texto": " com\nquebra e\ttab.",
+                "sublinhado": true,
+                "tachado": true
+              }
+            ]
+          },
+          {
+            "id": "b3",
+            "tipo": "paragrafo",
+            "estilo": "titulo2",
+            "alinhamento": "esquerda",
+            "lista": null,
+            "nivel": 0,
+            "trechos": [
+              {
+                "texto": "Metas"
+              }
+            ]
+          },
+          {
+            "id": "b4",
+            "tipo": "paragrafo",
+            "estilo": "normal",
+            "alinhamento": "esquerda",
+            "lista": "marcadores",
+            "nivel": 0,
+            "trechos": [
+              {
+                "texto": "Primeira"
+              }
+            ]
+          },
+          {
+            "id": "b5",
+            "tipo": "paragrafo",
+            "estilo": "normal",
+            "alinhamento": "esquerda",
+            "lista": "marcadores",
+            "nivel": 1,
+            "trechos": [
+              {
+                "texto": "Sub"
+              }
+            ]
+          },
+          {
+            "id": "b6",
+            "tipo": "paragrafo",
+            "estilo": "normal",
+            "alinhamento": "esquerda",
+            "lista": "numerada",
+            "nivel": 0,
+            "trechos": [
+              {
+                "texto": "Um"
+              }
+            ]
+          },
+          {
+            "id": "b7",
+            "tipo": "paragrafo",
+            "estilo": "normal",
+            "alinhamento": "esquerda",
+            "lista": "numerada",
+            "nivel": 0,
+            "trechos": [
+              {
+                "texto": "Dois"
+              }
+            ]
+          },
+          {
+            "id": "b8",
+            "tipo": "paragrafo",
+            "estilo": "citacao",
+            "alinhamento": "esquerda",
+            "lista": null,
+            "nivel": 0,
+            "trechos": [
+              {
+                "texto": "Citação"
+              }
+            ]
+          },
+          {
+            "id": "b9",
+            "tipo": "paragrafo",
+            "estilo": "normal",
+            "alinhamento": "esquerda",
+            "lista": "numerada",
+            "nivel": 0,
+            "trechos": [
+              {
+                "texto": "Outra lista"
+              }
+            ]
+          },
+          {
+            "id": "b10",
+            "tipo": "imagem",
+            "midia": "m1",
+            "largura": 40,
+            "altura": 40,
+            "alinhamento": "direita",
+            "legenda": "Figura 1"
+          },
+          {
+            "id": "b12",
+            "tipo": "tabela",
+            "celulas": [
+              [
+                "Mês",
+                "Valor"
+              ],
+              [
+                "Jan",
+                "10"
+              ],
+              [
+                "Fev",
+                ""
+              ]
+            ],
+            "cabecalho": true
+          },
+          {
+            "id": "b13",
+            "tipo": "forma",
+            "forma": "estrela",
+            "largura": 30,
+            "altura": 30,
+            "preenchimento": "#F28C28",
+            "contorno": "#1F2937",
+            "espessura": 1.5,
+            "alinhamento": "esquerda"
+          },
+          {
+            "id": "b14",
+            "tipo": "forma",
+            "forma": "seta",
+            "largura": 50,
+            "altura": 12,
+            "preenchimento": null,
+            "contorno": "#3D8BFF",
+            "espessura": 2,
+            "alinhamento": "esquerda"
+          },
+          {
+            "id": "b15",
+            "tipo": "forma",
+            "forma": "linha",
+            "largura": 120,
+            "altura": 0.5,
+            "preenchimento": null,
+            "contorno": "#000000",
+            "espessura": 1,
+            "alinhamento": "esquerda"
+          },
+          {
+            "id": "b16",
+            "tipo": "quebra"
+          },
+          {
+            "id": "b17",
+            "tipo": "grafico",
+            "grafico": "colunas",
+            "titulo": "Vendas",
+            "rotulos": [
+              "Jan",
+              "Fev",
+              "Mar"
+            ],
+            "series": [
+              {
+                "nome": "Loja",
+                "valores": [
+                  12,
+                  7.5,
+                  18
+                ]
+              },
+              {
+                "nome": "Site",
+                "valores": [
+                  5,
+                  9,
+                  14
+                ]
+              }
+            ],
+            "largura": 150,
+            "altura": 90,
+            "alinhamento": "esquerda"
+          },
+          {
+            "id": "b18",
+            "tipo": "grafico",
+            "grafico": "pizza",
+            "titulo": "",
+            "rotulos": [
+              "A",
+              "B",
+              "C"
+            ],
+            "series": [
+              {
+                "nome": "Parte",
+                "valores": [
+                  50,
+                  30,
+                  20
+                ]
+              }
+            ],
+            "largura": 80,
+            "altura": 80,
+            "alinhamento": "esquerda"
+          },
+          {
+            "id": "b19",
+            "tipo": "grafico",
+            "grafico": "linhas",
+            "titulo": "Saldo",
+            "rotulos": [
+              "S1",
+              "S2",
+              "S3",
+              "S4"
+            ],
+            "series": [
+              {
+                "nome": "Saldo",
+                "valores": [
+                  -4,
+                  2,
+                  6.25,
+                  3
+                ]
+              }
+            ],
+            "largura": 120,
+            "altura": 70,
+            "alinhamento": "esquerda"
+          },
+          {
+            "id": "b20",
+            "tipo": "grafico",
+            "grafico": "barras",
+            "titulo": "Horas",
+            "rotulos": [
+              "Seg",
+              "Ter"
+            ],
+            "series": [
+              {
+                "nome": "Horas",
+                "valores": [
+                  3,
+                  8
+                ]
+              }
+            ],
+            "largura": 100,
+            "altura": 50,
+            "alinhamento": "esquerda"
+          },
+          {
+            "id": "b21",
+            "tipo": "divisor"
+          },
+          {
+            "id": "b22",
+            "tipo": "paragrafo",
+            "estilo": "normal",
+            "alinhamento": "esquerda",
+            "lista": null,
+            "nivel": 0,
+            "trechos": [
+              {
+                "texto": "Sem id"
+              }
+            ]
+          },
+          {
+            "id": "b23",
+            "tipo": "paragrafo",
+            "estilo": "normal",
+            "alinhamento": "esquerda",
+            "lista": null,
+            "nivel": 0,
+            "trechos": [
+              {
+                "texto": "Id repetido"
+              }
+            ]
+          }
+        ]
+      },
+      "numeracao": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        2,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "html": "<!DOCTYPE html>\n<html lang=\"pt-BR\"><head><meta charset=\"utf-8\"><title>Relatório &lt;trimestral&gt; &amp; &quot;metas&quot;</title><style>@page{size:279.4mm 215.9mm;margin:20mm 15.5mm 20mm 15.5mm;@top-right{content:\"Smells Like Tech · \\\"Converter\\\"\";font-size:9pt;color:#4B5563}@bottom-center{content:\"Uso interno\" \" · \" \"Página \" counter(page) \" de \" counter(pages);font-size:9pt;color:#4B5563}}\nbody{margin:0;font-family:'Georgia',sans-serif;font-size:12pt;line-height:1.5;color:#000000}\np,h1,h2,h3,blockquote{margin:0 0 6pt}\nh1{font-size:20pt}h2{font-size:16pt}h3{font-size:13pt}\nblockquote{margin-left:10mm;font-style:italic;color:#374151}\n.item{display:flex;gap:2mm}.marca{flex:none;min-width:5mm}\ntable{border-collapse:collapse;width:100%;margin:0 0 6pt}td,th{border:0.5pt solid #6B7280;padding:1.5pt 4pt;vertical-align:top;text-align:left}th{background:#F3F4F6}\nfigure{margin:0 0 6pt}figcaption{font-size:9pt;font-style:italic;color:#4B5563}\nhr{border:0;border-top:0.75pt solid #6B7280;margin:6pt 0}\n.quebra{break-after:page}</style></head><body>\n<h1 style=\"text-align:center\">Resultados de 2026</h1>\n<p style=\"text-align:justify\">Texto <span style=\"font-weight:bold\">negrito</span>, <span style=\"font-style:italic\">itálico</span> e <span style=\"font-family:'Arial';font-size:14pt;color:#D64545;background:#FFF3A0\">colorido</span><span style=\"text-decoration:underline line-through\"> com<br>quebra e\ttab.</span></p>\n<h2 style=\"text-align:left\">Metas</h2>\n<div class=\"item\" style=\"margin-left:0mm\"><span class=\"marca\">•</span><p style=\"text-align:left\">Primeira</p></div>\n<div class=\"item\" style=\"margin-left:6mm\"><span class=\"marca\">◦</span><p style=\"text-align:left\">Sub</p></div>\n<div class=\"item\" style=\"margin-left:0mm\"><span class=\"marca\">1.</span><p style=\"text-align:left\">Um</p></div>\n<div class=\"item\" style=\"margin-left:0mm\"><span class=\"marca\">2.</span><p style=\"text-align:left\">Dois</p></div>\n<blockquote style=\"text-align:left\">Citação</blockquote>\n<div class=\"item\" style=\"margin-left:0mm\"><span class=\"marca\">1.</span><p style=\"text-align:left\">Outra lista</p></div>\n<figure style=\"text-align:right\"><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC\" style=\"width:40mm;height:40mm\" alt=\"Figura 1\"><figcaption>Figura 1</figcaption></figure>\n<table><tr><th>Mês</th><th>Valor</th></tr><tr><td>Jan</td><td>10</td></tr><tr><td>Fev</td><td></td></tr></table>\n<div style=\"text-align:left\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"30mm\" height=\"30mm\" viewBox=\"0 0 30 30\"><polygon points=\"15,0 18.53,10.15 29.27,10.36 20.71,16.85 23.82,27.14 15,21 6.18,27.14 9.29,16.85 0.73,10.36 11.47,10.15\" fill=\"#F28C28\" stroke=\"#1F2937\" stroke-width=\"0.53\"/></svg></div>\n<div style=\"text-align:left\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"50mm\" height=\"12mm\" viewBox=\"0 0 50 12\"><polygon points=\"0,3 38,3 38,0 50,6 38,12 38,9 0,9\" fill=\"none\" stroke=\"#3D8BFF\" stroke-width=\"0.71\"/></svg></div>\n<div style=\"text-align:left\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120mm\" height=\"0.5mm\" viewBox=\"0 0 120 0.5\"><polyline points=\"0,0.25 120,0.25\" fill=\"none\" stroke=\"#000000\" stroke-width=\"0.35\"/></svg></div>\n<div class=\"quebra\"></div>\n<div style=\"text-align:left\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"150mm\" height=\"90mm\" viewBox=\"0 0 150 90\"><text x=\"75\" y=\"7.88\" font-size=\"3.88\" text-anchor=\"middle\" fill=\"#1F2937\" font-weight=\"bold\">Vendas</text><rect x=\"3\" y=\"83.18\" width=\"3\" height=\"3\" fill=\"#3D8BFF\"/><text x=\"7\" y=\"86.18\" font-size=\"2.82\" text-anchor=\"start\" fill=\"#1F2937\">Loja</text><rect x=\"78\" y=\"83.18\" width=\"3\" height=\"3\" fill=\"#F28C28\"/><text x=\"82\" y=\"86.18\" font-size=\"2.82\" text-anchor=\"start\" fill=\"#1F2937\">Site</text><polyline points=\"8.96,74.36 146,74.36\" fill=\"none\" stroke=\"#E5E7EB\" stroke-width=\"0.2\"/><text x=\"7.46\" y=\"75.18\" font-size=\"2.47\" text-anchor=\"end\" fill=\"#1F2937\">0</text><polyline points=\"8.96,61.86 146,61.86\" fill=\"none\" stroke=\"#E5E7EB\" stroke-width=\"0.2\"/><text x=\"7.46\" y=\"62.68\" font-size=\"2.47\" text-anchor=\"end\" fill=\"#1F2937\">4</text><polyline points=\"8.96,49.37 146,49.37\" fill=\"none\" stroke=\"#E5E7EB\" stroke-width=\"0.2\"/><text x=\"7.46\" y=\"50.19\" font-size=\"2.47\" text-anchor=\"end\" fill=\"#1F2937\">8</text><polyline points=\"8.96,36.87 146,36.87\" fill=\"none\" stroke=\"#E5E7EB\" stroke-width=\"0.2\"/><text x=\"7.46\" y=\"37.69\" font-size=\"2.47\" text-anchor=\"end\" fill=\"#1F2937\">12</text><polyline points=\"8.96,24.38 146,24.38\" fill=\"none\" stroke=\"#E5E7EB\" stroke-width=\"0.2\"/><text x=\"7.46\" y=\"25.2\" font-size=\"2.47\" text-anchor=\"end\" fill=\"#1F2937\">16</text><polyline points=\"8.96,11.88 146,11.88\" fill=\"none\" stroke=\"#E5E7EB\" stroke-width=\"0.2\"/><text x=\"7.46\" y=\"12.7\" font-size=\"2.47\" text-anchor=\"end\" fill=\"#1F2937\">20</text><text x=\"31.8\" y=\"78.18\" font-size=\"2.82\" text-anchor=\"middle\" fill=\"#1F2937\">Jan</text><text x=\"77.48\" y=\"78.18\" font-size=\"2.82\" text-anchor=\"middle\" fill=\"#1F2937\">Fev</text><text x=\"123.16\" y=\"78.18\" font-size=\"2.82\" text-anchor=\"middle\" fill=\"#1F2937\">Mar</text><rect x=\"15.82\" y=\"36.87\" width=\"15.99\" height=\"37.48\" fill=\"#3D8BFF\"/><rect x=\"61.49\" y=\"50.93\" width=\"15.99\" height=\"23.43\" fill=\"#3D8BFF\"/><rect x=\"107.17\" y=\"18.13\" width=\"15.99\" height=\"56.23\" fill=\"#3D8BFF\"/><rect x=\"31.8\" y=\"58.74\" width=\"15.99\" height=\"15.62\" fill=\"#F28C28\"/><rect x=\"77.48\" y=\"46.24\" width=\"15.99\" height=\"28.11\" fill=\"#F28C28\"/><rect x=\"123.16\" y=\"30.62\" width=\"15.99\" height=\"43.73\" fill=\"#F28C28\"/><polyline points=\"8.96,74.36 146,74.36\" fill=\"none\" stroke=\"#6B7280\" stroke-width=\"0.3\"/></svg></div>\n<div style=\"text-align:left\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80mm\" height=\"80mm\" viewBox=\"0 0 80 80\"><rect x=\"3\" y=\"73.18\" width=\"3\" height=\"3\" fill=\"#3D8BFF\"/><text x=\"7\" y=\"76.18\" font-size=\"2.82\" text-anchor=\"start\" fill=\"#1F2937\">A</text><rect x=\"29.67\" y=\"73.18\" width=\"3\" height=\"3\" fill=\"#F28C28\"/><text x=\"33.67\" y=\"76.18\" font-size=\"2.82\" text-anchor=\"start\" fill=\"#1F2937\">B</text><rect x=\"56.33\" y=\"73.18\" width=\"3\" height=\"3\" fill=\"#2BA84A\"/><text x=\"60.33\" y=\"76.18\" font-size=\"2.82\" text-anchor=\"start\" fill=\"#1F2937\">C</text><path d=\"M40 37.09 L40 4 A33.09 33.09 0 0 1 40 70.18 Z\" fill=\"#3D8BFF\" stroke=\"#FFFFFF\" stroke-width=\"0.3\"/><path d=\"M40 37.09 L40 70.18 A33.09 33.09 0 0 1 8.53 26.86 Z\" fill=\"#F28C28\" stroke=\"#FFFFFF\" stroke-width=\"0.3\"/><path d=\"M40 37.09 L8.53 26.86 A33.09 33.09 0 0 1 40 4 Z\" fill=\"#2BA84A\" stroke=\"#FFFFFF\" stroke-width=\"0.3\"/></svg></div>\n<div style=\"text-align:left\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120mm\" height=\"70mm\" viewBox=\"0 0 120 70\"><text x=\"60\" y=\"7.88\" font-size=\"3.88\" text-anchor=\"middle\" fill=\"#1F2937\" font-weight=\"bold\">Saldo</text><rect x=\"3\" y=\"63.18\" width=\"3\" height=\"3\" fill=\"#3D8BFF\"/><text x=\"7\" y=\"66.18\" font-size=\"2.82\" text-anchor=\"start\" fill=\"#1F2937\">Saldo</text><polyline points=\"8.96,54.36 116,54.36\" fill=\"none\" stroke=\"#E5E7EB\" stroke-width=\"0.2\"/><text x=\"7.46\" y=\"55.18\" font-size=\"2.47\" text-anchor=\"end\" fill=\"#1F2937\">-5</text><polyline points=\"8.96,45.86 116,45.86\" fill=\"none\" stroke=\"#E5E7EB\" stroke-width=\"0.2\"/><text x=\"7.46\" y=\"46.68\" font-size=\"2.47\" text-anchor=\"end\" fill=\"#1F2937\">-2</text><polyline points=\"8.96,37.37 116,37.37\" fill=\"none\" stroke=\"#E5E7EB\" stroke-width=\"0.2\"/><text x=\"7.46\" y=\"38.19\" font-size=\"2.47\" text-anchor=\"end\" fill=\"#1F2937\">1</text><polyline points=\"8.96,28.87 116,28.87\" fill=\"none\" stroke=\"#E5E7EB\" stroke-width=\"0.2\"/><text x=\"7.46\" y=\"29.69\" font-size=\"2.47\" text-anchor=\"end\" fill=\"#1F2937\">4</text><polyline points=\"8.96,20.38 116,20.38\" fill=\"none\" stroke=\"#E5E7EB\" stroke-width=\"0.2\"/><text x=\"7.46\" y=\"21.2\" font-size=\"2.47\" text-anchor=\"end\" fill=\"#1F2937\">7</text><polyline points=\"8.96,11.88 116,11.88\" fill=\"none\" stroke=\"#E5E7EB\" stroke-width=\"0.2\"/><text x=\"7.46\" y=\"12.7\" font-size=\"2.47\" text-anchor=\"end\" fill=\"#1F2937\">10</text><text x=\"22.34\" y=\"58.18\" font-size=\"2.82\" text-anchor=\"middle\" fill=\"#1F2937\">S1</text><text x=\"49.1\" y=\"58.18\" font-size=\"2.82\" text-anchor=\"middle\" fill=\"#1F2937\">S2</text><text x=\"75.86\" y=\"58.18\" font-size=\"2.82\" text-anchor=\"middle\" fill=\"#1F2937\">S3</text><text x=\"102.62\" y=\"58.18\" font-size=\"2.82\" text-anchor=\"middle\" fill=\"#1F2937\">S4</text><polyline points=\"22.34,51.52 49.1,34.53 75.86,22.5 102.62,31.7\" fill=\"none\" stroke=\"#3D8BFF\" stroke-width=\"0.6\"/><circle cx=\"22.34\" cy=\"51.52\" r=\"0.9\" fill=\"#3D8BFF\"/><circle cx=\"49.1\" cy=\"34.53\" r=\"0.9\" fill=\"#3D8BFF\"/><circle cx=\"75.86\" cy=\"22.5\" r=\"0.9\" fill=\"#3D8BFF\"/><circle cx=\"102.62\" cy=\"31.7\" r=\"0.9\" fill=\"#3D8BFF\"/><polyline points=\"8.96,40.2 116,40.2\" fill=\"none\" stroke=\"#6B7280\" stroke-width=\"0.3\"/></svg></div>\n<div style=\"text-align:left\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100mm\" height=\"50mm\" viewBox=\"0 0 100 50\"><text x=\"50\" y=\"7.88\" font-size=\"3.88\" text-anchor=\"middle\" fill=\"#1F2937\" font-weight=\"bold\">Horas</text><rect x=\"3\" y=\"43.18\" width=\"3\" height=\"3\" fill=\"#3D8BFF\"/><text x=\"7\" y=\"46.18\" font-size=\"2.82\" text-anchor=\"start\" fill=\"#1F2937\">Horas</text><polyline points=\"20.93,11.88 20.93,34.36\" fill=\"none\" stroke=\"#E5E7EB\" stroke-width=\"0.2\"/><text x=\"20.93\" y=\"37.82\" font-size=\"2.47\" text-anchor=\"middle\" fill=\"#1F2937\">0</text><polyline points=\"35.95,11.88 35.95,34.36\" fill=\"none\" stroke=\"#E5E7EB\" stroke-width=\"0.2\"/><text x=\"35.95\" y=\"37.82\" font-size=\"2.47\" text-anchor=\"middle\" fill=\"#1F2937\">2</text><polyline points=\"50.96,11.88 50.96,34.36\" fill=\"none\" stroke=\"#E5E7EB\" stroke-width=\"0.2\"/><text x=\"50.96\" y=\"37.82\" font-size=\"2.47\" text-anchor=\"middle\" fill=\"#1F2937\">4</text><polyline points=\"65.97,11.88 65.97,34.36\" fill=\"none\" stroke=\"#E5E7EB\" stroke-width=\"0.2\"/><text x=\"65.97\" y=\"37.82\" font-size=\"2.47\" text-anchor=\"middle\" fill=\"#1F2937\">6</text><polyline points=\"80.99,11.88 80.99,34.36\" fill=\"none\" stroke=\"#E5E7EB\" stroke-width=\"0.2\"/><text x=\"80.99\" y=\"37.82\" font-size=\"2.47\" text-anchor=\"middle\" fill=\"#1F2937\">8</text><polyline points=\"96,11.88 96,34.36\" fill=\"none\" stroke=\"#E5E7EB\" stroke-width=\"0.2\"/><text x=\"96\" y=\"37.82\" font-size=\"2.47\" text-anchor=\"middle\" fill=\"#1F2937\">10</text><text x=\"19.43\" y=\"18.44\" font-size=\"2.82\" text-anchor=\"end\" fill=\"#1F2937\">Seg</text><text x=\"19.43\" y=\"29.68\" font-size=\"2.82\" text-anchor=\"end\" fill=\"#1F2937\">Ter</text><rect x=\"20.93\" y=\"13.57\" width=\"22.52\" height=\"7.87\" fill=\"#3D8BFF\"/><rect x=\"20.93\" y=\"24.8\" width=\"60.05\" height=\"7.87\" fill=\"#3D8BFF\"/><polyline points=\"20.93,11.88 20.93,34.36\" fill=\"none\" stroke=\"#6B7280\" stroke-width=\"0.3\"/></svg></div>\n<hr>\n<p style=\"text-align:left\">Sem id</p>\n<p style=\"text-align:left\">Id repetido</p>\n</body></html>\n",
+      "docx": {
+        "arquivos": {
+          "word/charts/chart1.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><c:roundedCorners val=\"0\"/><c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:p><a:r><a:t>Vendas</a:t></a:r></a:p></c:rich></c:tx><c:overlay val=\"0\"/></c:title><c:autoTitleDeleted val=\"0\"/><c:plotArea><c:layout/><c:barChart><c:barDir val=\"col\"/><c:grouping val=\"clustered\"/><c:varyColors val=\"0\"/><c:ser><c:idx val=\"0\"/><c:order val=\"0\"/><c:tx><c:v>Loja</c:v></c:tx><c:spPr><a:solidFill><a:srgbClr val=\"3D8BFF\"/></a:solidFill></c:spPr><c:invertIfNegative val=\"0\"/><c:cat><c:strLit><c:ptCount val=\"3\"/><c:pt idx=\"0\"><c:v>Jan</c:v></c:pt><c:pt idx=\"1\"><c:v>Fev</c:v></c:pt><c:pt idx=\"2\"><c:v>Mar</c:v></c:pt></c:strLit></c:cat><c:val><c:numLit><c:formatCode>General</c:formatCode><c:ptCount val=\"3\"/><c:pt idx=\"0\"><c:v>12</c:v></c:pt><c:pt idx=\"1\"><c:v>7.5</c:v></c:pt><c:pt idx=\"2\"><c:v>18</c:v></c:pt></c:numLit></c:val></c:ser><c:ser><c:idx val=\"1\"/><c:order val=\"1\"/><c:tx><c:v>Site</c:v></c:tx><c:spPr><a:solidFill><a:srgbClr val=\"F28C28\"/></a:solidFill></c:spPr><c:invertIfNegative val=\"0\"/><c:cat><c:strLit><c:ptCount val=\"3\"/><c:pt idx=\"0\"><c:v>Jan</c:v></c:pt><c:pt idx=\"1\"><c:v>Fev</c:v></c:pt><c:pt idx=\"2\"><c:v>Mar</c:v></c:pt></c:strLit></c:cat><c:val><c:numLit><c:formatCode>General</c:formatCode><c:ptCount val=\"3\"/><c:pt idx=\"0\"><c:v>5</c:v></c:pt><c:pt idx=\"1\"><c:v>9</c:v></c:pt><c:pt idx=\"2\"><c:v>14</c:v></c:pt></c:numLit></c:val></c:ser><c:gapWidth val=\"80\"/><c:axId val=\"111111111\"/><c:axId val=\"222222222\"/></c:barChart><c:catAx><c:axId val=\"111111111\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"b\"/><c:numFmt formatCode=\"General\" sourceLinked=\"0\"/><c:tickLblPos val=\"nextTo\"/><c:crossAx val=\"222222222\"/><c:crosses val=\"autoZero\"/><c:auto val=\"1\"/><c:lblAlgn val=\"ctr\"/><c:lblOffset val=\"100\"/></c:catAx><c:valAx><c:axId val=\"222222222\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"l\"/><c:majorGridlines/><c:numFmt formatCode=\"General\" sourceLinked=\"0\"/><c:tickLblPos val=\"nextTo\"/><c:crossAx val=\"111111111\"/><c:crosses val=\"autoZero\"/><c:crossBetween val=\"between\"/></c:valAx></c:plotArea><c:legend><c:legendPos val=\"b\"/><c:overlay val=\"0\"/></c:legend><c:plotVisOnly val=\"1\"/></c:chart></c:chartSpace>",
+          "word/charts/chart2.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><c:roundedCorners val=\"0\"/><c:chart><c:autoTitleDeleted val=\"1\"/><c:plotArea><c:layout/><c:pieChart><c:varyColors val=\"1\"/><c:ser><c:idx val=\"0\"/><c:order val=\"0\"/><c:tx><c:v>Parte</c:v></c:tx><c:dPt><c:idx val=\"0\"/><c:bubble3D val=\"0\"/><c:spPr><a:solidFill><a:srgbClr val=\"3D8BFF\"/></a:solidFill></c:spPr></c:dPt><c:dPt><c:idx val=\"1\"/><c:bubble3D val=\"0\"/><c:spPr><a:solidFill><a:srgbClr val=\"F28C28\"/></a:solidFill></c:spPr></c:dPt><c:dPt><c:idx val=\"2\"/><c:bubble3D val=\"0\"/><c:spPr><a:solidFill><a:srgbClr val=\"2BA84A\"/></a:solidFill></c:spPr></c:dPt><c:cat><c:strLit><c:ptCount val=\"3\"/><c:pt idx=\"0\"><c:v>A</c:v></c:pt><c:pt idx=\"1\"><c:v>B</c:v></c:pt><c:pt idx=\"2\"><c:v>C</c:v></c:pt></c:strLit></c:cat><c:val><c:numLit><c:formatCode>General</c:formatCode><c:ptCount val=\"3\"/><c:pt idx=\"0\"><c:v>50</c:v></c:pt><c:pt idx=\"1\"><c:v>30</c:v></c:pt><c:pt idx=\"2\"><c:v>20</c:v></c:pt></c:numLit></c:val></c:ser><c:firstSliceAng val=\"0\"/></c:pieChart></c:plotArea><c:legend><c:legendPos val=\"b\"/><c:overlay val=\"0\"/></c:legend><c:plotVisOnly val=\"1\"/></c:chart></c:chartSpace>",
+          "word/charts/chart3.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><c:roundedCorners val=\"0\"/><c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:p><a:r><a:t>Saldo</a:t></a:r></a:p></c:rich></c:tx><c:overlay val=\"0\"/></c:title><c:autoTitleDeleted val=\"0\"/><c:plotArea><c:layout/><c:lineChart><c:grouping val=\"standard\"/><c:varyColors val=\"0\"/><c:ser><c:idx val=\"0\"/><c:order val=\"0\"/><c:tx><c:v>Saldo</c:v></c:tx><c:spPr><a:ln w=\"22225\"><a:solidFill><a:srgbClr val=\"3D8BFF\"/></a:solidFill></a:ln></c:spPr><c:marker><c:symbol val=\"circle\"/><c:size val=\"5\"/></c:marker><c:cat><c:strLit><c:ptCount val=\"4\"/><c:pt idx=\"0\"><c:v>S1</c:v></c:pt><c:pt idx=\"1\"><c:v>S2</c:v></c:pt><c:pt idx=\"2\"><c:v>S3</c:v></c:pt><c:pt idx=\"3\"><c:v>S4</c:v></c:pt></c:strLit></c:cat><c:val><c:numLit><c:formatCode>General</c:formatCode><c:ptCount val=\"4\"/><c:pt idx=\"0\"><c:v>-4</c:v></c:pt><c:pt idx=\"1\"><c:v>2</c:v></c:pt><c:pt idx=\"2\"><c:v>6.25</c:v></c:pt><c:pt idx=\"3\"><c:v>3</c:v></c:pt></c:numLit></c:val><c:smooth val=\"0\"/></c:ser><c:marker val=\"1\"/><c:axId val=\"111111111\"/><c:axId val=\"222222222\"/></c:lineChart><c:catAx><c:axId val=\"111111111\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"b\"/><c:numFmt formatCode=\"General\" sourceLinked=\"0\"/><c:tickLblPos val=\"nextTo\"/><c:crossAx val=\"222222222\"/><c:crosses val=\"autoZero\"/><c:auto val=\"1\"/><c:lblAlgn val=\"ctr\"/><c:lblOffset val=\"100\"/></c:catAx><c:valAx><c:axId val=\"222222222\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"l\"/><c:majorGridlines/><c:numFmt formatCode=\"General\" sourceLinked=\"0\"/><c:tickLblPos val=\"nextTo\"/><c:crossAx val=\"111111111\"/><c:crosses val=\"autoZero\"/><c:crossBetween val=\"between\"/></c:valAx></c:plotArea><c:legend><c:legendPos val=\"b\"/><c:overlay val=\"0\"/></c:legend><c:plotVisOnly val=\"1\"/></c:chart></c:chartSpace>",
+          "word/charts/chart4.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><c:roundedCorners val=\"0\"/><c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:p><a:r><a:t>Horas</a:t></a:r></a:p></c:rich></c:tx><c:overlay val=\"0\"/></c:title><c:autoTitleDeleted val=\"0\"/><c:plotArea><c:layout/><c:barChart><c:barDir val=\"bar\"/><c:grouping val=\"clustered\"/><c:varyColors val=\"0\"/><c:ser><c:idx val=\"0\"/><c:order val=\"0\"/><c:tx><c:v>Horas</c:v></c:tx><c:spPr><a:solidFill><a:srgbClr val=\"3D8BFF\"/></a:solidFill></c:spPr><c:invertIfNegative val=\"0\"/><c:cat><c:strLit><c:ptCount val=\"2\"/><c:pt idx=\"0\"><c:v>Seg</c:v></c:pt><c:pt idx=\"1\"><c:v>Ter</c:v></c:pt></c:strLit></c:cat><c:val><c:numLit><c:formatCode>General</c:formatCode><c:ptCount val=\"2\"/><c:pt idx=\"0\"><c:v>3</c:v></c:pt><c:pt idx=\"1\"><c:v>8</c:v></c:pt></c:numLit></c:val></c:ser><c:gapWidth val=\"80\"/><c:axId val=\"111111111\"/><c:axId val=\"222222222\"/></c:barChart><c:catAx><c:axId val=\"111111111\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"l\"/><c:numFmt formatCode=\"General\" sourceLinked=\"0\"/><c:tickLblPos val=\"nextTo\"/><c:crossAx val=\"222222222\"/><c:crosses val=\"autoZero\"/><c:auto val=\"1\"/><c:lblAlgn val=\"ctr\"/><c:lblOffset val=\"100\"/></c:catAx><c:valAx><c:axId val=\"222222222\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"b\"/><c:majorGridlines/><c:numFmt formatCode=\"General\" sourceLinked=\"0\"/><c:tickLblPos val=\"nextTo\"/><c:crossAx val=\"111111111\"/><c:crosses val=\"autoZero\"/><c:crossBetween val=\"between\"/></c:valAx></c:plotArea><c:legend><c:legendPos val=\"b\"/><c:overlay val=\"0\"/></c:legend><c:plotVisOnly val=\"1\"/></c:chart></c:chartSpace>",
+          "word/header1.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:hdr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"wps\"><w:p><w:pPr><w:pStyle w:val=\"Header\"/><w:jc w:val=\"right\"/></w:pPr><w:r><w:t xml:space=\"preserve\">Smells Like Tech · &quot;Converter&quot;</w:t></w:r></w:p></w:hdr>",
+          "word/footer1.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:ftr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"wps\"><w:p><w:pPr><w:pStyle w:val=\"Footer\"/><w:jc w:val=\"center\"/></w:pPr><w:r><w:t xml:space=\"preserve\">Uso interno</w:t></w:r><w:r><w:t xml:space=\"preserve\"> · </w:t></w:r><w:r><w:t xml:space=\"preserve\">Página </w:t></w:r><w:fldSimple w:instr=\" PAGE \"><w:r><w:t>1</w:t></w:r></w:fldSimple><w:r><w:t xml:space=\"preserve\"> de </w:t></w:r><w:fldSimple w:instr=\" NUMPAGES \"><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>",
+          "word/document.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"wps\"><w:body><w:p><w:pPr><w:pStyle w:val=\"Heading1\"/><w:jc w:val=\"center\"/></w:pPr><w:r><w:t xml:space=\"preserve\">Resultados de 2026</w:t></w:r></w:p><w:p><w:pPr><w:jc w:val=\"both\"/></w:pPr><w:r><w:t xml:space=\"preserve\">Texto </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t xml:space=\"preserve\">negrito</w:t></w:r><w:r><w:t xml:space=\"preserve\">, </w:t></w:r><w:r><w:rPr><w:i/></w:rPr><w:t xml:space=\"preserve\">itálico</w:t></w:r><w:r><w:t xml:space=\"preserve\"> e </w:t></w:r><w:r><w:rPr><w:rFonts w:ascii=\"Arial\" w:hAnsi=\"Arial\" w:cs=\"Arial\"/><w:color w:val=\"D64545\"/><w:sz w:val=\"28\"/><w:szCs w:val=\"28\"/><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"FFF3A0\"/></w:rPr><w:t xml:space=\"preserve\">colorido</w:t></w:r><w:r><w:rPr><w:strike/><w:u w:val=\"single\"/></w:rPr><w:t xml:space=\"preserve\"> com</w:t><w:br/><w:t xml:space=\"preserve\">quebra e</w:t><w:tab/><w:t xml:space=\"preserve\">tab.</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val=\"Heading2\"/></w:pPr><w:r><w:t xml:space=\"preserve\">Metas</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val=\"ListParagraph\"/><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr></w:pPr><w:r><w:t xml:space=\"preserve\">Primeira</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val=\"ListParagraph\"/><w:numPr><w:ilvl w:val=\"1\"/><w:numId w:val=\"1\"/></w:numPr></w:pPr><w:r><w:t xml:space=\"preserve\">Sub</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val=\"ListParagraph\"/><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"2\"/></w:numPr></w:pPr><w:r><w:t xml:space=\"preserve\">Um</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val=\"ListParagraph\"/><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"2\"/></w:numPr></w:pPr><w:r><w:t xml:space=\"preserve\">Dois</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val=\"Quote\"/></w:pPr><w:r><w:t xml:space=\"preserve\">Citação</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val=\"ListParagraph\"/><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"3\"/></w:numPr></w:pPr><w:r><w:t xml:space=\"preserve\">Outra lista</w:t></w:r></w:p><w:p><w:pPr><w:jc w:val=\"right\"/></w:pPr><w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"1440000\" cy=\"1440000\"/><wp:docPr id=\"1\" name=\"Objeto 1\"/><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic><pic:nvPicPr><pic:cNvPr id=\"1\" name=\"Imagem 1\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"rId4\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"1440000\" cy=\"1440000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p><w:p><w:pPr><w:pStyle w:val=\"Caption\"/><w:jc w:val=\"right\"/></w:pPr><w:r><w:t xml:space=\"preserve\">Figura 1</w:t></w:r></w:p><w:tbl><w:tblPr><w:tblStyle w:val=\"TableGrid\"/><w:tblW w:w=\"14082\" w:type=\"dxa\"/><w:tblLook w:val=\"04A0\" w:firstRow=\"1\" w:lastRow=\"0\" w:firstColumn=\"0\" w:lastColumn=\"0\" w:noHBand=\"0\" w:noVBand=\"1\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"7041\"/><w:gridCol w:w=\"7041\"/></w:tblGrid><w:tr><w:trPr><w:tblHeader/></w:trPr><w:tc><w:tcPr><w:tcW w:w=\"7041\" w:type=\"dxa\"/><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"F3F4F6\"/></w:tcPr><w:p><w:r><w:rPr><w:b/></w:rPr><w:t xml:space=\"preserve\">Mês</w:t></w:r></w:p></w:tc><w:tc><w:tcPr><w:tcW w:w=\"7041\" w:type=\"dxa\"/><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"F3F4F6\"/></w:tcPr><w:p><w:r><w:rPr><w:b/></w:rPr><w:t xml:space=\"preserve\">Valor</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:tc><w:tcPr><w:tcW w:w=\"7041\" w:type=\"dxa\"/></w:tcPr><w:p><w:r><w:t xml:space=\"preserve\">Jan</w:t></w:r></w:p></w:tc><w:tc><w:tcPr><w:tcW w:w=\"7041\" w:type=\"dxa\"/></w:tcPr><w:p><w:r><w:t xml:space=\"preserve\">10</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:tc><w:tcPr><w:tcW w:w=\"7041\" w:type=\"dxa\"/></w:tcPr><w:p><w:r><w:t xml:space=\"preserve\">Fev</w:t></w:r></w:p></w:tc><w:tc><w:tcPr><w:tcW w:w=\"7041\" w:type=\"dxa\"/></w:tcPr><w:p></w:p></w:tc></w:tr></w:tbl><w:p><w:pPr><w:jc w:val=\"left\"/></w:pPr><mc:AlternateContent><mc:Choice Requires=\"wps\"><w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"1080000\" cy=\"1080000\"/><wp:docPr id=\"2\" name=\"Objeto 2\"/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"1080000\" cy=\"1080000\"/></a:xfrm><a:prstGeom prst=\"star5\"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val=\"F28C28\"/></a:solidFill><a:ln w=\"19050\"><a:solidFill><a:srgbClr val=\"1F2937\"/></a:solidFill></a:ln></wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></mc:Choice></mc:AlternateContent></w:p><w:p><w:pPr><w:jc w:val=\"left\"/></w:pPr><mc:AlternateContent><mc:Choice Requires=\"wps\"><w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"1800000\" cy=\"432000\"/><wp:docPr id=\"3\" name=\"Objeto 3\"/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"1800000\" cy=\"432000\"/></a:xfrm><a:prstGeom prst=\"rightArrow\"><a:avLst/></a:prstGeom><a:noFill/><a:ln w=\"25400\"><a:solidFill><a:srgbClr val=\"3D8BFF\"/></a:solidFill></a:ln></wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></mc:Choice></mc:AlternateContent></w:p><w:p><w:pPr><w:jc w:val=\"left\"/></w:pPr><mc:AlternateContent><mc:Choice Requires=\"wps\"><w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"4320000\" cy=\"18000\"/><wp:docPr id=\"4\" name=\"Objeto 4\"/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"4320000\" cy=\"18000\"/></a:xfrm><a:prstGeom prst=\"line\"><a:avLst/></a:prstGeom><a:noFill/><a:ln w=\"12700\"><a:solidFill><a:srgbClr val=\"000000\"/></a:solidFill></a:ln></wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></mc:Choice></mc:AlternateContent></w:p><w:p><w:r><w:br w:type=\"page\"/></w:r></w:p><w:p><w:pPr><w:jc w:val=\"left\"/></w:pPr><w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"5400000\" cy=\"3240000\"/><wp:docPr id=\"5\" name=\"Objeto 5\"/><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"><c:chart r:id=\"rId5\"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p><w:p><w:pPr><w:jc w:val=\"left\"/></w:pPr><w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"2880000\" cy=\"2880000\"/><wp:docPr id=\"6\" name=\"Objeto 6\"/><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"><c:chart r:id=\"rId6\"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p><w:p><w:pPr><w:jc w:val=\"left\"/></w:pPr><w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"4320000\" cy=\"2520000\"/><wp:docPr id=\"7\" name=\"Objeto 7\"/><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"><c:chart r:id=\"rId7\"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p><w:p><w:pPr><w:jc w:val=\"left\"/></w:pPr><w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"3600000\" cy=\"1800000\"/><wp:docPr id=\"8\" name=\"Objeto 8\"/><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"><c:chart r:id=\"rId8\"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p><w:p><w:pPr><w:pBdr><w:bottom w:val=\"single\" w:sz=\"6\" w:space=\"1\" w:color=\"6B7280\"/></w:pBdr></w:pPr></w:p><w:p><w:r><w:t xml:space=\"preserve\">Sem id</w:t></w:r></w:p><w:p><w:r><w:t xml:space=\"preserve\">Id repetido</w:t></w:r></w:p><w:sectPr><w:headerReference w:type=\"default\" r:id=\"rId9\"/><w:footerReference w:type=\"default\" r:id=\"rId10\"/><w:pgSz w:w=\"15840\" w:h=\"12240\" w:orient=\"landscape\"/><w:pgMar w:top=\"1134\" w:right=\"879\" w:bottom=\"1134\" w:left=\"879\" w:header=\"567\" w:footer=\"567\" w:gutter=\"0\"/></w:sectPr></w:body></w:document>",
+          "word/styles.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:styles xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"Georgia\" w:hAnsi=\"Georgia\" w:cs=\"Georgia\" w:eastAsia=\"Georgia\"/><w:sz w:val=\"24\"/><w:szCs w:val=\"24\"/><w:lang w:val=\"pt-BR\"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after=\"120\" w:line=\"360\" w:lineRule=\"auto\"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/><w:qFormat/></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading1\"><w:name w:val=\"heading 1\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before=\"240\" w:after=\"120\"/><w:outlineLvl w:val=\"0\"/></w:pPr><w:rPr><w:b/><w:sz w:val=\"40\"/><w:szCs w:val=\"40\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading2\"><w:name w:val=\"heading 2\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before=\"240\" w:after=\"120\"/><w:outlineLvl w:val=\"1\"/></w:pPr><w:rPr><w:b/><w:sz w:val=\"32\"/><w:szCs w:val=\"32\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading3\"><w:name w:val=\"heading 3\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before=\"240\" w:after=\"120\"/><w:outlineLvl w:val=\"2\"/></w:pPr><w:rPr><w:b/><w:sz w:val=\"26\"/><w:szCs w:val=\"26\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Quote\"><w:name w:val=\"Quote\"/><w:basedOn w:val=\"Normal\"/><w:qFormat/><w:pPr><w:ind w:left=\"567\"/></w:pPr><w:rPr><w:i/><w:color w:val=\"374151\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Caption\"><w:name w:val=\"caption\"/><w:basedOn w:val=\"Normal\"/><w:qFormat/><w:rPr><w:i/><w:color w:val=\"4B5563\"/><w:sz w:val=\"18\"/><w:szCs w:val=\"18\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"ListParagraph\"><w:name w:val=\"List Paragraph\"/><w:basedOn w:val=\"Normal\"/><w:qFormat/><w:pPr><w:spacing w:after=\"60\"/></w:pPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Header\"><w:name w:val=\"header\"/><w:basedOn w:val=\"Normal\"/><w:rPr><w:color w:val=\"4B5563\"/><w:sz w:val=\"18\"/><w:szCs w:val=\"18\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Footer\"><w:name w:val=\"footer\"/><w:basedOn w:val=\"Normal\"/><w:rPr><w:color w:val=\"4B5563\"/><w:sz w:val=\"18\"/><w:szCs w:val=\"18\"/></w:rPr></w:style><w:style w:type=\"table\" w:styleId=\"TableGrid\"><w:name w:val=\"Table Grid\"/><w:tblPr><w:tblBorders><w:top w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"6B7280\"/><w:left w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"6B7280\"/><w:bottom w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"6B7280\"/><w:right w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"6B7280\"/><w:insideH w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"6B7280\"/><w:insideV w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"6B7280\"/></w:tblBorders><w:tblCellMar><w:left w:w=\"80\" w:type=\"dxa\"/><w:right w:w=\"80\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr></w:style></w:styles>",
+          "word/numbering.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:numbering xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:abstractNum w:abstractNumId=\"0\"><w:multiLevelType w:val=\"hybridMultilevel\"/><w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"bullet\"/><w:lvlText w:val=\"•\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"720\" w:hanging=\"360\"/></w:pPr></w:lvl><w:lvl w:ilvl=\"1\"><w:start w:val=\"1\"/><w:numFmt w:val=\"bullet\"/><w:lvlText w:val=\"◦\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"1080\" w:hanging=\"360\"/></w:pPr></w:lvl><w:lvl w:ilvl=\"2\"><w:start w:val=\"1\"/><w:numFmt w:val=\"bullet\"/><w:lvlText w:val=\"▪\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"1440\" w:hanging=\"360\"/></w:pPr></w:lvl><w:lvl w:ilvl=\"3\"><w:start w:val=\"1\"/><w:numFmt w:val=\"bullet\"/><w:lvlText w:val=\"•\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"1800\" w:hanging=\"360\"/></w:pPr></w:lvl><w:lvl w:ilvl=\"4\"><w:start w:val=\"1\"/><w:numFmt w:val=\"bullet\"/><w:lvlText w:val=\"◦\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"2160\" w:hanging=\"360\"/></w:pPr></w:lvl></w:abstractNum><w:abstractNum w:abstractNumId=\"1\"><w:multiLevelType w:val=\"hybridMultilevel\"/><w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%1.\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"720\" w:hanging=\"360\"/></w:pPr></w:lvl><w:lvl w:ilvl=\"1\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%2.\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"1080\" w:hanging=\"360\"/></w:pPr></w:lvl><w:lvl w:ilvl=\"2\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%3.\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"1440\" w:hanging=\"360\"/></w:pPr></w:lvl><w:lvl w:ilvl=\"3\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%4.\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"1800\" w:hanging=\"360\"/></w:pPr></w:lvl><w:lvl w:ilvl=\"4\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%5.\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"2160\" w:hanging=\"360\"/></w:pPr></w:lvl></w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num><w:num w:numId=\"2\"><w:abstractNumId w:val=\"1\"/><w:lvlOverride w:ilvl=\"0\"><w:startOverride w:val=\"1\"/></w:lvlOverride></w:num><w:num w:numId=\"3\"><w:abstractNumId w:val=\"1\"/><w:lvlOverride w:ilvl=\"0\"><w:startOverride w:val=\"1\"/></w:lvlOverride></w:num></w:numbering>",
+          "word/settings.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:settings xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:defaultTabStop w:val=\"709\"/><w:characterSpacingControl w:val=\"doNotCompress\"/><w:compat><w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"15\"/></w:compat></w:settings>",
+          "word/_rels/document.xml.rels": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering\" Target=\"numbering.xml\"/><Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings\" Target=\"settings.xml\"/><Relationship Id=\"rId4\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/m1.png\"/><Relationship Id=\"rId5\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart\" Target=\"charts/chart1.xml\"/><Relationship Id=\"rId6\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart\" Target=\"charts/chart2.xml\"/><Relationship Id=\"rId7\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart\" Target=\"charts/chart3.xml\"/><Relationship Id=\"rId8\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart\" Target=\"charts/chart4.xml\"/><Relationship Id=\"rId9\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/header\" Target=\"header1.xml\"/><Relationship Id=\"rId10\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer\" Target=\"footer1.xml\"/></Relationships>",
+          "docProps/core.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>Relatório &lt;trimestral&gt; &amp; &quot;metas&quot;</dc:title><dc:creator>Smells Like Tech Converter</dc:creator></cp:coreProperties>",
+          "_rels/.rels": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/><Relationship Id=\"rId3\" Type=\"https://smellsliketech.com.br/2026/relationships/documento\" Target=\"slt/documento.json\"/></Relationships>",
+          "[Content_Types].xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Default Extension=\"png\" ContentType=\"image/png\"/><Default Extension=\"jpeg\" ContentType=\"image/jpeg\"/><Default Extension=\"gif\" ContentType=\"image/gif\"/><Default Extension=\"json\" ContentType=\"application/json\"/><Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/><Override PartName=\"/word/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/><Override PartName=\"/word/numbering.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml\"/><Override PartName=\"/word/settings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml\"/><Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/><Override PartName=\"/word/charts/chart1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.chart+xml\"/><Override PartName=\"/word/charts/chart2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.chart+xml\"/><Override PartName=\"/word/charts/chart3.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.chart+xml\"/><Override PartName=\"/word/charts/chart4.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.chart+xml\"/><Override PartName=\"/word/header1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml\"/><Override PartName=\"/word/footer1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml\"/></Types>"
+        },
+        "imagens": [
+          {
+            "caminho": "word/media/m1.png",
+            "midia": "m1"
+          }
+        ]
+      }
+    },
+    {
+      "nome": "minimo",
+      "entrada": {
+        "formato": "slt.documento",
+        "versao": 1,
+        "blocos": []
+      },
+      "documento": {
+        "formato": "slt.documento",
+        "versao": 1,
+        "titulo": "Documento sem título",
+        "pagina": {
+          "tamanho": "A4",
+          "orientacao": "retrato",
+          "margens": {
+            "topo": 25,
+            "direita": 20,
+            "baixo": 25,
+            "esquerda": 20
+          }
+        },
+        "estilo": {
+          "fonte": "Calibri",
+          "tamanho": 11,
+          "entrelinhas": 1.15
+        },
+        "cabecalho": {
+          "texto": "",
+          "alinhamento": "centro"
+        },
+        "rodape": {
+          "texto": "",
+          "alinhamento": "centro",
+          "numeroDePagina": true
+        },
+        "midias": {},
+        "blocos": [
+          {
+            "id": "b1",
+            "tipo": "paragrafo",
+            "estilo": "normal",
+            "alinhamento": "esquerda",
+            "lista": null,
+            "nivel": 0,
+            "trechos": []
+          }
+        ]
+      },
+      "numeracao": [
+        0
+      ],
+      "html": "<!DOCTYPE html>\n<html lang=\"pt-BR\"><head><meta charset=\"utf-8\"><title>Documento sem título</title><style>@page{size:210mm 297mm;margin:25mm 20mm 25mm 20mm;@bottom-center{content:\"Página \" counter(page) \" de \" counter(pages);font-size:9pt;color:#4B5563}}\nbody{margin:0;font-family:'Calibri',sans-serif;font-size:11pt;line-height:1.15;color:#000000}\np,h1,h2,h3,blockquote{margin:0 0 6pt}\nh1{font-size:20pt}h2{font-size:16pt}h3{font-size:13pt}\nblockquote{margin-left:10mm;font-style:italic;color:#374151}\n.item{display:flex;gap:2mm}.marca{flex:none;min-width:5mm}\ntable{border-collapse:collapse;width:100%;margin:0 0 6pt}td,th{border:0.5pt solid #6B7280;padding:1.5pt 4pt;vertical-align:top;text-align:left}th{background:#F3F4F6}\nfigure{margin:0 0 6pt}figcaption{font-size:9pt;font-style:italic;color:#4B5563}\nhr{border:0;border-top:0.75pt solid #6B7280;margin:6pt 0}\n.quebra{break-after:page}</style></head><body>\n<p style=\"text-align:left\"><br></p>\n</body></html>\n",
+      "docx": {
+        "arquivos": {
+          "word/footer1.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:ftr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"wps\"><w:p><w:pPr><w:pStyle w:val=\"Footer\"/><w:jc w:val=\"center\"/></w:pPr><w:r><w:t xml:space=\"preserve\">Página </w:t></w:r><w:fldSimple w:instr=\" PAGE \"><w:r><w:t>1</w:t></w:r></w:fldSimple><w:r><w:t xml:space=\"preserve\"> de </w:t></w:r><w:fldSimple w:instr=\" NUMPAGES \"><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>",
+          "word/document.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" mc:Ignorable=\"wps\"><w:body><w:p></w:p><w:sectPr><w:footerReference w:type=\"default\" r:id=\"rId5\"/><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1417\" w:right=\"1134\" w:bottom=\"1417\" w:left=\"1134\" w:header=\"567\" w:footer=\"567\" w:gutter=\"0\"/></w:sectPr></w:body></w:document>",
+          "word/styles.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:styles xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"Calibri\" w:hAnsi=\"Calibri\" w:cs=\"Calibri\" w:eastAsia=\"Calibri\"/><w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/><w:lang w:val=\"pt-BR\"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after=\"120\" w:line=\"276\" w:lineRule=\"auto\"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/><w:qFormat/></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading1\"><w:name w:val=\"heading 1\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before=\"240\" w:after=\"120\"/><w:outlineLvl w:val=\"0\"/></w:pPr><w:rPr><w:b/><w:sz w:val=\"40\"/><w:szCs w:val=\"40\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading2\"><w:name w:val=\"heading 2\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before=\"240\" w:after=\"120\"/><w:outlineLvl w:val=\"1\"/></w:pPr><w:rPr><w:b/><w:sz w:val=\"32\"/><w:szCs w:val=\"32\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading3\"><w:name w:val=\"heading 3\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before=\"240\" w:after=\"120\"/><w:outlineLvl w:val=\"2\"/></w:pPr><w:rPr><w:b/><w:sz w:val=\"26\"/><w:szCs w:val=\"26\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Quote\"><w:name w:val=\"Quote\"/><w:basedOn w:val=\"Normal\"/><w:qFormat/><w:pPr><w:ind w:left=\"567\"/></w:pPr><w:rPr><w:i/><w:color w:val=\"374151\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Caption\"><w:name w:val=\"caption\"/><w:basedOn w:val=\"Normal\"/><w:qFormat/><w:rPr><w:i/><w:color w:val=\"4B5563\"/><w:sz w:val=\"18\"/><w:szCs w:val=\"18\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"ListParagraph\"><w:name w:val=\"List Paragraph\"/><w:basedOn w:val=\"Normal\"/><w:qFormat/><w:pPr><w:spacing w:after=\"60\"/></w:pPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Header\"><w:name w:val=\"header\"/><w:basedOn w:val=\"Normal\"/><w:rPr><w:color w:val=\"4B5563\"/><w:sz w:val=\"18\"/><w:szCs w:val=\"18\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Footer\"><w:name w:val=\"footer\"/><w:basedOn w:val=\"Normal\"/><w:rPr><w:color w:val=\"4B5563\"/><w:sz w:val=\"18\"/><w:szCs w:val=\"18\"/></w:rPr></w:style><w:style w:type=\"table\" w:styleId=\"TableGrid\"><w:name w:val=\"Table Grid\"/><w:tblPr><w:tblBorders><w:top w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"6B7280\"/><w:left w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"6B7280\"/><w:bottom w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"6B7280\"/><w:right w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"6B7280\"/><w:insideH w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"6B7280\"/><w:insideV w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"6B7280\"/></w:tblBorders><w:tblCellMar><w:left w:w=\"80\" w:type=\"dxa\"/><w:right w:w=\"80\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr></w:style></w:styles>",
+          "word/numbering.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:numbering xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:abstractNum w:abstractNumId=\"0\"><w:multiLevelType w:val=\"hybridMultilevel\"/><w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"bullet\"/><w:lvlText w:val=\"•\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"720\" w:hanging=\"360\"/></w:pPr></w:lvl><w:lvl w:ilvl=\"1\"><w:start w:val=\"1\"/><w:numFmt w:val=\"bullet\"/><w:lvlText w:val=\"◦\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"1080\" w:hanging=\"360\"/></w:pPr></w:lvl><w:lvl w:ilvl=\"2\"><w:start w:val=\"1\"/><w:numFmt w:val=\"bullet\"/><w:lvlText w:val=\"▪\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"1440\" w:hanging=\"360\"/></w:pPr></w:lvl><w:lvl w:ilvl=\"3\"><w:start w:val=\"1\"/><w:numFmt w:val=\"bullet\"/><w:lvlText w:val=\"•\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"1800\" w:hanging=\"360\"/></w:pPr></w:lvl><w:lvl w:ilvl=\"4\"><w:start w:val=\"1\"/><w:numFmt w:val=\"bullet\"/><w:lvlText w:val=\"◦\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"2160\" w:hanging=\"360\"/></w:pPr></w:lvl></w:abstractNum><w:abstractNum w:abstractNumId=\"1\"><w:multiLevelType w:val=\"hybridMultilevel\"/><w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%1.\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"720\" w:hanging=\"360\"/></w:pPr></w:lvl><w:lvl w:ilvl=\"1\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%2.\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"1080\" w:hanging=\"360\"/></w:pPr></w:lvl><w:lvl w:ilvl=\"2\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%3.\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"1440\" w:hanging=\"360\"/></w:pPr></w:lvl><w:lvl w:ilvl=\"3\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%4.\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"1800\" w:hanging=\"360\"/></w:pPr></w:lvl><w:lvl w:ilvl=\"4\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%5.\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"2160\" w:hanging=\"360\"/></w:pPr></w:lvl></w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num><w:num w:numId=\"2\"><w:abstractNumId w:val=\"1\"/><w:lvlOverride w:ilvl=\"0\"><w:startOverride w:val=\"1\"/></w:lvlOverride></w:num></w:numbering>",
+          "word/settings.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:settings xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:defaultTabStop w:val=\"709\"/><w:characterSpacingControl w:val=\"doNotCompress\"/><w:compat><w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"15\"/></w:compat></w:settings>",
+          "word/_rels/document.xml.rels": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering\" Target=\"numbering.xml\"/><Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings\" Target=\"settings.xml\"/><Relationship Id=\"rId5\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer\" Target=\"footer1.xml\"/></Relationships>",
+          "docProps/core.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>Documento sem título</dc:title><dc:creator>Smells Like Tech Converter</dc:creator></cp:coreProperties>",
+          "_rels/.rels": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/><Relationship Id=\"rId3\" Type=\"https://smellsliketech.com.br/2026/relationships/documento\" Target=\"slt/documento.json\"/></Relationships>",
+          "[Content_Types].xml": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Default Extension=\"png\" ContentType=\"image/png\"/><Default Extension=\"jpeg\" ContentType=\"image/jpeg\"/><Default Extension=\"gif\" ContentType=\"image/gif\"/><Default Extension=\"json\" ContentType=\"application/json\"/><Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/><Override PartName=\"/word/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/><Override PartName=\"/word/numbering.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml\"/><Override PartName=\"/word/settings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml\"/><Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/><Override PartName=\"/word/footer1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml\"/></Types>"
+        },
+        "imagens": []
+      }
+    }
+  ],
+  "importacao": [
+    {
+      "texto": "Título\n\n• a\n- b\n* c\n1. um\n2) dois\nNome\tIdade\nAna\t30\n  \nFim   ",
+      "documento": {
+        "formato": "slt.documento",
+        "versao": 1,
+        "titulo": "Documento sem título",
+        "pagina": {
+          "tamanho": "A4",
+          "orientacao": "retrato",
+          "margens": {
+            "topo": 25,
+            "direita": 20,
+            "baixo": 25,
+            "esquerda": 20
+          }
+        },
+        "estilo": {
+          "fonte": "Calibri",
+          "tamanho": 11,
+          "entrelinhas": 1.15
+        },
+        "cabecalho": {
+          "texto": "",
+          "alinhamento": "centro"
+        },
+        "rodape": {
+          "texto": "",
+          "alinhamento": "centro",
+          "numeroDePagina": true
+        },
+        "midias": {},
+        "blocos": [
+          {
+            "id": "b1",
+            "tipo": "paragrafo",
+            "estilo": "normal",
+            "alinhamento": "esquerda",
+            "lista": null,
+            "nivel": 0,
+            "trechos": [
+              {
+                "texto": "Título"
+              }
+            ]
+          },
+          {
+            "id": "b2",
+            "tipo": "paragrafo",
+            "estilo": "normal",
+            "alinhamento": "esquerda",
+            "lista": "marcadores",
+            "nivel": 0,
+            "trechos": [
+              {
+                "texto": "a"
+              }
+            ]
+          },
+          {
+            "id": "b3",
+            "tipo": "paragrafo",
+            "estilo": "normal",
+            "alinhamento": "esquerda",
+            "lista": "marcadores",
+            "nivel": 0,
+            "trechos": [
+              {
+                "texto": "b"
+              }
+            ]
+          },
+          {
+            "id": "b4",
+            "tipo": "paragrafo",
+            "estilo": "normal",
+            "alinhamento": "esquerda",
+            "lista": "marcadores",
+            "nivel": 0,
+            "trechos": [
+              {
+                "texto": "c"
+              }
+            ]
+          },
+          {
+            "id": "b5",
+            "tipo": "paragrafo",
+            "estilo": "normal",
+            "alinhamento": "esquerda",
+            "lista": "numerada",
+            "nivel": 0,
+            "trechos": [
+              {
+                "texto": "um"
+              }
+            ]
+          },
+          {
+            "id": "b6",
+            "tipo": "paragrafo",
+            "estilo": "normal",
+            "alinhamento": "esquerda",
+            "lista": "numerada",
+            "nivel": 0,
+            "trechos": [
+              {
+                "texto": "dois"
+              }
+            ]
+          },
+          {
+            "id": "b7",
+            "tipo": "tabela",
+            "celulas": [
+              [
+                "Nome",
+                "Idade"
+              ],
+              [
+                "Ana",
+                "30"
+              ]
+            ],
+            "cabecalho": true
+          },
+          {
+            "id": "b8",
+            "tipo": "paragrafo",
+            "estilo": "normal",
+            "alinhamento": "esquerda",
+            "lista": null,
+            "nivel": 0,
+            "trechos": [
+              {
+                "texto": "Fim"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "texto": "",
+      "documento": {
+        "formato": "slt.documento",
+        "versao": 1,
+        "titulo": "Documento sem título",
+        "pagina": {
+          "tamanho": "A4",
+          "orientacao": "retrato",
+          "margens": {
+            "topo": 25,
+            "direita": 20,
+            "baixo": 25,
+            "esquerda": 20
+          }
+        },
+        "estilo": {
+          "fonte": "Calibri",
+          "tamanho": 11,
+          "entrelinhas": 1.15
+        },
+        "cabecalho": {
+          "texto": "",
+          "alinhamento": "centro"
+        },
+        "rodape": {
+          "texto": "",
+          "alinhamento": "centro",
+          "numeroDePagina": true
+        },
+        "midias": {},
+        "blocos": [
+          {
+            "id": "b1",
+            "tipo": "paragrafo",
+            "estilo": "normal",
+            "alinhamento": "esquerda",
+            "lista": null,
+            "nivel": 0,
+            "trechos": []
+          }
+        ]
+      }
+    },
+    {
+      "texto": "Uma linha só",
+      "documento": {
+        "formato": "slt.documento",
+        "versao": 1,
+        "titulo": "Documento sem título",
+        "pagina": {
+          "tamanho": "A4",
+          "orientacao": "retrato",
+          "margens": {
+            "topo": 25,
+            "direita": 20,
+            "baixo": 25,
+            "esquerda": 20
+          }
+        },
+        "estilo": {
+          "fonte": "Calibri",
+          "tamanho": 11,
+          "entrelinhas": 1.15
+        },
+        "cabecalho": {
+          "texto": "",
+          "alinhamento": "centro"
+        },
+        "rodape": {
+          "texto": "",
+          "alinhamento": "centro",
+          "numeroDePagina": true
+        },
+        "midias": {},
+        "blocos": [
+          {
+            "id": "b1",
+            "tipo": "paragrafo",
+            "estilo": "normal",
+            "alinhamento": "esquerda",
+            "lista": null,
+            "nivel": 0,
+            "trechos": [
+              {
+                "texto": "Uma linha só"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "edicao": [
+    {
+      "op": "editar",
+      "texto": "Olá mundo",
+      "trechos": [
+        {
+          "texto": "Olá mundo"
+        }
+      ],
+      "formato": {},
+      "formatoNoCursor": {}
+    },
+    {
+      "op": "formatar",
+      "inicio": 0,
+      "fim": 3,
+      "mudanca": {
+        "negrito": true
+      },
+      "trechos": [
+        {
+          "texto": "Olá",
+          "negrito": true
+        },
+        {
+          "texto": " mundo"
+        }
+      ],
+      "formato": {},
+      "formatoNoCursor": {}
+    },
+    {
+      "op": "editar",
+      "texto": "Olá, mundo",
+      "trechos": [
+        {
+          "texto": "Olá,",
+          "negrito": true
+        },
+        {
+          "texto": " mundo"
+        }
+      ],
+      "formato": {
+        "negrito": true
+      },
+      "formatoNoCursor": {}
+    },
+    {
+      "op": "editar",
+      "texto": "Olá, mundo!",
+      "trechos": [
+        {
+          "texto": "Olá,",
+          "negrito": true
+        },
+        {
+          "texto": " mundo!"
+        }
+      ],
+      "formato": {
+        "negrito": true
+      },
+      "formatoNoCursor": {}
+    },
+    {
+      "op": "formatar",
+      "inicio": 5,
+      "fim": 10,
+      "mudanca": {
+        "cor": "#3D8BFF",
+        "tamanho": 18
+      },
+      "trechos": [
+        {
+          "texto": "Olá,",
+          "negrito": true
+        },
+        {
+          "texto": " "
+        },
+        {
+          "texto": "mundo",
+          "tamanho": 18,
+          "cor": "#3D8BFF"
+        },
+        {
+          "texto": "!"
+        }
+      ],
+      "formato": {
+        "negrito": true
+      },
+      "formatoNoCursor": {}
+    },
+    {
+      "op": "formatar",
+      "inicio": 1,
+      "fim": 7,
+      "mudanca": {
+        "negrito": null,
+        "italico": true
+      },
+      "trechos": [
+        {
+          "texto": "O",
+          "negrito": true
+        },
+        {
+          "texto": "lá, ",
+          "italico": true
+        },
+        {
+          "texto": "mu",
+          "italico": true,
+          "tamanho": 18,
+          "cor": "#3D8BFF"
+        },
+        {
+          "texto": "ndo",
+          "tamanho": 18,
+          "cor": "#3D8BFF"
+        },
+        {
+          "texto": "!"
+        }
+      ],
+      "formato": {},
+      "formatoNoCursor": {}
+    },
+    {
+      "op": "editar",
+      "texto": "Oi, mundo!",
+      "trechos": [
+        {
+          "texto": "Oi",
+          "negrito": true
+        },
+        {
+          "texto": ", ",
+          "italico": true
+        },
+        {
+          "texto": "mu",
+          "italico": true,
+          "tamanho": 18,
+          "cor": "#3D8BFF"
+        },
+        {
+          "texto": "ndo",
+          "tamanho": 18,
+          "cor": "#3D8BFF"
+        },
+        {
+          "texto": "!"
+        }
+      ],
+      "formato": {},
+      "formatoNoCursor": {}
+    },
+    {
+      "op": "editar",
+      "texto": "Oi, novo mundo!",
+      "trechos": [
+        {
+          "texto": "Oi",
+          "negrito": true
+        },
+        {
+          "texto": ", novo ",
+          "italico": true
+        },
+        {
+          "texto": "mu",
+          "italico": true,
+          "tamanho": 18,
+          "cor": "#3D8BFF"
+        },
+        {
+          "texto": "ndo",
+          "tamanho": 18,
+          "cor": "#3D8BFF"
+        },
+        {
+          "texto": "!"
+        }
+      ],
+      "formato": {},
+      "formatoNoCursor": {}
+    },
+    {
+      "op": "editar",
+      "texto": "Xi, novo mundo!",
+      "trechos": [
+        {
+          "texto": "Xi",
+          "negrito": true
+        },
+        {
+          "texto": ", novo ",
+          "italico": true
+        },
+        {
+          "texto": "mu",
+          "italico": true,
+          "tamanho": 18,
+          "cor": "#3D8BFF"
+        },
+        {
+          "texto": "ndo",
+          "tamanho": 18,
+          "cor": "#3D8BFF"
+        },
+        {
+          "texto": "!"
+        }
+      ],
+      "formato": {},
+      "formatoNoCursor": {}
+    },
+    {
+      "op": "editar",
+      "texto": "",
+      "trechos": [],
+      "formato": {},
+      "formatoNoCursor": {}
+    },
+    {
+      "op": "editar",
+      "texto": "recomeço",
+      "trechos": [
+        {
+          "texto": "recomeço"
+        }
+      ],
+      "formato": {},
+      "formatoNoCursor": {}
+    }
+  ],
+  "formas": [
+    {
+      "forma": "retangulo",
+      "largura": 40,
+      "altura": 25,
+      "primitivas": [
+        {
+          "tipo": "retangulo",
+          "x": 0,
+          "y": 0,
+          "w": 40,
+          "h": 25,
+          "raio": 0
+        }
+      ]
+    },
+    {
+      "forma": "retangulo-arredondado",
+      "largura": 40,
+      "altura": 25,
+      "primitivas": [
+        {
+          "tipo": "retangulo",
+          "x": 0,
+          "y": 0,
+          "w": 40,
+          "h": 25,
+          "raio": 3.75
+        }
+      ]
+    },
+    {
+      "forma": "elipse",
+      "largura": 40,
+      "altura": 25,
+      "primitivas": [
+        {
+          "tipo": "elipse",
+          "cx": 20,
+          "cy": 12.5,
+          "rx": 20,
+          "ry": 12.5
+        }
+      ]
+    },
+    {
+      "forma": "triangulo",
+      "largura": 40,
+      "altura": 25,
+      "primitivas": [
+        {
+          "tipo": "poligono",
+          "pontos": [
+            [
+              20,
+              0
+            ],
+            [
+              40,
+              25
+            ],
+            [
+              0,
+              25
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "forma": "losango",
+      "largura": 40,
+      "altura": 25,
+      "primitivas": [
+        {
+          "tipo": "poligono",
+          "pontos": [
+            [
+              20,
+              0
+            ],
+            [
+              40,
+              12.5
+            ],
+            [
+              20,
+              25
+            ],
+            [
+              0,
+              12.5
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "forma": "seta",
+      "largura": 40,
+      "altura": 25,
+      "primitivas": [
+        {
+          "tipo": "poligono",
+          "pontos": [
+            [
+              0,
+              6.25
+            ],
+            [
+              24,
+              6.25
+            ],
+            [
+              24,
+              0
+            ],
+            [
+              40,
+              12.5
+            ],
+            [
+              24,
+              25
+            ],
+            [
+              24,
+              18.75
+            ],
+            [
+              0,
+              18.75
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "forma": "estrela",
+      "largura": 40,
+      "altura": 25,
+      "primitivas": [
+        {
+          "tipo": "poligono",
+          "pontos": [
+            [
+              20,
+              0
+            ],
+            [
+              24.702282018339783,
+              8.454915028125265
+            ],
+            [
+              39.02113032590308,
+              8.637287570313163
+            ],
+            [
+              27.608452130361233,
+              14.045084971874735
+            ],
+            [
+              31.75570504584946,
+              22.612712429686837
+            ],
+            [
+              20,
+              17.5
+            ],
+            [
+              8.24429495415054,
+              22.612712429686837
+            ],
+            [
+              12.391547869638767,
+              14.045084971874735
+            ],
+            [
+              0.97886967409692,
+              8.637287570313163
+            ],
+            [
+              15.297717981660217,
+              8.454915028125265
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "forma": "linha",
+      "largura": 40,
+      "altura": 25,
+      "primitivas": [
+        {
+          "tipo": "linha",
+          "pontos": [
+            [
+              0,
+              12.5
+            ],
+            [
+              40,
+              12.5
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "numeros": [
+    {
+      "valor": 0,
+      "texto": "0",
+      "legivel": "0"
+    },
+    {
+      "valor": 1,
+      "texto": "1",
+      "legivel": "1"
+    },
+    {
+      "valor": -1,
+      "texto": "-1",
+      "legivel": "-1"
+    },
+    {
+      "valor": 0.5,
+      "texto": "0.5",
+      "legivel": "0,5"
+    },
+    {
+      "valor": 1.005,
+      "texto": "1",
+      "legivel": "1"
+    },
+    {
+      "valor": 2.345,
+      "texto": "2.35",
+      "legivel": "2,35"
+    },
+    {
+      "valor": 12.3456,
+      "texto": "12.35",
+      "legivel": "12,35"
+    },
+    {
+      "valor": -0.004,
+      "texto": "0",
+      "legivel": "0"
+    },
+    {
+      "valor": 1000000,
+      "texto": "1000000",
+      "legivel": "1000000"
+    },
+    {
+      "valor": 7.1,
+      "texto": "7.1",
+      "legivel": "7,1"
+    },
+    {
+      "valor": 0.07,
+      "texto": "0.07",
+      "legivel": "0,07"
+    },
+    {
+      "valor": 99.995,
+      "texto": "100",
+      "legivel": "100"
+    }
+  ],
+  "escalas": [
+    {
+      "valor": 0,
+      "escala": 1
+    },
+    {
+      "valor": 0.3,
+      "escala": 0.5
+    },
+    {
+      "valor": 1,
+      "escala": 1
+    },
+    {
+      "valor": 7,
+      "escala": 10
+    },
+    {
+      "valor": 10,
+      "escala": 10
+    },
+    {
+      "valor": 12,
+      "escala": 20
+    },
+    {
+      "valor": 18,
+      "escala": 20
+    },
+    {
+      "valor": 99,
+      "escala": 100
+    },
+    {
+      "valor": 101,
+      "escala": 200
+    },
+    {
+      "valor": 2500,
+      "escala": 5000
+    }
+  ]
+}

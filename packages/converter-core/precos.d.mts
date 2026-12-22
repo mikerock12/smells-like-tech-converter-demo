@@ -28,6 +28,7 @@ export interface Produto {
 export interface LicencaResumo {
   readonly plano: PlanoId | string;
   readonly expira?: string | null;
+  readonly emitida?: string;
 }
 
 export declare const MOEDA: "BRL";
@@ -49,6 +50,9 @@ export declare function formatarReais(centavos: number): string;
 export declare function emReais(centavos: number): number;
 export declare function economiaDoAnual(): number;
 export declare function alcanceDoPlano(plano: string): { site: boolean; app: boolean; android: boolean };
-export declare function planoDoSite(licenca: LicencaResumo | null | undefined): "gratis" | "pro";
+export declare function planoDoSite(licenca: LicencaResumo | null | undefined, agora?: number): "gratis" | "pro";
+export declare const PRO_DO_PACOTE_POR_UM_ANO_DESDE: string;
+export declare const DIAS_DE_PRO_NO_PACOTE: number;
+export declare function proDoPacoteAte(licenca: LicencaResumo | null | undefined): string | null;
 export declare function limite(plano: "gratis" | "pro", contador: Contador): number | null;
 export declare function ferramentaLiberada(ferramenta: Ferramenta, plano: "gratis" | "pro"): boolean;

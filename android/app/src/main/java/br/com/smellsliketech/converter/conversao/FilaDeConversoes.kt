@@ -103,10 +103,15 @@ class FilaDeConversoes private constructor(private val contexto: Context) {
         trabalho.restante = null
         trabalho.terminado = true
         trabalho.tarefa = null
+        RecuperacaoDeTrabalho.obter(contexto).concluir(trabalho.id)
         aoMudar?.invoke()
     }
 
     internal fun ativos(): List<Trabalho> = trabalhos.filterNot { it.terminado } + externos.filterNot { it.terminado }
+
+    fun ativosAtuais(): List<Trabalho> = ativos()
+
+    fun cancelarTodos(mensagem: String = "Cancelada.") = interromper(mensagem)
 
     /** Começa a acompanhar um trabalho externo; o serviço sobe e segura a CPU até [concluirExterno]. */
     fun acompanhar(titulo: String, midia: Boolean = true, aoCancelar: () -> Unit): Trabalho {
@@ -115,6 +120,12 @@ class FilaDeConversoes private constructor(private val contexto: Context) {
         trabalho.aoCancelar = aoCancelar
         trabalho.etapa = "Preparando…"
         externos.add(trabalho)
+        RecuperacaoDeTrabalho.obter(contexto).registrarOperacao(
+            id = trabalho.id,
+            tipo = RecuperacaoDeTrabalho.TIPO_EXTERNO,
+            titulo = titulo,
+            destinoTela = RecuperacaoDeTrabalho.inferirDestinoTela(titulo),
+        )
         try {
             // Com o serviço de pé (outra etapa acabou de terminar), basta avisar: pedir um início
             // novo com o app em outra tela é recusado pelo Android 12+.
@@ -136,6 +147,7 @@ class FilaDeConversoes private constructor(private val contexto: Context) {
         trabalho.etapa = etapa
         trabalho.progresso = p
         trabalho.restante = trabalho.andamento.registrar(p)
+        RecuperacaoDeTrabalho.obter(contexto).atualizarProgresso(trabalho.id, p, etapa)
         aoMudar?.invoke()
     }
 
@@ -145,6 +157,7 @@ class FilaDeConversoes private constructor(private val contexto: Context) {
         trabalho.restante = null
         trabalho.terminado = true
         externos.remove(trabalho)
+        RecuperacaoDeTrabalho.obter(contexto).concluir(trabalho.id)
         aoMudar?.invoke()
     }
 
@@ -167,6 +180,7 @@ class FilaDeConversoes private constructor(private val contexto: Context) {
             if (trabalho.terminado) return@launch
             trabalho.progresso = maxOf(trabalho.progresso, parcial.coerceIn(0, 99))
             if (estimar) trabalho.restante = trabalho.andamento.registrar(trabalho.progresso)
+            RecuperacaoDeTrabalho.obter(contexto).atualizarProgresso(trabalho.id, trabalho.progresso, trabalho.etapa)
             aoMudar?.invoke()
         }
     }
@@ -176,6 +190,7 @@ class FilaDeConversoes private constructor(private val contexto: Context) {
             if (trabalho.terminado) return@launch
             trabalho.restante = restante // Null apaga a estimativa da etapa anterior.
             etapa?.let { trabalho.etapa = it }
+            RecuperacaoDeTrabalho.obter(contexto).atualizarProgresso(trabalho.id, trabalho.progresso, trabalho.etapa)
             aoMudar?.invoke()
         }
     }

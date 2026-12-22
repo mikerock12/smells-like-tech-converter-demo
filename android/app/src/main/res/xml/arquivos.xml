@@ -2,4 +2,5 @@
 <!-- Android 9: só a pasta de resultados do app em Downloads fica visível pelo FileProvider. -->
 <paths>
     <external-path name="resultados" path="Download/SmellsLikeTech/" />
+    <cache-path name="player-remoto" path="player-remoto/" />
 </paths>

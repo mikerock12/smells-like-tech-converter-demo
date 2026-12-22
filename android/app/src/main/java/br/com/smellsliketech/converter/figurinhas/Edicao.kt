@@ -265,6 +265,8 @@ class Renderizador(private val contexto: Context) {
         val disposicao: DisposicaoDoTexto, val visiveis: Int?)
     private val texturas = ConcurrentHashMap<ChaveDoTexto, Bitmap>()
 
+    init { br.com.smellsliketech.converter.MemoriaDoApp.registrar(this) { it.texturas.clear() } }
+
     /**
      * O texto de uma camada como uma imagem justa, só do tamanho das letras (com o contorno):
      * assim ele se move, aproxima, gira e inclina como qualquer mídia, e as guias encostam nele

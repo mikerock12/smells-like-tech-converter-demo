@@ -1,7 +1,9 @@
 "use client";
 
-import { Texto, AtributosTraduzidos } from "@/app/IdiomaDoSite";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Texto, AtributosTraduzidos, useTexto } from "@/app/IdiomaDoSite";
+import OsTresEstudios from "@/app/estudio/OsTresEstudios";
+import { DialogoDeExclusaoNoEstudio, PesquisaDeProjetos, combinaComAPesquisa } from "@/app/cloud-sync/ExclusaoNoEstudio";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { detectFormat } from "@/packages/converter-core/index.mjs";
 import {
   AJUSTES_NEUTROS, ALINHAMENTOS, FAIXAS_HSL, FONTES, FORMAS, LIMITES_DOS_AJUSTES, MISTURAS, ROTULOS_DAS_MISTURAS,
@@ -11,7 +13,12 @@ import { registrarUso, restanteHoje } from "@/lib/plano/contadores";
 import { usePlano } from "@/lib/plano/usePlano";
 import { podeInstalarAmpliador } from "@/lib/plano/chave";
 import { usePlugin } from "@/lib/plugin/usePlugin";
-import { abrir, camada, conferirDocumento, documentoNovo, girarTela, hash, recortar, salvar } from "@/lib/image-editor/projeto";
+import { useRouter } from "next/navigation";
+import { offerPlayerFile, takePlayerFile } from "@/lib/player/handoff";
+import { abrir, camada, conferirDocumento, documentoNovo, girarTela, hash, salvar } from "@/lib/image-editor/projeto";
+import { areaTravada, cobrirComOFundo, enquadrar, fundoDaFoto, recortarElipse, recortarLivre, recortarRetangulo, semFundoDaFoto, type EfeitoDoFundo } from "@/packages/converter-core/imagem-composicao.mjs";
+import { ControlesDoFundo, ControlesDoRecorte, ControlesDoTamanho, SobreposicaoDoRecorte, recorteNovo, type EstadoDoRecorte, type FormaDoRecorte } from "./Composicao";
+import { deleteImageProjectFromOpfs, listImageProjectsInOpfs, loadImageProjectFromOpfs, saveImageProjectToOpfs } from "@/lib/cloud-sync/opfs-studios";
 import { Compositor, cantosNaTela, rasterDaCamada } from "@/lib/image-editor/render";
 import { removerDaFoto, removerFundoDaFoto } from "@/lib/image-editor/remover";
 import { MAQUIAGENS, RETOQUES, apagarNaMascara, camadaDoRetoque, camadasDaMaquiagem } from "@/packages/converter-core/imagem-retoques.mjs";
@@ -79,7 +86,7 @@ function Numero({ rotulo, valor, min, max, passo = 1, mudar }: { rotulo: string;
     onChange={(e) => { const v = e.target.valueAsNumber; if (Number.isFinite(v)) mudar(limitar(v, min, max)); }} /></label>;
 }
 
-export default function Editor({ titulo = "Estúdio de imagem" }: { titulo?: string }) {
+export default function Editor({ titulo = "Estúdio de Imagem" }: { titulo?: string }) {
   const pronto = useSyncExternalStore(semAssinatura, () => true, () => false);
   const { plano, pro, estado } = usePlano();
   const plugin = usePlugin();
@@ -89,12 +96,20 @@ export default function Editor({ titulo = "Estúdio de imagem" }: { titulo?: str
   const [historico, guardar] = useState<Documento[]>([]);
   const [futuro, refazer] = useState<Documento[]>([]);
   const [ocupado, ocupar] = useState(false);
+  const router = useRouter();
   const [erro, avisar] = useState("");
+  const [ultimoExportado, definirUltimoExportado] = useState<File | null>(null);
   const [formato, formatoPara] = useState("jxl");
   const [ampliar, escolherAmpliacao] = useState(false);
   const [ferramenta, usarFerramenta] = useState<"mover" | "pincel" | "remover">("mover");
+  const [projetosLocais, definirProjetosLocais] = useState<Array<{ id: string; title: string }>>([]);
+  const [pesquisaDeProjetos, setPesquisaDeProjetos] = useState("");
+  const [excluindoImagem, setExcluindoImagem] = useState<{ id: string; titulo: string } | null>(null);
+  const [avisoDeExclusao, setAvisoDeExclusao] = useState<string | null>(null);
   const [borracha, ajustarBorracha] = useState(24);
   const [pincel, ajustarPincel] = useState({ raio: 40, dureza: 0.6, apagar: true });
+  const [recorte, definirRecorte] = useState<EstadoDoRecorte | null>(null);
+  const t = useTexto();
   const ampliadorLiberado = podeInstalarAmpliador(estado);
   const usarAmpliador = ampliadorLiberado && ampliar;
   const aceitaProjeto = plugin.apresentacao?.operacoes.some((op) =>
@@ -133,6 +148,47 @@ export default function Editor({ titulo = "Estúdio de imagem" }: { titulo?: str
     const cache = imagens.current;
     return () => { for (const foto of cache.values()) foto.close(); cache.clear(); };
   }, []);
+
+  const abrirDaBiblioteca = useCallback(async (documentId: string) => {
+    const loaded = await loadImageProjectFromOpfs(documentId);
+    if (!loaded) throw new Error("Projeto de imagem não encontrado localmente. Sincronize primeiro no SLT Cloud.");
+    const novos = new Map<string, ImageBitmap>();
+    try {
+      let pixels = 0;
+      for (const [id, fonte] of loaded.fontes) {
+        const imagem = await lerFoto(fonte);
+        novos.set(id, imagem);
+        pixels += imagem.width * imagem.height;
+        if (pixels > 32 * 1024 ** 2) throw new Error("As camadas excedem o limite de memória do editor.");
+      }
+    } catch (e) { for (const foto of novos.values()) foto.close(); throw e; }
+    for (const foto of imagens.current.values()) foto.close();
+    imagens.current.clear();
+    for (const [id, foto] of novos) imagens.current.set(id, foto);
+    arquivos.current = loaded.fontes;
+    compositor.current.limpar();
+    guardar([]); refazer([]); definir(loaded.doc); selecionar(loaded.doc.layers.at(-1)?.id ?? "");
+  }, []);
+
+  useEffect(() => {
+    void listImageProjectsInOpfs().then(definirProjetosLocais).catch(() => {});
+    if (typeof window === "undefined") return;
+    const pid = new URLSearchParams(window.location.search).get("projeto");
+    if (pid) {
+      void executar(() => abrirDaBiblioteca(pid));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!doc) return;
+    const timer = window.setTimeout(() => {
+      void saveImageProjectToOpfs(doc, arquivos.current)
+        .then(() => listImageProjectsInOpfs().then(definirProjetosLocais))
+        .catch(() => {});
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [doc]);
 
   async function executar(acao: () => Promise<void>) {
     if (trava.current) return;
@@ -232,6 +288,17 @@ export default function Editor({ titulo = "Estúdio de imagem" }: { titulo?: str
     mudar(proximo); selecionar(c.id);
   }
 
+  const receberDoPlayer = useEffectEvent((file: File) => void executar(() => importar(file)));
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      const fromPlayer = takePlayerFile("image-editor");
+      if (fromPlayer) receberDoPlayer(fromPlayer);
+    });
+    return () => { active = false; };
+  }, []);
+
   function acrescentar(c: Camada) {
     if (!doc) return;
     const meio = { ...c, x: Math.round(doc.canvas.width / 2 - (c.forma?.largura ?? 160) / 2), y: Math.round(doc.canvas.height / 2 - (c.forma?.altura ?? 40) / 2) };
@@ -282,6 +349,40 @@ export default function Editor({ titulo = "Estúdio de imagem" }: { titulo?: str
     lista.splice(lista.indexOf(ativa) + 1, 0, copia);
     mudar({ ...doc, layers: lista });
     selecionar(copia.id);
+  }
+
+  const tamanhoDaFoto = (asset?: string): [number, number] | null => {
+    const foto = asset ? imagens.current.get(asset) : undefined;
+    return foto ? [foto.width, foto.height] : null;
+  };
+  function comecarRecorte(forma: FormaDoRecorte) {
+    if (!doc) return;
+    const { width: w, height: h } = doc.canvas;
+    const novo = recorteNovo(w, h);
+    definirRecorte(forma === "circulo" ? { ...novo, forma, proporcao: 1, area: areaTravada(w, h, 1) } : { ...novo, forma });
+  }
+  function aplicarRecorte() {
+    if (!doc || !recorte) return;
+    const r = recorte;
+    void executar(async () => {
+      const feito = r.forma === "retangulo" ? { documento: recortarRetangulo(doc, r.area, tamanhoDaFoto), puladas: 0 }
+        : r.forma === "circulo" ? recortarElipse(doc, r.area, tamanhoDaFoto) : recortarLivre(doc, r.contorno, tamanhoDaFoto);
+      mudar(feito.documento);
+      definirRecorte(null);
+      if (feito.puladas) avisar(t("Recortado. {0} camada(s) já tinham máscara e ficaram com a delas.", feito.puladas));
+    });
+  }
+  function mudarTamanho(largura: number, altura: number) {
+    if (doc) void executar(async () => mudar(enquadrar(doc, largura, altura, tamanhoDaFoto)));
+  }
+  function fundoSem(cor: string | null) {
+    if (!doc) return;
+    const novo = semFundoDaFoto(doc);
+    novo.canvas.fundo = cor;
+    void executar(async () => mudar(novo));
+  }
+  function fundoDaPropriaFoto(efeito: EfeitoDoFundo, intensidade: number) {
+    if (doc) void executar(async () => mudar(fundoDaFoto(doc, efeito, intensidade, tamanhoDaFoto, crypto.randomUUID())));
   }
 
   /** Coordenadas da tela (pixels do documento) a partir do evento. */
@@ -368,7 +469,9 @@ export default function Editor({ titulo = "Estúdio de imagem" }: { titulo?: str
       if (!resposta.ok) throw new Error("Falha ao baixar a exportação do plugin.");
       renderDoPlugin = await resposta.blob();
       if (!usarAmpliador) {
-        baixar(renderDoPlugin, doc.title + "." + formato);
+        const nomePlugin = doc.title + "." + formato;
+        definirUltimoExportado(new File([renderDoPlugin], nomePlugin, { type: renderDoPlugin.type || `image/${formato === "jpg" ? "jpeg" : formato}` }));
+        baixar(renderDoPlugin, nomePlugin);
         if (!pro) registrarUso("editor");
         return;
       }
@@ -382,8 +485,21 @@ export default function Editor({ titulo = "Estúdio de imagem" }: { titulo?: str
       pixels = await ampliarComSlti(pixels);
     }
     const tipo = formato as "jxl" | "png" | "jpg" | "webp";
-    const dados = await codificar(tipo === "jpg" ? achatar(pixels, "#ffffff") : pixels, tipo, tipo === "jxl" ? 100 : 92, { perfilJxl: "sem-perdas" });
-    baixar(new Blob([dados], { type: "image/" + (tipo === "jpg" ? "jpeg" : tipo) }), doc.title + (usarAmpliador ? "-2x." : ".") + tipo);
+    // Sem perdas, acima de 4 MP o esforço 5 grava em menos da metade do tempo do 7, com arquivo ~2% maior.
+    let dados: ArrayBuffer;
+    try {
+      dados = tipo === "jxl"
+        ? await (await import("@/lib/image-editor/exportar-jxl")).jxlNoWorker(pixels, 100, { perfilJxl: "sem-perdas", esforcoJxl: pixels.width * pixels.height > 4e6 ? 5 : 7 })
+        : await codificar(tipo === "jpg" ? achatar(pixels, "#ffffff") : pixels, tipo, 92);
+    } catch (e) {
+      const { SemMemoriaParaJxl } = await import("@/lib/image-editor/exportar-jxl");
+      if (e instanceof SemMemoriaParaJxl) throw new Error(t("O navegador ficou sem memória para gravar {0} × {1} px em JPEG XL. Exporte em PNG, diminua o tamanho da imagem ou use o plugin ou o aplicativo.", e.largura, e.altura));
+      throw e;
+    }
+    const nomeFinal = doc.title + (usarAmpliador ? "-2x." : ".") + tipo;
+    const blobFinal = new Blob([dados], { type: "image/" + (tipo === "jpg" ? "jpeg" : tipo) });
+    definirUltimoExportado(new File([blobFinal], nomeFinal, { type: blobFinal.type }));
+    baixar(blobFinal, nomeFinal);
     if (!pro) registrarUso("editor");
   }
 
@@ -393,8 +509,8 @@ export default function Editor({ titulo = "Estúdio de imagem" }: { titulo?: str
   const largura = doc?.canvas.width ?? 1;
   const altura = doc?.canvas.height ?? 1;
 
-  return <main className="foto-editor"><header><div><a href="/estudio"><Texto mensagem={"Estúdio"} /></a><h1><Texto mensagem={titulo} /></h1></div>
-    <p><Texto mensagem={"SDR · sRGB · 8 bits"} />{pronto && !pro && <> · {restanteHoje(plano, "editor") ?? 0}<Texto mensagem={" de 3 exportações grátis hoje"} /></>}</p></header>
+  return <main className="foto-editor">{titulo === "Estúdio de Imagem" && <OsTresEstudios atual="imagem" />}<header><div><h1><Texto mensagem={titulo} /></h1></div>
+    <p><Texto mensagem={"SDR · sRGB · 8 bits"} />{pronto && !pro && <> · {restanteHoje(plano, "editor") ?? 0}<Texto mensagem={" de 3 exportações grátis hoje (contador separado do estúdio de vídeo)"} /></>}</p></header>
     <fieldset disabled={!pronto || ocupado}><legend className="sr-only"><Texto mensagem={"Ferramentas de imagem"} /></legend>
       <div className="foto-barra"><label>{(doc ? <Texto mensagem={"Adicionar foto ou abrir projeto"} /> : <Texto mensagem={"Abrir foto ou projeto"} />)}
         <input type="file" accept=".jpg,.jpeg,.png,.webp,.jxl,.sltimage" onChange={(e) => {
@@ -409,10 +525,7 @@ export default function Editor({ titulo = "Estúdio de imagem" }: { titulo?: str
         }}><option value=""><Texto mensagem={"Escolher…"} /></option>{FORMAS.map((f) => <option key={f} value={f}>{ROTULOS_DAS_FORMAS[f]}</option>)}</select></label>
         <AtributosTraduzidos atributos={["title"]}><button type="button" disabled={!historico.length} onClick={desfazer} title="Ctrl+Z"><Texto mensagem={"Desfazer"} /></button></AtributosTraduzidos>
         <AtributosTraduzidos atributos={["title"]}><button type="button" disabled={!futuro.length} onClick={refazerUm} title="Ctrl+Y"><Texto mensagem={"Refazer"} /></button></AtributosTraduzidos>
-        <button type="button" disabled={!doc} onClick={() => doc && void executar(async () => mudar(girarTela(doc, 90)))}><Texto mensagem={"Girar a tela 90°"} /></button>
-        <label><Texto mensagem={"Fundo da tela"} /><select disabled={!doc} value={doc?.canvas.fundo ? "cor" : "transparente"} onChange={(e) => doc && mudar({ ...doc, canvas: { ...doc.canvas, fundo: e.target.value === "cor" ? "#ffffff" : null } })}>
-          <option value="transparente"><Texto mensagem={"Transparente"} /></option><option value="cor"><Texto mensagem={"Cor"} /></option></select></label>
-        {doc?.canvas.fundo && <label><Texto mensagem={"Cor do fundo"} /><input type="color" value={doc.canvas.fundo.slice(0, 7)} onChange={(e) => mudar({ ...doc, canvas: { ...doc.canvas, fundo: e.target.value } })} /></label>}
+        <button type="button" disabled={!doc} onClick={() => doc && void executar(async () => mudar(cobrirComOFundo(girarTela(doc, 90), tamanhoDaFoto)))}><Texto mensagem={"Girar a tela 90°"} /></button>
         <AtributosTraduzidos atributos={["aria-label"]}><span className="foto-ferramentas" role="group" aria-label="Ferramenta na tela">
           <button type="button" aria-pressed={ferramenta === "mover"} onClick={() => usarFerramenta("mover")}><Texto mensagem={"Mover"} /></button>
           <button type="button" aria-pressed={ferramenta === "pincel"} disabled={!ativa} onClick={() => usarFerramenta("pincel")}><Texto mensagem={"Pincel de máscara"} /></button>
@@ -428,27 +541,41 @@ export default function Editor({ titulo = "Estúdio de imagem" }: { titulo?: str
         {ativa && <div className="foto-acoes"><button type="button" onClick={() => mover(1)}><Texto mensagem={"Para frente"} /></button><button type="button" onClick={() => mover(-1)}><Texto mensagem={"Para trás"} /></button>
           <button type="button" onClick={duplicar}><Texto mensagem={"Duplicar"} /></button>
           <button type="button" onClick={() => { if (doc) { mudar({ ...doc, layers: doc.layers.filter((c) => c !== ativa) }); selecionar(""); } }}><Texto mensagem={"Excluir"} /></button></div>}
-      </aside></AtributosTraduzidos><AtributosTraduzidos atributos={["aria-label"]}><section aria-label="Prévia da composição">{doc ? <div className="foto-palco">
+      </aside></AtributosTraduzidos><section aria-label={doc ? t("Prévia da composição, {0} × {1} px", largura, altura) : t("Prévia")}>{doc ? <div className="foto-palco">
         <canvas ref={tela} aria-label={doc.title} onPointerDown={comecar} onPointerMove={arrastar} onPointerUp={soltar} onPointerCancel={soltar}
           style={{ cursor: ferramenta !== "mover" ? "crosshair" : ativa && !ativa.bloqueada ? "move" : "default" }} />
         <svg viewBox={`0 0 ${largura} ${altura}`} aria-hidden="true"><polygon ref={contorno} />
           <polyline ref={rastro} className="foto-rastro" strokeWidth={2 * borracha} /></svg>
+        {recorte && recorte.largura === largura && recorte.altura === altura && <SobreposicaoDoRecorte estado={recorte} mudar={(f) => definirRecorte((e) => e && f(e))} />}
       </div> :
-        <div><h2><Texto mensagem={"Abra sua imagem"} /></h2><p><Texto mensagem={"JPEG, PNG, WebP, JPEG XL ou projeto .sltimage"} /></p></div>}</section></AtributosTraduzidos>
-      <AtributosTraduzidos atributos={["aria-label"]}><aside aria-label="Propriedades da camada">{doc && <details><summary><Texto mensagem={"Recortar composição"} /></summary>
-        <form key={doc.documentId} onSubmit={(e) => {
-          e.preventDefault();
-          const form = e.currentTarget;
-          const margem = (nome: string) => (form.elements.namedItem(nome) as HTMLInputElement).valueAsNumber;
-          void executar(async () => {
-            mudar(recortar(doc, margem("Esquerda"), margem("Topo"), margem("Direita"), margem("Base")));
-            form.reset();
-          });
-        }}>
-          <p>{doc.canvas.width} × {doc.canvas.height}<Texto mensagem={" px"} /></p>
-          {["Esquerda", "Topo", "Direita", "Base"].map((nome) => <label key={nome}>{nome}<Texto mensagem={" (px)"} /><input name={nome} type="number" min={0} step={1} defaultValue={0} required /></label>)}
-          <button type="submit"><Texto mensagem={"Aplicar recorte"} /></button>
-        </form></details>}
+        <div><h2><Texto mensagem={"Abra sua imagem"} /></h2><p><Texto mensagem={"JPEG, PNG, WebP, JPEG XL ou projeto .sltimage"} /></p>
+          {projetosLocais.length > 0 && <div style={{ marginTop: 12, display: "grid", gap: 6 }}>
+            <strong><Texto mensagem={"Projetos salvos e sincronizados"} /></strong>
+            <PesquisaDeProjetos valor={pesquisaDeProjetos} mudar={setPesquisaDeProjetos} />
+            {projetosLocais.filter((p) => combinaComAPesquisa(p.title, pesquisaDeProjetos)).map((p) => (
+              <span key={p.id} style={{ display: "flex", gap: 6 }}>
+                <button type="button" className="button" style={{ flex: 1 }} onClick={() => void executar(() => abrirDaBiblioteca(p.id))}>{p.title}</button>
+                <button type="button" className="button" aria-label={`Excluir ${p.title}`} onClick={() => setExcluindoImagem({ id: p.id, titulo: p.title })}>✕</button>
+              </span>
+            ))}
+            {excluindoImagem && <DialogoDeExclusaoNoEstudio alvo={excluindoImagem}
+              apagarLocal={() => deleteImageProjectFromOpfs(excluindoImagem.id)}
+              aoConcluir={(msg) => { setExcluindoImagem(null); definirProjetosLocais((l) => l.filter((x) => x.id !== excluindoImagem.id)); setAvisoDeExclusao(msg); }}
+              cancelar={() => setExcluindoImagem(null)} />}
+            {avisoDeExclusao && <p role="status">{avisoDeExclusao}</p>}
+          </div>}
+        </div>}</section>
+      <AtributosTraduzidos atributos={["aria-label"]}><aside aria-label="Propriedades da camada">{doc && <details open><summary><Texto mensagem={"Composição"} /></summary>
+        <p className="foto-dica"><Texto mensagem={"Recorte na foto, mude o tamanho da imagem e escolha o fundo."} /></p>
+        {recorte && recorte.largura === largura && recorte.altura === altura
+          ? <ControlesDoRecorte estado={recorte} mudar={definirRecorte} aplicar={aplicarRecorte} cancelar={() => definirRecorte(null)} />
+          : <div className="foto-chips">
+            <button type="button" onClick={() => comecarRecorte("retangulo")}><Texto mensagem={"Recortar em retângulo"} /></button>
+            <button type="button" onClick={() => comecarRecorte("circulo")}><Texto mensagem={"Recortar em círculo"} /></button>
+            <button type="button" onClick={() => comecarRecorte("livre")}><Texto mensagem={"Recortar à mão livre"} /></button></div>}
+        <ControlesDoTamanho largura={largura} altura={altura} mudar={mudarTamanho} />
+        <ControlesDoFundo doc={doc} semFundo={fundoSem} daFoto={fundoDaPropriaFoto} />
+      </details>}
         <h2><Texto mensagem={"Propriedades"} /></h2>{ativa && <fieldset className="foto-props" disabled={ativa.bloqueada}><legend className="sr-only">{ativa.nome}</legend>
           {ativa.tipo === "foto" && doc && <details open><summary><Texto mensagem={"Retoques e maquiagem"} /></summary>
             <AtributosTraduzidos atributos={["title"]}><button type="button" onClick={removerFundo} title="Recorta a pessoa ou o objeto principal; a foto original fica oculta logo abaixo"><Texto mensagem={"Remover o fundo da foto"} /></button></AtributosTraduzidos>
@@ -566,7 +693,11 @@ export default function Editor({ titulo = "Estúdio de imagem" }: { titulo?: str
           <option value="png"><Texto mensagem={"PNG"} /></option><option value="jpg"><Texto mensagem={"JPEG"} /></option><option value="webp"><Texto mensagem={"WebP"} /></option></select></label>
         {aceitaProjeto && <label className="foto-opcao"><input type="checkbox" checked={usarPlugin} onChange={(e) => escolherPlugin(e.target.checked)} /><Texto mensagem={"Renderizar no plugin Windows"} /></label>}
         <label className="foto-opcao"><input type="checkbox" disabled={!doc || !ampliadorLiberado} checked={usarAmpliador} onChange={(e) => escolherAmpliacao(e.target.checked)} /><Texto mensagem={"Ampliar 2× na exportação · criação da SLTI (Pro)"} /></label>
-        <button type="button" disabled={!doc} onClick={() => void executar(exportar)}><Texto mensagem={"Exportar imagem"} /></button></div>
+        <button type="button" disabled={!doc} onClick={() => void executar(exportar)}><Texto mensagem={"Exportar imagem"} /></button>
+        {ultimoExportado && <button type="button" onClick={() => {
+          offerPlayerFile("player", ultimoExportado, { kind: "image" });
+          router.push("/player");
+        }}><Texto mensagem={"Abrir no SLT Player"} /></button>}</div>
     </fieldset><p role="status">{(ocupado ? <Texto mensagem={"Processando no dispositivo…"} /> : erro)}</p>
   </main>;
 }

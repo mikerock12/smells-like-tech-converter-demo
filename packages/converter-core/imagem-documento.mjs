@@ -375,6 +375,40 @@ function gauss(canal, largura, altura, sigma) {
   return saida;
 }
 
+/**
+ * Acima de σ = 2 a gaussiana exata custa (6σ + 1) contas por pixel e trava a exportação de fotos
+ * grandes: três caixas separáveis dão o mesmo desfoque em tempo linear. A mesma conta, na mesma
+ * ordem, nos espelhos em C# e Kotlin.
+ */
+export function desfocar(canal, largura, altura, sigma) {
+  if (!(sigma > 2)) return gauss(canal, largura, altura, sigma);
+  const ideal = Math.sqrt(4 * sigma * sigma + 1);
+  let menor = Math.max(1, Math.floor(ideal) | 1);
+  if (menor > ideal) menor -= 2;
+  const maiores = Math.min(3, Math.max(0, Math.trunc((3 * (4 * sigma * sigma + 1 - menor * menor)) / (4 * menor + 4) + 0.5)));
+  const saida = Float64Array.from(canal);
+  const temporario = new Float64Array(canal.length);
+  const caixa = (origem, destino, linhas, tamanho, passo, distancia, raio) => {
+    const divisor = 2 * raio + 1;
+    const ultimo = tamanho - 1;
+    for (let linha = 0; linha < linhas; linha += 1) {
+      const base = linha * distancia;
+      let soma = 0;
+      for (let i = -raio; i <= raio; i += 1) soma += origem[base + limitar(i, 0, ultimo) * passo];
+      for (let i = 0; i <= ultimo; i += 1) {
+        destino[base + i * passo] = soma / divisor;
+        soma += origem[base + Math.min(i + raio + 1, ultimo) * passo] - origem[base + Math.max(i - raio, 0) * passo];
+      }
+    }
+  };
+  for (let i = 0; i < 3; i += 1) {
+    const raio = (menor - 1) / 2 + (i < maiores ? 1 : 0);
+    caixa(saida, temporario, altura, largura, 1, largura, raio);
+    caixa(temporario, saida, largura, altura, largura, 1, raio);
+  }
+  return saida;
+}
+
 /** Os ajustes que mudam alguma coisa (para pular o trabalho quando a camada está neutra). */
 export function ajustesNeutros(a) {
   return Object.entries(AJUSTES_NEUTROS).every(([k, v]) => a[k] === v);
@@ -398,7 +432,7 @@ export function ajustarImagem(pixels, largura, altura, a, semente = 0) {
     canais[1][i] = g;
     canais[2][i] = b;
   }
-  if (a.desfoque > 0) for (let c = 0; c < 3; c += 1) canais[c] = gauss(canais[c], largura, altura, a.desfoque / 2);
+  if (a.desfoque > 0) for (let c = 0; c < 3; c += 1) canais[c] = desfocar(canais[c], largura, altura, a.desfoque / 2);
   if (a.nitidez > 0) {
     for (let c = 0; c < 3; c += 1) {
       const suave = gauss(canais[c], largura, altura, 1);

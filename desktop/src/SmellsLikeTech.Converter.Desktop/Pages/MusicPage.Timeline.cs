@@ -73,7 +73,7 @@ public sealed partial class MusicPage
         rangeOverlay.Visibility = Visibility.Visible;
         rangeOverlay.Width = Math.Max(1, X(current.End - current.Start));
         Canvas.SetLeft(rangeOverlay, X(current.Start));
-        Canvas.SetTop(rangeOverlay, 42 + track * RowHeight);
+        Canvas.SetTop(rangeOverlay, RulerHeight + 6 + track * RowHeight);
     }
 
     private void BindClipPointer(Border border, MusicTrack track, MusicClip clip, double top)

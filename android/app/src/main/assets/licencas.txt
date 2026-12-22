@@ -24,6 +24,9 @@ Bibliotecas do app
 - Kotlin, kotlinx.coroutines — Apache 2.0 — https://kotlinlang.org
 - AndroidX e Jetpack Compose — Apache 2.0 — https://developer.android.com/jetpack
 - PdfBox-Android (Apache PDFBox) — Apache 2.0 — https://github.com/TomRoush/PdfBox-Android
+- Leitor de documentos do SLT Player: zip 9.0.5 (MIT), roxmltree 0.21.2 (MIT ou Apache 2.0) e zlib-rs 0.6.9 (Zlib).
+  Textos completos dos componentes em player-documentos-licencas.txt nos assets do app.
+  Fontes e licenças: https://crates.io/crates/zip/9.0.5 · https://crates.io/crates/roxmltree/0.21.2 · https://crates.io/crates/zlib-rs/0.6.9
 - jsoup — MIT — https://jsoup.org
 - ML Kit Text Recognition (OCR) — Termos do ML Kit — https://developers.google.com/ml-kit/terms
 - ML Kit Subject Segmentation (remoção de fundo das figurinhas) — Termos do ML Kit —

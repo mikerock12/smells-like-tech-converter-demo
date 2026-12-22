@@ -7,7 +7,7 @@
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
     <RootNamespace>SmellsLikeTech.Converter.Bridge</RootNamespace>
     <AssemblyName>SmellsLikeTechPlugin</AssemblyName>
-    <Version>0.9.29</Version>
+    <Version>0.9.48</Version>
     <ApplicationIcon>..\SmellsLikeTech.Converter.Desktop\Assets\icon.ico</ApplicationIcon>
 
     <!-- Somente para o icone da bandeja e o menu de contexto. -->
@@ -34,4 +34,5 @@
     <!-- Um unico projeto: a composicao ja traz FFmpeg, Magick, Whisper, SAPI, PDF e OCR. -->
     <ProjectReference Include="..\SmellsLikeTech.Converter.Composition\SmellsLikeTech.Converter.Composition.csproj" />
   </ItemGroup>
+  <Import Project="..\SltPlayer.targets" />
 </Project>

@@ -19,6 +19,8 @@ using SmellsLikeTech.Converter.Core.Media;
 using SmellsLikeTech.Converter.Core.Music;
 using SmellsLikeTech.Converter.Core.Operations;
 using SmellsLikeTech.Converter.Core.Options;
+using SmellsLikeTech.Converter.Core.Player;
+using SmellsLikeTech.Converter.Engine.Image;
 using SmellsLikeTech.Converter.Engine.Music;
 
 namespace SmellsLikeTech.Converter.Bridge.Hosting;
@@ -36,8 +38,23 @@ public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiT
     private readonly PareamentoLocal pareamento = new(opcoes.Port == 0 ? null : Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SmellsLikeTech", "Converter", "plugin-pareamento.bin"));
     private readonly ConcurrentDictionary<Guid, string> donos = new();
+    private readonly PlayerBridgeSessions playerSessions = new();
+
+    /// <summary>Limite seguro para leitura de arquivo autorizado pelo Player via ponte (64 MiB).</summary>
+    public const long LimiteLeituraPlayerBytes = 64L * 1024 * 1024;
 
     public string NovoCodigoDePareamento() => pareamento.NovoCodigo();
+
+    /// <summary>
+    /// Emite uma ficha opaca para um arquivo local já autorizado nesta sessão (usado em ensaios sem caixa de diálogo).
+    /// </summary>
+    public string AutorizarArquivoLocal(string caminho, string sessao)
+    {
+        if (string.IsNullOrWhiteSpace(caminho) || !File.Exists(caminho))
+            throw new FileNotFoundException("Arquivo local não encontrado para autorização.", caminho);
+        var idSessao = sessao.Length == 96 && sessao.All(Uri.IsHexDigit) ? sessao[..32] : sessao;
+        return escolhas.Registrar(caminho, idSessao);
+    }
 
     private bool Dono(HttpContext contexto, Guid id) =>
         donos.TryGetValue(id, out var sessao) && sessao == PareamentoLocal.Sessao(contexto);
@@ -102,6 +119,11 @@ public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiT
         });
         app.MapGet("/v1/musica/modelos", ModelosMusicais);
         app.MapPost("/v1/musica/modelos/{perfil}/{acao}", (Delegate)AlterarModeloMusical);
+        app.MapGet("/v1/player/capabilities", () => Results.Text(PlayerProtocol.Capabilities(4, 6), "application/json"));
+        app.MapPost("/v1/player/protocol", (Delegate)ExecutarProtocolo);
+        app.MapPost("/v1/player/remoto", (Delegate)BaixarRemoto);
+        app.MapPost("/v1/player/imagem", (Delegate)DecodificarImagem);
+        app.MapPost("/v1/player/imagem/copia", (Delegate)CopiarImagem);
         app.MapGet("/v1/trabalhos", (HttpContext contexto) => Json(registro.Todos().Where(job => Dono(contexto, job.Id)).Select(Resposta)));
         app.MapGet("/v1/trabalhos/{id:guid}", (HttpContext contexto, Guid id) => Dono(contexto, id) ? EncontrarOuErro(id, Resposta) : Results.NotFound());
         app.MapGet("/v1/trabalhos/{id:guid}/eventos", TransmitirEventos);
@@ -113,10 +135,121 @@ public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiT
         app.MapPost("/v1/trabalhos/caminho", (Delegate)CriarPorCaminho);
         app.MapPost("/v1/trabalhos/{id:guid}/cancelar", Cancelar);
         app.MapPost("/v1/escolher", (Delegate)EscolherArquivo);
+        app.MapGet("/v1/player/autorizado/{ficha}", (Delegate)AbrirAutorizadoPlayer);
         app.MapPost("/v1/abrir-pasta", AbrirPasta);
     }
 
     private sealed record PedidoDePareamento(string? Codigo);
+    private sealed record PedidoRemoto(string? Url);
+
+    private async Task<IResult> ExecutarProtocolo(HttpContext contexto)
+    {
+        if (contexto.Request.ContentLength > PlayerProtocol.MaxBytes)
+            return Erro("ResourceLimit", "O comando excede 64 KiB.", StatusCodes.Status400BadRequest);
+        var buffer = new char[PlayerProtocol.MaxBytes + 1];
+        int read;
+        using (var reader = new StreamReader(contexto.Request.Body, Encoding.UTF8))
+            read = await reader.ReadBlockAsync(buffer, 0, buffer.Length);
+        if (read > PlayerProtocol.MaxBytes)
+            return Erro("ResourceLimit", "O comando excede 64 KiB.", StatusCodes.Status400BadRequest);
+        try { return Results.Text(playerSessions.Execute(new string(buffer, 0, read)), "application/json"); }
+        catch (Exception error) when (error is System.Text.Json.JsonException or InvalidDataException)
+        {
+            return Erro("InvalidMedia", error.Message, StatusCodes.Status400BadRequest);
+        }
+    }
+
+    private async Task<IResult> BaixarRemoto(HttpContext contexto, CancellationToken token)
+    {
+        if (contexto.Request.ContentLength > 4096) return Erro("ResourceLimit", "Pedido remoto inválido.", StatusCodes.Status400BadRequest);
+        var pedido = await JsonSerializer.DeserializeAsync<PedidoRemoto>(contexto.Request.Body, BridgeJson.Options, token);
+        var temporary = Path.Combine(servicos.Paths.Temp, "player-remoto", Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(temporary)!);
+            await PlayerRemoteSource.DownloadAsync(pedido?.Url ?? "", temporary, token);
+            var bytes = await File.ReadAllBytesAsync(temporary, token);
+            var url = PlayerRemoteSource.Validate(pedido!.Url!);
+            var name = SafeFileName.FromPath(url.AbsolutePath);
+            return Results.File(bytes, "application/octet-stream", name);
+        }
+        catch (PlayerRemoteException error)
+        {
+            return Erro(error.Code, error.Message, StatusCodes.Status400BadRequest);
+        }
+        finally
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+        }
+    }
+
+    private async Task<IResult> DecodificarImagem(HttpContext contexto, CancellationToken token)
+    {
+        if (contexto.Request.ContentLength is < 1 or > PlayerImageCodec.InputLimit)
+            return Erro("ResourceLimit", "A imagem está vazia ou excede 64 MiB.", StatusCodes.Status400BadRequest);
+        var extension = Path.GetExtension(Path.GetFileName(contexto.Request.Query["nome"].ToString()));
+        if (extension.Length > 16) return Erro("InvalidMedia", "Extensão inválida.", StatusCodes.Status400BadRequest);
+        var temporary = Path.Combine(servicos.Paths.Temp, "player-imagem", Guid.NewGuid().ToString("N") + extension);
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(temporary)!);
+            await using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 64 * 1024, true))
+            {
+                var buffer = new byte[64 * 1024];
+                long total = 0;
+                while (true)
+                {
+                    var read = await contexto.Request.Body.ReadAsync(buffer, token);
+                    if (read == 0) break;
+                    total += read;
+                    if (total > PlayerImageCodec.InputLimit) return Erro("ResourceLimit", "A imagem excede 64 MiB.", StatusCodes.Status400BadRequest);
+                    await output.WriteAsync(buffer.AsMemory(0, read), token);
+                }
+                if (total == 0) return Erro("InvalidMedia", "A imagem está vazia.", StatusCodes.Status400BadRequest);
+            }
+            var preview = await Task.Run(() => PlayerImageCodec.Decode(temporary, token), token);
+            using var package = new MemoryStream();
+            await PlayerImageBundle.WriteAsync(package, preview, token);
+            return Results.File(package.ToArray(), "application/zip", "player-imagem.zip");
+        }
+        catch (Exception error) when (error is InvalidDataException or ConversionException or ImageMagick.MagickException)
+        {
+            return Erro("InvalidMedia", error.Message, StatusCodes.Status400BadRequest);
+        }
+        finally
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+        }
+    }
+
+    private async Task<IResult> CopiarImagem(HttpContext contexto, CancellationToken token)
+    {
+        if (contexto.Request.ContentLength is < 1 or > PlayerImageCodec.InputLimit)
+            return Erro("ResourceLimit", "A imagem está vazia ou excede 64 MiB.", StatusCodes.Status400BadRequest);
+        var name = Path.GetFileName(contexto.Request.Query["nome"].ToString());
+        var extension = Path.GetExtension(name);
+        if (extension.Length is < 1 or > 16) return Erro("InvalidMedia", "Extensão inválida.", StatusCodes.Status400BadRequest);
+        var temporary = Path.Combine(servicos.Paths.Temp, "player-copia", Guid.NewGuid().ToString("N") + extension);
+        var destination = temporary + ".copia" + extension;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(temporary)!);
+            await using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 64 * 1024, true))
+                await contexto.Request.Body.CopyToAsync(output, 64 * 1024, token);
+            if (new FileInfo(temporary).Length > PlayerImageCodec.InputLimit) return Erro("ResourceLimit", "A imagem excede 64 MiB.", StatusCodes.Status400BadRequest);
+            await Task.Run(() => PlayerImageExporter.ExportCopy(temporary, destination, contexto.Request.Query["removerMetadados"] == "1", token), token);
+            return Results.File(await File.ReadAllBytesAsync(destination, token), "application/octet-stream", name);
+        }
+        catch (Exception error) when (error is InvalidDataException or IOException or ConversionException or ImageMagick.MagickException)
+        {
+            return Erro("InvalidMedia", error.Message, StatusCodes.Status400BadRequest);
+        }
+        finally
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+            if (File.Exists(destination)) File.Delete(destination);
+        }
+    }
 
     // ==================== apresentacao ====================
 
@@ -145,6 +278,14 @@ public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiT
             RestauracaoDeAudio = MusicNative.HasAudioRestoration
                 ? new RestauracaoResumo { Versoes = [AudioRestoration.Version], Perfis = [.. AudioRestoration.Profiles.Select(p => p.Id)], Neural = false }
                 : null,
+            Player = new PlayerBridgeResumo
+            {
+                Disponivel = true,
+                VersaoContrato = 1,
+                Comandos = ["status", "openAuthorizedAsset", "handoff"],
+                Formatos = ["audio", "video", "image", "pdf", "document", "text", "subtitle"],
+                TamanhoMaximoBytes = LimiteLeituraPlayerBytes,
+            },
             PerfisDaSeparacaoMusical = MusicTools.SupportsRockPrecision
                 ? ["legacy", "maximum", "rock-precision-v1"]
                 : SmellsLikeTech.Converter.Engine.Music.MusicTools.SupportsRoFormer ? ["legacy", "maximum"] : ["legacy"],
@@ -610,6 +751,28 @@ public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiT
         });
     }
 
+    private IResult AbrirAutorizadoPlayer(HttpContext contexto, string ficha)
+    {
+        var sessao = PareamentoLocal.Sessao(contexto);
+        var caminho = escolhas.PorFicha(ficha, sessao);
+        if (caminho is null)
+        {
+            return Erro("escolha_invalida", "Esta ficha de arquivo expirou ou não pertence a esta sessão.",
+                StatusCodes.Status403Forbidden);
+        }
+        if (!File.Exists(caminho))
+        {
+            return Erro("arquivo_removido", "O arquivo autorizado não está mais no disco.", StatusCodes.Status410Gone);
+        }
+        var info = new FileInfo(caminho);
+        if (info.Length > LimiteLeituraPlayerBytes)
+        {
+            return Erro("arquivo_grande", "O arquivo excede o limite de 64 MiB para leitura direta pelo Player.",
+                StatusCodes.Status413PayloadTooLarge);
+        }
+        return Results.File(caminho, TipoDoArquivo(caminho), info.Name, enableRangeProcessing: true);
+    }
+
     private IResult AbrirPasta()
     {
         try
@@ -740,6 +903,7 @@ public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiT
 
     public async ValueTask DisposeAsync()
     {
+        playerSessions.Dispose();
         registro.Dispose();
         if (aplicacao is not null)
         {

@@ -75,6 +75,11 @@ object Ffmpeg {
                     }
                     processo.waitFor()
                 }
+            } catch (erro: java.io.IOException) {
+                // Cancelar encerra o FFmpeg e fecha o pipe no meio da leitura ("read interrupted by
+                // close() on another thread"): isso é o cancelamento, não uma falha da conversão.
+                currentCoroutineContext().ensureActive()
+                throw erro
             } finally {
                 cancelar.cancel()
                 if (processo.isAlive) processo.destroyForcibly()

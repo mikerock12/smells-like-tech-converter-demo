@@ -201,6 +201,25 @@ public sealed class MusicNativeTests
     }
 
     [Fact]
+    public void SaidaNativaAtivaPorPadraoComOverrideManaged()
+    {
+        var anterior = Environment.GetEnvironmentVariable("SLT_MUSIC_OUTPUT");
+        try
+        {
+            Environment.SetEnvironmentVariable("SLT_MUSIC_OUTPUT", null);
+            Assert.Equal(MusicNative.IsAvailable, MusicAudioEngine.UsesNativeOutput);
+            Environment.SetEnvironmentVariable("SLT_MUSIC_OUTPUT", "managed");
+            Assert.False(MusicAudioEngine.UsesNativeOutput);
+            Environment.SetEnvironmentVariable("SLT_MUSIC_OUTPUT", "wasapi");
+            Assert.True(MusicAudioEngine.UsesNativeOutput);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("SLT_MUSIC_OUTPUT", anterior);
+        }
+    }
+
+    [Fact]
     public void RestauradorEHandlesTemCicloDeVidaRepetivel()
     {
         if (!Presente()) return;

@@ -33,10 +33,13 @@ public sealed record ApresentacaoResposta
     public IReadOnlyList<string>? RecursosDaSeparacaoMusical { get; init; }
     /// <summary>Restaurador de áudio (0.9.17+); ausente quando o núcleo não tem a ABI 1.2.</summary>
     public RestauracaoResumo? RestauracaoDeAudio { get; init; }
+    /// <summary>Capacidades do SLT Player anunciadas pela ponte local (§14 / P12.3).</summary>
+    public PlayerBridgeResumo? Player { get; init; }
     public required MaquinaResumo Maquina { get; init; }
     public required IReadOnlyList<OperacaoResumo> Operacoes { get; init; }
     public required string PastaDeSaida { get; init; }
 }
+
 
 /// <summary>O que o restaurador aceita: versões do contrato, perfis, se há IA neural e onde roda.</summary>
 public sealed record RestauracaoResumo
@@ -45,6 +48,20 @@ public sealed record RestauracaoResumo
     public required IReadOnlyList<string> Perfis { get; init; }
     public bool Neural { get; init; }
     public string Backend { get; init; } = "local";
+}
+
+/// <summary>Capacidades do SLT Player expostas pela ponte local.</summary>
+public sealed record PlayerBridgeResumo
+{
+    public string Protocolo { get; init; } = "slt.player.v1";
+    public bool Capabilities { get; init; } = true;
+    public bool FontesRemotas { get; init; } = true;
+    public bool ImagensTecnicas { get; init; } = true;
+    public bool Disponivel { get; init; } = true;
+    public int VersaoContrato { get; init; } = 1;
+    public required IReadOnlyList<string> Comandos { get; init; }
+    public required IReadOnlyList<string> Formatos { get; init; }
+    public required long TamanhoMaximoBytes { get; init; }
 }
 
 /// <summary>O hardware que o plugin encontrou — o motivo de ele existir.</summary>

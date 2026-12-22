@@ -75,9 +75,9 @@ class ProvedorDeFigurinhas : ContentProvider() {
     }
 
     private fun cursorDeFigurinhas(uri: Uri): Cursor {
-        val cursor = MatrixCursor(arrayOf("sticker_file_name", "sticker_emoji", "sticker_accessibility_text"))
+        val cursor = MatrixCursor(arrayOf("sticker_file_name", "sticker_emoji", "sticker_accessibility_text", "sticker_sound_file_name"))
         pacotes.ler(uri.lastPathSegment.orEmpty())?.figurinhasParaOWhatsApp?.forEach { figurinha ->
-            cursor.addRow(arrayOf<Any>(figurinha.arquivo, figurinha.emojis.joinToString(","), ""))
+            cursor.addRow(arrayOf<Any?>(figurinha.arquivo, figurinha.emojis.joinToString(","), "", figurinha.nomeDoSom))
         }
         cursor.setNotificationUri(context!!.contentResolver, uri)
         return cursor
@@ -92,7 +92,9 @@ class ProvedorDeFigurinhas : ContentProvider() {
         // Só arquivos do próprio pacote: nada de "../" nem de outro caminho.
         // As cópias que completam o pacote (1 ou 2 figurinhas) apontam para o arquivo original.
         val real = PacoteDeFigurinhas.original(nome)
-        val permitido = nome == Pacotes.BANDEJA || (pacote.figurinhasParaOWhatsApp.any { it.arquivo == nome } && pacote.figurinhas.any { it.arquivo == real })
+        val permitido = nome == Pacotes.BANDEJA || pacote.figurinhasParaOWhatsApp.any {
+            it.arquivo == nome || it.nomeDoSom == nome
+        }
         val arquivo = File(pacotes.pasta(id), if (nome == Pacotes.BANDEJA) nome else real)
         // Defesa em profundidade (auditoria AND-03): o arquivo resolvido precisa estar
         // exatamente dentro da pasta do pacote, mesmo com link simbólico no meio.
@@ -105,7 +107,11 @@ class ProvedorDeFigurinhas : ContentProvider() {
         LISTA -> "vnd.android.cursor.dir/vnd.$autoridade.$METADATA"
         UM_PACOTE -> "vnd.android.cursor.item/vnd.$autoridade.$METADATA"
         FIGURINHAS -> "vnd.android.cursor.dir/vnd.$autoridade.$STICKERS"
-        ARQUIVO -> if (uri.lastPathSegment.orEmpty().endsWith(".png")) "image/png" else "image/webp"
+        ARQUIVO -> when (uri.lastPathSegment?.substringAfterLast('.')) {
+            "png" -> "image/png"
+            "opus" -> SomDaFigurinha.MIME
+            else -> "image/webp"
+        }
         else -> throw IllegalArgumentException("Endereço desconhecido: $uri")
     }
 

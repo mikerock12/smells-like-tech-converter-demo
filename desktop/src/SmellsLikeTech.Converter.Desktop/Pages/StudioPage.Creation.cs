@@ -116,7 +116,7 @@ public sealed partial class StudioPage
         var voice=new ComboBox {Header=Linguagem.T("Voz"),HorizontalAlignment=HorizontalAlignment.Stretch};
         foreach(var (id,name) in new[]{("pf_dora","Dora"),("pm_alex","Alex"),("pm_santa","Santa")}) voice.Items.Add(new ComboBoxItem {Content=name,Tag=id});
         voice.SelectedIndex=0;panel.Children.Add(voice);
-        var speed=new Slider {Header=Linguagem.T("Velocidade da fala"),Minimum=-10,Maximum=10,StepFrequency=1,Value=0};panel.Children.Add(speed);
+        var speed=new Slider {Header=Linguagem.T("Velocidade da fala"),Minimum=-10,Maximum=10,StepFrequency=1,Value=0};Controls.SliderValue.InHeader(speed);panel.Children.Add(speed);
         panel.Children.Add(Muted("A narração entra no cursor e pode ser cortada, movida e mixada na aba Áudio."));
         var button=Action("Gerar e adicionar narração");button.IsEnabled=project!.Clips.Count>0;panel.Children.Add(button);
         button.Click+=async(_,_)=>{

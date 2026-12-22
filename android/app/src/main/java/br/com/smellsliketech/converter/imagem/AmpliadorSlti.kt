@@ -46,10 +46,11 @@ object AmpliadorSlti {
             else -> error("Ative a licença paga do Android para usar o ampliador SLTI.")
         }
     }
+    /** A entrada que cabe: até 4 megapixels (saída de 16) e 8.192 pixels por lado. */
+    fun cabe(w: Int, h: Int) = w <= 8192 && h <= 8192 && w.toLong() * h <= 4L * 1024 * 1024
+
     suspend fun ampliar(context: Context, fonte: Bitmap): Bitmap {
-        val w = fonte.width
-        val h = fonte.height
-        require(w <= 8192 && h <= 8192 && w.toLong() * h <= 4L * 1024 * 1024) { "A saída 2× admite até 16 megapixels e 16.384 pixels por lado." }
+        require(cabe(fonte.width, fonte.height)) { "A saída 2× admite até 16 megapixels e 16.384 pixels por lado." }
         val bytes = instalar(context)
         return withContext(Dispatchers.Default) { aplicar(fonte, bytes) }
     }
@@ -61,36 +62,45 @@ object AmpliadorSlti {
         val entrada = IntArray(w * h)
         fonte.getPixels(entrada, 0, w, 0, 0, w, h)
         val saida = Bitmap.createBitmap(w * 2, h * 2, Bitmap.Config.ARGB_8888)
-        val linhas = IntArray(w * 4)
-        val vizinhos = IntArray(25)
-        for (y in 0 until h) {
-            for (x in 0 until w) {
-                var i = 0
-                for (dy in -2..2) {
-                    val linha = (y + dy).coerceIn(0, h - 1) * w
-                    for (dx in -2..2) vizinhos[i++] = entrada[linha + (x + dx).coerceIn(0, w - 1)]
-                }
-                for (fase in 0..3) {
-                    var a = 0.0
-                    var r = 0.0
-                    var g = 0.0
-                    var b = 0.0
-                    for (k in 0..24) {
-                        val cor = vizinhos[k]
-                        val peso = (cor ushr 24) * filtros[fase][k]
-                        a += peso
-                        r += ((cor ushr 16) and 255) * peso
-                        g += ((cor ushr 8) and 255) * peso
-                        b += (cor and 255) * peso
-                    }
-                    val alfa = canal(a)
-                    linhas[(fase / 2) * 2 * w + x * 2 + fase % 2] = if (alfa == 0) 0 else
-                        android.graphics.Color.argb(alfa, canal(r / a), canal(g / a), canal(b / a))
-                }
-            }
-            saida.setPixels(linhas, 0, w * 2, 0, y * 2, w * 2, 2)
+        // Blocos de linhas em paralelo nos núcleos do aparelho; cada pixel só depende da entrada,
+        // então o resultado é o mesmo da conta em sequência.
+        val bloco = 16
+        java.util.stream.IntStream.range(0, (h + bloco - 1) / bloco).parallel().forEach { b ->
+            val inicio = b * bloco
+            val fim = minOf(h, inicio + bloco)
+            val linhas = IntArray(w * 4 * (fim - inicio))
+            val vizinhos = IntArray(25)
+            for (y in inicio until fim) ampliarLinha(entrada, w, h, y, filtros, vizinhos, linhas, (y - inicio) * w * 4)
+            synchronized(saida) { saida.setPixels(linhas, 0, w * 2, 0, inicio * 2, w * 2, (fim - inicio) * 2) }
         }
         return saida
+    }
+
+    private fun ampliarLinha(entrada: IntArray, w: Int, h: Int, y: Int, filtros: Array<DoubleArray>, vizinhos: IntArray, linhas: IntArray, base: Int) {
+        for (x in 0 until w) {
+            var i = 0
+            for (dy in -2..2) {
+                val linha = (y + dy).coerceIn(0, h - 1) * w
+                for (dx in -2..2) vizinhos[i++] = entrada[linha + (x + dx).coerceIn(0, w - 1)]
+            }
+            for (fase in 0..3) {
+                var a = 0.0
+                var r = 0.0
+                var g = 0.0
+                var b = 0.0
+                for (k in 0..24) {
+                    val cor = vizinhos[k]
+                    val peso = (cor ushr 24) * filtros[fase][k]
+                    a += peso
+                    r += ((cor ushr 16) and 255) * peso
+                    g += ((cor ushr 8) and 255) * peso
+                    b += (cor and 255) * peso
+                }
+                val alfa = canal(a)
+                linhas[base + (fase / 2) * 2 * w + x * 2 + fase % 2] = if (alfa == 0) 0 else
+                    android.graphics.Color.argb(alfa, canal(r / a), canal(g / a), canal(b / a))
+            }
+        }
     }
     private fun canal(valor: Double) = kotlin.math.round(valor).toInt().coerceIn(0, 255)
 }

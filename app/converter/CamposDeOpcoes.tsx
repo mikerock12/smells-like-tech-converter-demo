@@ -60,6 +60,10 @@ function CampoDeOpcao({
               </option>
             ))}
           </select>
+          {(() => {
+            const detalhe = campo.opcoes.find((opcao) => opcao.valor === String(valor ?? campo.padrao))?.detalhe ?? campo.ajuda;
+            return detalhe ? <small className="field__ajuda"><Texto mensagem={detalhe} /></small> : null;
+          })()}
         </label>
       );
     case "numero":

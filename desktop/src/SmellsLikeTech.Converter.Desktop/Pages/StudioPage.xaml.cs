@@ -39,6 +39,9 @@ public sealed partial class StudioPage : Page
     private CancellationTokenSource? previewCancellation;
     private string exportLevel = "alta";
     private DispatcherQueueTimerWrapper? previewTimer;
+    private string? pendingCloudProjectId;
+    private Windows.Storage.StorageFile? pendingPlayerFile;
+    private Core.Player.PlayerSelectionRange? pendingPlayerRange;
 
     public StudioPage()
     {
@@ -51,7 +54,20 @@ public sealed partial class StudioPage : Page
         Loaded += async (_, _) => await LoadAsync();
     }
 
+    protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        if (e.Parameter is Windows.Storage.StorageFile { Path.Length: > 0 } fromPlayer)
+        {
+            pendingPlayerFile = fromPlayer;
+            pendingPlayerRange = PlayerHandoffService.Take("video-studio")?.Selection;
+        }
+        else if (e.Parameter is string pid && !string.IsNullOrWhiteSpace(pid))
+            pendingCloudProjectId = pid;
+    }
+
     private static string ProjectFile => Path.Combine(App.Services.Paths.Root, "estudio", "projeto.json");
+    private static string CloudIdFile => Path.Combine(App.Services.Paths.Root, "estudio", "cloud_id.txt");
 
     private double Total => project is null ? 0 : StudioRules.TotalDuration(project);
 
@@ -63,6 +79,29 @@ public sealed partial class StudioPage : Page
         LoadSpeed();
         try
         {
+            if (!string.IsNullOrWhiteSpace(pendingCloudProjectId))
+            {
+                var pid = pendingCloudProjectId;
+                pendingCloudProjectId = null;
+                var cloudDir = Path.Combine(App.Services.Paths.Root, "estudio", "projetos", pid);
+                var cloudJson = Path.Combine(cloudDir, "projeto.json");
+                if (File.Exists(cloudJson))
+                {
+                    var raw = StudioCreation.Upgrade(StudioProject.Parse(await File.ReadAllTextAsync(cloudJson)));
+                    project = StudioCreation.MapFiles(raw, rel => Path.Combine(cloudDir, rel.Replace('/', Path.DirectorySeparatorChar)));
+                    Directory.CreateDirectory(Path.GetDirectoryName(CloudIdFile)!);
+                    await File.WriteAllTextAsync(CloudIdFile, pid);
+                    var metaSrc = Path.Combine(cloudDir, "meta.json");
+                    if (File.Exists(metaSrc)) File.Copy(metaSrc, Path.Combine(Path.GetDirectoryName(ProjectFile)!, "meta.json"), overwrite: true);
+                    Save();
+                    foreach (var file in Inputs().Where(File.Exists))
+                    {
+                        infos[file] = await App.Services.Inspector.InspectAsync(file, CancellationToken.None);
+                    }
+                    ShowCurrentStep();
+                    return;
+                }
+            }
             if (File.Exists(ProjectFile))
             {
                 project = StudioProject.Parse(await File.ReadAllTextAsync(ProjectFile));
@@ -91,6 +130,10 @@ public sealed partial class StudioPage : Page
         {
             Directory.CreateDirectory(Path.GetDirectoryName(ProjectFile)!);
             File.WriteAllText(ProjectFile, project.ToJson());
+            if (!File.Exists(CloudIdFile))
+                File.WriteAllText(CloudIdFile, $"video-{Guid.NewGuid()}");
+            // Com "A cada alteração" no SLT Cloud, envia só o que mudou, em segundo plano.
+            App.Services.CloudSync.NotifyProjectSaved();
         }
         catch (IOException)
         {
@@ -321,6 +364,21 @@ public sealed partial class StudioPage : Page
         var adicionar = Action("Adicionar vídeos ou fotos");
         adicionar.Click += async (_, _) => await AddMediaAsync();
         ClipsPanel.Children.Add(adicionar);
+        if (pendingPlayerFile is { } file)
+        {
+            var adicionarOriginal = Action($"{Linguagem.T("Adicionar arquivo do SLT Player")} · {file.Name}");
+            adicionarOriginal.Click += async (_, _) =>
+            {
+                if (!ReferenceEquals(pendingPlayerFile, file)) return;
+                var range = pendingPlayerRange;
+                pendingPlayerFile = null;
+                pendingPlayerRange = null;
+                adicionarOriginal.IsEnabled = false;
+                await AddMediaAsync([file.Path], range);
+                ClipsPanel.Children.Remove(adicionarOriginal);
+            };
+            ClipsPanel.Children.Add(adicionarOriginal);
+        }
         if (project!.Clips.Count == 0)
         {
             ClipsPanel.Children.Add(Muted("Os clipes tocam um depois do outro, na ordem da lista. Clique num clipe para cortar, enquadrar e ajustar o som."));
@@ -699,9 +757,10 @@ public sealed partial class StudioPage : Page
 
     // ==================== ações ====================
 
-    private async Task AddMediaAsync()
+    private Task AddMediaAsync() => AddMediaAsync(FileDialogs.PickStudioMedia(App.MainWindow));
+
+    private async Task AddMediaAsync(IReadOnlyList<string> caminhos, Core.Player.PlayerSelectionRange? initialRange = null)
     {
-        var caminhos = FileDialogs.PickStudioMedia(App.MainWindow);
         if (caminhos.Count == 0)
         {
             return;
@@ -720,7 +779,18 @@ public sealed partial class StudioPage : Page
                 }
                 else if (info.HasVideo)
                 {
-                    novos.Add(new StudioClip { Id = NewId("c"), File = caminho, Kind = "video", Start = 0, End = info.Duration?.TotalSeconds ?? 10, Fit = "caber-desfocado", Volume = 1 });
+                    var duracao = info.Duration?.TotalSeconds ?? 10;
+                    var recorte = initialRange?.ClampToDuration(duracao);
+                    novos.Add(new StudioClip
+                    {
+                        Id = NewId("c"),
+                        File = caminho,
+                        Kind = "video",
+                        Start = recorte?.StartSeconds ?? 0,
+                        End = recorte?.EndSeconds ?? duracao,
+                        Fit = "caber-desfocado",
+                        Volume = 1,
+                    });
                 }
                 else
                 {
@@ -733,7 +803,7 @@ public sealed partial class StudioPage : Page
             }
         }
 
-        ChangeAndRefresh(p => p with { Clips = [.. p.Clips, .. novos] });
+        if (novos.Count > 0) ChangeAndRefresh(p => p with { Clips = [.. p.Clips, .. novos] });
     }
 
     private async Task AddAudioAsync()

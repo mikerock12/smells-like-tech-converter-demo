@@ -58,6 +58,7 @@ public sealed partial class MusicPage
 
         var speedValue = Label($"Velocidade: {Math.Round((clip.Speed ?? 1) * 100)}% · {clip.Duration / (double)Rate:0.00} s");
         var speed = new Slider { Minimum = 25, Maximum = 400, StepFrequency = 1, Value = (clip.Speed ?? 1) * 100 };
+        speed.ValueChanged += (_, e) => speedValue.Text = $"Velocidade: {Math.Round(e.NewValue)}%";
         AutomationProperties.SetName(speed, Linguagem.T("Velocidade de {0}", $"{clip.Name ?? track.Name}"));
         speed.ValueChanged += (_, e) => Edit(p =>
         {

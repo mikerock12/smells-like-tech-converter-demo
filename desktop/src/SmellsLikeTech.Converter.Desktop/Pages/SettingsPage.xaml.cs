@@ -32,6 +32,8 @@ public sealed partial class SettingsPage : Page
     {
         var services = App.Services;
         var settings = services.Settings;
+        RemoteCard.Visibility = services.Remote is null ? Visibility.Collapsed : Visibility.Visible;
+        if (services.Remote is { } remote && RemoteHostArea.Content is null) RemoteHostArea.Content = new Controls.RemoteMotorPanel(remote);
         IdiomaCombo.ItemsSource = PacotesDeIdioma.Disponiveis;
         IdiomaCombo.SelectedItem = PacotesDeIdioma.Disponiveis.First(i => i.Id == Linguagem.Pacotes.Preferido);
         AtualizarBotoesDeIdioma();
@@ -165,7 +167,7 @@ public sealed partial class SettingsPage : Page
 
         var escolhas = models
             .Select(model => new Choice<string>(
-                model.IsInstalled ? $"{model.DisplayName} · instalado" : $"{model.DisplayName} · não baixado",
+                $"{Linguagem.T(model.DisplayName)} — {WhisperModelCatalog.TechnicalNameOf(model.Id)} · {Linguagem.T(model.IsInstalled ? "instalado" : "não baixado")}",
                 model.Id))
             .ToList();
 
@@ -265,7 +267,7 @@ public sealed partial class SettingsPage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = Linguagem.T("Baixar modelo {0}", $"{descriptor.DisplayName}"),
+            Title = Linguagem.T("Baixar modelo {0}", $"{Linguagem.T(descriptor.DisplayName)} ({descriptor.TechnicalName})"),
             Content = $"Serão baixados aproximadamente {MediaInfo.FormatBytes(descriptor.ApproximateBytes)} " +
                       $"de {new Uri(descriptor.DownloadUrl).Host} para {App.Services.Models.ModelsDirectory}.",
             PrimaryButtonText = Linguagem.T("Baixar"),
@@ -287,7 +289,7 @@ public sealed partial class SettingsPage : Page
 
         try
         {
-            Show($"Baixando {descriptor.DisplayName}…", InfoBarSeverity.Informational);
+            Show(Linguagem.T("Baixando {0}…", $"{Linguagem.T(descriptor.DisplayName)} ({descriptor.TechnicalName})"), InfoBarSeverity.Informational);
             await App.Services.ModelInstaller.InstallAsync(modelId, progress, downloadCancellation.Token);
             Show($"Modelo {descriptor.DisplayName} instalado.", InfoBarSeverity.Success);
         }

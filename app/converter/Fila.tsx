@@ -1,6 +1,11 @@
 "use client";
 
 import { Texto } from "@/app/IdiomaDoSite";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { canReturnPlayerSubtitle, offerPlayerFile, returnPlayerSubtitle } from "@/lib/player/handoff";
+import { storeSubtitle } from "@/lib/player/asr-cache";
+import { MAX_SUBTITLE_BYTES } from "@/lib/player/subtitles";
 import { formatBytes, savingsPercent } from "@/packages/converter-core/index.mjs";
 
 import type { Job, Resultado } from "@/lib/converter/queue";
@@ -27,6 +32,9 @@ export interface TrabalhoDoPlugin {
   readonly bytes: number;
   readonly trabalho: Trabalho | null;
   readonly erro: string | null;
+  readonly playerSource?: File;
+  /** Chave do cache da legenda automática do Player (lib/player/asr-cache). */
+  readonly asrKey?: string;
 }
 
 export default function Fila({
@@ -54,6 +62,7 @@ export default function Fila({
 
   const prontos = jobs.filter((job) => job.status === "done");
   const rodando = jobs.filter((job) => job.status === "running").length + trabalhosDoPlugin.filter((item) => item.trabalho && !item.trabalho.encerrado).length;
+  const ocupado = rodando > 0 || jobs.some((job) => job.status === "pending") || trabalhosDoPlugin.some((item) => !item.trabalho && !item.erro);
   const totalIn = prontos.reduce((soma, job) => soma + job.inputSize, 0);
   const totalOut = prontos.reduce((soma, job) => soma + (job.resultados ?? []).reduce((s, r) => s + r.tamanho, 0), 0);
   const resultados = prontos.flatMap((job) => job.resultados ?? []);
@@ -79,10 +88,10 @@ export default function Fila({
 
       <ul className="jobs">
         {jobs.map((job) => (
-          <JobRow key={job.id} job={job} onCancel={() => onCancel(job.id)} onRemove={() => onRemove(job.id)} onRetry={() => onRetry(job.id)} />
+          <JobRow key={job.id} job={job} canOpenPlayer={!ocupado} onCancel={() => onCancel(job.id)} onRemove={() => onRemove(job.id)} onRetry={() => onRetry(job.id)} />
         ))}
         {trabalhosDoPlugin.map((item) => (
-          <PluginRow key={item.id} item={item} cliente={cliente} onCancel={() => onCancelPlugin(item.id)} onRemove={() => onRemovePlugin(item.id)} />
+          <PluginRow key={item.id} item={item} cliente={cliente} canOpenPlayer={!ocupado} onCancel={() => onCancelPlugin(item.id)} onRemove={() => onRemovePlugin(item.id)} />
         ))}
       </ul>
 
@@ -96,7 +105,8 @@ export default function Fila({
   );
 }
 
-function JobRow({ job, onCancel, onRemove, onRetry }: { job: Job; onCancel: () => void; onRemove: () => void; onRetry: () => void }) {
+function JobRow({ job, canOpenPlayer, onCancel, onRemove, onRetry }: { job: Job; canOpenPlayer: boolean; onCancel: () => void; onRemove: () => void; onRetry: () => void }) {
+  const router = useRouter();
   const percent = Math.round(job.progress * 100);
   const ativo = job.status === "running" || job.status === "pending";
   const nome = job.nomes.length === 1 ? job.nomes[0] : `${job.nomes[0]} e mais ${job.nomes.length - 1}`;
@@ -136,8 +146,13 @@ function JobRow({ job, onCancel, onRemove, onRetry }: { job: Job; onCancel: () =
 
       <div className="job__actions">
         {job.resultados?.map((resultado) => (
-          <a key={resultado.url} className="button button--primary" href={resultado.url} download={resultado.nome}><Texto mensagem={"Baixar"} />{job.resultados && job.resultados.length > 1 ? ` ${resultado.nome.split(".").pop()?.toUpperCase()}` : ""}
-          </a>
+          <span key={resultado.url}>
+            <a className="button button--primary" href={resultado.url} download={resultado.nome}><Texto mensagem={"Baixar"} />{job.resultados && job.resultados.length > 1 ? ` ${resultado.nome.split(".").pop()?.toUpperCase()}` : ""}</a>
+            {canOpenPlayer && isPlayableResult(resultado.nome) && <button type="button" className="button" onClick={() => {
+              offerPlayerFile("player", new File([resultado.blob], resultado.nome, { type: resultado.blob.type }));
+              router.push("/player");
+            }}><Texto mensagem="Abrir no SLT Player" /></button>}
+          </span>
         ))}
         {ativo && (
           <button type="button" className="button" onClick={onCancel}><Texto mensagem={"Cancelar"} /></button>
@@ -172,12 +187,53 @@ function ResumoDoResultado({ resultado, entrada }: { resultado: Resultado; entra
   );
 }
 
-function PluginRow({ item, cliente, onCancel, onRemove }: { item: TrabalhoDoPlugin; cliente: PluginClient; onCancel: () => void; onRemove: () => void }) {
+function isPlayableResult(name: string) {
+  return /\.(mp[34]|m4a|flac|wav|aiff|ogg|opus|webm|mov|mkv|avi|jpg|jpeg|png|webp|gif|avif|heic|jxl|pdf|txt|md|srt|vtt)$/i.test(name);
+}
+
+const playerResultLimit = 64 * 1024 * 1024;
+
+function PluginRow({ item, cliente, canOpenPlayer, onCancel, onRemove }: { item: TrabalhoDoPlugin; cliente: PluginClient; canOpenPlayer: boolean; onCancel: () => void; onRemove: () => void }) {
+  const router = useRouter();
+  const [reading, setReading] = useState(false);
+  const [previewError, setPreviewError] = useState("");
   const trabalho = item.trabalho;
   const emAndamento = trabalho !== null && !trabalho.encerrado;
   const porcento = Math.round((trabalho?.progresso ?? 0) * 100);
   const falhou = Boolean(item.erro || trabalho?.erro);
   const pronto = trabalho?.encerrado && !falhou;
+
+  const playResult = async (address: string, name: string, useAsSubtitle: boolean) => {
+    setReading(true);
+    setPreviewError("");
+    const limit = useAsSubtitle ? MAX_SUBTITLE_BYTES : playerResultLimit;
+    try {
+      const response = await fetch(address, { signal: AbortSignal.timeout(15_000) });
+      if (!response.ok || !response.body) throw new Error("Preview file unavailable");
+      const reader = response.body.getReader();
+      const parts: Uint8Array<ArrayBuffer>[] = [];
+      let size = 0;
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          size += value.byteLength;
+          if (size > limit) throw new Error("Preview file exceeds limit");
+          parts.push(new Uint8Array(value));
+        }
+      } finally { await reader.cancel().catch(() => undefined); }
+      const file = new File(parts, name, { type: response.headers.get("Content-Type") ?? "" });
+      if (useAsSubtitle) {
+        if (!returnPlayerSubtitle(file, item.playerSource)) {
+          setPreviewError("A sessão da mídia original expirou ou o resultado não é uma legenda utilizável. Baixe a legenda para importá-la pelo Player.");
+          return;
+        }
+        if (item.asrKey && /\.srt$/i.test(name)) await storeSubtitle(item.asrKey, await file.text()).catch(() => undefined);
+      } else offerPlayerFile("player", file);
+      router.push("/player");
+    } catch { setPreviewError("O plugin não disponibilizou a prévia. Você pode baixar o arquivo e abri-lo no SLT Player."); }
+    finally { setReading(false); }
+  };
 
   return (
     <li className={`job job--plugin${pronto ? " job--done" : falhou ? " job--failed" : ""}`}>
@@ -203,13 +259,19 @@ function PluginRow({ item, cliente, onCancel, onRemove }: { item: TrabalhoDoPlug
 
         {trabalho?.mensagem && !falhou && <p className="job__meta"><Texto mensagem={trabalho.mensagem} /></p>}
         {falhou && <p className="job__error">{item.erro ?? trabalho?.erro}</p>}
+        {previewError && <p className="job__error" role="alert"><Texto mensagem={previewError} /></p>}
       </div>
 
       <div className="job__actions">
-        {trabalho?.arquivos.map((produzido) => (
-          <a key={produzido.indice} className="button button--primary" href={cliente.enderecoDoArquivo(trabalho.id, produzido.indice, trabalho.chaveDoArquivo)} download={produzido.nome}><Texto mensagem={"Baixar "} />{trabalho.arquivos.length > 1 ? produzido.nome.split(".").pop()?.toUpperCase() : ""}
-          </a>
-        ))}
+        {trabalho?.arquivos.map((produzido) => {
+          const address = cliente.enderecoDoArquivo(trabalho.id, produzido.indice, trabalho.chaveDoArquivo);
+          const useAsSubtitle = produzindoLegenda(produzido.nome, produzido.bytes) && canReturnPlayerSubtitle(item.playerSource);
+          return <span key={produzido.indice}>
+            <a className="button button--primary" href={address} download={produzido.nome}><Texto mensagem={"Baixar "} />{trabalho.arquivos.length > 1 ? produzido.nome.split(".").pop()?.toUpperCase() : ""}</a>
+            {pronto && canOpenPlayer && trabalho.chaveDoArquivo && trabalho.bytesDeSaida <= playerResultLimit && isPlayableResult(produzido.nome) &&
+              <button type="button" className="button" disabled={reading} onClick={() => void playResult(address, produzido.nome, useAsSubtitle)}><Texto mensagem={useAsSubtitle ? "Revisar legenda com a mídia original" : "Abrir no SLT Player"} /></button>}
+          </span>;
+        })}
         {emAndamento && (
           <button type="button" className="button" onClick={onCancel}><Texto mensagem={"Cancelar"} /></button>
         )}
@@ -219,6 +281,10 @@ function PluginRow({ item, cliente, onCancel, onRemove }: { item: TrabalhoDoPlug
       </div>
     </li>
   );
+}
+
+function produzindoLegenda(name: string, bytes: number) {
+  return bytes > 0 && bytes <= MAX_SUBTITLE_BYTES && /\.(srt|vtt)$/i.test(name);
 }
 
 /** Baixa vários resultados em sequência, sem passar por servidor. */

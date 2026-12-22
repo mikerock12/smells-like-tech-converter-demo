@@ -50,13 +50,36 @@ public partial class App : Application
         false;
 #endif
 
-    protected override void OnLaunched(LaunchActivatedEventArgs args)
+    /// <summary>Pedido da linha de comando: arquivo associado, estúdio ou conversão.</summary>
+    internal static LaunchRequest? StartupRequest { get; } = LaunchRequest.Parse(Environment.GetCommandLineArgs().Skip(1));
+
+    protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
+        var request = IsRockPrecisionStudio ? null : StartupRequest;
+        if (request is { IsPlayer: true })
+        {
+            // SLT Player em processo próprio, sem a abertura: um segundo arquivo vai
+            // para o Player que já está aberto.
+            if (await PlayerPipe.TryForwardAsync(PlayerPipe.PlayerName, request))
+            {
+                Exit();
+                return;
+            }
+            var player = new PlayerWindow(request.Paths);
+            RegisterMainWindow(player);
+            player.Activate();
+            return;
+        }
+        if (request is not null && await PlayerPipe.TryForwardAsync(PlayerPipe.LauncherName, request))
+        {
+            Exit();
+            return;
+        }
         var splash = new SplashWindow();
         splash.Activate();
     }
 
-    internal static async Task InitializeServicesAsync(IProgress<StartupStage>? progress = null)
+    internal static async Task InitializeServicesAsync(IProgress<StartupStage>? progress = null, bool companion = false)
     {
         if (IsRockPrecisionStudio)
         {
@@ -67,7 +90,8 @@ public partial class App : Application
             return;
         }
 
-        services ??= await AppServices.StartAsync(progress);
+        services ??= await AppServices.StartAsync(progress, companion: companion, remoteMotor: true);
+        if (companion) return;
         // Revogação e ativação da licença com rede, sem atrasar a abertura (LIC-01, PAY-01).
         _ = Task.Run(() => services.SyncLicenseAsync());
     }

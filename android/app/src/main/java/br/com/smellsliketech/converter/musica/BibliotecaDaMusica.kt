@@ -13,6 +13,7 @@ import java.net.URL
 import java.security.MessageDigest
 import kotlin.coroutines.coroutineContext
 import kotlin.math.pow
+import br.com.smellsliketech.converter.cloudsync.ServicoDeCloudSync
 
 data class ResumoDoProjeto(val id: String, val titulo: String, val faixas: Int, val atualizado: Long)
 
@@ -107,6 +108,7 @@ class BibliotecaDaMusica(private val contexto: Context) {
         val temp = File(dir, "projeto.json.tmp")
         temp.writeText(p.paraJson().toString())
         check(temp.renameTo(File(dir, "projeto.json")) || run { File(dir, "projeto.json").delete(); temp.renameTo(File(dir, "projeto.json")) }) { "Não foi possível salvar o projeto." }
+        ServicoDeCloudSync.aoSalvarProjeto(contexto)
     }
 
     fun apagar(id: String) { pasta(id).deleteRecursively() }

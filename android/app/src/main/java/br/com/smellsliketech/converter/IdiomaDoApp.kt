@@ -23,6 +23,11 @@ internal object IdiomaDoApp {
     private val espacos = Regex("[\\p{Z}\\s]+")
     private val argumento = Regex("\\{(\\d+)\\}")
     private lateinit var contexto: Context
+    private val complementos by lazy {
+        listOf("player.json", "figurinhas.json").map { nome ->
+            contexto.assets.open(nome).bufferedReader().use { JSONObject(it.readText()) }
+        }
+    }
     private lateinit var pasta: File
     private var versao = 0
     lateinit var idiomas: List<IdiomaDisponivel>
@@ -120,7 +125,12 @@ internal object IdiomaDoApp {
         val json = JSONObject(dados.toString(Charsets.UTF_8))
         check(json.getInt("versao") == versao && json.getString("idioma") == idioma.id)
         val traducoes = json.getJSONObject("mensagens")
-        return Selecao(idioma.id, traducoes.keys().asSequence().associateWith { traducoes.getString(it) }, idioma.rtl)
+        val mensagens = buildMap {
+            for (bloco in complementos.mapNotNull { it.optJSONObject(idioma.id) } + traducoes) {
+                for (chave in bloco.keys()) put(chave, bloco.getString(chave))
+            }
+        }
+        return Selecao(idioma.id, mensagens, idioma.rtl)
     }
 
     private fun lerLocal(idioma: IdiomaDisponivel): Selecao {

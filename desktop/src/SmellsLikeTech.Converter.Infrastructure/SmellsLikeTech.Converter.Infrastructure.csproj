@@ -20,5 +20,9 @@
   <ItemGroup>
     <ProjectReference Include="..\SmellsLikeTech.Converter.Core\SmellsLikeTech.Converter.Core.csproj" />
     <EmbeddedResource Include="..\..\..\packages\converter-core\idiomas\indice.json" LogicalName="Idiomas.Indice.json" />
+    <EmbeddedResource Include="..\..\..\packages\converter-core\idiomas\player.json" LogicalName="Idiomas.Player.json" />
+    <!-- O motor que o cliente roda na VPS ou no Colab dele. -->
+    <EmbeddedResource Include="..\..\remote\slt_motor.py" LogicalName="Remoto.slt_motor.py" />
+    <EmbeddedResource Include="..\..\remote\instalar.sh" LogicalName="Remoto.instalar.sh" />
   </ItemGroup>
 </Project>

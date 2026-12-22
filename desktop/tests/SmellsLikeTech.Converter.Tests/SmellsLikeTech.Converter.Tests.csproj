@@ -26,6 +26,7 @@
   <ItemGroup>
     <!-- Casos compartilhados do estudio: os mesmos que o site e o Android conferem. -->
     <Content Include="../../../android/app/src/androidTest/assets/editor-navegador.sltimage" Link="editor-navegador.sltimage" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../../fixtures/player/two-audio-tracks.m4a" Link="two-audio-tracks.m4a" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Fixtures/editor-android.sltimage" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\packages\converter-core\giphy-caso.json" Link="giphy-caso.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\packages\converter-core\guias-casos.json" Link="guias-casos.json" CopyToOutputDirectory="PreserveNewest" />
@@ -35,6 +36,7 @@
     <Content Include="..\..\..\packages\converter-core\restaurador-curva.json" Link="restaurador-curva.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\packages\converter-core\jxl-casos.json" Link="jxl-casos.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\packages\converter-core\imagem-casos.json" Link="imagem-casos.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\packages\converter-core\imagem-composicao-casos.json" Link="imagem-composicao-casos.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\packages\converter-core\imagem-retoques-casos.json" Link="imagem-retoques-casos.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\packages\converter-core\musica-casos\*.json">
       <Link>musica-casos\%(Filename)%(Extension)</Link>
@@ -56,6 +58,20 @@
     <ProjectReference Include="..\..\src\SmellsLikeTech.Converter.Engine.Documents\SmellsLikeTech.Converter.Engine.Documents.csproj" />
     <ProjectReference Include="..\..\src\SmellsLikeTech.Converter.Engine.Studio\SmellsLikeTech.Converter.Engine.Studio.csproj" />
     <ProjectReference Include="..\..\src\SmellsLikeTech.Converter.Engine.Music\SmellsLikeTech.Converter.Engine.Music.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../src/SmellsLikeTech.Converter.Desktop/Services/PlayerAdvancedAudio.cs" Link="PlayerAdvancedAudio.cs" />
+    <Compile Include="../../src/SmellsLikeTech.Converter.Desktop/Services/PlayerFfmpegMedia.cs" Link="PlayerFfmpegMedia.cs" />
+    <Compile Include="../../src/SmellsLikeTech.Converter.Desktop/Services/PlayerSound.cs" Link="PlayerSound.cs" />
+    <Compile Include="../../src/SmellsLikeTech.Converter.Desktop/Services/PlayerVideoDsp.cs" Link="PlayerVideoDsp.cs" />
+    <Compile Include="../../src/SmellsLikeTech.Converter.Desktop/Services/PlayerProcessedVideo.cs" Link="PlayerProcessedVideo.cs" />
+    <Compile Include="../../src/SmellsLikeTech.Converter.Desktop/Services/PlayerVideoGpu.cs" Link="PlayerVideoGpu.cs" />
+    <Compile Include="../../src/SmellsLikeTech.Converter.Desktop/Services/PlayerMfMedia.cs" Link="PlayerMfMedia.cs" />
+    <Compile Include="../../src/SmellsLikeTech.Converter.Desktop/Services/PlayerVideoColor.cs" Link="PlayerVideoColor.cs" />
+    <Compile Include="../../src/SmellsLikeTech.Converter.Desktop/Services/PlayerLaunch.cs" Link="PlayerLaunch.cs" />
+    <Compile Include="../../src/SmellsLikeTech.Converter.Desktop/Services/LaunchRequest.cs" Link="LaunchRequest.cs" />
+    <PackageReference Include="Vortice.Direct2D1" Version="3.8.3" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
   </ItemGroup>
   <ItemGroup Condition="Exists('../../../laboratorio/imagem/SltiUpscalerTests.cs')">
     <Compile Include="../../../laboratorio/imagem/SltiUpscalerTests.cs" Link="SltiUpscalerTests.cs" />

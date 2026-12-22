@@ -43,6 +43,9 @@ public sealed class ConversionQueue : IAsyncDisposable
         pump = Task.Run(PumpAsync);
     }
 
+    /// <summary>Disparado quando um novo job entra na fila (antes de iniciar o processamento).</summary>
+    public event EventHandler<ConversionJob>? JobEnqueued;
+
     /// <summary>Disparado a cada mudanca relevante de um job.</summary>
     public event EventHandler<JobSnapshot>? JobChanged;
 
@@ -98,6 +101,7 @@ public sealed class ConversionQueue : IAsyncDisposable
         }
 
         log.Write(LogChannel.Jobs, $"{job.Id:N} enfileirado · {job.Operation} · {job.Options.Summary()}");
+        JobEnqueued?.Invoke(this, job);
         Notify(job);
         QueueChanged?.Invoke(this, EventArgs.Empty);
         signal.Release();

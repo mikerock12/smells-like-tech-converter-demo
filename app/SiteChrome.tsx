@@ -10,11 +10,17 @@ import { SeletorDeIdioma, Texto } from "./IdiomaDoSite";
  * âncoras, porque agora existem páginas de verdade para cada assunto.
  */
 
-type Page = "home" | "converter" | "estudio" | "ferramentas" | "precos" | "plugin" | "aplicativo" | "chave" | "conta" | "outra";
+type Page = "home" | "converter" | "estudio" | "estudio-imagem" | "estudio-musical" | "ferramentas" | "precos" | "plugin" | "aplicativo" | "chave" | "conta" | "cloud" | "player" | "documento" | "outra";
 
 const links: { href: string; rotulo: string; pagina: Page }[] = [
-  { href: "/estudio", rotulo: "Estúdio", pagina: "estudio" },
+  { href: "/player", rotulo: "SLT Player", pagina: "player" },
+  // Os três estúdios lado a lado, com o mesmo peso: cada um leva aos outros dois.
+  { href: "/estudio", rotulo: "Estúdio de Vídeo", pagina: "estudio" },
+  { href: "/editor/imagem", rotulo: "Estúdio de Imagem", pagina: "estudio-imagem" },
+  { href: "/estudio/musica", rotulo: "Estúdio Musical", pagina: "estudio-musical" },
+  { href: "/editor/documento", rotulo: "Documentos", pagina: "documento" },
   { href: "/ferramentas", rotulo: "Ferramentas", pagina: "ferramentas" },
+  { href: "/cloud-sync", rotulo: "SLT Cloud", pagina: "cloud" },
   { href: "/precos", rotulo: "Preços", pagina: "precos" },
   { href: "/plugin", rotulo: "Plugin", pagina: "plugin" },
   { href: "/aplicativo", rotulo: "Aplicativo", pagina: "aplicativo" },
@@ -41,7 +47,7 @@ export function SiteHeader({ page }: { page: Page }) {
       </nav></AtributosTraduzidos>
       <div className="site-header-acoes">
         <SeletorDeIdioma />
-        {page === "converter" || page === "estudio" ? (
+        {page === "converter" || page === "estudio" || page === "estudio-imagem" || page === "estudio-musical" ? (
           <a className="header-cta header-cta--quiet" href="/">
             <span className="voltar-idioma" aria-hidden="true">←</span><Texto mensagem={" Início"} />
           </a>
@@ -85,6 +91,7 @@ export function SiteFooter() {
         <p><Texto mensagem={"Conversões úteis, simples e privadas."} /></p>
         <AtributosTraduzidos atributos={["aria-label"]}><nav className="footer-links" aria-label="Rodapé">
           <a href="/ferramentas"><Texto mensagem={"Ferramentas"} /></a>
+          <a href="/cloud-sync"><Texto mensagem={"SLT Cloud"} /></a>
           <a href="/precos"><Texto mensagem={"Preços"} /></a>
           <a href="/conta"><Texto mensagem={"Minha conta"} /></a>
           <a href="/chave"><Texto mensagem={"Ativar uma chave"} /></a>

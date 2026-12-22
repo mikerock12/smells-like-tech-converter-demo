@@ -6,13 +6,8 @@ import kotlin.math.pow
 /**
  * O som de uma figurinha: de onde veio, o trecho usado e os efeitos de edição rápida.
  *
- * O WhatsApp lançou as figurinhas com som em 24/11/2026, mas ainda não abriu a API para
- * apps de terceiros (resposta oficial em WhatsApp/stickers#1163: "isn't available yet ...
- * on our roadmap"). Decisão do titular em 28/11: preparar tudo agora e ligar o envio
- * automático quando a API sair. O som fica no projeto da figurinha, já no formato que o
- * próprio WhatsApp usa nas figurinhas com som (Ogg Opus mono), e o pacote continua indo
- * ao WhatsApp como hoje, em WebP.
- *
+ * O contrato de WhatsApp/stickers (Android, Sticker sounds) aceita até 10 s
+ * para os dois tipos. Só o trecho processado vai para o provedor.
  * Kotlin puro, sem nada do Android: as contas e o comando do FFmpeg são testados na JVM.
  */
 data class SomDaFigurinha(
@@ -24,27 +19,30 @@ data class SomDaFigurinha(
     val efeitos: EfeitosDoSom = EfeitosDoSom(),
     /** Crédito e licença quando veio da galeria livre (Openverse/Wikimedia Commons). */
     val credito: String? = null,
+    /**
+     * Com [Origem.VIDEO], a camada de vídeo cujo áudio acompanha a figurinha ("principal" ou o id
+     * da camada). O trecho não é escolhido à parte: segue o corte da camada, para o som tocar
+     * sempre nas mesmas minutagens da cena.
+     */
+    val camada: String? = null,
 ) {
-    enum class Origem { GALERIA, CATALOGO_LIVRE, GRAVACAO }
+    enum class Origem { GALERIA, CATALOGO_LIVRE, GRAVACAO, VIDEO }
+
+    /** O som acompanha o trecho de uma camada de vídeo. */
+    val doVideo: Boolean get() = origem == Origem.VIDEO
 
     companion object {
-        /** Som que vem de vídeo: cerca de 5 s no WhatsApp; de foto, até 10 s (relatos da beta 2.26.47). */
-        const val DURACAO_MAX_ANIMADA = 5.0
-        const val DURACAO_MAX_ESTATICA = 10.0
+        const val DURACAO_MAX = 10.0
         const val DURACAO_PADRAO = 3.0
         const val TAXA = 48_000
-        /** O WhatsApp descarta o som com `audio/ogg` puro: precisa ser Opus. */
-        const val MIME = "audio/ogg; codecs=opus"
+        const val MIME = "audio/ogg"
         const val BITRATE_KBPS = 32
-        /** O áudio da figurinha com som fica em torno de 1 MB no máximo nas amostras públicas. */
         const val MAX_BYTES = 1_000_000
-
-        fun duracaoMaxima(animada: Boolean) = if (animada) DURACAO_MAX_ANIMADA else DURACAO_MAX_ESTATICA
     }
 
     /** O trecho dentro do que cabe na figurinha. */
-    fun normalizado(animada: Boolean, duracaoDaFonte: Double): SomDaFigurinha {
-        val max = duracaoMaxima(animada)
+    fun normalizado(duracaoDaFonte: Double): SomDaFigurinha {
+        val max = SomDaFigurinha.DURACAO_MAX
         val ini = inicio.coerceIn(0.0, (duracaoDaFonte - 0.1).coerceAtLeast(0.0))
         val dur = duracao.coerceIn(0.1, minOf(max, (duracaoDaFonte - ini).coerceAtLeast(0.1)))
         return copy(inicio = ini, duracao = dur, efeitos = efeitos.normalizado())
@@ -143,22 +141,52 @@ object EdicaoDoSom {
     fun duracaoFinal(som: SomDaFigurinha) = som.duracao / som.efeitos.normalizado().velocidade
 
     /**
+     * O áudio de uma camada de vídeo, em laço com a animação: começa no início do corte da
+     * camada e dura o mesmo que um ciclo da figurinha. Quando a cena acaba antes do ciclo
+     * (a camada some e a composição continua), o restante fica em silêncio. Assim, a cada
+     * repetição, o som recomeça junto com o primeiro quadro.
+     */
+    fun trechoDoVideo(som: SomDaFigurinha, inicioDaCamada: Double, fimDaCamada: Double, laco: Double): SomDaFigurinha {
+        val ciclo = laco.coerceIn(0.1, SomDaFigurinha.DURACAO_MAX)
+        val ini = inicioDaCamada.coerceAtLeast(0.0)
+        val cena = (fimDaCamada - ini).coerceAtLeast(0.1)
+        return som.copy(inicio = ini, duracao = minOf(cena, ciclo).coerceIn(0.1, SomDaFigurinha.DURACAO_MAX))
+    }
+
+    /**
      * Os argumentos do FFmpeg: corta o trecho, aplica os efeitos e grava Ogg Opus mono, sem
      * capa de vídeo (sem `-vn` o FFmpeg pode embutir um fluxo Theora e o WhatsApp descarta o som).
      */
-    fun comando(entrada: String, saida: String, som: SomDaFigurinha, animada: Boolean): List<String> {
-        val max = SomDaFigurinha.duracaoMaxima(animada)
-        val final = minOf(max, duracaoFinal(som))
+    fun comando(entrada: String, saida: String, som: SomDaFigurinha, laco: Double? = null): List<String> {
+        val max = SomDaFigurinha.DURACAO_MAX
+        // Em laço com a animação, o resultado tem exatamente um ciclo: completa com silêncio
+        // (apad) ou corta o que passar, mesmo depois de mudar a velocidade.
+        val ciclo = laco?.coerceIn(0.1, max)
+        val final = ciclo ?: minOf(max, duracaoFinal(som))
+        val cadeia = filtros(som.efeitos) + if (ciclo != null) ",apad" else ""
         return listOf(
             "-hide_banner", "-y",
             "-ss", n(som.inicio), "-t", n(som.duracao),
             "-i", entrada,
-            "-vn", "-map", "0:a:0",
-            "-af", filtros(som.efeitos),
+            "-vn", "-map", "0:a:0", "-map_metadata", "-1", "-map_chapters", "-1",
+            "-af", cadeia,
             "-t", n(final),
             "-c:a", "libopus", "-b:a", "${SomDaFigurinha.BITRATE_KBPS}k", "-ac", "1", "-ar", "${SomDaFigurinha.TAXA}",
             "-application", "audio",
             "-f", "ogg", saida,
         )
     }
+
+    /**
+     * Guarda só o áudio do trecho da camada de vídeo, para o projeto reabrir com o mesmo som
+     * (o vídeo guardado no projeto é mudo). O arquivo começa no início do corte, como o vídeo.
+     */
+    fun comandoDoAudioDoTrecho(video: String, saida: String, inicio: Double, segundos: Double): List<String> = listOf(
+        "-hide_banner", "-y",
+        "-ss", n(inicio.coerceAtLeast(0.0)), "-t", n(segundos.coerceIn(0.1, SomDaFigurinha.DURACAO_MAX)),
+        "-i", video,
+        "-vn", "-map", "0:a:0", "-map_metadata", "-1", "-map_chapters", "-1",
+        "-c:a", "aac", "-b:a", "192k",
+        "-f", "mp4", saida,
+    )
 }

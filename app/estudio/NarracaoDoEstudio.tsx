@@ -16,7 +16,7 @@ export default function NarracaoDoEstudio({adicionar,instante,projeto,desabilita
  return <details className="estudio__detalhe"><summary><Texto mensagem={"Narrar com Kokoro na linha do tempo"} /></summary>
   <label className="estudio__campo"><Texto mensagem={"Texto da narração"} /><textarea maxLength={50000} value={texto} disabled={ocupado} onChange={e=>setTexto(e.target.value)} /></label>
   <label className="estudio__campo"><Texto mensagem={"Voz"} /><select value={voz} onChange={e=>setVoz(e.target.value)} disabled={ocupado}>{VOZES.map(v=><option key={v.id} value={v.id}>{v.nome}</option>)}</select></label>
-  <label className="estudio__campo"><Texto mensagem={"Velocidade da fala"} /><input type="range" min={-10} max={10} value={rate} onChange={e=>setRate(Number(e.target.value))} disabled={ocupado}/></label>
+  <label className="estudio__campo"><Texto mensagem={"Velocidade da fala"} /> <output>{rate > 0 ? `+${rate}` : rate}</output><input type="range" min={-10} max={10} value={rate} onChange={e=>setRate(Number(e.target.value))} disabled={ocupado}/></label>
   <p><Texto mensagem={"A narração entra no cursor ("} />{instante.toFixed(1)}<Texto mensagem={" s) e pode ser cortada, movida e mixada na aba Áudio."} /></p>
   <button type="button" className="button" disabled={ocupado||desabilitado||!texto.trim()} onClick={async()=>{
    const restante=restanteHoje(plano,"narracao");

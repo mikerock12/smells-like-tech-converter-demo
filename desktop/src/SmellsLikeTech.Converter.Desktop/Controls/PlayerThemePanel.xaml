@@ -1,0 +1,99 @@
+<UserControl
+    x:Class="SmellsLikeTech.Converter.Desktop.Controls.PlayerThemePanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:i="using:SmellsLikeTech.Converter.Desktop">
+    <Expander x:Name="PanelExpander"
+              Header="{i:Traducao Original='Aparência e atalhos'}"
+              HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Stretch"
+              AutomationProperties.Name="{i:Traducao Original='Aparência e atalhos do Player'}">
+        <StackPanel Spacing="12" Padding="4">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <ComboBox x:Name="PresetBox"
+                          Header="{i:Traducao Original='Tema do Player'}"
+                          AutomationProperties.Name="{i:Traducao Original='Predefinição de tema'}"
+                          MinWidth="150"
+                          SelectionChanged="OnPresetChanged" />
+                <TextBox x:Name="AccentBox"
+                         Header="{i:Traducao Original='Cor de acento'}"
+                         AutomationProperties.Name="{i:Traducao Original='Cor de acento'}"
+                         PlaceholderText="#ffad56"
+                         MaxLength="7"
+                         MinWidth="105"
+                         LostFocus="OnCustomFieldChanged" />
+                <TextBox x:Name="BackgroundBox"
+                         Header="{i:Traducao Original='Cor de fundo'}"
+                         AutomationProperties.Name="{i:Traducao Original='Cor de fundo'}"
+                         PlaceholderText="#18181f"
+                         MaxLength="7"
+                         MinWidth="105"
+                         LostFocus="OnCustomFieldChanged" />
+                <ComboBox x:Name="BorderStyleBox"
+                          Header="{i:Traducao Original='Borda'}"
+                          AutomationProperties.Name="{i:Traducao Original='Estilo de borda'}"
+                          MinWidth="130"
+                          SelectionChanged="OnCustomComboChanged">
+                    <ComboBoxItem Tag="straight" Content="{i:Traducao Original='Reta'}" />
+                    <ComboBoxItem Tag="rounded" Content="{i:Traducao Original='Arredondada'}" />
+                    <ComboBoxItem Tag="soft" Content="{i:Traducao Original='Suave'}" />
+                </ComboBox>
+                <NumberBox x:Name="RadiusBox"
+                           Header="{i:Traducao Original='Raio da borda'}"
+                           AutomationProperties.Name="{i:Traducao Original='Raio da borda'}"
+                           Minimum="0" Maximum="24" SmallChange="2"
+                           SpinButtonPlacementMode="Inline"
+                           ValueChanged="OnCustomNumberChanged" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <ComboBox x:Name="DensityBox"
+                          Header="{i:Traducao Original='Densidade'}"
+                          AutomationProperties.Name="{i:Traducao Original='Densidade da interface'}"
+                          MinWidth="130"
+                          SelectionChanged="OnCustomComboChanged">
+                    <ComboBoxItem Tag="compact" Content="{i:Traducao Original='Compacta'}" />
+                    <ComboBoxItem Tag="normal" Content="{i:Traducao Original='Padrão'}" />
+                    <ComboBoxItem Tag="comfortable" Content="{i:Traducao Original='Espaçosa'}" />
+                </ComboBox>
+                <NumberBox x:Name="OpacityBox"
+                           Header="{i:Traducao Original='Opacidade (%)'}"
+                           AutomationProperties.Name="{i:Traducao Original='Opacidade dos controles'}"
+                           Minimum="50" Maximum="100" SmallChange="5"
+                           SpinButtonPlacementMode="Inline"
+                           ValueChanged="OnCustomNumberChanged" />
+                <ComboBox x:Name="ControlSizeBox"
+                          Header="{i:Traducao Original='Tamanho dos controles'}"
+                          AutomationProperties.Name="{i:Traducao Original='Tamanho dos controles'}"
+                          MinWidth="140"
+                          SelectionChanged="OnCustomComboChanged">
+                    <ComboBoxItem Tag="small" Content="{i:Traducao Original='Pequeno'}" />
+                    <ComboBoxItem Tag="medium" Content="{i:Traducao Original='Médio'}" />
+                    <ComboBoxItem Tag="large" Content="{i:Traducao Original='Grande'}" />
+                </ComboBox>
+                <Button Content="{i:Traducao Original='Restaurar tema padrão'}"
+                        AutomationProperties.Name="{i:Traducao Original='Restaurar tema padrão'}"
+                        VerticalAlignment="Bottom"
+                        Click="OnResetTheme" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <ComboBox x:Name="ShortcutActionBox"
+                          Header="{i:Traducao Original='Atalhos de teclado'}"
+                          AutomationProperties.Name="{i:Traducao Original='Ação do atalho'}"
+                          MinWidth="210"
+                          SelectionChanged="OnShortcutActionChanged" />
+                <TextBox x:Name="ShortcutBindingBox"
+                         Header="{i:Traducao Original='Tecla'}"
+                         AutomationProperties.Name="{i:Traducao Original='Tecla do atalho'}"
+                         IsReadOnly="True"
+                         MinWidth="130"
+                         PreviewKeyDown="OnCaptureShortcut" />
+                <Button Content="{i:Traducao Original='Restaurar atalhos padrão'}"
+                        AutomationProperties.Name="{i:Traducao Original='Restaurar atalhos padrão'}"
+                        VerticalAlignment="Bottom"
+                        Click="OnResetShortcuts" />
+            </StackPanel>
+        </StackPanel>
+    </Expander>
+</UserControl>

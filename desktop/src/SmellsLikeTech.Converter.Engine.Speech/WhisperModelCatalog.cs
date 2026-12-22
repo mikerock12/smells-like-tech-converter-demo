@@ -3,9 +3,14 @@ using SmellsLikeTech.Converter.Core.Abstractions;
 namespace SmellsLikeTech.Converter.Engine.Speech;
 
 /// <summary>Modelo Whisper previsto, com tamanho aproximado e origem para instalacao sob demanda.</summary>
+/// <remarks>
+/// <see cref="DisplayName"/> é o benefício que a pessoa escolhe ("Equilibrado"); o nome do modelo
+/// fica em <see cref="TechnicalName"/>, mostrado em texto secundário (pedido de 18/12/2026).
+/// </remarks>
 public sealed record WhisperModelDescriptor(
     string Id,
     string DisplayName,
+    string TechnicalName,
     string FileName,
     long ApproximateBytes,
     string DownloadUrl,
@@ -25,17 +30,21 @@ public sealed class WhisperModelCatalog(string modelsDirectory) : ISpeechModelCa
     /// </summary>
     public static IReadOnlyList<WhisperModelDescriptor> Descriptors { get; } =
     [
-        new("tiny", "Tiny", "ggml-tiny.bin", 78L * 1024 * 1024, BaseUrl + "ggml-tiny.bin",
+        new("tiny", "Mais leve", "Whisper Tiny", "ggml-tiny.bin", 78L * 1024 * 1024, BaseUrl + "ggml-tiny.bin",
             "O mais rápido e o menos preciso. Serve para testar o fluxo."),
-        new("base", "Base", "ggml-base.bin", 148L * 1024 * 1024, BaseUrl + "ggml-base.bin",
+        new("base", "Rápido", "Whisper Base", "ggml-base.bin", 148L * 1024 * 1024, BaseUrl + "ggml-base.bin",
             "Rápido (~0,2x a duração do áudio), mas erra nomes próprios e fala regional."),
-        new("small", "Small", "ggml-small.bin", 488L * 1024 * 1024, BaseUrl + "ggml-small.bin",
+        new("small", "Equilibrado (recomendado)", "Whisper Small", "ggml-small.bin", 488L * 1024 * 1024, BaseUrl + "ggml-small.bin",
             "Equilíbrio recomendado: bom português em ~0,6x a duração do áudio."),
-        new("medium", "Medium", "ggml-medium.bin", 1_530L * 1024 * 1024, BaseUrl + "ggml-medium.bin",
+        new("medium", "Alta qualidade", "Whisper Medium", "ggml-medium.bin", 1_530L * 1024 * 1024, BaseUrl + "ggml-medium.bin",
             "Alta precisão, inclusive sotaque e nomes de lugares. Leva ~1,7x a duração do áudio."),
-        new("large", "Large v3", "ggml-large-v3.bin", 3_100L * 1024 * 1024, BaseUrl + "ggml-large-v3.bin",
+        new("large", "Qualidade máxima", "Whisper Large v3", "ggml-large-v3.bin", 3_100L * 1024 * 1024, BaseUrl + "ggml-large-v3.bin",
             "A melhor qualidade e a mais lenta. Sem GPU, reserve várias vezes a duração do áudio.")
     ];
+
+    /// <summary>O nome técnico do modelo ("Whisper Small"), para o texto secundário.</summary>
+    public static string TechnicalNameOf(string modelId) =>
+        Descriptors.FirstOrDefault(item => item.Id == modelId)?.TechnicalName ?? modelId;
 
     /// <summary>Ordem de qualidade, do mais simples ao melhor.</summary>
     private static int QualityRank(string modelId) => modelId switch

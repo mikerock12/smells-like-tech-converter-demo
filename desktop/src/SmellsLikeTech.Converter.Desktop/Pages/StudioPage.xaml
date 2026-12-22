@@ -22,7 +22,7 @@
 
         <Grid Grid.Row="0" Margin="0,0,0,12">
             <StackPanel Spacing="2">
-                <TextBlock Text="{idiomas:Traducao Original='ESTÚDIO'}" Style="{StaticResource SectionTitleStyle}" Margin="0" />
+                <TextBlock Text="{idiomas:Traducao Original='Estúdio de Vídeo'}" Style="{StaticResource SectionTitleStyle}" Margin="0" />
                 <Button x:Name="DestinationButton" Click="OnChangeDestination" Padding="0" Background="Transparent" BorderThickness="0" Visibility="Collapsed">
                     <StackPanel>
                         <TextBlock x:Name="DestinationTitle" FontSize="20" FontWeight="SemiBold" />

@@ -88,6 +88,9 @@ public sealed partial class StudioPage
         try
         {
             File.Delete(ProjectFile);
+            if (File.Exists(CloudIdFile)) File.Delete(CloudIdFile);
+            var metaFile = Path.Combine(Path.GetDirectoryName(ProjectFile)!, "meta.json");
+            if (File.Exists(metaFile)) File.Delete(metaFile);
         }
         catch (IOException)
         {
@@ -341,6 +344,9 @@ public sealed partial class StudioPage
         abrir.Click += (_, _) => ShellHelper.RevealInExplorer(caminho);
         painel.Children.Add(abrir);
 
+        var abrirNoPlayer = new Button { Content = Linguagem.T("Abrir no SLT Player"), HorizontalAlignment = HorizontalAlignment.Stretch };
+        painel.Children.Add(abrirNoPlayer);
+
         painel.Children.Add(new TextBlock { Text = Linguagem.T("Conte como foi"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         painel.Children.Add(Muted("Nome, e-mail e feedback são obrigatórios. A mensagem abre no seu app de e-mail."));
         var nome = new TextBox { Header = Linguagem.T("Seu nome") };
@@ -369,6 +375,12 @@ public sealed partial class StudioPage
             Content = new ScrollViewer { Content = painel, MaxHeight = 640, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
             CloseButtonText = Linguagem.T("Fechar"),
             XamlRoot = raiz
+        };
+        abrirNoPlayer.Click += async (_, _) =>
+        {
+            dialogo.Hide();
+            PlayerHandoffService.OfferReturnToPlayer(caminho);
+            if (App.MainWindow is MainWindow main) await main.OpenPlayerAsync([caminho]);
         };
         dialogo.Closed += (_, _) =>
         {

@@ -5,6 +5,8 @@ import "./globals.css";
 
 import RegistroDoApp from "./RegistroDoApp";
 import { IdiomaDoSite } from "./IdiomaDoSite";
+import GuardaDeRecuperacao from "./GuardaDeRecuperacao";
+import IndicadorSltCloud from "./IndicadorSltCloud";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -77,7 +79,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
       </head>
       <body className={`${geistSans.variable} ${geistMono.variable}`}>
-        <IdiomaDoSite>{children}</IdiomaDoSite>
+        <IdiomaDoSite>
+          {children}
+          <GuardaDeRecuperacao />
+          <IndicadorSltCloud />
+        </IdiomaDoSite>
         <RegistroDoApp />
       </body>
     </html>

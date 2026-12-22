@@ -173,4 +173,61 @@ class TelaDaMusicaTest {
             atividade.finish()
         }
     }
+
+    /** As ondas das faixas seguem volume e efeitos, e a barra leva a linha do tempo para a direita. */
+    @Test fun ondasSeguemVolumeEEfeitosEABarraRola() {
+        val biblioteca = BibliotecaDaMusica(contexto)
+        val p = Musica.projetoDoModelo("vazio", "projeto-ondas", "Ondas")
+        val quadros = 48000 * 40
+        val midia = MidiaMusical("seno", "Seno.wav", "wav", 48000, 1, quadros.toLong())
+        val clipe = ClipeMusical("clipe-seno", "seno", 0, 0, quadros.toLong(), nome = "Seno")
+        val projeto = p.copy(midias = listOf(midia), faixas = listOf(p.faixas[0].copy(nome = "Teste", clipes = listOf(clipe))))
+        EscritorDeWav(biblioteca.midia(p.id, "seno"), 1, 48000).use { it.escrever(FloatArray(quadros) { i -> (0.4 * sin(2 * Math.PI * 440 * i / 48000)).toFloat() }) }
+        biblioteca.salvar(projeto)
+        lateinit var modelo: MusicaViewModel
+        i.runOnMainSync { modelo = MusicaViewModel(app); modelo.definirSalvamentoAutomatico(false) }
+        val atividade = i.startActivitySync(Intent().setClassName(contexto.packageName, "br.com.smellsliketech.converter.EditorDeTesteActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as ComponentActivity
+        fun pico(): Float {
+            var v = -1f
+            i.runOnMainSync { v = modelo.ondasDasFaixas[modelo.projeto!!.faixas[0].id]?.maxOrNull() ?: -1f }
+            return v
+        }
+        fun esperarPico(esperado: Float) {
+            val limite = SystemClock.uptimeMillis() + 30_000
+            while (SystemClock.uptimeMillis() < limite) {
+                if (kotlin.math.abs(pico() - esperado) < 0.02f) return
+                Thread.sleep(100)
+            }
+            error("A onda não chegou a $esperado: ${pico()}")
+        }
+        try {
+            i.runOnMainSync { atividade.setContent { TemaDoConverter { TelaDaMusica(modelo, true, {}, {}) } }; modelo.abrir(projeto) }
+            // Pan no centro: cada lado leva o seno a ~0,4 × ganho de pan.
+            val limite = SystemClock.uptimeMillis() + 30_000
+            while (pico() <= 0f && SystemClock.uptimeMillis() < limite) Thread.sleep(100)
+            val cheio = pico()
+            assertTrue("pico inicial $cheio", cheio in 0.2f..0.45f)
+            val faixa = modelo.projeto!!.faixas[0].id
+            i.runOnMainSync { modelo.mudarFaixa(faixa) { it.copy(ganhoDb = Musica.percentualParaVolume(50.0)) } }
+            esperarPico(cheio / 2)
+            i.runOnMainSync { modelo.mudarFaixa(faixa) { it.copy(efeitos = listOf(EfeitoMusical("fx-ganho", "ganho", true, mapOf("ganhoDb" to 6.0)))) } }
+            esperarPico(cheio / 2 * 1.9953f)
+            // A barra de rolagem existe e leva a linha do tempo até o fim.
+            val barra = no("Rolar a linha do tempo")
+            no("Acompanhar a reprodução")
+            val b = Rect().also { barra.getBoundsInScreen(it) }
+            val inicio = SystemClock.uptimeMillis()
+            fun toque(acao: Int, x: Float) {
+                val propriedades = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_FINGER })
+                val coordenadas = arrayOf(MotionEvent.PointerCoords().apply { this.x = x; y = b.exactCenterY(); pressure = 1f; size = 1f })
+                MotionEvent.obtain(inicio, SystemClock.uptimeMillis(), acao, 1, propriedades, coordenadas, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0).also { i.sendPointerSync(it); it.recycle() }
+            }
+            toque(MotionEvent.ACTION_DOWN, b.right - 4f); toque(MotionEvent.ACTION_UP, b.right - 4f)
+            i.waitForIdleSync(); Thread.sleep(600)
+            fotografar("musica-ondas.png")
+        } finally {
+            biblioteca.apagar(p.id)
+            atividade.finish()
+        }
+    }
 }

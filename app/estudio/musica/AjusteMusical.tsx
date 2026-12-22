@@ -34,5 +34,17 @@ export function AjusteMusical({ valor, min, max, passo, relativo = false, passoD
     <input type="range" className={vertical ? "musica__vertical" : undefined} min={min} max={max} step={passoDaBarra ?? (relativo ? "any" : passo)} value={valor}
       aria-label={rotulo} aria-valuetext={textoDoValor} onChange={(e) => mudar(Number(e.target.value))} onDoubleClick={padrao === undefined ? undefined : () => mudar(padrao)} />
   );
-  return <span className={`musica__ajuste${vertical ? " musica__ajuste--vertical" : ""}`}>{vertical ? <>{mais}{barra}{menos}</> : <>{menos}{barra}{mais}</>}</span>;
+  // O número sempre à vista: sem ele o usuário não sabe quanto de ganho ou efeito está aplicando.
+  const numero = <output className="musica__valor" aria-hidden="true">{textoDoValor ?? valorLegivel(valor, min, max)}</output>;
+  return <span className={`musica__ajuste${vertical ? " musica__ajuste--vertical" : ""}`}>{vertical ? <>{mais}{barra}{menos}{numero}</> : <>{menos}{barra}{mais}{numero}</>}</span>;
+}
+
+/** Casas decimais pela extensão da escala: 0–1 em porcentagem, até 10 com centésimos, até 100 com décimos. */
+export function valorLegivel(valor: number, min: number, max: number): string {
+  const extensao = Math.abs(max - min);
+  const formatar = (v: number, casas: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: casas });
+  if (extensao <= 2) return `${formatar(valor * 100, 0)}%`;
+  if (extensao > 100) return formatar(valor, 0);
+  if (extensao > 10) return formatar(valor, 1);
+  return formatar(valor, 2);
 }

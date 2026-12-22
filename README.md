@@ -11,7 +11,7 @@ Marcas não são concedidas pela licença do código.
 
 ## O que está aqui — e o que não está
 
-Snapshot dos clientes do commit `86108c49b8e282e5c350d818db7080d7ca758314`, sem histórico do repositório privado.
+Snapshot dos clientes do commit `2e15fc0470e5d2db03b0cf6accb76c5f54bffb6c`, sem histórico do repositório privado.
 Não inclui servidor de cobrança, contas, administração, banco, dados de clientes,
 configuração Cloudflare, chaves de assinatura ou segredos.
 Os catálogos públicos e verificadores locais de licença fazem parte dos clientes.
@@ -28,11 +28,12 @@ Conversões continuam locais; preparar narração offline exige baixar os pesos 
 (~321 MB) e aguardar os avisos de cache pronto. Limpar esse cache exige novo preparo.
 Licenciamento comercial não é ativado por esta demonstração; nenhum checkout real está incluído.
 
-Windows: .NET 10/Windows 10 2004+, Python 3.14+; `npm run kokoro:windows`,
+Windows: .NET 10/Windows 10 2004+, Rust, Python 3.14+; `npm run kokoro:windows`,
+`pwsh scripts/libjxl-windows.ps1`,
 `dotnet test desktop/tests/SmellsLikeTech.Converter.Tests`, depois `dotnet publish`
 dos projetos Desktop e Bridge. Instaladores: receitas Inno Setup em desktop/installer.
 
-Android: JDK 17, SDK/build-tools 36, Python 3.14+; `npm run kokoro:android`.
+Android: JDK 17, SDK/build-tools 36, Rust com os alvos Android (docs/player/RUNBOOK.md), Python 3.14+; `npm run kokoro:android`.
 Compile o FFmpeg por `android/nativos/compilar.sh` para as três ABIs e copie os
 resultados para android/app/src/main/jniLibs/ABI/libffmpeg.so; então, em android,
 `gradlew :app:assembleSitePrevia`. Use sua própria chave para distribuir uma versão modificada.

@@ -38,6 +38,15 @@ export type Apresentacao = {
   recursosDaSeparacaoMusical?: string[];
   /** Restaurador de áudio (plugin 0.9.17+): versões do contrato e perfis aceitos. */
   restauracaoDeAudio?: { versoes: number[]; perfis: string[]; neural: boolean; backend: string };
+  /** Capacidades do SLT Player anunciadas pela ponte local (§14 / P12.3). */
+  player?: {
+    protocolo?: "slt.player.v1"; capabilities?: boolean; fontesRemotas?: boolean; imagensTecnicas?: boolean;
+    disponivel: boolean;
+    versaoContrato: number;
+    comandos: string[];
+    formatos: string[];
+    tamanhoMaximoBytes: number;
+  };
   maquina: Maquina;
   operacoes: Operacao[];
   pastaDeSaida: string;

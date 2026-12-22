@@ -13,7 +13,9 @@ internal static class PreviewMedia
         {
             source = player.Source as MediaSource;
             if (player.PlaybackSession.CanPause) player.Pause();
-            element.Source = null;
+            // Um valor local nulo é reaplicado ao próximo player por SetMediaPlayer.
+            // Remova o valor local para preservar a fonte ao trocar de aba.
+            element.ClearValue(MediaPlayerElement.SourceProperty);
         }
         catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
         finally

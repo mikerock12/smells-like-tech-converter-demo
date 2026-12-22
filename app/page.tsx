@@ -55,8 +55,9 @@ const lugares = [
 /** O que o app para Android faz, para a seção da página inicial. */
 const NO_ANDROID = [
   { icone: "⇄", titulo: "Converter tudo", texto: "Imagem, vídeo, áudio, PDF e documentos, inclusive HEIC do iPhone, direto da galeria ou do WhatsApp." },
-  { icone: "✦", titulo: "Estúdio de vídeo", texto: "Reels, TikTok e Shorts com cortes, textos, efeitos, música e fundo removido." },
-  { icone: "♫", titulo: "Criação musical", texto: "Grave e separe faixas por IA, ajuste tempo e tom, identifique BPM e iguale o ritmo entre elas." },
+  { icone: "✦", titulo: "Estúdio de Vídeo", texto: "Reels, TikTok e Shorts com cortes, textos, efeitos, música e fundo removido." },
+  { icone: "◧", titulo: "Estúdio de Imagem", texto: "Camadas, recorte, composição com fundo, ajustes de cor e remoção de fundo e de objetos." },
+  { icone: "♫", titulo: "Estúdio Musical", texto: "Grave e separe faixas por IA, ajuste tempo e tom, identifique BPM e iguale o ritmo entre elas." },
   { icone: "☺", titulo: "Figurinhas do WhatsApp", texto: "Foto, GIF ou vídeo viram figurinha, com recorte, texto e fundo removido, sem anúncios." },
   { icone: "✎", titulo: "Transcrever e narrar", texto: "Áudio vira texto ou legenda com o Whisper; texto vira áudio com vozes naturais em português." },
   { icone: "▣", titulo: "OCR", texto: "Texto de foto e de PDF escaneado, em português, inglês e espanhol." },
@@ -78,10 +79,26 @@ const CAMINHOS = [
   },
   {
     icone: "✦",
-    titulo: "Criar no estúdio",
+    titulo: "Estúdio de Vídeo",
     descricao: "Monte vídeo, GIF, imagem ou áudio no tamanho certo para Reels, Stories, TikTok, Shorts, Kwai e WhatsApp: cortes, textos e música.",
-    acao: "Abrir o estúdio",
+    acao: "Abrir no Estúdio de Vídeo",
     destino: "/estudio",
+    destaque: true,
+  },
+  {
+    icone: "◧",
+    titulo: "Estúdio de Imagem",
+    descricao: "Camadas, recorte, composição, ajustes de cor, remoção de fundo e de objetos, com projeto que reabre no PC e no celular.",
+    acao: "Abrir no Estúdio de Imagem",
+    destino: "/editor/imagem",
+    destaque: true,
+  },
+  {
+    icone: "♫",
+    titulo: "Estúdio Musical",
+    descricao: "Grave, separe faixas por IA, ajuste tempo e tom, aplique efeitos e mixe a música no navegador.",
+    acao: "Abrir no Estúdio Musical",
+    destino: "/estudio/musica",
     destaque: true,
   },
   {
@@ -145,7 +162,7 @@ export default function Home() {
           <div className="hero-actions">
             <a className="primary-action" href="/converter"><Texto mensagem={"Converter uma mídia "} /><span aria-hidden="true">→</span>
             </a>
-            <a className="primary-action primary-action--secundaria" href="/estudio"><Texto mensagem={"Criar no estúdio "} /><span aria-hidden="true">→</span>
+            <a className="primary-action primary-action--secundaria" href="/estudio"><Texto mensagem={"Estúdio de Vídeo "} /><span aria-hidden="true">→</span>
             </a>
           </div>
         </div>
@@ -192,7 +209,7 @@ export default function Home() {
           <div className="app-android__teste">
             <div>
               <strong>{DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias grátis, com tudo liberado."} /></strong>
-              <p><Texto mensagem={"Instale e use todas as funções por "} />{DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias, sem cartão e sem cadastro. Depois, se quiser continuar, escolha dentro do app: a assinatura de "} />{formatarReais(androidMensal.centavos)}<Texto mensagem={" por mês, que você cancela na própria Google Play, ou a licença vitalícia de "} />{formatarReais(android.centavos)}<Texto mensagem={", paga uma vez. Quem leva o pacote completo ("} />{formatarReais(completo.centavos)}<Texto mensagem={") usa o Android, o Windows e o Pro do site com uma chave só."} /></p>
+              <p><Texto mensagem={"Instale e use todas as funções por "} />{DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias, sem cartão e sem criar conta no app. Depois, se quiser continuar, escolha dentro do app: a assinatura de "} />{formatarReais(androidMensal.centavos)}<Texto mensagem={" por mês, que você cancela na própria Google Play, ou a licença vitalícia de "} />{formatarReais(android.centavos)}<Texto mensagem={", paga uma vez. Quem leva o pacote completo ("} />{formatarReais(completo.centavos)}<Texto mensagem={") usa o Android, o Windows e o Pro do site com uma chave só."} /></p>
             </div>
             <div className="app-android__acoes">
               <BotaoGooglePlay />
@@ -280,7 +297,7 @@ export default function Home() {
             <dd><Texto mensagem={"No navegador, "} />{noNavegador}<Texto mensagem={" ferramentas, limites de volume, mesma qualidade."} /></dd>
           </div>
           <div className="planos-curtos__destaque">
-            <dt><Texto mensagem={"Pro · "} />{formatarReais(mensal.centavos)}<Texto mensagem={"/mês ou "} />{formatarReais(anual.centavos)}<Texto mensagem={"/ano"} /></dt>
+            <dt><Texto mensagem={"Pro · "} />{formatarReais(mensal.centavos)}<Texto mensagem={" por 31 dias ou "} />{formatarReais(anual.centavos)}<Texto mensagem={" por 366 dias"} /></dt>
             <dd><Texto mensagem={"Sem teto, sem renovação automática. Você decide renovar."} /></dd>
           </div>
           <div>
@@ -289,11 +306,11 @@ export default function Home() {
           </div>
           <div>
             <dt><Texto mensagem={"App para Android · "} />{formatarReais(androidMensal.centavos)}<Texto mensagem={"/mês ou "} />{formatarReais(android.centavos)}<Texto mensagem={" vitalício"} /></dt>
-            <dd>{DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias grátis, depois pela Google Play."} /></dd>
+            <dd>{DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias grátis, depois pela Google Play; o mensal renova automaticamente pela Play e se cancela lá."} /></dd>
           </div>
           <div>
-            <dt><Texto mensagem={"Tudo, para sempre · "} />{formatarReais(completo.centavos)}</dt>
-            <dd><Texto mensagem={"Windows, Android e Pro no site e no plugin, uma vez só."} /></dd>
+            <dt><Texto mensagem={"Tudo, para sempre (apps vitalícios + 1 ano de Pro) · "} />{formatarReais(completo.centavos)}</dt>
+            <dd><Texto mensagem={"Windows e Android vitalícios, com 1 ano de Pro no site e no plugin incluído."} /></dd>
           </div>
         </dl>
         <a className="primary-action" href="/precos"><Texto mensagem={"Ver os planos "} /><span aria-hidden="true">→</span>

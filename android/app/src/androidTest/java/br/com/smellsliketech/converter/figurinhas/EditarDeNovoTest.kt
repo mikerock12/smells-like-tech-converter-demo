@@ -8,6 +8,8 @@ import android.graphics.Paint
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -54,6 +56,121 @@ class EditarDeNovoTest {
     }
 
     private fun naTela(bloco: () -> Unit) = instrumentacao.runOnMainSync(bloco)
+
+    /** A prévia final toca o som: o mesmo Opus que o Salvar grava no pacote. */
+    @Test fun previaFinalTocaOMesmoSomQueOSalvarGrava() = runBlocking {
+        val m = modelo()
+        val foto = foto("foto-previa-som.png", 600, 600)
+        val audio = tomDeTeste(contexto.cacheDir)
+        val pacote = m.pacotes.criar("Prévia com som", false)
+        try {
+            naTela { m.abrir(Uri.fromFile(foto)) }
+            esperar { m.ocupado == null && m.previa != null }
+            naTela { m.somDaGaleria(Uri.fromFile(audio)) }
+            esperar { m.trabalhandoNoSom == null }
+            naTela { m.mudarSom { it.copy(inicio = 1.0, duracao = 3.0, efeitos = EfeitosDoSom(velocidade = 1.5)) } }
+            // A prévia ao vivo dos efeitos também toca o som, sem travar.
+            naTela { m.tocarEfeito() }
+            Thread.sleep(1500)
+            naTela { m.pararEfeito() }
+            naTela { m.verComoFica() }
+            Thread.sleep(200)
+            esperar { m.ocupado == null && m.previaFinal != null }
+            val previa = m.previaFinal!!
+            val som = requireNotNull(previa.som) { "a prévia final não preparou o som" }
+            val bytes = som.readBytes()
+            OpusDaFigurinha.validar(bytes)
+            assertFalse("figurinha estática toca o som uma vez", previa.somEmLaco)
+            naTela { m.exibindoPreviaFinal = false; m.salvar(pacote, "") }
+            Thread.sleep(200)
+            esperar { m.ocupado == null && m.origem == null }
+            val salvo = m.pacotes.ler(pacote.id)!!
+            val nome = requireNotNull(salvo.figurinhas.single().nomeDoSom)
+            assertArrayEquals("o pacote recebe o mesmo som da prévia", bytes, m.pacotes.arquivo(salvo, nome).readBytes())
+            assertFalse("o som da prévia é apagado ao fechar o editor", som.exists())
+        } finally {
+            m.pacotes.ler(pacote.id)?.let { m.pacotes.excluir(it) }
+            foto.delete(); audio.delete()
+        }
+    }
+
+    @Test fun somNoPacoteReabreMigraTrocaERemove() = runBlocking {
+        val m = modelo()
+        val foto = foto("foto-som.png", 600, 600)
+        val audio = tomDeTeste(contexto.cacheDir)
+        val pacote = m.pacotes.criar("Som de teste", false)
+        val base = "content://" + ProvedorDeFigurinhas.autoridade(contexto.packageName)
+        val provedor = contexto.contentResolver
+        fun uri(nome: String) = Uri.parse("$base/stickers_asset/${pacote.id}/$nome")
+        fun sons(): List<String?> {
+            val colunas = arrayOf("sticker_file_name", "sticker_emoji", "sticker_accessibility_text", "sticker_sound_file_name")
+            return provedor.query(Uri.parse("$base/stickers/${pacote.id}"), colunas, null, null, null)!!.use { cursor ->
+                val nomes = mutableListOf<String?>()
+                while (cursor.moveToNext()) nomes.add(cursor.getString(cursor.getColumnIndexOrThrow(colunas.last())))
+                nomes
+            }
+        }
+        fun salvar() {
+            naTela { m.salvar(pacote, "") }
+            esperar { m.ocupado == null }
+            assertTrue(m.aviso, m.origem == null)
+        }
+        try {
+            naTela { m.abrir(Uri.fromFile(foto)) }
+            esperar { m.ocupado == null && m.previa != null }
+            naTela { m.somDaGaleria(Uri.fromFile(audio)) }
+            esperar { m.trabalhandoNoSom == null }
+            assertNotNull(m.aviso, m.som)
+            naTela { m.mudarSom { it.copy(inicio = 1.0, duracao = 6.0, efeitos = EfeitosDoSom(velocidade = 0.5)) } }
+            salvar()
+            val salvo = m.pacotes.ler(pacote.id)!!
+            val unica = salvo.figurinhas.single()
+            val nome = requireNotNull(unica.nomeDoSom)
+            val bytes = m.pacotes.arquivo(salvo, nome).readBytes()
+            assertTrue(bytes.size in 1..100_000)
+            assertEquals(listOf(nome, "01-copia2.opus", "01-copia3.opus"), sons())
+            for (som in sons().filterNotNull()) {
+                assertEquals("audio/ogg", provedor.getType(uri(som)))
+                assertArrayEquals(bytes, provedor.openInputStream(uri(som))!!.use { it.readBytes() })
+            }
+            for (outro in listOf("som-original.wav", "som.ogg", "02.opus", "01-copia4.opus", "projetos%2F01%2Fsom.ogg")) {
+                assertTrue(outro, runCatching { provedor.openInputStream(uri(outro))!!.close() }.isFailure)
+            }
+            // Antes da API o projeto guardava o original, mas o som.ogg podia faltar.
+            val json = m.pacotes.arquivo(salvo, Pacotes.ARQUIVO)
+            val antigo = JSONObject(json.readText())
+            antigo.getJSONArray("figurinhas").getJSONObject(0).remove("som")
+            json.writeText(antigo.toString())
+            m.pacotes.arquivo(salvo, nome).delete()
+            val legado = m.pacotes.ler(pacote.id)!!
+            assertTrue(legado.temSom)
+            val migrado = m.pacotes.prepararParaWhatsApp(legado)
+            assertEquals(salvo.versao + 1, migrado.versao)
+            assertEquals(migrado, m.pacotes.prepararParaWhatsApp(migrado))
+            assertEquals(nome, sons().first())
+            naTela { m.editar(migrado, migrado.figurinhas.single()) }
+            esperar { m.ocupado == null && m.editando != null }
+            assertEquals(0.5, m.som!!.efeitos.velocidade, 0.0)
+            assertTrue(m.brutoDoSom!!.segundos > 9)
+            naTela { m.mudarSom { it.copy(inicio = 8.0, duracao = 1.0) } }
+            salvar()
+            val trocado = m.pacotes.ler(pacote.id)!!
+            assertEquals(migrado.versao + 1, trocado.versao)
+            assertTrue(m.pacotes.arquivo(trocado, nome).length() < bytes.size / 2)
+            naTela { m.editar(trocado, trocado.figurinhas.single()) }
+            esperar { m.ocupado == null && m.editando != null }
+            naTela { m.removerSom() }
+            salvar()
+            assertEquals(trocado.versao + 1, m.pacotes.ler(pacote.id)!!.versao)
+            assertTrue(sons().all { it == null })
+            assertFalse(m.pacotes.arquivo(trocado, nome).exists())
+            assertTrue(runCatching { provedor.openInputStream(uri(nome))!!.close() }.isFailure)
+        } finally {
+            m.pacotes.excluir(pacote)
+            foto.delete()
+            audio.delete()
+        }
+    }
 
     @Test fun reabreTrocaNoLugarEReaproveitaAPreviaFinal() {
         val m = modelo()

@@ -1,0 +1,314 @@
+{
+  "schema": "slt.player.support.v1",
+  "date": "2026-12-13",
+  "sltPlayerAbi": 1,
+  "releaseApproved": true,
+  "releaseScope": "Distribuição nos canais do Converter conforme SUPPORT_MATRIX.md, com os limites registrados. Teste físico e envio à Play pelo titular.",
+  "fixtures": [
+    {
+      "container": "MP4",
+      "codec": "H.264 / AAC",
+      "profile": "Fila, DSP e captura de quadro",
+      "platform": "Windows x64, Android 16 AVD",
+      "backend": "WinRT e Media3",
+      "result": "PASS",
+      "source": "fixtures/player/av",
+      "evidence": "agentes/entregas/codex/RELATORIO.md"
+    },
+    {
+      "container": "WebM",
+      "codec": "VP8 / Opus",
+      "profile": "Múltiplas trilhas e seleção de intervalo",
+      "platform": "Chromium e Firefox",
+      "backend": "WebCodecs",
+      "result": "PASS",
+      "source": "fixtures/player/vp8-opus.webm",
+      "evidence": "agentes/entregas/codex/RELATORIO.md"
+    },
+    {
+      "container": "JPEG XL",
+      "codec": "JPEG XL",
+      "profile": "Identificação de profundidade, animação e prévia SDR conforme backend",
+      "platform": "Windows x64, Android, web e plugin",
+      "backend": "libjxl e decodificadores por plataforma",
+      "result": "PASS",
+      "source": "fixtures/player/images",
+      "evidence": "agentes/entregas/kimi/RELATORIO.md"
+    },
+    {
+      "container": "SRT / VTT",
+      "codec": "texto",
+      "profile": "Tradução local para pt-BR, inglês e pivô",
+      "platform": "Windows x64, Android 16 AVD, Chromium e Firefox",
+      "backend": "OPUS-MT INT8 e Rust",
+      "result": "PASS",
+      "source": "scripts/player/test-browser-traducao.mjs, PlayerTranslationTests, TraducaoDeLegendasNoAparelhoTest",
+      "evidence": "agentes/entregas/claude/RELATORIO.md"
+    },
+    {
+      "container": "JSON",
+      "codec": "slt.player.v1",
+      "profile": "Protocolo do Player, validação e limites",
+      "platform": "Windows, Android, web e plugin",
+      "backend": "Rust FFI, WASM e JNI",
+      "result": "PASS",
+      "source": "packages/player-contracts/fixtures",
+      "evidence": "agentes/entregas/kimi/RELATORIO.md"
+    },
+    {
+      "container": "Plain text and JSON editor tools",
+      "codec": null,
+      "profile": "Linear-time regex/literal find and replace (lookaround, backreferences and oversized patterns rejected; (a+)+$ over 100k chars under 5 s), undo/redo with typing groups and a 32 MiB budget, go to line, word wrap, line/word/character count, cursor line and column, JSON validate/format with error position, unified diff reviewed before saving a copy",
+      "platform": "Rust x86_64 and aarch64-linux-android, Windows x64 (C ABI + WinUI build), Android 16 x86_64 emulator (JNI + Compose), Chrome 158 and Firefox 153 headless (separate text WASM in a worker)",
+      "backend": "native/slt-player/src/text_tools.rs, lib/player/text-tools.ts, PlayerTextTools, FerramentasDeTexto",
+      "result": "PASS",
+      "source": "text_tools unit tests, tests/player.test.mjs, scripts/player/test-browser.mjs, DocumentSmoke, PlayerTextHistoryTests, HistoricoDeTextoTest, PlayerRuntimeTest.ferramentasDoEditorPeloNucleoNativo, PlayerRuntimeTest.editorFormataSubstituiDesfazERevisaAntesDeSalvar",
+      "evidence": "build/player/tools-production-browser.log, build/player/tools-win-smoke.log, build/player/tools-dotnet.log, build/player/tools-avd-todos.log"
+    },
+    {
+      "container": "Plain text recovery draft",
+      "codec": null,
+      "profile": "Unsaved edits stored locally after 800 ms, offered on reopen, applied only on user choice, removed after saving a copy; source bytes unchanged",
+      "platform": "Chrome 158 and Firefox 153 headless (IndexedDB), Windows x64 (xUnit + WinUI build), Android 16 x86_64 emulator",
+      "backend": "lib/player/drafts.ts, PlayerTextDrafts, RascunhosDoPlayer",
+      "result": "PASS",
+      "source": "scripts/player/test-browser.mjs, PlayerTextDraftsTests, PlayerRuntimeTest.recuperaRascunhoDeTextoDepoisQueOAppFecha",
+      "evidence": "build/player/drafts-production-browser.log, build/player/drafts-dotnet.log, build/player/drafts-android-runtime.log"
+    },
+    {
+      "container": "Plain text in Windows-1252, ISO-8859-1 and ISO-8859-15",
+      "codec": null,
+      "profile": "User-selected legacy encoding; exact byte round trip, undefined bytes and unrepresentable characters rejected",
+      "platform": "Rust x86_64, Windows x64 (C ABI), Android 16 x86_64 emulator (JNI), Chrome 158 and Firefox 153 headless (WASM)",
+      "backend": "Shared Rust encoding module",
+      "result": "PASS",
+      "source": "tests/player.test.mjs and inline fixtures",
+      "evidence": "build/player/final-encoding-windows.log, build/player/final-encoding-android-runtime.log, build/player/final-production-browser.log"
+    },
+    {
+      "container": "PCM sine A4 (generated)",
+      "codec": null,
+      "profile": "Ten §6.1 tempo/pitch cases, 40 s source, FFT peak and duration within 1%",
+      "platform": "Rust x86_64 release tests",
+      "backend": "WSOLA + resampling in slt-player tempo",
+      "result": "PASS",
+      "source": "native/slt-player/src/tempo.rs",
+      "evidence": "build/player/final-rust.log"
+    },
+    {
+      "container": "RIFF/WAVE and M4A (AAC)",
+      "codec": "PCM, AAC-LC",
+      "profile": "Media Foundation PCM into Rust tempo/pitch at 0.5x/+12, 2x/-12, 1x; muted WASAPI pause keeps position",
+      "platform": "Windows x64",
+      "backend": "Media Foundation + Rust DSP + WASAPI shared",
+      "result": "PASS",
+      "source": "fixtures/player/two-audio-tracks.m4a",
+      "evidence": "build/player/final-win-smoke.log"
+    },
+    {
+      "container": "RTF",
+      "codec": null,
+      "profile": "Windows-1252 and scoped Unicode escapes; truncated RTF rejected",
+      "platform": "Windows x64, Android 16 x86_64 emulator, Chrome 158 and Firefox 153 headless",
+      "backend": "Shared Rust document reader (C ABI, JNI, WASM worker)",
+      "result": "PASS",
+      "source": "fixtures/player/documents",
+      "evidence": "build/player/final-win-smoke.log, build/player/final-android-runtime.log, build/player/final-production-browser.log"
+    },
+    {
+      "container": "WebM",
+      "codec": "VP8, Opus",
+      "profile": "Advanced path: Preserve 440 Hz, FollowTempo 0.5x 220 Hz, Independent +12 st 880 Hz measured on Web Audio buffers",
+      "platform": "Chrome 158 and Firefox 153, headless, production build 8846e951342d",
+      "backend": "WebCodecs worker + Rust/WASM tempo DSP + AudioWorklet",
+      "result": "PASS",
+      "source": "fixtures/player",
+      "evidence": "build/player/final-production-browser.log"
+    },
+    {
+      "container": "WebM and RIFF/WAVE",
+      "codec": "VP8, PCM",
+      "profile": "Picture-in-picture from a local video; background MediaSession with follow-tempo and independent pitch modes (PlaybackParams state)",
+      "platform": "Android 16 x86_64 emulator",
+      "backend": "MediaPlayer + PlaybackParams + MediaSession",
+      "result": "PASS",
+      "source": "fixtures/player",
+      "evidence": "build/player/final-android-runtime.log"
+    },
+    {
+      "container": "DOCX, XLSX, PPTX, ODT, ODS, ODP and EPUB",
+      "codec": null,
+      "profile": "Seven text previews through JNI, four rejections and DOCX opened from a MediaStore VIEW intent",
+      "platform": "Android 16 x86_64 emulator",
+      "backend": "Shared Rust document reader through JNI",
+      "result": "PASS",
+      "source": "fixtures/player/documents",
+      "evidence": "build/player/documents-android-runtime.log"
+    },
+    {
+      "container": "DOCX, XLSX, PPTX, ODT, ODS, ODP and EPUB",
+      "codec": null,
+      "profile": "Bounded text previews, stored section order and rejection of four invalid packages",
+      "platform": "Windows x64",
+      "backend": "Published Rust DLL loaded through the WinUI document adapter",
+      "result": "PASS",
+      "source": "fixtures/player/documents",
+      "evidence": "build/player/documents-windows-abi.log"
+    },
+    {
+      "container": "DOCX, XLSX, PPTX, ODT, ODS, ODP and EPUB",
+      "codec": null,
+      "profile": "Text previews on the local production build, including DOCX with a misleading suffix and MIME",
+      "platform": "Chrome 158 and Firefox 153, headless",
+      "backend": "Rust WASM in a dedicated worker",
+      "result": "PASS",
+      "source": "fixtures/player/documents",
+      "evidence": "build/player/documents-browser.log"
+    },
+    {
+      "container": "EPUB",
+      "codec": null,
+      "profile": "Local book preview after disconnecting the transport and reopening the Player",
+      "platform": "Chrome 158, headless",
+      "backend": "Cached Rust WASM and a dedicated worker",
+      "result": "PASS",
+      "source": "fixtures/player/documents/livro.epub",
+      "evidence": "build/player/documents-offline.log"
+    },
+    {
+      "container": "PDF",
+      "codec": null,
+      "profile": "Three unencrypted text pages, case-insensitive search",
+      "platform": "Android 16 x86_64 emulator",
+      "backend": "PDFBox-Android search with system PdfRenderer preview",
+      "result": "PASS",
+      "evidence": "build/player/session-android-runtime.log"
+    },
+    {
+      "container": "PDF",
+      "codec": null,
+      "profile": "Three unencrypted text pages, normalized query and cancellation",
+      "platform": "Windows x64",
+      "backend": "PdfPig search",
+      "result": "PASS",
+      "evidence": "build/player/session-windows-runtime.log"
+    },
+    {
+      "container": "RIFF/WAVE through Android content URI",
+      "codec": "PCM signed 16-bit little-endian",
+      "profile": "mono 16 kHz, provider pipe, cancel and seek",
+      "platform": "Android 16 x86_64 emulator",
+      "backend": "MediaPlayer and bounded temporary source",
+      "result": "PASS",
+      "evidence": "build/player-pipes-android-runtime-confirmado.log"
+    },
+    {
+      "container": "WebM",
+      "codec": "VP8 and two Opus tracks",
+      "profile": "128x72, 24 fps, mono 48 kHz, 0.5x playback and audio track switch",
+      "platform": "Chrome 158 and Firefox 153 Windows x64",
+      "backend": "Mediabunny in a WebCodecs worker and Web Audio with Rust AudioWorklet EQ",
+      "result": "PASS",
+      "source": "fixtures/player/two-audio-tracks.webm",
+      "evidence": "build/player-tracks-browser-final.log"
+    },
+    {
+      "container": "M4A",
+      "codec": "Two AAC audio tracks",
+      "profile": "mono 48 kHz, seek and track switch at two seconds",
+      "platform": "Windows x64",
+      "backend": "MediaPlaybackItem with MediaPlayer",
+      "result": "PASS",
+      "source": "fixtures/player/two-audio-tracks.m4a",
+      "evidence": "build/player-windows-tracks-runtime-confirmado.log"
+    },
+    {
+      "container": "RIFF/WAVE",
+      "codec": "PCM signed 16-bit little-endian",
+      "profile": "mono, 16 kHz",
+      "platform": "Windows x64",
+      "backend": "Windows MediaPlayer",
+      "result": "PASS",
+      "evidence": "build/player-winrt-isolated.log"
+    },
+    {
+      "container": "RIFF/WAVE",
+      "codec": "PCM signed 16-bit little-endian",
+      "profile": "mono, 44.1 kHz",
+      "platform": "Chrome 158 Windows x64",
+      "backend": "HTMLMediaElement and AudioWorklet",
+      "result": "PASS",
+      "evidence": "build/player-browser-component.log"
+    },
+    {
+      "container": "WebM",
+      "codec": "VP8 and Opus",
+      "profile": "128x72, 12 fps, 48 kHz mono",
+      "platform": "Chrome 158 Windows x64",
+      "backend": "HTMLMediaElement",
+      "result": "PASS",
+      "source": "fixtures/player/vp8-opus.webm",
+      "evidence": "build/player-browser-component.log"
+    },
+    {
+      "container": "JPEG XL",
+      "codec": "JPEG XL Modular lossless",
+      "profile": "static, 8-bit, 64x40",
+      "platform": "Chrome 158 Windows x64",
+      "backend": "JSquash/libjxl in Web Worker",
+      "result": "PASS",
+      "source": "fixtures/player/static-8bit.jxl",
+      "evidence": "build/player-browser-component.log"
+    },
+    {
+      "container": "PDF",
+      "codec": null,
+      "profile": "2 unencrypted pages",
+      "platform": "Chrome 158 Windows x64",
+      "backend": "PDF.js canvas",
+      "result": "PASS",
+      "evidence": "build/player-browser-component.log"
+    },
+    {
+      "container": "Plain text",
+      "codec": "UTF-16LE",
+      "profile": "BOM, CRLF, edited copy",
+      "platform": "Chrome 158 Windows x64",
+      "backend": "Browser File, Blob and JavaScript encoder",
+      "result": "PASS",
+      "evidence": "build/player-browser-component.log"
+    },
+    {
+      "container": "Sidecar subtitles",
+      "codec": "SRT and WebVTT UTF-8",
+      "profile": "Imported SRT, cue split and merge, timeline adjustment, VTT bytes",
+      "platform": "Chrome 158 and Firefox 153 Windows x64",
+      "backend": "Player cue editor",
+      "result": "PASS",
+      "evidence": "build/player-subtitles-chrome-retry.log and build/player-subtitles-firefox.log"
+    },
+    {
+      "container": "Plain text",
+      "codec": "UTF-8, UTF-16 and UTF-32",
+      "profile": "BOM rules, endian variants and edited copy",
+      "platform": "Windows x64",
+      "backend": "PlayerTextDocument encoder tests",
+      "result": "PASS",
+      "evidence": "build/player-next-dotnet.log"
+    }
+  ],
+  "versions": {
+    "windows": "0.9.42",
+    "plugin": "0.9.42",
+    "android": "1.0.52",
+    "versionCode": 77
+  },
+  "limits": [
+    "WinUI visual",
+    "aparelho físico Android",
+    "PWA associada pelo sistema",
+    "HDR físico e 4K60",
+    "sincronismo A/V de 80 ms em todas as bancadas",
+    "ensaio contínuo de 30 min"
+  ]
+}

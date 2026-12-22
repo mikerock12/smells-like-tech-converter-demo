@@ -35,6 +35,9 @@ import kotlin.math.sqrt
  * [maxLado] desenha uma prévia menor: tudo é medido em pixels do documento e reduzido no fim.
  */
 internal object CompositorDeImagem {
+    /** O σ máximo, em pixels da camada, de um desfoque feito na escala reduzida da exportação. */
+    private const val SIGMA_REDUZIDO = 8.0
+
     /** O conteúdo da camada: [k] pixels do bitmap por pixel do documento. */
     private class Raster(val bitmap: Bitmap, val origemX: Double, val origemY: Double, val largura: Double, val altura: Double, val k: Double,
         val kY: Double = k)
@@ -170,7 +173,14 @@ internal object CompositorDeImagem {
         val fonte = fontes[c.optString("asset")] ?: return null
         val w = fonte.largura.toDouble()
         val h = fonte.altura.toDouble()
-        val escala = if (previa) minOf(k * c.getDouble("escala").coerceAtMost(1.0), 1536 / maxOf(w, h)) else k
+        val escala = if (previa) minOf(k * c.getDouble("escala").coerceAtMost(1.0), 1536 / maxOf(w, h)) else {
+            // Um desfoque forte (o fundo desfocado da composição) já apaga os detalhes finos: a camada é
+            // desfocada numa escala menor, com σ de até 8 pixels, e o desenho amplia com filtro, como na
+            // prévia. Grão e nitidez precisam do tamanho real. Antes: minutos numa foto de 12 megapixels.
+            val a = Ajustes.de(c.optJSONObject("ajustes"))
+            val sigma = a.desfoque / 2 * k
+            if (sigma > SIGMA_REDUZIDO && a.granulacao == 0.0 && a.nitidez == 0.0) k * SIGMA_REDUZIDO / sigma else k
+        }
         val bmp = fonte.decodificar(escala)
         return Raster(bmp, 0.0, 0.0, w, h, bmp.width / w, bmp.height / h)
     }
@@ -201,8 +211,10 @@ internal object CompositorDeImagem {
     private fun aplicarAjustes(bmp: Bitmap, ajustes: Ajustes, semente: Int, previa: Boolean) {
         val w = bmp.width
         val h = bmp.height
-        val linhas = if (previa) h else (131072 / w).coerceIn(1, min(128, h))
-        val raio = if (previa) 0 else ceil(ajustes.desfoque * 1.5).toInt() + if (ajustes.nitidez > 0) 3 else 0
+        // As três caixas alcançam até 3σ + 3 pixels; a gaussiana exata, 3σ.
+        val raio = if (previa) 0 else ceil(ajustes.desfoque * 1.5).toInt() + (if (ajustes.desfoque > 0) 3 else 0) + if (ajustes.nitidez > 0) 3 else 0
+        // Faixas de pelo menos um raio de altura: com faixas finas, a borda de cada uma refazia o desfoque várias vezes.
+        val linhas = if (previa) h else max((131072 / w).coerceIn(1, min(128, h)), min(h, raio))
         val alturaDaFaixa = min(h, linhas + 2 * raio)
         val espacial = ajustes.desfoque > 0 || ajustes.nitidez > 0
         conferirMemoriaDaImagem(w, alturaDaFaixa, if (espacial) 64 else 12)

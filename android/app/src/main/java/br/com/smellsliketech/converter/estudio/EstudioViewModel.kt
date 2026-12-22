@@ -24,6 +24,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.util.UUID
+import br.com.smellsliketech.converter.cloudsync.ServicoDeCloudSync
 
 /** Duração, tamanho e som de uma mídia do projeto, vistos pelo FFmpeg (ou pelo decodificador). */
 data class InfoDaMidia(val nome: String, val duracao: Double?, val largura: Int?, val altura: Int?, val temAudio: Boolean)
@@ -40,6 +41,7 @@ class EstudioViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
     private val pasta = File(aplicacao.filesDir, "estudio/atual")
     private val arquivoDoProjeto = File(pasta, "projeto.json")
     private val arquivoDasInfos = File(pasta, "midias.json")
+    private val arquivoCloudId = File(pasta, "cloud_id")
     private val travaDoSalvamento = Any()
     private var revisaoDoSalvamento = 0L
     private val montador = PreviaDoEstudio(aplicacao)
@@ -285,6 +287,43 @@ class EstudioViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
         montador.esquecer();salvar();atualizarPrevia()
     }
 
+    /** Abre um projeto de vídeo sincronizado pelo SLT Cloud (`filesDir/estudio/projetos/<projectId>/`). */
+    fun abrirProjetoDaBiblioteca(projectId: String) = executar("Abrindo projeto do SLT Cloud…") {
+        val origem = File(File(contexto.filesDir, "estudio/projetos"), projectId)
+        val projFile = File(origem, "projeto.json")
+        require(projFile.isFile) { "Projeto de vídeo não encontrado localmente. Sincronize primeiro no SLT Cloud." }
+        val importado = File(pasta, "cloud-${UUID.randomUUID()}")
+        val novo = withContext(Dispatchers.IO) {
+            importado.mkdirs()
+            val raw = Criacao.atualizar(Projeto.deJson(JSONObject(projFile.readText(Charsets.UTF_8))))
+            val mapa = mutableMapOf<String, String>()
+            for (ref in Criacao.arquivos(raw)) {
+                val src = File(origem, ref)
+                require(src.isFile) { "Uma mídia do projeto sincronizado está ausente." }
+                val dst = File(importado, ref)
+                dst.parentFile?.mkdirs()
+                src.copyTo(dst, overwrite = true)
+                mapa[ref] = dst.absolutePath
+            }
+            val metaSrc = File(origem, "meta.json")
+            if (metaSrc.isFile) {
+                pasta.mkdirs()
+                metaSrc.copyTo(File(pasta, "meta.json"), overwrite = true)
+            }
+            gravarAtomico(arquivoCloudId, projectId)
+            Criacao.mapear(raw) { mapa.getValue(it) }
+        }
+        val novasInfos = mutableMapOf<String, InfoDaMidia>()
+        for (caminho in Criacao.arquivos(novo)) {
+            val arquivo = File(caminho)
+            val sondagem = runCatching { Ffmpeg.sondar(contexto, arquivo) }.getOrNull()
+            novasInfos[caminho] = InfoDaMidia(arquivo.name, sondagem?.duracaoSegundos, sondagem?.largura, sondagem?.altura, sondagem?.temAudio ?: false)
+        }
+        historico.limpar(); atualizarHistorico()
+        projeto = novo; infos.clear(); infos.putAll(novasInfos); instante = 0.0; resultado = null; etapa = Etapa.EDITOR
+        montador.esquecer(); salvar(); atualizarPrevia()
+    }
+
     fun aplicarModelo(id: String) {runCatching {mudar {Criacao.modelo(it,id)}}.onFailure {erro=it.message}}
     fun adicionarContagem(quantidade: Int) {runCatching {mudar {Criacao.contagem(it,instante,quantidade)}}.onFailure {erro=it.message}}
 
@@ -306,7 +345,7 @@ class EstudioViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
 
     // ==================== mídias ====================
 
-    fun adicionarMidias(uris: List<Uri>) = executar("Copiando para o projeto…") {
+    fun adicionarMidias(uris: List<Uri>, intervalo: br.com.smellsliketech.converter.player.IntervaloDoPlayer? = null) = executar("Copiando para o projeto…") {
         uris.forEachIndexed { indice, uri ->
             progresso = indice * 100 / uris.size
             val (arquivo, nome, mime) = copiar(uri)
@@ -320,8 +359,10 @@ class EstudioViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
                 InfoDaMidia(nome, sondagem.duracaoSegundos, sondagem.largura, sondagem.altura, sondagem.temAudio)
             }
             infos[arquivo.absolutePath] = info
+            val duracaoVideo = info.duracao ?: 10.0
+            val recorte = if (!imagem && indice == 0) intervalo?.ajustarParaDuracao(duracaoVideo) else null
             val clipe = if (imagem) Clipe(novoId("c"), arquivo.absolutePath, "imagem", duracao = Estudio.DURACAO_PADRAO_DA_IMAGEM, ajuste = "caber-desfocado")
-            else Clipe(novoId("c"), arquivo.absolutePath, "video", inicio = 0.0, fim = info.duracao ?: 10.0, ajuste = "caber-desfocado", volume = 1.0)
+            else Clipe(novoId("c"), arquivo.absolutePath, "video", inicio = recorte?.first ?: 0.0, fim = recorte?.second ?: duracaoVideo, ajuste = "caber-desfocado", volume = 1.0)
             projeto = projeto?.let { it.copy(clipes = it.clipes + clipe) }
             clipeAberto = clipe.id
             falhaNoPlayerDireto = false
@@ -667,8 +708,12 @@ class EstudioViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
                         }
                         gravarAtomico(arquivoDasInfos, json.toString())
                         gravarAtomico(arquivoDoProjeto, atual.paraJson().toString())
+                        if (!arquivoCloudId.isFile) {
+                            gravarAtomico(arquivoCloudId, "video-${UUID.randomUUID()}")
+                        }
                     }
                 }
+                ServicoDeCloudSync.aoSalvarProjeto(contexto)
             } catch (cancelado: CancellationException) { throw cancelado }
             catch (_: Exception) {
                 if (synchronized(travaDoSalvamento) { revisao == revisaoDoSalvamento })
