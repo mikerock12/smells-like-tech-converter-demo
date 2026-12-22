@@ -23,7 +23,8 @@ UV = {
     "x86_64": ("uv-x86_64-unknown-linux-gnu.tar.gz", "5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9"),
     "aarch64": ("uv-aarch64-unknown-linux-gnu.tar.gz", "8c02faed8eca1fba99194a9ee56c4795ff78d894bb28559cc2898257d7a88fef"),
 }
-APOLLO = ("apollo-restauracao-fp32-v1.onnx", 73947536)
+APOLLO = {"arquivo": "apollo-restauracao-fp32-v1.onnx", "bytes": 73947536,
+          "sha256": "bd0e9aeb69c84056715e7bfc6386cbb8cf17e7e980add13b87177afceec2d893"}
 
 
 class Canal:
@@ -102,12 +103,7 @@ soundfile.write(sys.argv[1], np.stack([s, s * 0.8], 1), 44100, subtype="PCM_24")
         assert outro.ler("erro")["codigo"]
         outro.fechar()
 
-        # O SHA-256 vem do próprio site no ensaio; no aplicativo ele é fixo no código.
-        with urllib.request.urlopen("https://converter.smellsliketech.com.br/modelos/" + APOLLO[0]) as r:
-            h = hashlib.sha256()
-            while parte := r.read(1 << 20):
-                h.update(parte)
-        modelo = {"arquivo": APOLLO[0], "bytes": APOLLO[1], "sha256": h.hexdigest()}
+        modelo = APOLLO
         canal.trabalho(audio, modelo)
         cab = canal.ler("arquivo")
         dados = b""
