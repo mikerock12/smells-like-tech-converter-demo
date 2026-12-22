@@ -1,5 +1,5 @@
 {
-  "commit": "743545f938080d334559e52a0bb6760bcc3fa51e",
+  "commit": "1fabd01bc46c6c7a80e2e06d517b895341195737",
   "repository": "https://github.com/mikerock12/smells-like-tech-converter-demo",
   "originals": [
     {
@@ -3179,7 +3179,7 @@
     },
     {
       "path": "desktop/Directory.Build.props",
-      "sha256": "9eab36fa5cf6e03a926c1566d9233dce1ae44e98596ceb48e96009f5b2d9fd29",
+      "sha256": "1b0d0311f204142992f8c8a28c8dbf84f65d11ebbd279d87d09b37622b0caf07",
       "bytes": 473
     },
     {
@@ -3314,13 +3314,13 @@
     },
     {
       "path": "desktop/installer/build-installer.ps1",
-      "sha256": "7606167fd829f0826c1ac2a2cd7626b0c94f3c46e742dd9511b6e58d780bb438",
-      "bytes": 9277
+      "sha256": "73d0e3893db42b572552102ffafe5bcc0d736145d0f4113df8c3370690c4bfa2",
+      "bytes": 9521
     },
     {
       "path": "desktop/installer/build-plugin-installer.ps1",
-      "sha256": "8b6a56d393030f21815bcc9578a42646ab3cd3c0b1f25b54f8b32f35fda03d89",
-      "bytes": 8884
+      "sha256": "7555695fac684ea6e33c363a693f3607dfd0e7c575d8ed684a11139838110960",
+      "bytes": 9128
     },
     {
       "path": "desktop/installer/build-rock-studio.ps1",
@@ -3354,8 +3354,8 @@
     },
     {
       "path": "desktop/src/SltPlayer.targets",
-      "sha256": "152841d3067ad1d34ee0855178debe72cfa7a3b051d0c3a0fb2da65aae05f4c0",
-      "bytes": 1024
+      "sha256": "10013edd6e87d002ddd31ea645f7e7b315e9cb2451d0ed58c54764e878cc95bf",
+      "bytes": 1389
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Bridge/BridgeOptions.cs",
@@ -3419,7 +3419,7 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Bridge/SmellsLikeTech.Converter.Bridge.csproj",
-      "sha256": "067fcf953d071ab1235e4510873fc13159200d7a3ddfdd060bfe5070e505896c",
+      "sha256": "b6811365ff380b107a9caf5d7cd11a6da6f87d351299dfbbb554fedef2ad924e",
       "bytes": 1632
     },
     {
@@ -8029,12 +8029,12 @@
     },
     {
       "path": "public/baixar/app.json",
-      "sha256": "33085759d8d8bf1b2866e4f2f02f3b0eb9bae588700d3b61e4e6af1add0ec127",
+      "sha256": "d03e1608c7c96c5a4fe38f7f8b9b592616354da4aa289f4e095283c85c8b9f39",
       "bytes": 212
     },
     {
       "path": "public/baixar/plugin.json",
-      "sha256": "20a51f0bbd2d882701b7d9797c25a4b0f45ba4d96a6e0ccf518e725c1373fbb9",
+      "sha256": "89e2bc62f17ae317eee6d478eba78f376f9fbcfc9cdaff6ed28c79b9a8b2588b",
       "bytes": 209
     },
     {
@@ -8234,18 +8234,18 @@
     },
     {
       "path": "public/motores/player/slt_player.wasm",
-      "sha256": "f4da092fead72a6fbd319c94cc15c787a566070d472b6bcba91d95c06e05626d",
-      "bytes": 348888
+      "sha256": "23b8ff9da7e08b939b1a493b439a217aa41c5d9baf4eaa51fe0a601265ecd949",
+      "bytes": 348760
     },
     {
       "path": "public/motores/player/slt_player_document.wasm",
-      "sha256": "7f2cea305ee3d5cfe987420f0a8fde0caac6883e7e1b058b45d6f40c789b870f",
-      "bytes": 629210
+      "sha256": "3a9952ab61d26342793bebe71533e4aaa5c38dc2a1c9ad3398dec5fdb2e5895e",
+      "bytes": 628762
     },
     {
       "path": "public/motores/player/slt_player_text.wasm",
-      "sha256": "9effa9a524767543bbca128c54109ebc0d2c3906c7dfe9b483437148bc967717",
-      "bytes": 1841543
+      "sha256": "acbd5c0af3b182eea2dffc4b4538b6000b3bd93471a4b70af9ce7c210c511a63",
+      "bytes": 1839943
     },
     {
       "path": "public/og.png",
@@ -8489,8 +8489,8 @@
     },
     {
       "path": "scripts/player/build.mjs",
-      "sha256": "fb1912619809de6cf7ffdc8b84504e08e6a9d7853f9fe098abc410927ee509fc",
-      "bytes": 2711
+      "sha256": "191ceeebb944a9f5dec5c884af6431380ff195f1e6a3dd41b8dcb015ab078987",
+      "bytes": 3155
     },
     {
       "path": "scripts/player/document-smoke/DocumentSmoke.csproj",
@@ -8648,6 +8648,11 @@
       "bytes": 10594
     },
     {
+      "path": "scripts/sem-caminho-pessoal.mjs",
+      "sha256": "b32789cda040716e4bee9ea5d3e05460589cf02b07b72e3cea9af51aa43bc4a8",
+      "bytes": 1618
+    },
+    {
       "path": "scripts/testar-editor-imagem.mjs",
       "sha256": "52a6f1e1efaf0842bacd3e8d98239e0882419424b2b2cb1c55ba6010998c49ad",
       "bytes": 4110
@@ -8701,6 +8706,11 @@
       "path": "tests/nativo.test.mjs",
       "sha256": "1c5df4ec375590306740fee0c6996840d065b1ca7a0c407b544920aba9495b5c",
       "bytes": 9982
+    },
+    {
+      "path": "tests/sem-caminho-pessoal.test.mjs",
+      "sha256": "097f76d36c644dba093bae2d9379504dfaf64ee9d9d51de650273bf2a8cf6738",
+      "bytes": 1298
     },
     {
       "path": "tsconfig.json",

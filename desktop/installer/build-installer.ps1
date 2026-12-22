@@ -95,6 +95,10 @@ if (-not (Test-Path -LiteralPath (Join-Path $payloadDir 'slt_player.dll'))) {
 }
 
 if (-not $ApenasPublicarNoSite) {
+# Nenhum arquivo do pacote pode levar a pasta do usuário deste PC.
+node (Join-Path $PSScriptRoot '..\..\scripts\sem-caminho-pessoal.mjs') $payloadDir
+if ($LASTEXITCODE -ne 0) { throw 'O pacote leva o caminho da pasta do usuário deste PC.' }
+
 $candidates = @(
     "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
     "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
