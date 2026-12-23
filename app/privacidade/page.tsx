@@ -46,7 +46,7 @@ export default function PaginaDePrivacidade() {
           <p>
             <strong>Exceção opcional — motor remoto do aplicativo para Windows:</strong> se você conectar a{" "}
             <strong>sua própria VPS</strong> ou o <strong>Google Colab da sua conta</strong> e ligar “Rodar na minha
-            VPS” (ou “no meu Colab”), o áudio que você mandar separar ou restaurar vai do seu computador para essa
+            VPS” (ou “no meu Colab”), o áudio que você mandar separar, restaurar ou transcrever vai do seu computador para essa
             máquina, por conexão SSH criptografada, e é apagado dela quando o trabalho termina, é cancelado ou a conexão
             cai. Nós não recebemos o áudio, o endereço da máquina nem a chave de acesso. O recurso começa desligado.
           </p>
@@ -54,8 +54,8 @@ export default function PaginaDePrivacidade() {
             A chave SSH é criada e guardada só no seu computador; o aplicativo não pede a senha da VPS. O login do Colab é
             feito na página do Google e guardado pelo programa oficial do Google (Colab CLI) no Gerenciador de Credenciais
             do Windows; o aplicativo mostra o e-mail da conta mascarado e não o envia a nós. Na VPS valem as regras do seu
-            provedor, e no Colab as do Google. A máquina baixa os modelos do nosso site, como o aplicativo já faz, e o
-            motor de execução dos repositórios públicos oficiais (GitHub e PyPI).
+            provedor, e no Colab as do Google. A máquina baixa os modelos de música do nosso site, como o aplicativo já
+            faz, os de transcrição do Hugging Face e o motor de execução dos repositórios públicos oficiais (GitHub e PyPI).
           </p>
           <p>
             Duas coisas são baixadas sob demanda, e nenhuma leva o seu arquivo: no reconhecimento de texto (OCR), o
@@ -261,7 +261,7 @@ export default function PaginaDePrivacidade() {
             <br />
             Dúvidas e pedidos sobre dados: <a className="converter__link" href="mailto:converter@smellsliketech.com.br">converter@smellsliketech.com.br</a>.
           </p>
-          <p>Última atualização: 22 de dezembro de 2026.</p>
+          <p>Última atualização: 23 de dezembro de 2026.</p>
         </section>
       </main>
       <SiteFooter />

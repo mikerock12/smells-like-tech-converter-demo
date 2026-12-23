@@ -42,6 +42,7 @@ public sealed partial class PlayerPage
             if (Media.IsFullWindow != fullScreen) SetFullScreen(Media.IsFullWindow);
         });
         RootGrid.SizeChanged += (_, _) => ApplyChrome();
+        RootGrid.LayoutUpdated += (_, _) => FitSettings();
         ShowRecents();
     }
 
@@ -72,11 +73,6 @@ public sealed partial class PlayerPage
         RootGrid.RowDefinitions[1].Height = fullScreen ? new GridLength(0) : GridLength.Auto;
         for (var row = 3; row < RootGrid.RowDefinitions.Count; row++)
             RootGrid.RowDefinitions[row].Height = settings ? GridLength.Auto : new GridLength(0);
-        // Com as configurações abertas numa janela baixa, o palco não some: guarda ao menos 40% da
-        // altura e as legendas rolam dentro do próprio painel.
-        var altura = RootGrid.ActualHeight;
-        RootGrid.RowDefinitions[2].MinHeight = settings && altura > 0 ? Math.Min(320, altura * .4) : 0;
-        SubtitlePanel.MaxHeight = altura > 0 ? Math.Clamp(altura * .3, 120, 320) : 320;
         RootGrid.ColumnDefinitions[1].Width = settings ? new GridLength(210) : new GridLength(0);
         RootGrid.ColumnSpacing = settings ? 16 : 0;
         RootGrid.RowSpacing = fullScreen ? 0 : 12;
@@ -91,6 +87,29 @@ public sealed partial class PlayerPage
         FullScreenButton.Visibility = Media.Visibility == Visibility.Visible && !fullScreen ? Visibility.Collapsed : Visibility.Visible;
         if (Media.IsFullWindow != fullScreen && Media.Visibility == Visibility.Visible) { syncingFullWindow = true; Media.IsFullWindow = fullScreen; syncingFullWindow = false; }
         ShowSettings.Content = Linguagem.T(ShowSettings.IsChecked == true ? "Esconder configurações" : "Mostrar configurações");
+    }
+
+    /// <summary>
+    /// Com as configurações abertas, tudo cabe na janela: o palco guarda até 40% da altura e as legendas ficam com o
+    /// resto, rolando no próprio painel. A conta usa a área visível, porque a grade cresce além dela quando não cabe.
+    /// </summary>
+    private void FitSettings()
+    {
+        var visible = Frame?.ActualHeight ?? 0;
+        var rows = RootGrid.RowDefinitions;
+        double stage = 0, panel = 320;
+        if (visible > 0 && ShowSettings.IsChecked == true && !fullScreen)
+        {
+            var free = visible - RootGrid.Padding.Top - RootGrid.Padding.Bottom - RootGrid.RowSpacing * (rows.Count - 1);
+            for (var row = 0; row < rows.Count; row++)
+                if (row != 2 && row != 6) free -= rows[row].ActualHeight;
+            var subtitles = SubtitlePanel.Visibility == Visibility.Visible ? 150 : 0;
+            stage = Math.Clamp(free - subtitles, 120, Math.Clamp(visible * .4, 120, 320));
+            panel = Math.Clamp(free - stage, 120, 420);
+        }
+        // Só muda o que saiu do lugar: este aviso chega a cada passada de layout.
+        if (Math.Abs(rows[2].MinHeight - stage) > 1) rows[2].MinHeight = stage;
+        if (Math.Abs(SubtitlePanel.MaxHeight - panel) > 1) SubtitlePanel.MaxHeight = panel;
     }
 
     /// <summary>"Editar no estúdio" leva o arquivo ao estúdio do seu tipo.</summary>

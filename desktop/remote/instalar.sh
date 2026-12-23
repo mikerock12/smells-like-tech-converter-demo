@@ -44,6 +44,6 @@ fi
 
 passo 0.92 prova
 ./venv/bin/python -c "import numpy, soundfile, onnxruntime" >&2 || erro bibliotecas
-rm -f uv
+# O uv fica: a transcrição instala as bibliotecas dela só quando for usada (slt_motor.py).
 echo "$versao" > versao
 passo 1 pronto

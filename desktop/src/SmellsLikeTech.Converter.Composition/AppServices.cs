@@ -66,16 +66,19 @@ public sealed class AppServices : IAsyncDisposable
         MediaProbe = probe;
         Inspector = new CompositeMediaInspector([probe, new MagickImageInspector()]);
 
+        Remote = remoteFolder is null ? null : new RemoteMotorService(remoteFolder, () => MusicHttp.Value, text => log.Write(LogChannel.App, text));
         var transcriber = new WhisperTranscriptionEngine(
             () => ffmpeg,
             Processes,
             probe,
             Models,
             () => Settings.MaxTranscriptionMinutes,
-            log);
+            log,
+            Remote);
 
         Transcriber = transcriber;
         AsrCache = new PlayerAsrCache(Path.Combine(paths.Cache, "player-legendas-automaticas"));
+        SavedSubtitles = new PlayerSavedSubtitles(Path.Combine(paths.Root, "player", "legendas-salvas"));
         Translation = new PlayerTranslation(Path.Combine(paths.Models, "traducao"), Http, (model, folder) => new PlayerTranslationOnnx(model, folder));
 
         Studio = new StudioEngine(
@@ -88,7 +91,6 @@ public sealed class AppServices : IAsyncDisposable
 
         MusicLibrary = new MusicLibrary(paths.Root);
         VstLibrary = new MusicVstLibrary(paths.Root);
-        Remote = remoteFolder is null ? null : new RemoteMotorService(remoteFolder, () => MusicHttp.Value, text => log.Write(LogChannel.App, text));
         MusicTools = new MusicTools(() => ffmpeg.FfmpegPath, Processes, Path.Combine(paths.Temp, "musica"), paths.Models, useLegacyRockPath: useLegacyRockPath, vstLibrary: VstLibrary, remote: Remote);
         CloudSync = new WindowsCloudSyncService(paths.Root, MusicHttp.Value);
         Recovery = new WorkRecoveryStore(paths.Root);
@@ -178,6 +180,8 @@ public sealed class AppServices : IAsyncDisposable
 
     /// <summary>Legendas automáticas já transcritas, pela impressão digital do arquivo.</summary>
     public PlayerAsrCache AsrCache { get; }
+    /// <summary>Legendas que a pessoa salvou para cada vídeo, com a sincronia.</summary>
+    public PlayerSavedSubtitles SavedSubtitles { get; }
     /// <summary>Tradutor local de legendas do Player (OPUS-MT), com os modelos baixados sob demanda.</summary>
     public PlayerTranslation Translation { get; }
     /// <summary>O estudio: exporta pela fila e monta as previas da tela do estudio.</summary>

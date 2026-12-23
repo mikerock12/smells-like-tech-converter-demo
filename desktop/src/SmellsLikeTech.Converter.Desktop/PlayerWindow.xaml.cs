@@ -112,7 +112,7 @@ internal sealed class CloudSyncTray : IDisposable
     }
 
     /// <summary>"Abrir SLT Cloud" no ícone abre o Launcher, onde fica a página do SLT Cloud.</summary>
-    private static void OpenLauncher()
+    internal static void OpenLauncher()
     {
         if (string.IsNullOrEmpty(Environment.ProcessPath)) return;
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath) { UseShellExecute = false })?.Dispose(); }

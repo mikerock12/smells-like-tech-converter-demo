@@ -740,7 +740,8 @@ private fun Reproducao(fonte: Fonte, servico: ServicoDoPlayer?, pip: Boolean, en
         } else if (atual.pronto && atual.nucleo && !atual.visualizar) srv.visualizarAudio(true)
     }
     val contexto = LocalContext.current
-    val legendas = remember(fonte) { SessaoDeLegendas(contexto) }
+    val legendas = remember(fonte.uri) { TarefasDeLegenda.sessao(contexto, fonte.uri) }
+    LaunchedEffect(legendas) { if (video) LegendasSalvas.abrir(contexto, fonte.uri, legendas) }
     var gestosHabilitados by remember { mutableStateOf(true) }
     var zoomVideo by remember(fonte) { mutableStateOf(1f) }
     LaunchedEffect(pip, atual.tocando, atual.proporcao, servico) {

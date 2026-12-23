@@ -1,7 +1,10 @@
 package br.com.smellsliketech.converter.player
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -30,6 +33,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,6 +91,11 @@ internal data class EstiloDaLegenda(
 internal class SessaoDeLegendas(context: Context) {
     val trilhas = mutableStateListOf<TrilhaDeLegenda?>(null, null)
     var estilo by mutableStateOf(EstiloDaLegenda.ler(context))
+    /** Trilha mostrada no painel. */
+    var selecionada by mutableIntStateOf(0)
+    var aviso by mutableStateOf<String?>(null)
+    /** Há legenda salva para este vídeo; nulo enquanto não foi conferido. */
+    var salva by mutableStateOf<Boolean?>(null)
 }
 
 @Composable
@@ -127,20 +136,20 @@ internal fun PainelDeLegendas(fonte: Fonte, sessao: SessaoDeLegendas, tempoMs: I
     val context = LocalContext.current
     val escopo = rememberCoroutineScope()
     val ferramentas = remember { FerramentasDeTexto() }
-    var trilha by remember { mutableIntStateOf(0) }
     var codificacao by remember { mutableIntStateOf(0) }
-    var aviso by remember(fonte) { mutableStateOf<String?>(null) }
     var embutidas by remember(fonte) { mutableStateOf<List<LegendaEmbutida>?>(null) }
     var trabalhando by remember(fonte) { mutableStateOf(false) }
     var formatoDeExportacao by remember { mutableIntStateOf(FerramentasDeTexto.SRT) }
+    val trilha = sessao.selecionada
     val atual = sessao.trilhas[trilha]
 
     fun carregar(nova: TrilhaDeLegenda) {
-        sessao.trilhas[trilha] = nova
-        aviso = "${nova.nome} · ${nova.falas.size} ${traduz("trechos")}"
+        sessao.trilhas[sessao.selecionada] = nova
+        sessao.aviso = "${nova.nome} · ${nova.falas.size} ${traduz("trechos")}"
     }
 
     LaunchedEffect(fonte) {
+        TarefasDeLegenda.visto(context)
         embutidas = try { LegendasEmbutidas.listar(context, fonte.uri, fonte.nome) }
         catch (cancelado: CancellationException) { throw cancelado }
         catch (_: Exception) { emptyList() }
@@ -158,8 +167,8 @@ internal fun PainelDeLegendas(fonte: Fonte, sessao: SessaoDeLegendas, tempoMs: I
                 }
                 carregar(nova)
             } catch (cancelado: CancellationException) { throw cancelado }
-            catch (erro: ErroDeLegenda) { aviso = erro.message }
-            catch (_: Exception) { aviso = "Não foi possível ler a legenda." }
+            catch (erro: ErroDeLegenda) { sessao.aviso = erro.message }
+            catch (_: Exception) { sessao.aviso = "Não foi possível ler a legenda." }
         }
     }
 
@@ -167,7 +176,7 @@ internal fun PainelDeLegendas(fonte: Fonte, sessao: SessaoDeLegendas, tempoMs: I
         val trilhaAtual = sessao.trilhas[trilha]
         if (uri == null || trilhaAtual == null) return@rememberLauncherForActivityResult
         escopo.launch {
-            aviso = try {
+            sessao.aviso = try {
                 val texto = Legendas.escrever(ferramentas, trilhaAtual, formatoDeExportacao)
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(texto.toByteArray()) }
@@ -187,7 +196,7 @@ internal fun PainelDeLegendas(fonte: Fonte, sessao: SessaoDeLegendas, tempoMs: I
             for (indice in 0..1) {
                 val rotulo = traduz(if (indice == 0) "Legenda 1" else "Legenda 2")
                 if (indice == trilha) Button(onClick = {}, modifier = Modifier.semantics { selected = true }) { Text(rotulo) }
-                else OutlinedButton(onClick = { trilha = indice }) { Text(rotulo) }
+                else OutlinedButton(onClick = { sessao.selecionada = indice }) { Text(rotulo) }
             }
         }
         var menuDeCodificacao by remember { mutableStateOf(false) }
@@ -204,7 +213,7 @@ internal fun PainelDeLegendas(fonte: Fonte, sessao: SessaoDeLegendas, tempoMs: I
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { abrir.launch(arrayOf("*/*")) }) { Text(traduz("Abrir legenda")) }
-            if (atual != null) OutlinedButton(onClick = { sessao.trilhas[trilha] = null; aviso = null }) { Text(traduz("Remover legenda")) }
+            if (atual != null) OutlinedButton(onClick = { sessao.trilhas[trilha] = null; sessao.aviso = null }) { Text(traduz("Remover legenda")) }
         }
         val lista = embutidas
         when {
@@ -217,30 +226,36 @@ internal fun PainelDeLegendas(fonte: Fonte, sessao: SessaoDeLegendas, tempoMs: I
                         if (embutida.texto) null else traduz("imagem, sem OCR")).joinToString(" · ")
                     OutlinedButton(enabled = embutida.texto && !trabalhando, onClick = {
                         trabalhando = true
-                        aviso = "Extraindo a legenda do arquivo…"
+                        sessao.aviso = "Extraindo a legenda do arquivo…"
                         escopo.launch {
                             try { carregar(LegendasEmbutidas.extrair(context, fonte.uri, embutida, ferramentas, "${fonte.nome} · $rotulo")) }
                             catch (cancelado: CancellationException) { throw cancelado }
-                            catch (erro: ErroDeLegenda) { aviso = erro.message }
-                            catch (_: Exception) { aviso = "O FFmpeg não conseguiu extrair esta legenda." }
+                            catch (erro: ErroDeLegenda) { sessao.aviso = erro.message }
+                            catch (_: Exception) { sessao.aviso = "O FFmpeg não conseguiu extrair esta legenda." }
                             finally { trabalhando = false }
                         }
                     }) { Text("${traduz("Usar esta legenda")} · $rotulo") }
                 }
             }
         }
-        LegendaAutomaticaDoPlayer(fonte, trabalhando, { trabalhando = it }, { aviso = it }) { srt ->
-            carregar(Legendas.ler(ferramentas, "${fonte.nome} · ${traduz("Legenda automática")}", srt.toByteArray()))
+        LegendaAutomaticaDoPlayer(fonte, trabalhando)
+        TraducaoDoPlayer(fonte, atual, trabalhando)
+        fun guardar(aviso: String, acao: suspend () -> Unit) = escopo.launch {
+            sessao.aviso = try { acao(); aviso }
+            catch (cancelado: CancellationException) { throw cancelado }
+            catch (erro: ErroDeLegenda) { erro.message }
+            catch (_: Exception) { "Não foi possível salvar a legenda." }
         }
-        TraducaoDoPlayer(atual, trabalhando, { trabalhando = it }, { aviso = it }) { nova ->
-            // A tradução abre na outra trilha; a original continua onde estava.
-            trilha = 1 - trilha
-            sessao.trilhas[trilha] = nova
-        }
-        aviso?.let { Text(traduz(it), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+        if (sessao.trilhas.any { it != null }) Button(onClick = {
+            guardar("Legenda salva. Ela volta sozinha quando você abrir este vídeo.") { LegendasSalvas.salvar(context, fonte.uri, sessao) }
+        }) { Text(traduz("Salvar legenda para este vídeo")) }
+        if (sessao.salva == true) OutlinedButton(onClick = {
+            guardar("Legenda salva apagada. A que está aberta continua na tela.") { LegendasSalvas.esquecer(context, fonte.uri, sessao) }
+        }) { Text(traduz("Apagar legenda salva")) }
+        sessao.aviso?.let { Text(traduz(it), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         if (atual != null) {
             AjusteDeTempo(atual) { sessao.trilhas[trilha] = it }
-            EditorDeFalas(atual, tempoMs, buscar, { sessao.trilhas[trilha] = atual.copy(falas = it) }) { aviso = it }
+            EditorDeFalas(atual, tempoMs, buscar, { sessao.trilhas[trilha] = atual.copy(falas = it) }) { sessao.aviso = it }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((formato, rotulo) in listOf(FerramentasDeTexto.SRT to "SRT", FerramentasDeTexto.VTT to "VTT", FerramentasDeTexto.ASS to "ASS")) {
                     OutlinedButton(onClick = {
@@ -307,7 +322,7 @@ private fun EditorDeFalas(trilha: TrilhaDeLegenda, tempoMs: Int, buscar: (Long) 
             val (novas, indice) = mudanca()
             mudar(novas)
             selecionada = indice
-            avisar("Legenda alterada. Exporte para guardar uma cópia.")
+            avisar("Legenda alterada. Salve para este vídeo ou exporte uma cópia.")
         } catch (erro: ErroDeLegenda) { avisar(erro.message) }
     }
     OutlinedTextField(value = consulta, onValueChange = { consulta = it.take(200) }, singleLine = true,
@@ -389,22 +404,24 @@ private fun java.io.InputStream.readNBytesAte(limite: Int): ByteArray {
 /**
  * Legenda automática: o Whisper do Converter transcreve o áudio no aparelho. Só aparecem os
  * modelos já baixados em Modelos de transcrição; uma legenda já feita para o mesmo arquivo,
- * modelo e idioma volta do cache na hora.
+ * modelo e idioma volta do cache na hora. O trabalho segue em [TarefasDeLegenda], fora da tela.
  */
 @Composable
-private fun LegendaAutomaticaDoPlayer(
-    fonte: Fonte, ocupado: Boolean, mudarOcupado: (Boolean) -> Unit, avisar: (String?) -> Unit, carregar: (String) -> Unit,
-) {
+private fun LegendaAutomaticaDoPlayer(fonte: Fonte, ocupado: Boolean) {
     val context = LocalContext.current
-    val escopo = rememberCoroutineScope()
     val modelos = remember { LegendaAutomatica.modelosInstalados(context) }
-    var modelo by remember { mutableStateOf(modelos.firstOrNull { it.id == "small" } ?: modelos.firstOrNull()) }
-    var idioma by remember { mutableStateOf("pt") }
-    var progresso by remember(fonte) { mutableStateOf<Int?>(null) }
-    var restante by remember(fonte) { mutableStateOf<Int?>(null) }
-    var tarefa by remember(fonte) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var modelo by rememberSaveable { mutableStateOf((modelos.firstOrNull { it.id == "small" } ?: modelos.firstOrNull())?.id) }
+    var idioma by rememberSaveable { mutableStateOf("pt") }
+    val notificacoes = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     Text(traduz("Legenda automática"), style = MaterialTheme.typography.labelLarge)
-    val escolhido = modelo
+    val tarefa = TarefasDeLegenda.atual
+    if (tarefa?.transcricao == true && tarefa.trabalho != null) {
+        AndamentoDaTarefa(fonte, tarefa)
+        Text(traduz("Pode girar a tela, abrir outro app ou apagar a tela: a transcrição continua e o andamento fica na barra de notificação."),
+            style = MaterialTheme.typography.bodySmall)
+        return
+    }
+    val escolhido = modelos.firstOrNull { it.id == modelo }
     if (escolhido == null) {
         Text(traduz("Baixe um modelo em Modelos de transcrição para gerar a legenda no aparelho."))
         return
@@ -419,7 +436,7 @@ private fun LegendaAutomaticaDoPlayer(
                         Text(traduz(item.rotulo))
                         Text(traduz("motor {0}", item.tecnico), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                }, onClick = { modelo = item; menuDeModelo = false })
+                }, onClick = { modelo = item.id; menuDeModelo = false })
             }
         }
         var menuDeIdioma by remember { mutableStateOf(false) }
@@ -431,40 +448,22 @@ private fun LegendaAutomaticaDoPlayer(
             }
         }
     }
-    val emAndamento = progresso
-    if (emAndamento != null) {
-        val falta = restante?.let { " · ${traduz("faltam")} ${it / 60}:${"%02d".format(it % 60)}" }.orEmpty()
-        Text("${traduz("Transcrevendo")} $emAndamento%$falta", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        OutlinedButton(onClick = { tarefa?.cancel() }) { Text(traduz("Cancelar")) }
-        return
-    }
-    Button(enabled = !ocupado, onClick = {
-        mudarOcupado(true)
-        tarefa = escopo.launch {
-            try {
-                val chave = LegendaAutomatica.chave(context, fonte.uri, escolhido, idioma)
-                val pronta = LegendaAutomatica.doCache(context, chave)
-                if (pronta != null) {
-                    carregar(pronta)
-                    avisar("Legenda automática carregada do cache")
-                } else {
-                    progresso = 0
-                    carregar(LegendaAutomatica.transcrever(context, fonte, escolhido, idioma, chave, { progresso = it }, { restante = it }))
-                    avisar("Legenda automática pronta")
-                }
-            } catch (cancelado: CancellationException) {
-                avisar("Legenda automática cancelada")
-                throw cancelado
-            } catch (erro: Exception) {
-                avisar(erro.message ?: "Não foi possível gerar a legenda automática.")
-            } finally {
-                progresso = null
-                restante = null
-                tarefa = null
-                mudarOcupado(false)
-            }
-        }
+    Button(enabled = !ocupado && tarefa == null, onClick = {
+        TarefasDeLegenda.transcrever(context, fonte, escolhido, idioma)
+        // Sem esta permissão o trabalho continua, mas o Android 13+ esconde o andamento da barra.
+        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            notificacoes.launch(Manifest.permission.POST_NOTIFICATIONS)
     }) { Text(traduz("Gerar legenda automática")) }
+}
+
+/** Etapa, porcentagem, tempo restante e Cancelar; diz qual é o arquivo quando não é o que está na tela. */
+@Composable
+private fun AndamentoDaTarefa(fonte: Fonte, tarefa: TarefaDeLegenda) {
+    val trabalho = tarefa.trabalho ?: return
+    val falta = trabalho.restante?.let { " · ${traduz("faltam")} ${it / 60}:${"%02d".format(it % 60)}" }.orEmpty()
+    if (tarefa.uri != fonte.uri) Text(tarefa.nome, style = MaterialTheme.typography.bodySmall)
+    Text("${traduz(trabalho.etapa)} ${trabalho.progresso}%$falta", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    OutlinedButton(onClick = { tarefa.cancelar() }) { Text(traduz("Cancelar")) }
 }
 
 /**
@@ -472,21 +471,13 @@ private fun LegendaAutomaticaDoPlayer(
  * e conferido pelo SHA-256; a tradução abre na outra trilha, com os mesmos tempos.
  */
 @Composable
-private fun TraducaoDoPlayer(
-    atual: TrilhaDeLegenda?, ocupado: Boolean, mudarOcupado: (Boolean) -> Unit,
-    avisar: (String?) -> Unit, abrir: (TrilhaDeLegenda) -> Unit,
-) {
+private fun TraducaoDoPlayer(fonte: Fonte, atual: TrilhaDeLegenda?, ocupado: Boolean) {
     val context = LocalContext.current
-    val escopo = rememberCoroutineScope()
-    val traducao = remember {
-        TraducaoDeLegendas(java.io.File(context.filesDir, "modelos/traducao"),
-            context.assets.open(TraducaoDeLegendas.CATALOGO).use { String(it.readBytes(), Charsets.UTF_8) })
-    }
-    var ingles by remember { mutableStateOf(true) }
+    val traducao = remember { TarefasDeLegenda.tradutor(context) }
+    var ingles by rememberSaveable { mutableStateOf(true) }
     var versao by remember { mutableIntStateOf(0) }
-    val instalado = remember(ingles, versao) { traducao.instalado(ingles) }
-    var andamento by remember { mutableStateOf<String?>(null) }
-    var tarefa by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val tarefa = TarefasDeLegenda.atual
+    val instalado = remember(ingles, versao, tarefa) { traducao.instalado(ingles) }
     Text(traduz("Traduzir a legenda"), style = MaterialTheme.typography.labelLarge)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         var menu by remember { mutableStateOf(false) }
@@ -500,48 +491,17 @@ private fun TraducaoDoPlayer(
             }
         }
     }
-    andamento?.let { Text(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (tarefa != null) {
-            OutlinedButton(onClick = { tarefa?.cancel() }) { Text(traduz("Cancelar")) }
-            return@Row
-        }
-        Button(enabled = !ocupado && (!instalado || atual?.falas?.isNotEmpty() == true), onClick = {
-            val origem = atual
-            val viaIngles = ingles
-            mudarOcupado(true)
-            tarefa = escopo.launch {
-                try {
-                    if (!traducao.instalado(viaIngles)) {
-                        traducao.baixar(viaIngles) { andamento = "${traduz("Baixando tradutor…")} ${(it * 100).toInt()}%" }
-                        avisar(null)
-                    } else if (origem != null) {
-                        val falas = traducao.traduzir(origem.falas, viaIngles, andamento = {
-                            val etapa = if (it.etapas > 1) "${it.etapa + 1}/${it.etapas} · " else ""
-                            andamento = "${traduz("Traduzindo…")} $etapa${it.feitas}/${it.total}"
-                        })
-                        val base = origem.nome.substringBefore(" · ").substringBeforeLast('.')
-                        val nome = "$base · ${traduz("Tradução para o português")}" + if (viaIngles) "" else " (${traduz("via inglês")})"
-                        abrir(origem.copy(nome = nome, falas = falas))
-                        avisar("A tradução abriu na outra trilha de legenda.")
-                    }
-                } catch (cancelado: CancellationException) {
-                    avisar("Tradução cancelada.")
-                    throw cancelado
-                } catch (erro: Exception) {
-                    avisar(erro.message ?: "Não foi possível traduzir a legenda.")
-                } finally {
-                    andamento = null
-                    tarefa = null
-                    versao++
-                    mudarOcupado(false)
-                }
-            }
+    if (tarefa?.transcricao == false) AndamentoDaTarefa(fonte, tarefa)
+    else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val livre = !ocupado && tarefa == null
+        Button(enabled = livre && (!instalado || atual?.falas?.isNotEmpty() == true), onClick = {
+            if (!instalado) TarefasDeLegenda.baixarTradutor(context, fonte, ingles)
+            else if (atual != null) TarefasDeLegenda.traduzir(context, fonte, atual, ingles)
         }) {
             Text(if (instalado) traduz("Traduzir para português")
                 else "${traduz("Baixar tradutor")} (${traducao.bytesDoDownload(ingles) / 1_000_000} MB)")
         }
-        if (instalado) OutlinedButton(enabled = !ocupado, onClick = { traducao.remover(); versao++ }) { Text(traduz("Remover tradutor")) }
+        if (instalado) OutlinedButton(enabled = livre, onClick = { traducao.remover(); versao++ }) { Text(traduz("Remover tradutor")) }
     }
     Text(traduz("Tradução local com OPUS-MT (CC BY 4.0), da Universidade de Helsinque. O texto não sai do aparelho."),
         style = MaterialTheme.typography.bodySmall)

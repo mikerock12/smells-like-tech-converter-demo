@@ -48,7 +48,12 @@ public sealed partial class PlayerPage
         RefreshSubtitleEditor();
         EmbeddedTracks.ItemsSource = null;
         EmbeddedTracks.IsEnabled = UseEmbedded.IsEnabled = false;
-        if (file.Path.Length != 0) _ = ListEmbeddedAsync(file.Path, selected);
+        ForgetSubtitle.Visibility = Visibility.Collapsed;
+        if (file.Path.Length != 0)
+        {
+            _ = ListEmbeddedAsync(file.Path, selected);
+            _ = LoadSavedAsync(file.Path, selected);
+        }
         PrepareAutoSubtitles();
         PrepareTranslation();
     }
@@ -74,6 +79,57 @@ public sealed partial class PlayerPage
         SubtitlePanel.Visibility = SubtitleTop.Visibility = SubtitleBottom.Visibility = Visibility.Collapsed;
         SubtitleTopText.Text = SubtitleBottomText.Text = SubtitleStatus.Text = "";
         SubtitleCues.ItemsSource = null;
+    }
+
+    /// <summary>Traz a legenda salva para este vídeo quando as duas trilhas estão vazias.</summary>
+    private async Task LoadSavedAsync(string path, int selected)
+    {
+        try
+        {
+            var saved = await Task.Run(() => App.Services.SavedSubtitles.Find(path));
+            if (saved is null || selected != generation) return;
+            ForgetSubtitle.Visibility = Visibility.Visible;
+            if (subtitles.Any(state => state is not null)) return;
+            for (var slot = 0; slot < saved.Length; slot++)
+                subtitles[slot] = saved[slot] is { } track ? new SubtitleState { Name = track.Name, Cues = [.. track.Cues], Timing = track.Timing, Translated = track.Translated } : null;
+            SubtitleSlot.SelectedIndex = subtitles[0] is null ? 1 : 0;
+            SubtitleStatus.Text = Linguagem.T("Legenda salva carregada");
+            RefreshSubtitleEditor();
+            UpdateSubtitleOverlay();
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            App.Services.Log.Error("player_legenda_salva", error.Message, error);
+        }
+    }
+
+    private async void OnSaveSubtitle(object sender, RoutedEventArgs args)
+    {
+        if (activeFile is not { Path.Length: > 0 } file) return;
+        SavedSubtitle?[] tracks = [.. subtitles.Select(state => state is null ? null : new SavedSubtitle(state.Name, [.. state.Cues], state.Timing, state.Translated))];
+        await KeepAsync(() => App.Services.SavedSubtitles.Save(file.Path, tracks), Visibility.Visible, "Legenda salva. Ela volta sozinha quando você abrir este vídeo.");
+    }
+
+    private async void OnForgetSubtitle(object sender, RoutedEventArgs args)
+    {
+        if (activeFile is { Path.Length: > 0 } file)
+            await KeepAsync(() => App.Services.SavedSubtitles.Forget(file.Path), Visibility.Collapsed, "Legenda salva apagada. A que está aberta continua na tela.");
+    }
+
+    private async Task KeepAsync(Action action, Visibility forget, string done)
+    {
+        var selected = generation;
+        try
+        {
+            await Task.Run(action);
+            if (selected != generation) return;
+            ForgetSubtitle.Visibility = forget;
+            SubtitleStatus.Text = Linguagem.T(done);
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            if (selected == generation) SubtitleStatus.Text = Linguagem.T(error is InvalidDataException ? error.Message : "Não foi possível salvar a legenda.");
+        }
     }
 
     private async Task ListEmbeddedAsync(string path, int selected)
@@ -181,6 +237,7 @@ public sealed partial class PlayerPage
         var state = Current;
         var has = state is not null;
         RemoveSubtitle.IsEnabled = SubtitleOffset.IsEnabled = SubtitleScale.IsEnabled = has;
+        SaveSubtitle.IsEnabled = subtitles.Any(track => track is not null);
         ExportSrt.IsEnabled = ExportVtt.IsEnabled = ExportAss.IsEnabled = has;
         SubtitleEditor.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
         RefreshTranslation();
@@ -254,7 +311,7 @@ public sealed partial class PlayerPage
         {
             var (cues, selected) = change(state);
             state.Cues = cues;
-            SubtitleStatus.Text = Linguagem.T("Legenda alterada. Exporte para guardar uma cópia.");
+            SubtitleStatus.Text = Linguagem.T("Legenda alterada. Salve para este vídeo ou exporte uma cópia.");
             RefreshCueList(selected);
             UpdateSubtitleOverlay();
         }

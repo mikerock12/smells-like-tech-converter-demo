@@ -274,9 +274,9 @@
             </StackPanel>
         </ScrollViewer>
         <ScrollViewer x:Name="SubtitlePanel" Grid.Row="6" Grid.ColumnSpan="2" Visibility="Collapsed" MaxHeight="320"
-                      HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Auto">
+                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
             <StackPanel Spacing="8">
-                <StackPanel Orientation="Horizontal" Spacing="8">
+                <controls:WrapRow Spacing="8">
                     <ComboBox x:Name="SubtitleSlot" Header="{i:Traducao Original='Trilha de legenda'}" SelectedIndex="0" MinWidth="130">
                         <ComboBoxItem Content="{i:Traducao Original='Legenda 1'}" />
                         <ComboBoxItem Content="{i:Traducao Original='Legenda 2'}" />
@@ -291,18 +291,24 @@
                                Minimum="-3600000" Maximum="3600000" SpinButtonPlacementMode="Inline" IsEnabled="False" />
                     <NumberBox x:Name="SubtitleScale" Header="{i:Traducao Original='Escala do tempo'}" Value="1" SmallChange="0.001" Minimum="0.5" Maximum="2"
                                SpinButtonPlacementMode="Inline" IsEnabled="False" />
+                    <Button x:Name="SaveSubtitle" Content="{i:Traducao Original='Salvar legenda para este vídeo'}" Click="OnSaveSubtitle" IsEnabled="False" VerticalAlignment="Bottom" />
+                    <Button x:Name="ForgetSubtitle" Content="{i:Traducao Original='Apagar legenda salva'}" Click="OnForgetSubtitle" Visibility="Collapsed" VerticalAlignment="Bottom" />
                     <Button x:Name="ExportSrt" Content="{i:Traducao Original='Exportar SRT'}" Click="OnExportSubtitle" Tag="1" IsEnabled="False" VerticalAlignment="Bottom" />
                     <Button x:Name="ExportVtt" Content="{i:Traducao Original='Exportar VTT'}" Click="OnExportSubtitle" Tag="2" IsEnabled="False" VerticalAlignment="Bottom" />
                     <Button x:Name="ExportAss" Content="{i:Traducao Original='Exportar ASS'}" Click="OnExportSubtitle" Tag="3" IsEnabled="False" VerticalAlignment="Bottom" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="8">
+                </controls:WrapRow>
+                <controls:WrapRow Spacing="8">
                     <ComboBox x:Name="AsrModel" Header="{i:Traducao Original='Legenda automática'}" MinWidth="170"
                               PlaceholderText="{i:Traducao Original='Nenhum modelo baixado'}" />
                     <ComboBox x:Name="AsrLanguage" Header="{i:Traducao Original='Idioma'}" MinWidth="150" />
                     <Button x:Name="GenerateSubtitles" Content="{i:Traducao Original='Gerar legenda automática'}" Click="OnGenerateSubtitles" VerticalAlignment="Bottom" />
+                    <StackPanel x:Name="AsrMachine" VerticalAlignment="Bottom" MaxWidth="360" />
                     <Button x:Name="CancelSubtitles" Content="{i:Traducao Original='Cancelar'}" Click="OnCancelSubtitles" Visibility="Collapsed" VerticalAlignment="Bottom" />
                     <ProgressBar x:Name="AsrProgress" Width="140" Maximum="100" Visibility="Collapsed" VerticalAlignment="Center"
                                  AutomationProperties.Name="{i:Traducao Original='Transcrevendo'}" />
+                </controls:WrapRow>
+                <TextBlock x:Name="SubtitleStatus" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+                <controls:WrapRow Spacing="8">
                     <NumberBox x:Name="SubtitleSize" Header="{i:Traducao Original='Tamanho da legenda'}" Value="22" Minimum="12" Maximum="48" SmallChange="2"
                                SpinButtonPlacementMode="Inline" />
                     <ComboBox x:Name="SubtitleColor" Header="{i:Traducao Original='Cor da legenda'}" SelectedIndex="0" MinWidth="120">
@@ -315,8 +321,8 @@
                                SpinButtonPlacementMode="Inline" />
                     <NumberBox x:Name="SubtitleLift" Header="{i:Traducao Original='Distância da borda'}" Value="96" Minimum="0" Maximum="400" SmallChange="8"
                                SpinButtonPlacementMode="Inline" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="8">
+                </controls:WrapRow>
+                <controls:WrapRow Spacing="8">
                     <ComboBox x:Name="TranslationSource" Header="{i:Traducao Original='Idioma da legenda'}" MinWidth="220" SelectionChanged="OnTranslationSource" />
                     <Button x:Name="TranslateSubtitle" Content="{i:Traducao Original='Traduzir para português'}" Click="OnTranslateSubtitle" IsEnabled="False" VerticalAlignment="Bottom" />
                     <Button x:Name="CancelTranslation" Content="{i:Traducao Original='Cancelar'}" Click="OnCancelTranslation" Visibility="Collapsed" VerticalAlignment="Bottom" />
@@ -325,7 +331,7 @@
                     <Button x:Name="RemoveTranslator" Content="{i:Traducao Original='Remover tradutor'}" Click="OnRemoveTranslator" Visibility="Collapsed" VerticalAlignment="Bottom" />
                     <HyperlinkButton Content="{i:Traducao Original='Créditos'}" NavigateUri="https://converter.smellsliketech.com.br/modelos/opus-mt-creditos.txt" VerticalAlignment="Bottom"
                                      ToolTipService.ToolTip="{i:Traducao Original='Tradução local com OPUS-MT (CC BY 4.0), da Universidade de Helsinque. O texto não sai do aparelho.'}" />
-                </StackPanel>
+                </controls:WrapRow>
                 <Grid x:Name="SubtitleEditor" ColumnSpacing="12" Visibility="Collapsed">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                     <StackPanel Spacing="6">
@@ -348,7 +354,6 @@
                         </StackPanel>
                     </StackPanel>
                 </Grid>
-                <TextBlock x:Name="SubtitleStatus" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
             </StackPanel>
         </ScrollViewer>
         <controls:PlayerThemePanel x:Name="ThemePanel" Grid.Row="7" Grid.ColumnSpan="2" />

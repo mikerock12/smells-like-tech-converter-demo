@@ -35,6 +35,30 @@ MODELOS = os.path.join(BASE, "modelos")
 TRABALHOS = os.path.join(BASE, "trabalhos")
 NOME = re.compile(r"^[a-z0-9_]{1,40}$")
 ARQUIVO_MODELO = re.compile(r"^[a-z0-9.-]{1,90}\.onnx$")
+# Whisper em CTranslate2 (pesos MIT da OpenAI, convertidos pela Systran), com versão e SHA-256 fixos.
+FALA = "https://huggingface.co/Systran/faster-whisper-{}/resolve/{}/{}"
+_TOKENS = ("tokenizer.json", 2203239, "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab")
+_VOCABULARIO = ("vocabulary.txt", 459861, "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913")
+MODELOS_FALA = {
+    "tiny": ("tiny", "d90ca5fe260221311c53c58e660288d3deb8d356", [
+        ("model.bin", 75538270, "dcb76c6586fc06cbdac6dd21f14cfd129cc4cdd9dce19bf4ffa62e59cbe6e6d1"),
+        ("config.json", 2249, "a73a28cdfe1c43ccc7202fa333d1f89c202477271407ae9a7f19afa52039cac8"), _TOKENS, _VOCABULARIO]),
+    "base": ("base", "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66", [
+        ("model.bin", 145217532, "d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9"),
+        ("config.json", 2309, "56a6d8110d311f19c8f0471e562832c7527f146b567275bfca59fcf7c184da9a"), _TOKENS, _VOCABULARIO]),
+    "small": ("small", "536b0662742c02347bc0e980a01041f333bce120", [
+        ("model.bin", 483546902, "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671"),
+        ("config.json", 2370, "b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828"), _TOKENS, _VOCABULARIO]),
+    "medium": ("medium", "08e178d48790749d25932bbc082711ddcfdfbc4f", [
+        ("model.bin", 1527906378, "9b45e1009dcc4ab601eff815b61d80e60ce3fd8c74c1a14f4a282258286b51ae"),
+        ("config.json", 2257, "3622a2ddc41ec0e0fd4e68c13c6830f03b90c38d89aaad184de02c8c642cf807"), _TOKENS, _VOCABULARIO]),
+    "large": ("large-v3", "edaa852ec7e145841d8ffdb056a99866b5f0a478", [
+        ("model.bin", 3087284237, "69f74147e3334731bc3a76048724833325d2ec74642fb52620eda87352e3d4f1"),
+        ("config.json", 2394, "a9306624f5ec14270a014b647e5c316b6e03a662c369758d1b90697a7b0655b9"),
+        ("tokenizer.json", 2480617, "6d8cbd7cd0d8d5815e478dac67b85a26bbe77c1f5e0c6d76d1ce2abc0e5f21ca"),
+        ("vocabulary.json", 1068114, "c69260f2ab26d659b7c398f9a2b2b48ed0df16c3b47d7326782fd9cba71690c1"),
+        ("preprocessor_config.json", 340, "7ccc62c6f2765af1f3b46c00c9b5894426835a05021c8b9c01eecb6dfb542711")]),
+}
 # Uma convolução 1x1 em ONNX: prova que CUDA e cuDNN carregam de verdade nesta máquina.
 PROVA = "CAg6YwoPCgF4CgF3EgF5IgRDb252EgFwKhMIAQgBCAEIARABIgQAAABAQgF3WhsKAXgSFgoUCAESEAoCCAEKAggBCgIIBAoCCARiGwoBeRIWChQIARIQCgIIAQoCCAEKAggECgIIBEIECgAQEQ=="
 
@@ -146,14 +170,17 @@ def baixar(modelo, progresso, parar):
     nome, bytes_, sha256 = modelo["arquivo"], int(modelo["bytes"]), modelo["sha256"]
     if not ARQUIVO_MODELO.match(nome) or not re.fullmatch(r"[0-9a-f]{64}", sha256):
         raise Erro("pedido_invalido", "Modelo inválido no pedido.")
-    os.makedirs(MODELOS, exist_ok=True)
-    destino = os.path.join(MODELOS, nome)
+    return buscar(SITE + nome, os.path.join(MODELOS, nome), bytes_, sha256, progresso, parar)
+
+
+def buscar(url, destino, bytes_, sha256, progresso, parar):
+    os.makedirs(os.path.dirname(destino), exist_ok=True)
     if conferir(destino, bytes_, sha256):
         return destino
     if shutil.disk_usage(BASE).free < bytes_ + (1 << 30):
         raise Erro("sem_disco", "A máquina remota não tem espaço em disco para o modelo.")
     parcial, h, feito = destino + ".baixando", hashlib.sha256(), 0
-    pedido = urllib.request.Request(SITE + nome, headers={"User-Agent": "SLT-Motor/1"})
+    pedido = urllib.request.Request(url, headers={"User-Agent": "SLT-Motor/1"})
     try:
         with urllib.request.urlopen(pedido, timeout=60) as r, open(parcial, "wb") as f:
             while parte := r.read(1 << 20):
@@ -186,6 +213,7 @@ class Rede:
                 ort.preload_dlls()
             self.provedores = [("CUDAExecutionProvider", {"arena_extend_strategy": "kSameAsRequested"}), "CPUExecutionProvider"]
         self.dispositivo = "CPU"
+        self.processo = None
 
     def provar(self):
         s = self.ort.InferenceSession(base64.b64decode(PROVA), providers=self.provedores)
@@ -222,6 +250,12 @@ class Rede:
         o = self.opcoes
         if o is not None:
             o.terminate = True
+        p = self.processo
+        if p is not None:
+            p.kill()
+
+    def fechar(self):
+        self.sessao = self.caminho = None
 
 
 # ---------------------------------------------------------------- sinal
@@ -442,6 +476,134 @@ def restaurar(ctx, etapa, progresso):
         progresso((k + 1) / len(inicios))
 
 
+# ---------------------------------------------------------------- fala
+
+
+def rodar_processo(ctx, comando, ambiente, entrada=b""):
+    """Roda um programa entregando cada linha da saída dele; cancelar o encerra. Devolve o código no fim."""
+    registro = ctx.caminho("processo", ".log")
+    with open(registro, "wb") as erros:
+        p = subprocess.Popen(comando, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=erros, env=ambiente, cwd=BASE)
+    ctx.rede.processo = p
+    try:
+        try:
+            p.stdin.write(entrada)
+            p.stdin.close()
+        except OSError:
+            pass
+        yield from p.stdout
+        codigo = p.wait()
+        if ctx.parar.is_set():
+            raise Cancelado
+        if codigo:
+            linhas = texto(registro).strip().splitlines()
+            raise RuntimeError(linhas[-1] if linhas else f"o processo terminou com o código {codigo}")
+    finally:
+        ctx.rede.processo = None
+        if p.poll() is None:
+            p.kill()
+            p.wait()
+
+
+def preparar_fala(ctx):
+    """As bibliotecas da transcrição, num ambiente à parte do motor de música, instaladas no primeiro uso."""
+    placa = ctx.rede.dispositivo == "GPU" and os.uname().machine == "x86_64"
+    # O faster-whisper 1.2.1 não abre áudio com o PyAV 17 ou mais novo.
+    pacotes = ["faster-whisper==1.2.1", "ctranslate2==4.9.3", "av==16.1.0"] + (["nvidia-cublas-cu12==12.9.3.13"] if placa else [])
+    pasta, feito = os.path.join(BASE, "fala"), os.path.join(BASE, "fala.ok")
+    python = os.path.join(pasta, "bin", "python")
+    if texto(feito) != " ".join(pacotes) or not os.path.isfile(python):
+        if shutil.disk_usage(BASE).free < (4 << 30 if placa else 2 << 30):
+            raise Erro("sem_disco", "A máquina remota não tem espaço em disco para a transcrição.")
+        shutil.rmtree(pasta, ignore_errors=True)
+        cache = os.path.join(BASE, "cache")
+        ambiente = {**os.environ, "UV_CACHE_DIR": cache, "UV_PYTHON_INSTALL_DIR": os.path.join(BASE, "python"), "UV_PYTHON_PREFERENCE": "only-managed",
+                    "UV_NO_PROGRESS": "1", "UV_NO_CONFIG": "1", "UV_LINK_MODE": "copy", "UV_EXCLUDE_NEWER": "2026-12-15T00:00:00Z"}
+        uv = os.path.join(BASE, "uv")
+        try:
+            for comando in ([uv, "venv", "--quiet", "--python", "3.12", pasta],
+                            [uv, "pip", "install", "--quiet", "--only-binary", ":all:", "--python", python, *pacotes]):
+                for _ in rodar_processo(ctx, comando, ambiente):
+                    pass
+        except RuntimeError as e:
+            raise Erro("sem_rede", f"A máquina remota não conseguiu instalar a transcrição: {e}") from e
+        finally:
+            shutil.rmtree(cache, ignore_errors=True)
+        with open(feito, "w", encoding="utf-8") as f:
+            f.write(" ".join(pacotes))
+    return python, placa
+
+
+def relogio(segundos):
+    ms = max(0, round(segundos * 1000))
+    return f"{ms // 3600000:02}:{ms // 60000 % 60:02}:{ms // 1000 % 60:02},{ms % 1000:03}"
+
+
+def transcrever(ctx, etapa, avisar):
+    """Whisper na GPU (ou na CPU) da máquina do cliente. Devolve um SRT."""
+    if etapa["nome"] not in MODELOS_FALA or not re.fullmatch(r"auto|[a-z]{2}", etapa["idioma"]):
+        raise Erro("pedido_invalido", "Modelo ou idioma desconhecido na transcrição.")
+    arquivo = ctx.brutos.get(etapa["entrada"])
+    if not arquivo:
+        raise Erro("pedido_invalido", "O áudio da transcrição não foi enviado.")
+    avisar("preparando", 0, True)
+    python, placa = preparar_fala(ctx)
+    repositorio, revisao, arquivos = MODELOS_FALA[etapa["nome"]]
+    pasta = os.path.join(MODELOS, "fala-" + repositorio)
+    for nome, bytes_, sha256 in arquivos:
+        buscar(FALA.format(repositorio, revisao, nome), os.path.join(pasta, nome), bytes_, sha256,
+               (lambda f: avisar("modelo", f)) if nome == "model.bin" else (lambda f: None), ctx.parar)
+    avisar("carregando", 0, True)
+    ctx.rede.fechar()
+    memoria = (gpu() or {}).get("memoriaTotal") or 0
+    ambiente = {**os.environ, "HF_HUB_OFFLINE": "1", "PYTHONIOENCODING": "utf-8"}
+    if placa:
+        cublas = os.path.join(BASE, "fala", "lib", "python3.12", "site-packages", "nvidia", "cublas", "lib")
+        ambiente["LD_LIBRARY_PATH"] = os.pathsep.join(filter(None, [cublas, os.environ.get("LD_LIBRARY_PATH")]))
+    pedido = {"pasta": pasta, "arquivo": arquivo, "idioma": etapa["idioma"], "dispositivo": "cuda" if placa else "cpu",
+              "tipo": ("float16" if memoria >= 6000 else "int8_float16") if placa else "int8"}
+    comeco, partes = None, []
+    for linha in rodar_processo(ctx, [python, os.path.abspath(__file__), "transcrever"], ambiente, json.dumps(pedido).encode()):
+        s = json.loads(linha)
+        if comeco is None:
+            comeco = time.monotonic()
+            avisar("rodando", 0, True)
+        if "texto" in s:
+            partes.append(f"{len(partes) + 1}\n{relogio(s['inicio'])} --> {relogio(s['fim'])}\n{s['texto']}\n")
+            f = min(1, s["fim"] / max(s["total"], 0.001))
+            passou = time.monotonic() - comeco
+            avisar("rodando", f, falta=passou * (1 - f) / f if f > 0.01 else None)
+    if not partes:
+        raise Erro("sem_fala", "Nenhuma fala foi reconhecida neste áudio.")
+    caminho = ctx.caminho("legenda", ".srt")
+    with open(caminho, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(partes))
+    ctx.prontos["legenda"] = caminho
+
+
+def whisper():
+    """O processo da transcrição: lê o pedido da entrada e escreve uma linha JSON por trecho."""
+    from faster_whisper import WhisperModel
+    p = json.loads(sys.stdin.buffer.read())
+    modelo = WhisperModel(p["pasta"], device=p["dispositivo"], compute_type=p["tipo"], cpu_threads=os.cpu_count() or 4)
+    print("{}", flush=True)
+    # O filtro de voz pula o silêncio, onde o Whisper inventa frases. Música cantada pode sumir nele:
+    # se nada sobrar, a segunda passada lê o áudio inteiro.
+    for filtro in (True, False):
+        trechos, info = modelo.transcribe(p["arquivo"], language=None if p["idioma"] == "auto" else p["idioma"], beam_size=5,
+                                          vad_filter=filtro, vad_parameters={"threshold": 0.35} if filtro else None,
+                                          word_timestamps=True, condition_on_previous_text=False)
+        achou = False
+        for t in trechos:
+            fala = " ".join(t.text.split())
+            if fala and t.end > t.start:
+                achou = True
+                print(json.dumps({"inicio": t.start, "fim": t.end, "total": info.duration, "texto": fala}), flush=True)
+        if achou:
+            break
+    return 0
+
+
 ETAPAS = {"roformer": separar, "rock": separar, "dueto": dividir, "guitarra": dividir, "apollo": restaurar}
 
 
@@ -454,6 +616,8 @@ class Trabalho:
         self.pasta = os.path.join(TRABALHOS, id_)
         self.parar = threading.Event()
         self.faixas = {}
+        # Arquivos enviados e entregues como estão (a transcrição não passa pelo FLAC estéreo das faixas).
+        self.brutos, self.prontos = {}, {}
         self.criadas = 0
         os.makedirs(self.pasta)
 
@@ -490,6 +654,9 @@ class Trabalho:
         os.remove(arquivo)
 
     def entregar(self, nome, indice, quantos):
+        if nome in self.prontos:
+            self.mandar(nome, self.prontos.pop(nome), indice, quantos, 1.0, 0)
+            return
         import soundfile
         x, caminho = self.audio(nome), self.caminho(nome, ".flac")
         pico = max((float(np.abs(x[:, i:i + (1 << 20)]).max()) for i in range(0, x.shape[1], 1 << 20)), default=0)
@@ -498,12 +665,15 @@ class Trabalho:
         with soundfile.SoundFile(caminho, "w", TAXA, 2, "PCM_24", format="FLAC") as f:
             for i in range(0, x.shape[1], 1 << 20):
                 f.write((x[:, i:i + (1 << 20)] * np.float32(ganho)).T)
+        self.mandar(nome, caminho, indice, quantos, ganho, x.shape[1])
+
+    def mandar(self, nome, caminho, indice, quantos, ganho, quadros):
         h = hashlib.sha256()
         with open(caminho, "rb") as f:
             while parte := f.read(1 << 20):
                 h.update(parte)
         enviar({"tipo": "arquivo", "nome": nome, "indice": indice, "quantos": quantos, "bytes": os.path.getsize(caminho),
-                "sha256": h.hexdigest(), "ganho": ganho, "quadros": x.shape[1]})
+                "sha256": h.hexdigest(), "ganho": ganho, "quadros": quadros})
         with open(caminho, "rb") as f:
             while parte := f.read(BLOCO):
                 if self.parar.is_set():
@@ -516,6 +686,9 @@ class Trabalho:
         etapas = pedido["etapas"]
         for i, etapa in enumerate(etapas):
             tipo = etapa["tipo"]
+            if tipo == "fala":
+                transcrever(self, etapa, lambda fase, f, ja=False, falta=None, i=i: self.avisar(fase, "fala", i, len(etapas), f, ja, falta))
+                continue
             if tipo not in ETAPAS:
                 raise Erro("pedido_invalido", "Etapa desconhecida: atualize o motor remoto.")
 
@@ -648,7 +821,10 @@ class Servidor:
                 self.recebendo = None
                 if r["feito"] != r["bytes"] or r["h"].hexdigest() != r["sha256"]:
                     raise Erro("envio_divergente", "O áudio chegou diferente na máquina remota.")
-                self.trabalho.ler(r["nome"], r["destino"], float(r["ganho"]))
+                if r.get("bruto"):
+                    self.trabalho.brutos[r["nome"]] = r["destino"]
+                else:
+                    self.trabalho.ler(r["nome"], r["destino"], float(r["ganho"]))
         elif cmd == "iniciar":
             self.linha = threading.Thread(target=self.executar, args=(self.trabalho, m), daemon=True)
             self.linha.start()
@@ -656,7 +832,7 @@ class Servidor:
             self.cancelar(False)
         elif cmd == "limpar":
             if not (self.linha and self.linha.is_alive()):
-                self.rede.sessao = self.rede.caminho = None
+                self.rede.fechar()
                 shutil.rmtree(MODELOS, ignore_errors=True)
             enviar({"tipo": "limpo"})
 
@@ -692,6 +868,8 @@ class Servidor:
 
 
 def principal():
+    if sys.argv[1:] == ["transcrever"]:
+        return whisper()
     if sys.argv[1:] != ["servir"]:
         print("uso: slt_motor.py servir", file=sys.stderr)
         return 2

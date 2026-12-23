@@ -26,6 +26,8 @@ import { AudioVisualizer } from "./AudioVisualizer";
 import TimelinePreview from "./TimelinePreview";
 import { BotaoDeIcone } from "./icones";
 import SubtitleEditor, { type SubtitleTrack } from "./SubtitleEditor";
+import SavedSubtitles from "./SavedSubtitles";
+import type { SavedTracks } from "@/lib/player/saved-subtitles";
 import { EmbeddedSubtitles, loadSubtitleStyle, SubtitleAppearance, subtitleStyleVars, DEFAULT_STYLE } from "./SubtitleSources";
 
 const SUBTITLE_ACCEPT = ".srt,.vtt,.ass,.ssa,.ttml,.dfxp,.xml";
@@ -529,6 +531,13 @@ export default function MediaPreview({ file, url, audio, title, startAt, playAft
     setTracks((previous) => index === 0 ? [track, previous[1]] : [previous[0], track]);
   }, []);
 
+  // A legenda salva só entra com as duas trilhas vazias; uma transcrição recém-chegada tem preferência.
+  const loadSaved = useCallback((saved: SavedTracks) => {
+    const open = saved.map((track) => track && { id: crypto.randomUUID(), name: track.name, cues: track.cues, timing: track.timing,
+      ...(track.translated && { exportName: `${track.name.split(" · ")[0].replace(/\.[^.]+$/, "")}-traduzida` }) });
+    setTracks((previous) => previous.some(Boolean) ? previous : [open[0], open[1]]);
+  }, []);
+
   const readTrack = useCallback(async (file: File, index: number) => {
     // A codificação escolhida vale para a próxima trilha aberta; 0 lê UTF-8 e UTF-16 com BOM.
     const revision = ++subtitleGeneration.current[index];
@@ -833,6 +842,7 @@ export default function MediaPreview({ file, url, audio, title, startAt, playAft
           ++subtitleGeneration.current[index];
           changeTrack(index, { id: crypto.randomUUID(), name, cues, timing: { offsetUs: 0, scale: 1 } });
         }} />}
+        <SavedSubtitles file={file} tracks={tracks} load={loadSaved} />
         {!audioOnly && <SubtitleAppearance style={subtitleStyle} change={setSubtitleStyle} />}
         {tracks.map((track, index) => track && <SubtitleEditor key={track.id} track={track} change={(next) => changeTrack(index, next)}
           translated={(next) => { ++subtitleGeneration.current[1 - index]; changeTrack(1 - index, next); }}

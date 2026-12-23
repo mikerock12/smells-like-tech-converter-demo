@@ -136,6 +136,10 @@ export default function PaginaDoAplicativo() {
               <p><Texto mensagem={"Login na página do Google, escolha da GPU e controle das unidades de computação (CCUs): saldo, taxa por hora, gasto, reserva, teto e desligamento automático. Exige saldo pago no Colab."} /></p>
             </div>
             <div className="cartao">
+              <strong><Texto mensagem={"Transcrição e legendas"} /></strong>
+              <p><Texto mensagem={"O Whisper também roda na sua máquina, inclusive o modelo de qualidade máxima, sem baixar gigabytes no computador. Vale para áudio em texto e para a legenda automática do SLT Player."} /></p>
+            </div>
+            <div className="cartao">
               <strong><Texto mensagem={"Tudo à vista"} /></strong>
               <p><Texto mensagem={"Porcentagem, tempo estimado e o uso de GPU, memória, processador e disco da sua máquina, ao vivo, com o registro do que ela está fazendo."} /></p>
             </div>

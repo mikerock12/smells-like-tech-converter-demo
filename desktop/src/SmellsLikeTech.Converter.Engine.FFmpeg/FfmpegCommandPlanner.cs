@@ -180,6 +180,14 @@ public static class FfmpegCommandPlanner
         return new CommandSpec(engine.FfmpegPath, arguments);
     }
 
+    /// <summary>O áudio preparado em FLAC, sem perdas, para o envio ao motor remoto.</summary>
+    public static CommandSpec CompressSpeechAudio(FfmpegOptions engine, string wavePath, string flacPath)
+    {
+        var arguments = Prologue(wavePath, null, null);
+        arguments.AddRange(["-c:a", "flac", flacPath]);
+        return new CommandSpec(engine.FfmpegPath, arguments);
+    }
+
     /// <summary>Transcricao com o whisper.cpp embutido no FFmpeg.</summary>
     public static CommandSpec Transcribe(
         FfmpegOptions engine,

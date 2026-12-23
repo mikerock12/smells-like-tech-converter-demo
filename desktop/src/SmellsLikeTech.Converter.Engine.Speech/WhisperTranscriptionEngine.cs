@@ -4,13 +4,14 @@ using SmellsLikeTech.Converter.Core.Jobs;
 using SmellsLikeTech.Converter.Core.Media;
 using SmellsLikeTech.Converter.Core.Operations;
 using SmellsLikeTech.Converter.Core.Options;
+using SmellsLikeTech.Converter.Core.Remote;
 using SmellsLikeTech.Converter.Engine.FFmpeg;
 using SmellsLikeTech.Converter.Infrastructure.Execution;
 
 namespace SmellsLikeTech.Converter.Engine.Speech;
 
 /// <summary>
-/// Speech-to-Text local. O FFmpeg extrai e normaliza o áudio em PCM mono 16 kHz e
+/// Speech-to-Text neste computador ou, com <see cref="TranscribeOptions.Remote"/>, na máquina do cliente. O FFmpeg extrai e normaliza o áudio em PCM mono 16 kHz e
 /// o whisper.cpp embutido no FFmpeg produz TXT, SRT ou VTT.
 /// </summary>
 public sealed class WhisperTranscriptionEngine(
@@ -19,7 +20,8 @@ public sealed class WhisperTranscriptionEngine(
     FfprobeInspector inspector,
     WhisperModelCatalog catalog,
     Func<int> maximumMinutesAccessor,
-    IConverterLog log) : IConversionEngine
+    IConverterLog log,
+    IRemoteMotor? remote = null) : IConversionEngine
 {
     public string Name => "whisper.cpp";
 
@@ -41,11 +43,17 @@ public sealed class WhisperTranscriptionEngine(
         // produto promete, mas isso so acontecia na tela do aplicativo, que resolvia antes
         // de montar o job. Quem chega pelo plugin nao passa por aquela tela e recebia uma
         // recusa mesmo tendo outro modelo pronto para usar.
-        var escolhido = catalog.ResolvePreferred(options.Model);
+        if (options.Remote && remote is null)
+        {
+            throw new ConversionException("remote_missing", "Conecte uma VPS ou o Colab em Configurações → Motor remoto.");
+        }
+
+        // Na máquina do cliente vale o modelo pedido: ela baixa o dela e nada ocupa este disco.
+        var escolhido = options.Remote ? options.Model : catalog.ResolvePreferred(options.Model);
         var model = catalog.Find(escolhido)
             ?? throw new ConversionException("unsupported_model", "Modelo Whisper desconhecido.");
 
-        if (!model.IsInstalled)
+        if (!options.Remote && !model.IsInstalled)
         {
             throw new ConversionException(
                 "model_not_installed",
@@ -81,7 +89,7 @@ public sealed class WhisperTranscriptionEngine(
             info.Duration,
             JobStage.PreprocessingAudio,
             0,
-            0.2,
+            options.Remote ? 0.05 : 0.2,
             cancellationToken);
 
         if (!File.Exists(preparedWave) || new FileInfo(preparedWave).Length < 1024)
@@ -95,14 +103,21 @@ public sealed class WhisperTranscriptionEngine(
         var intermediateSrt = context.Workspace.WorkPath("transcript.srt");
 
         context.Progress.Report(JobProgress.Step(JobStage.Transcribing));
-        await RunAsync(
-            context,
-            FfmpegCommandPlanner.Transcribe(engine, preparedWave, intermediateSrt, model.Path, options, EngineFormat),
-            info.Duration,
-            JobStage.Transcribing,
-            0.2,
-            0.97,
-            cancellationToken);
+        if (options.Remote)
+        {
+            await TranscribeRemotelyAsync(context, engine, preparedWave, intermediateSrt, options, cancellationToken);
+        }
+        else
+        {
+            await RunAsync(
+                context,
+                FfmpegCommandPlanner.Transcribe(engine, preparedWave, intermediateSrt, model.Path, options, EngineFormat),
+                info.Duration,
+                JobStage.Transcribing,
+                0.2,
+                0.97,
+                cancellationToken);
+        }
 
         if (!File.Exists(intermediateSrt))
         {
@@ -139,8 +154,28 @@ public sealed class WhisperTranscriptionEngine(
         }
 
         // O conteúdo transcrito nunca entra no log: apenas a contagem de blocos.
-        log.Write(LogChannel.Speech, $"{context.Job.Id:N} · transcrição concluída · {blocks} bloco(s) · modelo {options.Model}");
-        return new EngineResult([output], $"{blocks} trecho(s) · modelo {model.DisplayName}");
+        log.Write(LogChannel.Speech, $"{context.Job.Id:N} · transcrição concluída · {blocks} bloco(s) · modelo {options.Model}{(options.Remote ? $" · {remote!.Name}" : "")}");
+        return new EngineResult([output], $"{blocks} trecho(s) · modelo {model.DisplayName}{(options.Remote ? $" · {remote!.Name}" : "")}");
+    }
+
+    /// <summary>O áudio preparado vai em FLAC mono (metade do tamanho) e a máquina do cliente devolve o SRT.</summary>
+    private async Task TranscribeRemotelyAsync(EngineContext context, FfmpegOptions engine, string wave, string destination,
+        TranscribeOptions options, CancellationToken token)
+    {
+        var audio = context.Workspace.WorkPath("speech-input.flac");
+        await RunAsync(context, FfmpegCommandPlanner.CompressSpeechAudio(engine, wave, audio), null, JobStage.PreprocessingAudio, 0.05, 0.05, token);
+        var stage = new RemoteStage("fala", null, new System.Text.Json.Nodes.JsonObject
+        {
+            ["entrada"] = "audio", ["nome"] = options.Model, ["idioma"] = options.Language,
+        });
+        var result = await remote!.RunAsync([new RemoteTrack("audio", audio, 1, Raw: true)], [stage], ["legenda"], context.Workspace.WorkDirectory,
+            new Relay(p => context.Progress.Report(new JobProgress { Percent = 0.05 + (0.92 * p.Fraction), Stage = JobStage.Transcribing, Message = p.Stage })), token);
+        File.Move(result.Single(t => t.Name == "legenda").Path, destination, overwrite: true);
+    }
+
+    private sealed class Relay(Action<(string Stage, double Fraction)> send) : IProgress<(string Stage, double Fraction)>
+    {
+        public void Report((string Stage, double Fraction) value) => send(value);
     }
 
     private async Task RunAsync(
