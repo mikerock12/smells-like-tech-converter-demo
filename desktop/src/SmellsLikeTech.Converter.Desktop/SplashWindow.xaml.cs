@@ -190,10 +190,13 @@ public sealed partial class SplashWindow : Window
                 main.Activate();
                 await main.HandleLaunchAsync(request);
             }), playerLease.Token);
+            // O SLT Player aberto sozinho pede por aqui a transcrição na VPS ou no Colab.
+            var transcriptions = Pages.PlayerPage.ServeRemoteTranscriptionsAsync(playerLease.Token);
             main.Closed += async (_, _) =>
             {
                 await playerLease.CancelAsync();
                 await listen;
+                await transcriptions;
                 playerLease.Dispose();
             };
         }

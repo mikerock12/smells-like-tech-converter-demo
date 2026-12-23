@@ -1,9 +1,18 @@
 using SmellsLikeTech.Converter.Core;
+using SmellsLikeTech.Converter.Core.Abstractions;
+using SmellsLikeTech.Converter.Core.Jobs;
+using SmellsLikeTech.Converter.Core.Media;
 using SmellsLikeTech.Converter.Core.Music;
+using SmellsLikeTech.Converter.Core.Options;
 using SmellsLikeTech.Converter.Core.Remote;
+using SmellsLikeTech.Converter.Engine.FFmpeg;
 using SmellsLikeTech.Converter.Engine.Music;
+using SmellsLikeTech.Converter.Engine.Speech;
 using SmellsLikeTech.Converter.Infrastructure.Execution;
+using SmellsLikeTech.Converter.Infrastructure.Logging;
+using SmellsLikeTech.Converter.Infrastructure.Media;
 using SmellsLikeTech.Converter.Infrastructure.Remote;
+using SmellsLikeTech.Converter.Infrastructure.Storage;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -177,6 +186,72 @@ public sealed class RemoteMotorTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// A transcrição inteira pela máquina remota: áudio extraído aqui, Whisper lá e SRT normalizado aqui, com cancelamento.
+    /// SLT_TESTE_VPS_FALA = usuario@host:porta; SLT_TESTE_VPS_PASTA guarda a chave já autorizada.
+    /// </summary>
+    [Fact]
+    public async Task Remote_TranscribesSpeech()
+    {
+        var address = Environment.GetEnvironmentVariable("SLT_TESTE_VPS_FALA");
+        if (string.IsNullOrEmpty(address)) return;
+        using var http = new HttpClient();
+        await using var service = new RemoteMotorService(Environment.GetEnvironmentVariable("SLT_TESTE_VPS_PASTA")!, () => http, Log);
+        await service.SaveAsync(new RemoteSettings { Enabled = true, Host = address });
+        service.Trust(await service.ScanAsync(default));
+        await TranscribeAsync(service, "tiny");
+    }
+
+    private async Task TranscribeAsync(RemoteMotorService service, string model)
+    {
+        var root = Directory.CreateTempSubdirectory("slt fala remota ").FullName;
+        try
+        {
+            var speech = Path.Combine(AppContext.BaseDirectory, "fala-ensaio.flac");
+            var options = FfmpegOptions.Resolve("ffmpeg", "ffprobe", [], HardwareAcceleration.Cpu);
+            var runner = new ProcessRunner();
+            // Nenhum modelo neste computador: quem baixa é a máquina.
+            var engine = new WhisperTranscriptionEngine(() => options, runner, new FfprobeInspector(() => options, runner),
+                new WhisperModelCatalog(Path.Combine(root, "sem-modelos")), () => 240, new FileLog(new ConverterPaths(root)), service);
+            async Task<string> Run(IProgress<JobProgress> progress, CancellationToken token)
+            {
+                using var workspace = JobWorkspace.Create(root, Guid.NewGuid());
+                var job = new ConversionJob
+                {
+                    InputPath = speech, OutputDirectory = root,
+                    Options = new TranscribeOptions { Model = model, Language = "pt", OutputFormat = "srt", Remote = true },
+                };
+                var result = await engine.ExecuteAsync(new EngineContext(job, workspace, progress), token);
+                Assert.EndsWith(service.Name, result.Note);
+                return await File.ReadAllTextAsync(result.OutputFiles[0], token);
+            }
+            var (last, highest) = ("", 0d);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var srt = await Run(new Steps(p =>
+            {
+                highest = Math.Max(highest, p.Percent ?? 0);
+                if (p.Message is { } text && text != last) Log($"{p.Percent:P0} {last = text}");
+            }), default);
+            Log($"{clock.Elapsed.TotalSeconds:0.0} s\n{srt}");
+            Assert.StartsWith("1", srt);
+            Assert.Contains("legenda", srt, StringComparison.OrdinalIgnoreCase);
+            Assert.InRange(srt.Split(" --> ").Length - 1, 1, 6);
+            Assert.InRange(highest, 0.9, 1);
+
+            using var stop = new CancellationTokenSource();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Run(new Steps(p => { if (p.Message?.Contains("abrindo", StringComparison.Ordinal) == true) stop.Cancel(); }), stop.Token));
+            Log("cancelado no meio");
+            // Depois de cancelar, a mesma conexão atende o próximo pedido.
+            Assert.Contains("legenda", await Run(new Steps(_ => { }), default), StringComparison.OrdinalIgnoreCase);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    private sealed class Steps(Action<JobProgress> show) : IProgress<JobProgress>
+    {
+        public void Report(JobProgress value) => show(value);
+    }
+
+    /// <summary>
     /// Gasta CCUs da conta conectada: só com SLT_TESTE_COLAB=1 e a autorização do titular, com teto de 1 CCU e 30 minutos.
     /// Liga uma T4, separa e restaura, confere a leitura da máquina e do saldo e sempre desliga no fim.
     /// </summary>
@@ -204,6 +279,7 @@ public sealed class RemoteMotorTests(ITestOutputHelper output)
             Log($"ligada e preparada em {clock.Elapsed.TotalSeconds:0} s · {service.Status.Message}");
             Assert.True(service.Connected);
 
+            await TranscribeAsync(service, "large");
             var there = Tools("remoto", service);
             await there.RestoreAudioAsync(small, Path.Combine(work, "r.wav"), options, progress, default);
             var separated = await there.SeparateRockPrecisionAsync(small, Path.Combine(work, "r"), 44100, progress, default, splitGuitar: true, useVocalDuet: true, refineHighs: false);

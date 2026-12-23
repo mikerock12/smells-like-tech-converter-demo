@@ -36,7 +36,7 @@ public sealed class RemoteMotorPanel : UserControl
     {
         this.motor = motor;
         Content = root;
-        root.Children.Add(Text("Use a sua própria máquina para os modelos pesados: separar as faixas das músicas (RoFormer, Rock Precision, Dry Paint) e recuperar áudio (Apollo). O áudio vai direto deste computador para ela, por conexão SSH criptografada, e é apagado quando o trabalho termina. Nenhum servidor da Smells Like Tech recebe o arquivo."));
+        root.Children.Add(Text("Use a sua própria máquina para os modelos pesados: separar as faixas das músicas (RoFormer, Rock Precision, Dry Paint), recuperar áudio (Apollo) e transcrever (Whisper). O áudio vai direto deste computador para ela, por conexão SSH criptografada, e é apagado quando o trabalho termina. Nenhum servidor da Smells Like Tech recebe o arquivo."));
         var kind = new RadioButtons { MaxColumns = 2, SelectedIndex = (int)motor.Settings.Kind };
         kind.Items.Add(Linguagem.T("Minha VPS (Linux, por SSH)"));
         kind.Items.Add(Linguagem.T("Google Colab (minha conta)"));

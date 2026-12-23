@@ -33,6 +33,8 @@ class Trabalho(val id: String, val titulo: String, val arquivos: List<String>) {
     internal var midia = false
     /** Trabalho de fora da fila (separação, exportação do estúdio): como cancelá-lo pela notificação. */
     internal var aoCancelar: (() -> Unit)? = null
+    /** Tela que o toque na notificação abre; sem ela, a tela inicial do Converter. */
+    internal var abrir: Intent? = null
 }
 
 class FilaDeConversoes private constructor(private val contexto: Context) {
@@ -55,18 +57,21 @@ class FilaDeConversoes private constructor(private val contexto: Context) {
         try {
             // Ação do usuário com Activity visível. Notificar antes de copiar/OCR/carregar.
             val pedido = Intent(contexto, ServicoDeConversao::class.java)
-            val documentos = uris.filter { it.scheme == "content" }
-            if (documentos.isNotEmpty()) {
-                pedido.clipData = ClipData.newRawUri("Arquivos da conversão", documentos.first()).apply {
-                    documentos.drop(1).forEach { addItem(ClipData.Item(it)) }
-                }
-                pedido.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
+            pedido.comLeitura(uris)
             ContextCompat.startForegroundService(contexto, pedido)
         } catch (erro: Exception) {
             pendentes.remove(trabalho)
             terminar(trabalho, "Não foi possível iniciar a conversão em segundo plano: ${erro.message}")
         }
+    }
+
+    private fun Intent.comLeitura(uris: List<Uri>): Intent {
+        val documentos = uris.filter { it.scheme == "content" }
+        if (documentos.isEmpty()) return this
+        clipData = ClipData.newRawUri("Arquivos da conversão", documentos.first()).apply {
+            documentos.drop(1).forEach { addItem(ClipData.Item(it)) }
+        }
+        return addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
     internal fun iniciarPendentes(escopoDoServico: CoroutineScope) {
@@ -113,24 +118,36 @@ class FilaDeConversoes private constructor(private val contexto: Context) {
 
     fun cancelarTodos(mensagem: String = "Cancelada.") = interromper(mensagem)
 
-    /** Começa a acompanhar um trabalho externo; o serviço sobe e segura a CPU até [concluirExterno]. */
-    fun acompanhar(titulo: String, midia: Boolean = true, aoCancelar: () -> Unit): Trabalho {
+    /**
+     * Começa a acompanhar um trabalho externo; o serviço sobe e segura a CPU até [concluirExterno].
+     * [uris] vieram de outro app: o serviço guarda a permissão de leitura mesmo se a tela que as recebeu fechar.
+     */
+    fun acompanhar(
+        titulo: String, midia: Boolean = true, destinoTela: String = RecuperacaoDeTrabalho.inferirDestinoTela(titulo),
+        uris: List<Uri> = emptyList(), abrir: Intent? = null, aoCancelar: () -> Unit,
+    ): Trabalho {
         val trabalho = Trabalho(java.util.UUID.randomUUID().toString(), titulo, emptyList())
         trabalho.midia = midia
         trabalho.aoCancelar = aoCancelar
+        trabalho.abrir = abrir
         trabalho.etapa = "Preparando…"
         externos.add(trabalho)
         RecuperacaoDeTrabalho.obter(contexto).registrarOperacao(
             id = trabalho.id,
             tipo = RecuperacaoDeTrabalho.TIPO_EXTERNO,
             titulo = titulo,
-            destinoTela = RecuperacaoDeTrabalho.inferirDestinoTela(titulo),
+            destinoTela = destinoTela,
         )
         try {
             // Com o serviço de pé (outra etapa acabou de terminar), basta avisar: pedir um início
             // novo com o app em outra tela é recusado pelo Android 12+.
-            if (!ServicoDeConversao.vivo || aoMudar == null)
-                ContextCompat.startForegroundService(contexto, Intent(contexto, ServicoDeConversao::class.java))
+            val pedido = Intent(contexto, ServicoDeConversao::class.java)
+            val comLeitura = uris.any { it.scheme == "content" } && try {
+                ContextCompat.startForegroundService(contexto, Intent(pedido).comLeitura(uris))
+                abrir?.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                true
+            } catch (_: SecurityException) { false } // O outro app não deixa repassar a permissão: segue sem ela.
+            if (!comLeitura && (!ServicoDeConversao.vivo || aoMudar == null)) ContextCompat.startForegroundService(contexto, pedido)
         } catch (erro: Exception) {
             // Sem o serviço o trabalho continua com o app aberto; só não sobrevive à tela apagada.
             android.util.Log.w("FilaDeConversoes", "Serviço em primeiro plano recusado: ${erro.message}")
@@ -139,14 +156,15 @@ class FilaDeConversoes private constructor(private val contexto: Context) {
         return trabalho
     }
 
-    /** Atualiza etapa e porcentagem (0–100) de um trabalho externo; a estimativa recomeça quando a etapa volta a zero. */
-    fun atualizarExterno(trabalho: Trabalho, etapa: String, porcentagem: Int) {
+    /** Atualiza etapa e porcentagem (0–100) de um trabalho externo; a estimativa recomeça quando a etapa volta a zero.
+     *  Quem já calcula o próprio tempo passa [restante] com [estimar] falso. */
+    fun atualizarExterno(trabalho: Trabalho, etapa: String, porcentagem: Int, restante: Int? = null, estimar: Boolean = true) {
         if (trabalho.terminado) return
         val p = porcentagem.coerceIn(0, 99)
         if (p + 1 < trabalho.progresso) trabalho.andamento = Andamento()
         trabalho.etapa = etapa
         trabalho.progresso = p
-        trabalho.restante = trabalho.andamento.registrar(p)
+        trabalho.restante = if (estimar) trabalho.andamento.registrar(p) else restante
         RecuperacaoDeTrabalho.obter(contexto).atualizarProgresso(trabalho.id, p, etapa)
         aoMudar?.invoke()
     }

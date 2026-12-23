@@ -17,3 +17,4 @@ fixtures/player/traducao/** -text
 android/app/src/main/assets/editor-documento/** text eol=lf
 desktop/src/SmellsLikeTech.Converter.Desktop/Assets/EditorDocumento/** text eol=lf
 desktop/remote/** text eol=lf
+*.flac binary

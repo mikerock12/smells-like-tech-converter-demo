@@ -19,6 +19,9 @@ public sealed record TranscribeOptions : JobOptions
 
     public bool UseGpu { get; init; }
 
+    /// <summary>Transcrever na VPS ou no Colab do cliente (motor remoto), em vez de neste computador.</summary>
+    public bool Remote { get; init; }
+
     /// <summary>Faixa de audio de origem quando a midia tem mais de uma.</summary>
     public int AudioStreamIndex { get; init; }
 

@@ -5,11 +5,17 @@ namespace SmellsLikeTech.Converter.Core.Remote;
 /// <summary>Modelo que a máquina remota baixa do nosso site e confere pelo SHA-256.</summary>
 public sealed record RemoteModel(string File, long Bytes, string Sha256);
 
-/// <summary>Uma etapa pesada (roformer, rock, dueto, guitarra ou apollo) com os ajustes dela.</summary>
-public sealed record RemoteStage(string Kind, RemoteModel Model, JsonObject Settings, double Weight = 1);
+/// <summary>
+/// Uma etapa pesada (roformer, rock, dueto, guitarra, apollo ou fala) com os ajustes dela. A fala não leva
+/// modelo: a máquina conhece os do Whisper pelo nome, com a revisão e o SHA-256 fixos no motor.
+/// </summary>
+public sealed record RemoteStage(string Kind, RemoteModel? Model, JsonObject Settings, double Weight = 1);
 
-/// <summary>Um FLAC estéreo de 24 bits a 44,1 kHz; dividir por <paramref name="Gain"/> devolve o nível original.</summary>
-public sealed record RemoteTrack(string Name, string Path, double Gain);
+/// <summary>
+/// Um FLAC estéreo de 24 bits a 44,1 kHz; dividir por <paramref name="Gain"/> devolve o nível original.
+/// Com <paramref name="Raw"/>, o arquivo vai como está (o áudio mono da transcrição).
+/// </summary>
+public sealed record RemoteTrack(string Name, string Path, double Gain, bool Raw = false);
 
 /// <summary>
 /// O motor remoto do próprio cliente (uma VPS dele ou o Colab da conta dele). Os motores de

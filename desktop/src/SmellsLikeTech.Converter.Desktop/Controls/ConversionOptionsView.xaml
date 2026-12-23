@@ -286,6 +286,7 @@
                 </StackPanel>
             </Grid>
             <CheckBox x:Name="UseGpuCheck" Content="{idiomas:Traducao Original='Tentar usar GPU (quando o motor suportar)'}" />
+            <StackPanel x:Name="TranscribeRemote" />
         </StackPanel>
 
         <!-- PDF -->

@@ -71,6 +71,8 @@
     <Compile Include="../../src/SmellsLikeTech.Converter.Desktop/Services/PlayerVideoColor.cs" Link="PlayerVideoColor.cs" />
     <Compile Include="../../src/SmellsLikeTech.Converter.Desktop/Services/PlayerLaunch.cs" Link="PlayerLaunch.cs" />
     <Compile Include="../../src/SmellsLikeTech.Converter.Desktop/Services/LaunchRequest.cs" Link="LaunchRequest.cs" />
+    <Compile Include="../../src/SmellsLikeTech.Converter.Desktop/Services/TranscriptionPipe.cs" Link="TranscriptionPipe.cs" />
+    <None Include="../../remote/fala-ensaio.flac" Link="fala-ensaio.flac" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="Vortice.Direct2D1" Version="3.8.3" />
     <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
   </ItemGroup>

@@ -136,6 +136,7 @@ public sealed partial class ConversionOptionsView : UserControl
                 Language = Value(LanguageCombo, "auto"),
                 Model = Value(ModelCombo, "base"),
                 UseGpu = UseGpuCheck.IsChecked == true,
+                Remote = App.Services.Remote?.Enabled == true,
                 AudioStreamIndex = Value(AudioTrackCombo, 0)
             },
 
@@ -681,15 +682,19 @@ public sealed partial class ConversionOptionsView : UserControl
             .Select(dpi => new Choice<int>(Linguagem.T("{0} DPI", $"{dpi}"), dpi)).ToList();
         PdfDpiCombo.SelectedIndex = 2;
 
+        if (RemoteMotorToggle.Create(RefreshModelChoices) is { } remote) TranscribeRemote.Children.Add(remote);
         RefreshModelChoices();
     }
 
     /// <summary>Relê a lista de modelos Whisper: um download em Configurações muda o rótulo.</summary>
     internal void RefreshModelChoices()
     {
+        // Na VPS ou no Colab todos os modelos servem: a máquina baixa o dela.
+        var remote = App.Services.Remote?.Enabled == true;
+        var chosen = Value(ModelCombo, "");
         var models = App.Services.Models.ListModels()
             .Select(model => new Choice<string>(
-                $"{Linguagem.T(model.DisplayName)} — {WhisperModelCatalog.TechnicalNameOf(model.Id)} · {Linguagem.T(model.IsInstalled ? "instalado" : "baixar")}",
+                $"{Linguagem.T(model.DisplayName)} — {WhisperModelCatalog.TechnicalNameOf(model.Id)} · {Linguagem.T(remote ? App.Services.Remote!.Name : model.IsInstalled ? "instalado" : "baixar")}",
                 model.Id))
             .ToList();
 
@@ -697,7 +702,7 @@ public sealed partial class ConversionOptionsView : UserControl
 
         // Se o modelo escolhido nas configurações ainda não foi baixado, cai no melhor
         // que estiver instalado em vez de levar o usuário direto a um erro.
-        var preferred = App.Services.Models.ResolvePreferred(App.Services.Settings.DefaultWhisperModel);
+        var preferred = remote ? (chosen.Length > 0 ? chosen : App.Services.Settings.DefaultWhisperModel) : App.Services.Models.ResolvePreferred(App.Services.Settings.DefaultWhisperModel);
         ModelCombo.SelectedIndex = Math.Max(0, models.FindIndex(choice => choice.Value == preferred));
     }
 

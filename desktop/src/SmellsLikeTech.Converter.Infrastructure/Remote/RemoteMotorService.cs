@@ -450,7 +450,7 @@ public sealed class RemoteMotorService : IRemoteMotor, IAsyncDisposable
 
         private static string StageName(string kind) => kind switch
         {
-            "roformer" or "rock" => "separando as faixas", "dueto" => "dividindo as vozes", "guitarra" => "dividindo as guitarras", "apollo" => "restaurando com o Apollo", _ => kind,
+            "roformer" or "rock" => "separando as faixas", "dueto" => "dividindo as vozes", "guitarra" => "dividindo as guitarras", "apollo" => "restaurando com o Apollo", "fala" => "transcrevendo", _ => kind,
         };
 
         // Envio até 10%, processamento até 90% e volta das faixas até 100%.
@@ -468,14 +468,14 @@ public sealed class RemoteMotorService : IRemoteMotor, IAsyncDisposable
                         var index = Math.Clamp((int)(m.Number("indice") ?? 0), 0, stages.Count - 1);
                         double total = stages.Sum(s => s.Weight), before = stages.Take(index).Sum(s => s.Weight), fraction = m.Number("fracao") ?? 0;
                         var phase = m.Text("fase");
-                        var text = phase switch { "modelo" => $"baixando o modelo ({fraction:P0}, só na primeira vez)", "carregando" => "abrindo o modelo", _ => StageName(m.Text("etapa")) };
+                        var text = phase switch { "modelo" => $"baixando o modelo ({fraction:P0}, só na primeira vez)", "carregando" => "abrindo o modelo", "preparando" => "preparando a transcrição (só na primeira vez)", _ => StageName(m.Text("etapa")) };
                         Show($"{name}: {text}", 0.1 + 0.8 * (before + (phase == "rodando" ? fraction * stages[index].Weight : 0)) / total, phase == "rodando" ? m.Number("falta") : null);
                         break;
                     case "arquivo":
                         var id = m.Text("nome");
                         if (id.Length is 0 or > 40 || id.Any(c => !char.IsAsciiLetterLower(c) && c != '_')) throw new ConversionException("remote_protocol", "A máquina remota devolveu uma faixa inesperada.");
                         (current, received) = (m, 0);
-                        file = File.Create(Path.Combine(folder, id + "-remota.flac"));
+                        file = File.Create(Path.Combine(folder, id + (stages[^1].Kind == "fala" ? "-remota.srt" : "-remota.flac")));
                         hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
                         break;
                     case "bloco" when current is not null && file is not null && hash is not null:
@@ -483,7 +483,7 @@ public sealed class RemoteMotorService : IRemoteMotor, IAsyncDisposable
                         hash.AppendData(m.Data);
                         received += m.Data.Length;
                         var size = (long)(current.Number("bytes") ?? 0);
-                        Show($"{name}: recebendo as faixas", 0.9 + 0.1 * ((current.Number("indice") ?? 0) + received / (double)Math.Max(1, size)) / Math.Max(1, current.Number("quantos") ?? 1));
+                        Show($"{name}: recebendo {(stages[^1].Kind == "fala" ? "a legenda" : "as faixas")}", 0.9 + 0.1 * ((current.Number("indice") ?? 0) + received / (double)Math.Max(1, size)) / Math.Max(1, current.Number("quantos") ?? 1));
                         if (received < size) break;
                         var path = file.Name;
                         await file.DisposeAsync();
@@ -565,7 +565,7 @@ public sealed class RemoteMotorService : IRemoteMotor, IAsyncDisposable
             await using var file = File.OpenRead(input.Path);
             var sha256 = Convert.ToHexStringLower(await SHA256.HashDataAsync(file, token));
             file.Position = 0;
-            await link.SendAsync(new JsonObject { ["cmd"] = "arquivo", ["nome"] = input.Name, ["bytes"] = file.Length, ["sha256"] = sha256, ["ganho"] = input.Gain }, default, token);
+            await link.SendAsync(new JsonObject { ["cmd"] = "arquivo", ["nome"] = input.Name, ["bytes"] = file.Length, ["sha256"] = sha256, ["ganho"] = input.Gain, ["bruto"] = input.Raw }, default, token);
             int read;
             while ((read = await file.ReadAsync(buffer, token)) > 0)
             {
@@ -578,7 +578,7 @@ public sealed class RemoteMotorService : IRemoteMotor, IAsyncDisposable
         {
             var item = (JsonObject)stage.Settings.DeepClone();
             item["tipo"] = stage.Kind;
-            item["modelo"] = new JsonObject { ["arquivo"] = stage.Model.File, ["bytes"] = stage.Model.Bytes, ["sha256"] = stage.Model.Sha256 };
+            if (stage.Model is not null) item["modelo"] = new JsonObject { ["arquivo"] = stage.Model.File, ["bytes"] = stage.Model.Bytes, ["sha256"] = stage.Model.Sha256 };
             list.Add(item);
         }
         await link.SendAsync(new JsonObject { ["cmd"] = "iniciar", ["etapas"] = list, ["entregar"] = new JsonArray([.. deliver.Select(d => (JsonNode)d)]) }, default, token);

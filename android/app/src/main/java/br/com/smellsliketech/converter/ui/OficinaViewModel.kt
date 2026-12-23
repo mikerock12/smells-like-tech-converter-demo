@@ -491,6 +491,7 @@ class OficinaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
             destinoExterno == "estudio" -> tela = Tela.ESTUDIO
             destinoExterno == "imagem" -> tela = Tela.IMAGEM
             destinoExterno == "cloud" -> mostrarCloudSync = true
+            destinoExterno == "player" -> tela = Tela.PLAYER
         }
         if (avisos.isNotEmpty()) {
             aviso = avisos.joinToString("\n")

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Ensaio do motor remoto num Linux de verdade: preparo, prova, um trabalho com o Apollo,
-cancelamento e limpeza. Usa só a biblioteca padrão; o áudio é gerado e nunca tocado.
+"""Ensaio do motor remoto num Linux de verdade: preparo, prova, um trabalho com o Apollo, uma
+transcrição, cancelamento e limpeza. Usa só a biblioteca padrão; nenhum áudio é tocado.
+fala-ensaio.flac foi sintetizado com o Kokoro-82M do próprio Converter.
 
     python3 desktop/remote/testar_no_linux.py
 """
@@ -57,6 +58,12 @@ class Canal:
             self.enviar(flac[i:i + (1 << 18)], cmd="bloco")
         self.enviar(cmd="iniciar", etapas=[{"tipo": "apollo", "modelo": modelo, "entrada": "entrada", "saida": "restaurado", "corteHz": 8000, "mistura": 1}], entregar=["restaurado"])
 
+    def transcrever(self, flac, nome="tiny"):
+        self.enviar(cmd="trabalho", id=uuid.uuid4().hex)
+        self.enviar(cmd="arquivo", nome="audio", bytes=len(flac), sha256=hashlib.sha256(flac).hexdigest(), ganho=1, bruto=True)
+        self.enviar(flac, cmd="bloco")
+        self.enviar(cmd="iniciar", etapas=[{"tipo": "fala", "nome": nome, "idioma": "pt", "entrada": "audio"}], entregar=["legenda"])
+
     def fechar(self):
         self.p.stdin.close()
         self.p.wait(30)
@@ -79,7 +86,7 @@ def main():
         assert saida.strip().endswith("SLT 1 pronto"), saida
         with open(os.path.join(base, "versao"), encoding="utf-8") as f:
             assert f.read().strip() == "ensaio"
-        assert not os.path.exists(os.path.join(base, "cache")) and not os.path.exists(os.path.join(base, "uv"))
+        assert not os.path.exists(os.path.join(base, "cache"))
         print(f"preparo em {time.time() - inicio:.0f} s")
 
         flac = os.path.join(base, "ensaio.flac")
@@ -125,6 +132,27 @@ soundfile.write(sys.argv[1], np.stack([s, s * 0.8], 1), 44100, subtype="PCM_24")
         canal.ler("progresso")
         canal.enviar(cmd="cancelar")
         canal.ler("cancelado")
+        limpo()
+
+        with open(os.path.join(AQUI, "fala-ensaio.flac"), "rb") as f:
+            fala = f.read()
+        inicio = time.time()
+        canal.transcrever(fala)
+        canal.ler("arquivo")
+        srt = canal.ler("bloco")["dados"].decode()
+        pronto = canal.ler("pronto")
+        assert srt.startswith("1\n00:00:0") and srt.count(" --> ") == 3 and "legenda" in srt and "café" in srt, srt
+        print(f"transcrição: 13,6 s de fala em {pronto['segundos']} s ({time.time() - inicio:.0f} s com o preparo)")
+        limpo()
+        # A segunda vez usa as bibliotecas e o modelo que já estão lá; cancelar encerra o processo do Whisper.
+        canal.transcrever(fala)
+        while canal.ler("progresso")["fase"] != "carregando":
+            pass
+        canal.enviar(cmd="cancelar")
+        canal.ler("cancelado")
+        limpo()
+        canal.transcrever(fala, "inexistente")
+        assert canal.ler("erro")["codigo"] == "pedido_invalido"
         limpo()
 
         # Conexão que cai no meio: o motor termina sozinho e não deixa o áudio para trás.
