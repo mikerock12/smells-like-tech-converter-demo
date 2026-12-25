@@ -1,4 +1,5 @@
 using SmellsLikeTech.Converter.Core.Operations;
+using SmellsLikeTech.Converter.Core.Options;
 
 namespace SmellsLikeTech.Converter.Core.Queue;
 
@@ -11,6 +12,15 @@ public sealed record QueueSettings
     public int MaxConcurrentJobs { get; init; } = 2;
 
     public TimeSpan JobTimeout { get; init; } = TimeSpan.FromHours(2);
+
+    /// <summary>
+    /// Dublar um podcast com a voz imitada, ou esperar a vez na máquina remota, leva mais que o
+    /// prazo comum: nesses trabalhos vale o prazo longo.
+    /// </summary>
+    public TimeSpan TimeoutFor(JobOptions options) =>
+        (options is DubbingOptions || RemoteConversion.IsRemote(options)) && JobTimeout < LongTimeout ? LongTimeout : JobTimeout;
+
+    private static readonly TimeSpan LongTimeout = TimeSpan.FromHours(24);
 
     /// <summary>Apagar a pasta temporaria do job quando ele termina bem.</summary>
     public bool DeleteWorkspaceOnSuccess { get; init; } = true;

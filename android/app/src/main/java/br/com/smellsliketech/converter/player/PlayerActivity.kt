@@ -49,6 +49,7 @@ class PlayerActivity : ComponentActivity() {
                         selecionar = { estado.uri = it },
                         voltar = { finish() },
                         converter = { uri, intervalo -> entregar(PonteDoPlayer.Pedido.Converter(uri, intervalo), uri) },
+                        dublar = { uri -> entregar(PonteDoPlayer.Pedido.Dublar(uri), uri) },
                         encaminhar = { envio -> entregar(PonteDoPlayer.Pedido.Estudio(envio), envio.uri) },
                     )
                 }
@@ -106,6 +107,7 @@ object PonteDoPlayer {
     sealed interface Pedido {
         data class Estudio(val envio: EnvioDoPlayer) : Pedido
         data class Converter(val uri: Uri, val intervalo: IntervaloDoPlayer?) : Pedido
+        data class Dublar(val uri: Uri) : Pedido
     }
 
     @Volatile var pendente: Pedido? = null

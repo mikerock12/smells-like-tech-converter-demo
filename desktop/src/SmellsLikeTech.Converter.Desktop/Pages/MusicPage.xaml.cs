@@ -78,7 +78,8 @@ public sealed partial class MusicPage : Page
         SetupTimelineResizer();
         timer.Tick += (_, _) => Tick();
         Loaded += (_, _) => ShowStart();
-        Unloaded += (_, _) => Close();
+        Loaded += (_, _) => WatchDubs(true);
+        Unloaded += (_, _) => { WatchDubs(false); Close(); };
     }
 
     private void SetupTimelineResizer()
@@ -384,6 +385,7 @@ public sealed partial class MusicPage : Page
         BuildTimeline();
         BuildPanels();
         timer.Start();
+        ClaimDubs();
         var loose = Library.LooseMedia(p);
         if (loose.Count > 0)
         {

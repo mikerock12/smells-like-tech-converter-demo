@@ -38,8 +38,8 @@ android {
         minSdk = 28
         // A Google Play exige o Android 16 como alvo desde 31/08/2026.
         targetSdk = 36
-        versionCode = 85
-        versionName = "1.0.60"
+        versionCode = 86
+        versionName = "1.0.61"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         if (providers.gradleProperty("validacaoR8").orNull == "true")
             testApplicationId = "br.com.smellsliketech.converter.validacao.test"
@@ -136,6 +136,7 @@ android {
     sourceSets.getByName("main").assets.directories.add("../../public/licencas/player")
     // Catálogo do tradutor de legendas do Player (modelos.json, o mesmo do site e do Windows).
     sourceSets.getByName("main").assets.directories.add("../../packages/converter-core/player-traducao")
+    sourceSets.getByName("main").assets.directories.add("../../packages/converter-core/dublagem")
     sourceSets.getByName("androidTest").assets.directories.add("../../public/idiomas/v1")
     sourceSets.getByName("androidTest").assets.directories.add("../../fixtures/player/documents")
     sourceSets.getByName("androidTest").assets.directories.add("../../fixtures/player/subtitles")

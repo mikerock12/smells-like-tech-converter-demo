@@ -10,6 +10,7 @@ using SmellsLikeTech.Converter.Engine.Documents;
 using SmellsLikeTech.Converter.Engine.Speech;
 using Windows.Media.Core;
 using Windows.Media.Playback;
+using SmellsLikeTech.Converter.Desktop.Services;
 
 namespace SmellsLikeTech.Converter.Desktop.Controls;
 
@@ -51,6 +52,7 @@ public sealed partial class ConversionOptionsView : UserControl
         bool allowTrackChoice = true)
     {
         operation = descriptor;
+        dubbingSample = sample;
         var values = options ?? descriptor.DefaultOptions(sample);
 
         PopulateFormats(descriptor, values);
@@ -112,6 +114,8 @@ public sealed partial class ConversionOptionsView : UserControl
                 TrimDuration = TrimDurationFromScreen()
             },
 
+            OperationIds.AudioNormalize => new AudioNormalizeOptions { OutputFormat = format, TargetLufs = Value(LoudnessCombo, -14) },
+
             OperationIds.VideoToGif => new VideoToGifOptions
             {
                 FrameRate = Value(GifFpsCombo, 12),
@@ -168,6 +172,8 @@ public sealed partial class ConversionOptionsView : UserControl
 
             OperationIds.VideoVoice => new VideoVoiceOptions { Package = Stems.Json, OutputFormat = format },
 
+            OperationIds.VideoDub => Dubbing.Options(format),
+
             OperationIds.AudioRestore => new AudioRestoreOptions { Restoration = Restorer.JsonFor(format) },
 
             _ => throw new ConversionException("operation_not_available", "Selecione uma conversão disponível.")
@@ -210,6 +216,11 @@ public sealed partial class ConversionOptionsView : UserControl
         {
             case MusicStemsPackageOptions package:
                 Stems.Load(package.Package, forVideo: false);
+                break;
+
+            case DubbingOptions dubbing:
+                SelectValue(FormatCombo, dubbing.OutputFormat);
+                Dubbing.Load(dubbing, dubbingSample);
                 break;
 
             case AudioRestoreOptions restore:
@@ -262,6 +273,11 @@ public sealed partial class ConversionOptionsView : UserControl
                 NormalizeCheck.IsChecked = audio.Normalize;
                 TrimStartBox.Text = OptionalTime(audio.TrimStart);
                 TrimEndBox.Text = OptionalTime(TrimTime.EndFromDuration(audio.TrimStart, audio.TrimDuration));
+                break;
+
+            case AudioNormalizeOptions loudness:
+                SelectValue(FormatCombo, loudness.OutputFormat);
+                SelectValue(LoudnessCombo, loudness.TargetLufs);
                 break;
 
             case ImageConvertOptions image:
@@ -340,7 +356,7 @@ public sealed partial class ConversionOptionsView : UserControl
     private void PopulateFormats(OperationDescriptor descriptor, JobOptions defaults)
     {
         var formats = descriptor.OutputFormats
-            .Select(format => new Choice<string>(format.ToUpperInvariant(), format))
+            .Select(format => new Choice<string>(format == "original" ? Linguagem.T("O mesmo de cada música") : format.ToUpperInvariant(), format))
             .ToList();
 
         suppressSelection = true;
@@ -368,6 +384,24 @@ public sealed partial class ConversionOptionsView : UserControl
         }
     }
 
+    private DubbingEditor? dubbing;
+    private MediaInfo? dubbingSample;
+
+    /// <summary>O editor da dublagem, criado na primeira vez que aparece.</summary>
+    private DubbingEditor Dubbing
+    {
+        get
+        {
+            if (dubbing is null)
+            {
+                dubbing = new DubbingEditor();
+                DubbingPanel.Children.Add(dubbing);
+            }
+
+            return dubbing;
+        }
+    }
+
     /// <summary>O editor das ferramentas de separação, criado na primeira vez que aparece.</summary>
     private StemPackageEditor Stems
     {
@@ -389,9 +423,11 @@ public sealed partial class ConversionOptionsView : UserControl
     private void ShowPanelsFor(string operationId)
     {
         StemsPanel.Visibility = Collapsed(operationId is OperationIds.MusicStemsPackage or OperationIds.VideoVoice);
+        DubbingPanel.Visibility = Collapsed(operationId is OperationIds.VideoDub);
         RestorePanel.Visibility = Collapsed(operationId is OperationIds.AudioRestore);
         VideoPanel.Visibility = Collapsed(operationId is OperationIds.VideoConvert);
         AudioPanel.Visibility = Collapsed(operationId is OperationIds.VideoExtractAudio or OperationIds.AudioConvert);
+        LoudnessPanel.Visibility = Collapsed(operationId is OperationIds.AudioNormalize);
         ImagePanel.Visibility = Collapsed(operationId is OperationIds.ImageConvert);
         GifPanel.Visibility = Collapsed(operationId is OperationIds.VideoToGif);
         FramesPanel.Visibility = Collapsed(operationId is OperationIds.VideoToFrames);
@@ -640,6 +676,15 @@ public sealed partial class ConversionOptionsView : UserControl
             .Select(width => new Choice<int>(Linguagem.T("{0} px", $"{width}"), width)).ToList();
         GifWidthCombo.SelectedIndex = 2;
 
+        LoudnessCombo.ItemsSource = AudioNormalizeOptions.Targets.Select(target => new Choice<int>(target switch
+        {
+            -11 => Linguagem.T("Alto (−11 LUFS), para festa e carro"),
+            -14 => Linguagem.T("Padrão dos aplicativos de música (−14 LUFS)"),
+            -16 => Linguagem.T("Suave (−16 LUFS), para fones e fala"),
+            _ => Linguagem.T("Baixo (−18 LUFS), para músicas com muita variação"),
+        }, target)).ToList();
+        LoudnessCombo.SelectedIndex = 1;
+
         GifRepeatsCombo.ItemsSource = AnimationRepeats.Allowed
             .Select(repeats => new Choice<int>(AnimationRepeats.Label(repeats), repeats)).ToList();
         GifRepeatsCombo.SelectedIndex = 0;
@@ -785,9 +830,7 @@ public sealed partial class ConversionOptionsView : UserControl
         TrimPreview.Detach();
         if (trimPlayer is not null)
         {
-            trimPlayer.Pause();
-            (trimPlayer.Source as IDisposable)?.Dispose();
-            trimPlayer.Dispose();
+            PreviewMedia.Discard(trimPlayer, trimPlayer.Source as IDisposable);
             trimPlayer = null;
         }
 

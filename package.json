@@ -32,6 +32,7 @@
     "@tesseract.js-data/eng": "1.0.0",
     "@tesseract.js-data/por": "1.0.0",
     "@tesseract.js-data/spa": "1.0.0",
+    "@wllama/wllama": "4.1.0",
     "drizzle-orm": "0.45.2",
     "fflate": "^0.8.3",
     "gifenc": "^1.0.3",

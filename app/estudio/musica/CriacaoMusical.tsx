@@ -55,10 +55,11 @@ import BotaoDeCompra from "../../precos/BotaoDeCompra";
 import LinhaDoTempoMusical, { recortarClipe } from "./LinhaDoTempoMusical";
 import { criarProcessador, novoEfeito } from "@/packages/converter-core/musica-dsp.mjs";
 import { MixerMusical, EfeitosMusicais } from "./MixerMusical";
+import { PainelDeDublagem, useDublagemMusical } from "./DublagemMusical";
 import { PainelDeExportacao, PainelDeGravacao, PainelDeSeparacao, reduzirRuidoDoClipe, restaurarAudioDoClipe } from "./PaineisMusicais";
 import TempoETom from "./TempoETom";
 
-type Painel = "mixer" | "tempo" | "efeitos" | "gravacao" | "separar" | "exportar";
+type Painel = "mixer" | "tempo" | "efeitos" | "gravacao" | "separar" | "dublar" | "exportar";
 export type Mudar = (mudanca: (p: ProjetoMusical) => ProjetoMusical, juntar?: string) => void;
 export type Selecao = { faixa: string | null; clipe: string | null; efeitos: string };
 
@@ -240,6 +241,8 @@ export default function CriacaoMusical() {
     const p = calcularPicos(dados);
     setPicos((anterior) => new Map(anterior).set(midiaId, p));
   }, []);
+
+  const dublagem = useDublagemMusical({ projeto, canaisDe: (id) => midias.current.get(id), mudar, carregarMidia, plano: plano === "gratis" ? "gratis" : "pro" });
 
   const abrir = useCallback(async (p: ProjetoMusical) => {
     setErro(null);
@@ -802,7 +805,7 @@ export default function CriacaoMusical() {
         }} />
 
       <AtributosTraduzidos atributos={["aria-label"]}><nav className="musica__abas" aria-label="Painéis">
-        {([["mixer", "Mixer"], ["tempo", "Tempo e tom"], ["efeitos", "Efeitos"], ["gravacao", "Gravação"], ["separar", "Separar por IA"], ["exportar", "Exportar"]] as const).map(([id, rotulo]) => (
+        {([["mixer", "Mixer"], ["tempo", "Tempo e tom"], ["efeitos", "Efeitos"], ["gravacao", "Gravação"], ["separar", "Separar por IA"], ["dublar", "Dublar"], ["exportar", "Exportar"]] as const).map(([id, rotulo]) => (
           <button key={id} type="button" className={`musica__aba${painel === id ? " musica__aba--ativa" : ""}`} onClick={() => setPainel(id)} aria-pressed={painel === id}><Texto mensagem={rotulo} /></button>
         ))}
       </nav></AtributosTraduzidos>
@@ -816,6 +819,7 @@ export default function CriacaoMusical() {
             fecharEntrada={() => { motor.current?.fecharEntrada(); setEntrada(null); }} calibrar={() => void calibrar()} />
         )}
         {painel === "separar" && <PainelDeSeparacao projeto={projeto} canaisDe={(id) => midias.current.get(id)} mudar={mudar} carregarMidia={carregarMidia} />}
+        {painel === "dublar" && <PainelDeDublagem projeto={projeto} dublagem={dublagem} />}
         {painel === "exportar" && <PainelDeExportacao projeto={projeto} fontes={fontes} faixaSelecionada={selecao.faixa} />}
       </div>
       {saidaPendente && <div className="musica__saida-fundo" role="presentation"><section className="musica__saida" role="dialog" aria-modal="true" aria-labelledby="saida-titulo">

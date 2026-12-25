@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Microsoft.UI.Dispatching;
 using SmellsLikeTech.Converter.Core.Jobs;
 using SmellsLikeTech.Converter.Core.Media;
+using SmellsLikeTech.Converter.Core.Operations;
 using SmellsLikeTech.Converter.Core.Queue;
 
 namespace SmellsLikeTech.Converter.Desktop.ViewModels;
@@ -42,6 +43,8 @@ public sealed class JobItemViewModel(JobSnapshot snapshot) : ObservableObject
         JobStatus.Completed => $"Concluído · {snapshot.Message ?? snapshot.OptionsSummary}",
         JobStatus.Cancelled => "Cancelado",
         JobStatus.Queued => "Aguardando na fila",
+        // A dublagem tem várias etapas longas: vale mais dizer qual ("Criando as vozes · fala 3 de 12").
+        JobStatus.Processing when snapshot.Message is { Length: > 0 } step && (snapshot.Stage == JobStage.Dubbing || snapshot.Operation == OperationIds.AudioNormalize || step.StartsWith("Colab:", StringComparison.Ordinal) || step.StartsWith("VPS:", StringComparison.Ordinal)) => Linguagem.Andamento(step),
         _ => $"{snapshot.Status.Display()} · {snapshot.Stage.Display()}"
     };
 

@@ -5,6 +5,7 @@
     <Project Path="src/SmellsLikeTech.Converter.Core/SmellsLikeTech.Converter.Core.csproj" />
     <Project Path="src/SmellsLikeTech.Converter.Desktop/SmellsLikeTech.Converter.Desktop.csproj" />
     <Project Path="src/SmellsLikeTech.Converter.Engine.Documents/SmellsLikeTech.Converter.Engine.Documents.csproj" />
+    <Project Path="src/SmellsLikeTech.Converter.Engine.Dubbing/SmellsLikeTech.Converter.Engine.Dubbing.csproj" />
     <Project Path="src/SmellsLikeTech.Converter.Engine.FFmpeg/SmellsLikeTech.Converter.Engine.FFmpeg.csproj" />
     <Project Path="src/SmellsLikeTech.Converter.Engine.Image/SmellsLikeTech.Converter.Engine.Image.csproj" />
     <Project Path="src/SmellsLikeTech.Converter.Engine.Speech/SmellsLikeTech.Converter.Engine.Speech.csproj" />

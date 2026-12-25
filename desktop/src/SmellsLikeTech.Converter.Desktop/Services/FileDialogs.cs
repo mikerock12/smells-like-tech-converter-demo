@@ -60,6 +60,9 @@ public static class FileDialogs
     public static string? PickOutputFolder(Window? owner) =>
         NativeFileDialog.PickFolder(HandleOf(owner), "Escolher a pasta de saída");
 
+    public static string? PickInputFolder(Window? owner, bool music) =>
+        NativeFileDialog.PickFolder(HandleOf(owner), music ? "Escolher a pasta das músicas" : "Escolher a pasta dos arquivos");
+
     private static nint HandleOf(Window? owner) =>
         owner is null ? 0 : WinRT.Interop.WindowNative.GetWindowHandle(owner);
 }

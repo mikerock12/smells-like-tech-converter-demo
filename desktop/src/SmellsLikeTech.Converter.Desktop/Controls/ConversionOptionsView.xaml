@@ -132,6 +132,18 @@
             <CheckBox x:Name="NormalizeCheck" Content="{idiomas:Traducao Original='Normalizar volume (loudnorm)'}" />
         </StackPanel>
 
+        <!-- Mesmo volume -->
+        <StackPanel x:Name="LoudnessPanel" Spacing="8" Visibility="Collapsed">
+            <Border Height="1" Background="{StaticResource BrandStrokeBrush}" />
+            <TextBlock Text="{idiomas:Traducao Original='Volume final'}" Style="{StaticResource FieldLabelStyle}" />
+            <ComboBox x:Name="LoudnessCombo" HorizontalAlignment="Stretch" />
+            <TextBlock
+                Text="{idiomas:Traducao Original='Cada música é medida e recebe um ajuste só, do começo ao fim: as partes calmas e fortes continuam como eram. Título, artista e capa são mantidos. As originais não mudam.'}"
+                FontSize="12"
+                TextWrapping="Wrap"
+                Foreground="{StaticResource BrandTextMutedBrush}" />
+        </StackPanel>
+
         <!-- Imagem -->
         <StackPanel x:Name="ImagePanel" Spacing="12" Visibility="Collapsed">
             <Border Height="1" Background="{StaticResource BrandStrokeBrush}" />
@@ -344,6 +356,11 @@
 
         <!-- Separar faixas (experimental): o editor é montado em código (StemPackageEditor). -->
         <StackPanel x:Name="StemsPanel" Spacing="12" Visibility="Collapsed">
+            <Border Height="1" Background="{StaticResource BrandStrokeBrush}" />
+        </StackPanel>
+
+        <!-- Dublagem: o editor é montado em código (DubbingEditor). -->
+        <StackPanel x:Name="DubbingPanel" Spacing="12" Visibility="Collapsed">
             <Border Height="1" Background="{StaticResource BrandStrokeBrush}" />
         </StackPanel>
 

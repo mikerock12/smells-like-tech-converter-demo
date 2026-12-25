@@ -16,6 +16,7 @@ namespace SmellsLikeTech.Converter.Core.Options;
 [JsonDerivedType(typeof(VideoToGifOptions), OperationIds.VideoToGif)]
 [JsonDerivedType(typeof(VideoToFramesOptions), OperationIds.VideoToFrames)]
 [JsonDerivedType(typeof(AudioConvertOptions), OperationIds.AudioConvert)]
+[JsonDerivedType(typeof(AudioNormalizeOptions), OperationIds.AudioNormalize)]
 [JsonDerivedType(typeof(TranscribeOptions), OperationIds.SpeechTranscribe)]
 [JsonDerivedType(typeof(SynthesizeOptions), OperationIds.SpeechSynthesize)]
 [JsonDerivedType(typeof(PdfToDocumentOptions), OperationIds.PdfToDocument)]
@@ -29,6 +30,7 @@ namespace SmellsLikeTech.Converter.Core.Options;
 [JsonDerivedType(typeof(MusicStemsPackageOptions), OperationIds.MusicStemsPackage)]
 [JsonDerivedType(typeof(VideoVoiceOptions), OperationIds.VideoVoice)]
 [JsonDerivedType(typeof(AudioRestoreOptions), OperationIds.AudioRestore)]
+[JsonDerivedType(typeof(DubbingOptions), OperationIds.VideoDub)]
 public abstract record JobOptions
 {
     /// <summary>Operacao a que estas opcoes pertencem.</summary>

@@ -315,6 +315,8 @@ public sealed class WorkRecoveryStore
             OperationIds.VideoToGif => "Vídeo para GIF",
             OperationIds.VideoToFrames => "Vídeo para imagens",
             OperationIds.AudioConvert => "Converter áudio",
+            OperationIds.AudioNormalize => "Igualar o volume",
+            OperationIds.VideoDub => "Dublar",
             OperationIds.SpeechTranscribe => "Transcrever áudio/vídeo",
             OperationIds.SpeechSynthesize => "Narrar texto",
             OperationIds.PdfToDocument => "PDF para documento",

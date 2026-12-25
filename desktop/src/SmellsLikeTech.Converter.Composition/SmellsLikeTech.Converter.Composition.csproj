@@ -14,6 +14,7 @@
     e a mesma fila. Nada aqui pode depender de interface grafica.
   -->
   <ItemGroup>
+    <ProjectReference Include="..\SmellsLikeTech.Converter.Engine.Dubbing\SmellsLikeTech.Converter.Engine.Dubbing.csproj" />
     <ProjectReference Include="..\SmellsLikeTech.Converter.Core\SmellsLikeTech.Converter.Core.csproj" />
     <ProjectReference Include="..\SmellsLikeTech.Converter.Infrastructure\SmellsLikeTech.Converter.Infrastructure.csproj" />
     <ProjectReference Include="..\SmellsLikeTech.Converter.Engine.FFmpeg\SmellsLikeTech.Converter.Engine.FFmpeg.csproj" />

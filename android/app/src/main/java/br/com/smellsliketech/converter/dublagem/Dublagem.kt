@@ -1,0 +1,537 @@
+package br.com.smellsliketech.converter.dublagem
+
+import android.content.Context
+import android.net.Uri
+import br.com.smellsliketech.converter.conversao.Entrada
+import br.com.smellsliketech.converter.conversao.ErroDeConversao
+import br.com.smellsliketech.converter.conversao.Kokoro
+import br.com.smellsliketech.converter.conversao.KokoroCallback
+import br.com.smellsliketech.converter.conversao.Mimes
+import br.com.smellsliketech.converter.conversao.Opcoes
+import br.com.smellsliketech.converter.conversao.Processadores
+import br.com.smellsliketech.converter.conversao.Resultado
+import br.com.smellsliketech.converter.conversao.Saida
+import br.com.smellsliketech.converter.conversao.ffmpeg.Ffmpeg
+import br.com.smellsliketech.converter.musica.BibliotecaDaMusica
+import br.com.smellsliketech.converter.musica.EscritorDeWav
+import br.com.smellsliketech.converter.musica.FonteWav
+import br.com.smellsliketech.converter.player.Fala
+import br.com.smellsliketech.converter.player.FerramentasDeTexto
+import br.com.smellsliketech.converter.player.LegendaAutomatica
+import br.com.smellsliketech.converter.player.LegendasSalvas
+import br.com.smellsliketech.converter.traduz
+import com.k2fsa.sherpa.onnx.GenerationConfig
+import com.k2fsa.sherpa.onnx.OfflineTts
+import com.k2fsa.sherpa.onnx.OfflineTtsConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig
+import com.k2fsa.sherpa.onnx.SpeakerEmbeddingExtractor
+import com.k2fsa.sherpa.onnx.SpeakerEmbeddingExtractorConfig
+import java.io.File
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.security.MessageDigest
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Dublagem no aparelho, com a mesma receita do Windows e do site: separa a voz, entende as falas,
+ * descobre quem fala, traduz, cria as vozes e mistura de volta com a música e os efeitos. Cada passo
+ * pronto fica guardado: cancelar, fechar o app ou uma queda não perde o que já foi feito.
+ */
+class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit) {
+    private val contexto = contexto.applicationContext
+    private val catalogo = CatalogoDaDublagem.obter(this.contexto)
+    private val modelos = ModelosDaDublagem(this.contexto, catalogo)
+    private val relogio = RelogioDaDublagem(this.contexto, catalogo, avisar)
+
+    class Pronta(val arquivo: File, val nota: String)
+
+    /** O que já ficou pronto deste vídeo, num JSON trocado de uma vez só. */
+    private class Trabalho(val pasta: File) {
+        val audio = File(pasta, "audio.wav")
+        val voz = File(pasta, "voz.wav")
+        private val arquivo = File(pasta, "trabalho.json")
+        var falas: List<FalaDublada> = emptyList()
+        var volumes = DoubleArray(0)
+        var elencoJson = ""
+        var textos = arrayOfNulls<String>(0)
+        var tomadas = DoubleArray(0)
+        /** Quantas vezes cada fala imitada já tentou, a melhor nota e a duração das que esperam ser ouvidas. */
+        var tentativas = DoubleArray(0)
+        var notas = DoubleArray(0)
+        var esperando = DoubleArray(0)
+        val elenco by lazy { RegrasDaDublagem.elenco(elencoJson) }
+
+        init {
+            pasta.mkdirs()
+            pasta.setLastModified(System.currentTimeMillis())
+            runCatching {
+                val o = JSONObject(arquivo.readText())
+                fun numeros(nome: String) = o.optJSONArray(nome)?.let { a -> DoubleArray(a.length()) { a.getDouble(it) } } ?: DoubleArray(0)
+                falas = o.getJSONArray("falas").let { a -> List(a.length()) { FalaDublada.ler(a.getJSONObject(it)) } }
+                volumes = numeros("volumes")
+                elencoJson = o.optString("elenco")
+                textos = o.optJSONArray("textos")?.let { a -> Array(a.length()) { if (a.isNull(it)) null else a.getString(it) } } ?: arrayOfNulls(0)
+                tomadas = numeros("tomadas")
+                tentativas = numeros("tentativas")
+                notas = numeros("notas")
+                esperando = numeros("esperando")
+            }.onFailure { falas = emptyList(); elencoJson = "" }
+        }
+
+        fun tomada(i: Int) = File(pasta, "tomada-$i.f32")
+        fun nova(i: Int) = File(pasta, "nova-$i.f32")
+        fun salvar() {
+            val o = JSONObject().put("falas", JSONArray().apply { falas.forEach { put(it.paraJson()) } }).put("elenco", elencoJson)
+                .put("volumes", JSONArray(volumes.toList())).put("tomadas", JSONArray(tomadas.toList()))
+                .put("tentativas", JSONArray(tentativas.toList())).put("notas", JSONArray(notas.toList())).put("esperando", JSONArray(esperando.toList()))
+                .put("textos", JSONArray().apply { textos.forEach { put(it ?: JSONObject.NULL) } })
+            val novo = File(pasta, "trabalho.json.parcial")
+            novo.writeText(o.toString())
+            check(novo.renameTo(arquivo)) { "Não foi possível guardar o andamento da dublagem." }
+        }
+    }
+
+    suspend fun noConversor(entrada: Entrada, opcoes: Opcoes): Resultado = Ffmpeg.comCopia(contexto, entrada) { copia ->
+        val o = OpcoesDaDublagem.ler(opcoes.dublagem, catalogo)
+        val pronta = criar(copia, entrada.uri, o, opcoes.formato)
+        withContext(Dispatchers.IO) {
+            Saida.gravarArquivo(contexto, Saida.nomeDeSaida(entrada.nome, "dublado-${o.idioma}", opcoes.formato), Mimes.de(opcoes.formato), pronta.arquivo)
+        }.copy(nota = pronta.nota)
+    }
+
+    /** Dubla [video], uma cópia local; [original] serve para achar a legenda salva no Player. */
+    suspend fun criar(video: File, original: Uri, opcoes: OpcoesDaDublagem, formato: String): Pronta {
+        if (!CatalogoDaDublagem.suportado(contexto)) throw ErroDeConversao("A dublagem precisa de um celular com processador ARM de 64 bits.")
+        relogio.planejar("espera", 0.5)
+        relogio.comecar("espera")
+        relogio.relatar(0.0, "Esperando outra dublagem terminar")
+        return umaPorVez.withLock { withContext(Dispatchers.Default) { executar(video, original, opcoes, formato) } }
+    }
+
+    private suspend fun executar(video: File, original: Uri, opcoes: OpcoesDaDublagem, formato: String): Pronta {
+        val modelo = catalogo.modelo(opcoes.modelo)
+        val sondagem = Ffmpeg.sondar(contexto, video)
+        val soAudio = formato in SO_AUDIO
+        if (!sondagem.temAudio) throw ErroDeConversao("Este arquivo não tem som para dublar.")
+        if (!sondagem.temVideo && !soAudio) throw ErroDeConversao("Este arquivo só tem áudio. Escolha M4A, MP3 ou WAV na saída.")
+        val segundos = sondagem.duracaoSegundos ?: 0.0
+        if (segundos > LIMITE) throw ErroDeConversao("No celular, a dublagem aceita até 30 minutos. Para arquivos maiores, use o aplicativo do Windows.")
+
+        val salvas = LegendasSalvas.falasOriginais(contexto, original)?.map { FalaDublada(it.inicio / 1e6, it.fim / 1e6, it.texto) }?.takeIf { it.isNotEmpty() }
+        val trabalhos = File(contexto.filesDir, "dublagem/trabalhos").apply { mkdirs() }
+        trabalhos.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > VALIDADE }?.forEach { it.deleteRecursively() }
+        val chave = withContext(Dispatchers.IO) {
+            LegendaAutomatica.impressao(video.length(), "dublagem-2:${modelo.id}:${opcoes.pessoas}:${resumo(salvas)}", "${opcoes.origem}>${opcoes.idioma}") { video.inputStream() }
+        }
+        val t = Trabalho(File(trabalhos, chave))
+        val chaves = catalogo.chavesDe(modelo, opcoes.idioma, escutar = salvas == null || modelo.clona)
+        relogio.planejar("modelos", modelos.falta(chaves) / 6e6)
+        relogio.planejar("separacao", if (t.voz.exists()) 0.5 else segundos * relogio.ritmo("separacao") + 5)
+        relogio.planejar("escuta", if (t.falas.isEmpty() && salvas == null) segundos * 0.6 * relogio.ritmo("escuta") + 5 else 0.5)
+        relogio.planejar("traducao", segundos * 0.15 * relogio.ritmo("traducao") + 8)
+        relogio.planejar("vozes", segundos * 0.6 * relogio.ritmo(modelo.id) + 5)
+        relogio.planejar("mistura", segundos * relogio.ritmo("mistura") + 2)
+
+        relogio.comecar("modelos")
+        relogio.relatar(0.0, "Conferindo os modelos da dublagem")
+        modelos.garantir(chaves) { feito, total ->
+            relogio.relatar(feito.toDouble() / total, traduz("Baixando os modelos, só na primeira vez ({0} de {1} MB)", feito / 1_000_000, total / 1_000_000))
+        }
+        separar(t, video, segundos)
+        entender(t, opcoes, salvas)
+        descobrirPessoas(t, opcoes, modelo)
+        relogio.planejar("traducao", t.textos.count { it == null } * relogio.ritmo("traducao") + 3)
+        relogio.planejar("vozes", t.falas.sumOf { it.segundos } * relogio.ritmo(modelo.id) + 3)
+        traduzir(t, opcoes)
+        falar(t, opcoes, modelo)
+        val saida = terminar(t, video, opcoes, formato, soAudio, segundos)
+        val nota = traduz("{0} fala(s) · {1} voz(es) · {2} · vozes criadas por IA", t.falas.size, t.elenco.pessoas.size, modelo.tecnico)
+        t.pasta.deleteRecursively()
+        return Pronta(saida, nota)
+    }
+
+    private fun resumo(falas: List<FalaDublada>?) = if (falas == null) "asr"
+        else MessageDigest.getInstance("SHA-256").digest(falas.joinToString("\n") { "${it.inicio} ${it.fim} ${it.texto}" }.toByteArray()).joinToString("") { "%02x".format(it) }.take(16)
+
+    private suspend fun ffmpeg(vararg argumentos: String) = Ffmpeg.executar(contexto, listOf("-hide_banner", "-nostdin", "-y") + argumentos, null)
+
+    private suspend fun separar(t: Trabalho, video: File, segundos: Double) {
+        if (t.voz.exists() && t.audio.exists()) return
+        relogio.comecar("separacao")
+        relogio.relatar(0.0, "Lendo o som do arquivo")
+        // O som original, a voz e o instrumental ocupam 350 KB por segundo cada um.
+        if (t.pasta.usableSpace < (segundos * 1_500_000).toLong() + (200L shl 20)) throw ErroDeConversao("Falta espaço no aparelho para dublar este arquivo.")
+        val bruto = File(t.pasta, "audio.parcial.wav")
+        ffmpeg("-i", video.absolutePath, "-vn", "-map", "0:a:0", "-ac", "2", "-ar", "$TAXA", "-c:a", "pcm_f32le", bruto.absolutePath)
+        val biblioteca = BibliotecaDaMusica(contexto)
+        biblioteca.garantirModelo { f -> relogio.relatar(f * 0.1, "Baixando o modelo de separação") }
+        val pasta = File(t.pasta, "faixas").apply { mkdirs() }
+        try {
+            val faixas = biblioteca.separar(bruto, pasta, "2", TAXA) { etapa, f -> relogio.relatar(0.1 + f * 0.9, "${traduz("Separando as vozes da música e dos efeitos")} · ${traduz(etapa)}") }
+            val voz = faixas.first { it.first.id == "vozes" }.second
+            check(bruto.renameTo(t.audio) && voz.renameTo(t.voz)) { "Não foi possível guardar a voz separada." }
+        } finally { pasta.deleteRecursively() }
+        relogio.medir("separacao", segundos)
+    }
+
+    private suspend fun voz16(t: Trabalho): File = File(t.pasta, "voz16.wav").also {
+        if (it.exists()) return@also
+        val novo = File(t.pasta, "voz16.parcial.wav")
+        ffmpeg("-i", t.voz.absolutePath, "-ac", "1", "-ar", "16000", "-c:a", "pcm_f32le", novo.absolutePath)
+        check(novo.renameTo(it)) { "Não foi possível preparar a voz separada." }
+    }
+
+    private fun mono(fonte: FonteWav, taxa: Int, de: Double, ate: Double): FloatArray {
+        val inicio = maxOf(0L, (de * taxa).toLong())
+        val n = ((ate * taxa).toLong() - inicio).coerceIn(0L, maxOf(0L, fonte.quadros - inicio)).toInt()
+        val esquerda = FloatArray(n)
+        if (n == 0) return esquerda
+        fonte.copiar(0, inicio, n, esquerda)
+        if (fonte.canais > 1) {
+            val direita = FloatArray(n)
+            fonte.copiar(1, inicio, n, direita)
+            for (i in 0 until n) esquerda[i] = (esquerda[i] + direita[i]) / 2
+        }
+        return esquerda
+    }
+
+    private suspend fun entender(t: Trabalho, opcoes: OpcoesDaDublagem, salvas: List<FalaDublada>?) {
+        if (t.falas.isNotEmpty()) return
+        relogio.comecar("escuta")
+        relogio.relatar(0.0, "Entendendo as falas")
+        FonteWav(voz16(t)).use { fonte ->
+            val duracao = fonte.quadros / 16_000.0
+            val partes = generateSequence(0.0) { it + 60 }.takeWhile { it < duracao }.map { RegrasDaDublagem.volume(mono(fonte, 16_000, it, it + 60)) }.toList()
+            val volume = FloatArray(partes.sumOf { it.size }).also { tudo -> var em = 0; for (p in partes) { p.copyInto(tudo, em); em += p.size } }
+            var falas = RegrasDaDublagem.alinhar(volume, salvas.orEmpty(), manter = salvas != null)
+            if (salvas == null && falas.isNotEmpty()) {
+                val total = falas.sumOf { it.segundos }
+                var feito = 0.0
+                ServidorLlama.abrir(contexto, modelos.caminho("escuta"), modelos.caminho("escuta_audio")).use { motor ->
+                    falas = falas.map { fala ->
+                        val texto = motor.transcrever(wav(mono(fonte, 16_000, fala.inicio - FOLGA, fala.fim + FOLGA), 16_000), opcoes.origem.takeIf { it != "auto" })
+                        feito += fala.segundos
+                        relogio.relatar(feito / total * 0.9, "Entendendo as falas")
+                        fala.copy(texto = texto.orEmpty())
+                    }
+                }
+                relogio.medir("escuta", total)
+                falas = RegrasDaDublagem.alinhar(volume, falas.filter { it.texto.isNotEmpty() }, dividir = true)
+            }
+            t.falas = RegrasDaDublagem.falas(falas.filter { it.texto.isNotEmpty() })
+        }
+        if (t.falas.isEmpty()) throw ErroDeConversao("Nenhuma fala foi reconhecida neste arquivo.")
+        t.salvar()
+    }
+
+    private suspend fun descobrirPessoas(t: Trabalho, opcoes: OpcoesDaDublagem, modelo: ModeloDeDublagem) {
+        if (t.elencoJson.isNotEmpty()) return
+        relogio.comecar("escuta", 0.9)
+        relogio.relatar(0.93, "Descobrindo quem fala")
+        val arquivo = voz16(t)
+        val extrator = SpeakerEmbeddingExtractor(null, SpeakerEmbeddingExtractorConfig(modelos.caminho("personagens"), Processadores.paraInferencia(), false, "cpu"))
+        try {
+            FonteWav(arquivo).use { fonte ->
+                val vetores = ArrayList<FloatArray>()
+                val tons = ArrayList<Pair<Double, Double>>()
+                for (fala in t.falas) {
+                    currentCoroutineContext().ensureActive()
+                    var pcm = mono(fonte, 16_000, fala.inicio, fala.fim)
+                    tons += RegrasDaDublagem.tom(pcm)
+                    // Falas curtas demais são repetidas até meio segundo, como nos outros aplicativos.
+                    if (pcm.size < 8000) { val curta = pcm; pcm = FloatArray(8000) { if (curta.isEmpty()) 0f else curta[it % curta.size] } }
+                    val fluxo = extrator.createStream()
+                    try {
+                        fluxo.acceptWaveform(pcm, 16_000)
+                        fluxo.inputFinished()
+                        vetores += extrator.compute(fluxo)
+                    } finally { fluxo.release() }
+                }
+                t.volumes = DoubleArray(tons.size) { tons[it].second }
+                t.elencoJson = RegrasDaDublagem.pessoas(vetores, t.falas, tons.map { it.first }, opcoes.pessoas, modelo.vozesDe(opcoes.idioma))
+            }
+        } finally { extrator.release() }
+        t.textos = arrayOfNulls(t.falas.size)
+        t.tomadas = DoubleArray(t.falas.size)
+        arquivo.delete()
+        t.salvar()
+    }
+
+    private suspend fun traduzir(t: Trabalho, opcoes: OpcoesDaDublagem) {
+        val faltam = t.falas.indices.filter { t.textos[it] == null }
+        if (faltam.isEmpty()) return
+        val de = 1 - faltam.size.toDouble() / t.falas.size
+        relogio.comecar("traducao", de)
+        relogio.relatar(de, "Traduzindo as falas")
+        ServidorLlama.abrir(contexto, modelos.caminho("traducao")).use { motor ->
+            suspend fun pedir(i: Int, longa: String): Triple<String, Double, Boolean>? {
+                val fala = t.falas[i]
+                val mensagem = JSONObject().put("role", "user").put("content", RegrasDaDublagem.pedido(opcoes.idioma, fala.texto, fala.segundos, longa))
+                return motor.conversar(JSONObject().put("messages", JSONArray().put(mensagem)).put("temperature", 0).put("max_tokens", 400))
+                    ?.let { RegrasDaDublagem.resposta(opcoes.idioma, it, fala.texto, fala.segundos) }
+            }
+            faltam.forEachIndexed { k, i ->
+                val primeira = pedir(i, "")
+                var texto = primeira?.first.orEmpty()
+                if (primeira?.third == true) {
+                    // Não cabe na fala original: pede uma versão mais curta e fica com a menor.
+                    val curta = pedir(i, primeira.first)
+                    if (curta != null && curta.first.isNotEmpty() && curta.second < primeira.second) texto = curta.first
+                }
+                t.textos[i] = texto
+                t.salvar()
+                relogio.relatar(de + (1 - de) * (k + 1) / faltam.size, "Traduzindo as falas")
+            }
+        }
+        if (t.textos.all { it.isNullOrBlank() }) throw ErroDeConversao("Não foi possível traduzir as falas deste arquivo.")
+        relogio.medir("traducao", faltam.size.toDouble())
+    }
+
+    private suspend fun falar(t: Trabalho, opcoes: OpcoesDaDublagem, modelo: ModeloDeDublagem) {
+        val faltam = t.falas.indices.filter { !t.textos[it].isNullOrBlank() && if (modelo.clona) t.tentativas.getOrElse(it) { 0.0 } < TENTATIVAS else t.tomadas[it] <= 0 }
+        if (faltam.isEmpty()) return
+        val pendentes = faltam.sumOf { t.falas[it].segundos }
+        val de = (1 - pendentes / t.falas.sumOf { it.segundos }).coerceAtLeast(0.0)
+        var prontas = t.falas.size - faltam.size
+        var feito = 0.0
+        fun mostrar() = relogio.relatar(de + (1 - de) * feito / pendentes, traduz("Criando as vozes · fala {0} de {1}", minOf(prontas + 1, t.falas.size), t.falas.size))
+        relogio.comecar("vozes", de)
+        mostrar()
+        FonteWav(t.voz).use { voz ->
+            val fim = voz.quadros / TAXA.toDouble()
+            fun encaixar(i: Int, pcm: FloatArray, taxa: Int): FloatArray {
+                val fala = t.falas[i]
+                val proxima = t.falas.getOrNull(i + 1)?.inicio ?: fim
+                return RegrasDaDublagem.encaixar(pcm, taxa, TAXA, opcoes.idioma, t.textos[i]!!, fala.segundos, maxOf(fala.segundos, proxima - fala.inicio - 0.05), t.volumes[i]).pcm
+            }
+            fun concluir(i: Int) { prontas++; feito += t.falas[i].segundos; mostrar() }
+
+            if (!modelo.clona) {
+                val vozes = abrirVozes(opcoes.idioma)
+                try {
+                    val vigia = KokoroCallback(currentCoroutineContext())
+                    for (i in faltam) {
+                        val quem = t.elenco.pessoas[t.elenco.falas[i]].voz ?: 0
+                        val som = vozes.generateWithConfigAndCallback(t.textos[i]!!,
+                            GenerationConfig(silenceScale = 0.2f, speed = 1f, sid = quem, numSteps = modelo.passos, extra = mapOf("lang" to opcoes.idioma)), vigia)
+                        currentCoroutineContext().ensureActive()
+                        val pcm = encaixar(i, som.samples, som.sampleRate)
+                        if (pcm.isNotEmpty()) {
+                            gravar(t.tomada(i), pcm)
+                            t.tomadas[i] = pcm.size / TAXA.toDouble()
+                            t.salvar()
+                        }
+                        concluir(i)
+                    }
+                } finally { vozes.release() }
+            } else {
+                val referencias = t.elenco.pessoas.map { pessoa ->
+                    val partes = pessoa.referencia.flatMap { listOf(mono(voz, TAXA, t.falas[it].inicio, t.falas[it].fim), FloatArray(TAXA / 5)) }
+                    val tudo = FloatArray(partes.sumOf { it.size }).also { saida -> var em = 0; for (p in partes) { p.copyInto(saida, em); em += p.size } }
+                    // Doze segundos bastam para imitar uma voz; mais que isso só gasta memória.
+                    android.util.Base64.encodeToString(wav(tudo.copyOf(minOf(tudo.size, TAXA * 12)), TAXA), android.util.Base64.NO_WRAP)
+                }
+                tentarAteFicarClaro(t, opcoes, modelo, faltam, referencias, ::encaixar) { f, texto -> relogio.relatar(de + (1 - de) * f, texto) }
+            }
+        }
+        if (t.tomadas.all { it <= 0 }) throw ErroDeConversao("Nenhuma fala pôde ser dublada.")
+        relogio.medir(modelo.id, pendentes)
+    }
+
+    private fun gravar(arquivo: File, pcm: FloatArray) {
+        val bytes = ByteBuffer.allocate(pcm.size * 4).order(ByteOrder.LITTLE_ENDIAN)
+        bytes.asFloatBuffer().put(pcm)
+        arquivo.writeBytes(bytes.array())
+    }
+
+    /**
+     * Vozes imitadas às vezes saem ininteligíveis: cada tomada é ouvida pelo reconhecedor, e as ruins ganham
+     * outra chance. Um modelo por vez na memória; o que ficou pronto sobrevive a uma interrupção.
+     */
+    private suspend fun tentarAteFicarClaro(t: Trabalho, opcoes: OpcoesDaDublagem, modelo: ModeloDeDublagem, faltam: List<Int>, referencias: List<String>,
+        encaixar: (Int, FloatArray, Int) -> FloatArray, avisar: (Double, String) -> Unit) {
+        val quantas = t.falas.size
+        if (t.tentativas.size != quantas) { t.tentativas = DoubleArray(quantas); t.notas = DoubleArray(quantas) { -1.0 }; t.esperando = DoubleArray(quantas) }
+        var base = 0.0
+        while (true) {
+            val abertas = faltam.filter { t.tentativas[it] < TENTATIVAS }
+            if (abertas.isEmpty()) return
+            val parte = (1 - base) * 0.65
+            val gerar = abertas.filter { t.esperando[it] <= 0 }
+            if (gerar.isNotEmpty()) ServidorLlama.abrir(contexto, modelos.caminho(modelo.arquivos[0]), modelos.caminho(modelo.arquivos[1])).use { motor ->
+                val total = gerar.sumOf { t.falas[it].segundos }
+                var feito = 0.0
+                gerar.forEachIndexed { k, i ->
+                    avisar(base + parte * feito / total * 0.85, if (base > 0) traduz("Refazendo as falas que não ficaram claras") else traduz("Criando as vozes · fala {0} de {1}", quantas - gerar.size + k + 1, quantas))
+                    val som = motor.pedir("/tts", JSONObject().put("input", t.textos[i]).put("lang", opcoes.idioma).put("seed", 7 + t.tentativas[i].toInt()).put("temperature", 0.5)
+                        .put("speaker_ref_b64", referencias[t.elenco.falas[i]]).put("response_format", "wav").toString().toByteArray())?.let(::lerWav)
+                    val pcm = som?.let { encaixar(i, it.first, it.second) }
+                    if (pcm != null && pcm.isNotEmpty()) { gravar(t.nova(i), pcm); t.esperando[i] = pcm.size / TAXA.toDouble() } else t.tentativas[i]++
+                    t.salvar()
+                    feito += t.falas[i].segundos
+                }
+            }
+            val conferir = abertas.filter { t.esperando[it] > 0 }
+            if (conferir.isNotEmpty()) ServidorLlama.abrir(contexto, modelos.caminho("escuta"), modelos.caminho("escuta_audio")).use { motor ->
+                conferir.forEachIndexed { k, i ->
+                    avisar(base + parte * (0.85 + 0.15 * k / conferir.size), traduz("Conferindo se as vozes ficaram claras"))
+                    val pcm = FloatArray((t.nova(i).length() / 4).toInt()).also { ByteBuffer.wrap(t.nova(i).readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(it) }
+                    val (nota, clara) = RegrasDaDublagem.conferir(t.textos[i]!!, motor.transcrever(wav(pcm, TAXA), opcoes.idioma).orEmpty())
+                    if (nota > t.notas[i]) {
+                        t.tomada(i).delete()
+                        check(t.nova(i).renameTo(t.tomada(i))) { "Não foi possível guardar a fala dublada." }
+                        t.tomadas[i] = t.esperando[i]
+                        t.notas[i] = nota
+                    }
+                    t.esperando[i] = 0.0
+                    t.tentativas[i] = if (clara) TENTATIVAS.toDouble() else t.tentativas[i] + 1
+                    t.salvar()
+                }
+            }
+            base += parte
+        }
+    }
+
+    /** Supertonic 3 em cinco idiomas; em chinês, o Kokoro que já vem no aplicativo. */
+    private suspend fun abrirVozes(idioma: String): OfflineTts {
+        val threads = Processadores.paraInferencia()
+        if (idioma != "zh") return OfflineTts(config = OfflineTtsConfig(model = OfflineTtsModelConfig(numThreads = threads, provider = "cpu",
+            supertonic = OfflineTtsSupertonicModelConfig(
+                modelos.caminho("supertonic_duration_predictor"), modelos.caminho("supertonic_text_encoder"), modelos.caminho("supertonic_vector_estimator"),
+                modelos.caminho("supertonic_vocoder"), modelos.caminho("supertonic_tts"), modelos.caminho("supertonic_unicode_indexer"), modelos.caminho("supertonic_voice"))),
+            maxNumSentences = 1))
+        val kokoro = withContext(Dispatchers.IO) { Kokoro.preparar(contexto) }
+        return OfflineTts(config = OfflineTtsConfig(model = OfflineTtsModelConfig(numThreads = threads, provider = "cpu",
+            kokoro = OfflineTtsKokoroModelConfig(
+                model = File(kokoro, "model.onnx").absolutePath, voices = File(kokoro, "voices.bin").absolutePath, tokens = File(kokoro, "tokens.txt").absolutePath,
+                dataDir = File(kokoro, "espeak-ng-data").absolutePath, lexicon = "${modelos.caminho("kokoro_lexicon_us_en")},${modelos.caminho("kokoro_lexicon_zh")}")),
+            ruleFsts = listOf("kokoro_phone_zh", "kokoro_date_zh", "kokoro_number_zh").joinToString(",", transform = modelos::caminho), maxNumSentences = 1))
+    }
+
+    private suspend fun terminar(t: Trabalho, video: File, opcoes: OpcoesDaDublagem, formato: String, soAudio: Boolean, segundos: Double): File {
+        relogio.comecar("mistura")
+        val mistura = File(t.pasta, "dublado.wav")
+        misturar(t, opcoes.fundo / 100.0, mistura) { relogio.relatar(it * 0.6, "Misturando as vozes com a música e os efeitos") }
+        relogio.relatar(0.6, "Gravando o arquivo dublado")
+        val iso = mapOf("pt" to "por", "en" to "eng", "es" to "spa", "zh" to "zho", "hi" to "hin", "ar" to "ara").getValue(opcoes.idioma)
+        val rotulo = catalogo.idiomas.first { it.first == opcoes.idioma }.second
+        val (codec, taxa) = when (formato) { "webm" -> "libopus" to "160k"; "mp3" -> "libmp3lame" to "224k"; "wav" -> "pcm_s16le" to ""; else -> "aac" to "224k" }
+        val argumentos = mutableListOf("-hide_banner", "-nostdin", "-y", "-i", video.absolutePath, "-i", mistura.absolutePath)
+        val bitrate = if (taxa.isEmpty()) emptyList() else listOf("-b:a", taxa)
+        if (soAudio) argumentos += listOf("-map", "1:a:0", "-vn", "-c:a", codec) + bitrate
+        else {
+            val legenda = File(t.pasta, "traducao.srt")
+            if (opcoes.legenda) {
+                val falas = t.falas.mapIndexedNotNull { i, f -> t.textos[i]?.takeIf { it.isNotBlank() }?.let { Fala((f.inicio * 1e6).toLong(), (f.fim * 1e6).toLong(), it) } }
+                legenda.writeText(FerramentasDeTexto().escreverLegendas(falas, FerramentasDeTexto.SRT) ?: throw ErroDeConversao("Não foi possível gravar a legenda da tradução."))
+                argumentos += listOf("-i", legenda.absolutePath)
+            }
+            argumentos += listOf("-map", "0:v:0", "-map", "1:a:0")
+            if (opcoes.manterOriginal) argumentos += listOf("-map", "0:a:0")
+            if (opcoes.legenda) argumentos += listOf("-map", "2:s:0", "-c:s", when (formato) { "webm" -> "webvtt"; "mkv" -> "srt"; else -> "mov_text" }, "-metadata:s:s:0", "language=$iso")
+            argumentos += listOf("-c:v", "copy", "-c:a", codec) + bitrate + listOf("-metadata:s:a:0", "language=$iso", "-metadata:s:a:0", "title=$rotulo (dublagem por IA)", "-disposition:a:0", "default")
+            if (opcoes.manterOriginal) argumentos += listOf("-metadata:s:a:1", "title=Original", "-disposition:a:1", "0")
+        }
+        // Quem recebe o arquivo consegue saber que as vozes são sintéticas.
+        argumentos += listOf("-map_metadata", "0", "-metadata", "comment=Dublagem criada por IA com o Smells Like Tech Converter")
+        if (formato in setOf("mp4", "mov", "m4a")) argumentos += listOf("-movflags", "+faststart")
+        val saida = Saida.temporario(contexto, formato)
+        try {
+            Ffmpeg.executar(contexto, argumentos + saida.absolutePath, segundos) { relogio.relatar(0.6 + it / 100.0 * 0.4, "Gravando o arquivo dublado") }
+        } catch (erro: ErroDeConversao) {
+            saida.delete()
+            throw if (formato == "mkv" || soAudio) erro else ErroDeConversao("Não foi possível gravar a dublagem em ${formato.uppercase()}. Tente a saída MKV, que aceita qualquer vídeo. ${erro.message}", erro)
+        } catch (erro: Throwable) { saida.delete(); throw erro }
+        relogio.medir("mistura", segundos)
+        return saida
+    }
+
+    /** O fundo é o som original menos a voz separada: fora das falas, nada muda. */
+    private suspend fun misturar(t: Trabalho, fundo: Double, destino: File, andamento: (Double) -> Unit) {
+        class Nova(val i: Int, val inicio: Long, val quadros: Long, val trecho: Pair<Double, Double>)
+        val novas = t.falas.mapIndexed { i, f -> Nova(i, (f.inicio * TAXA).toLong(), (t.tomadas[i] * TAXA).roundToLong(), f.inicio to maxOf(f.fim, f.inicio + t.tomadas[i])) }.filter { it.quadros > 0 }
+        val bloco = TAXA * 5
+        val a = FloatArray(bloco)
+        val v = FloatArray(bloco)
+        FonteWav(t.audio).use { audio -> FonteWav(t.voz).use { voz -> EscritorDeWav(destino, 2, TAXA).use { saida ->
+            var em = 0L
+            while (em < audio.quadros) {
+                currentCoroutineContext().ensureActive()
+                val n = minOf(bloco.toLong(), audio.quadros - em).toInt()
+                val dados = FloatArray(n * 5)
+                for (c in 0..1) {
+                    audio.copiar(c, em, n, a)
+                    voz.copiar(c, em, n, v)
+                    for (i in 0 until n) { dados[i * 2 + c] = a[i] - v[i]; dados[n * 2 + i * 2 + c] = v[i] }
+                }
+                for (nova in novas) {
+                    if (nova.inicio >= em + n || nova.inicio + nova.quadros <= em) continue
+                    val pular = maxOf(0L, em - nova.inicio)
+                    val para = maxOf(0L, nova.inicio - em).toInt()
+                    val quantos = minOf(nova.quadros - pular, (n - para).toLong()).toInt()
+                    val bytes = ByteArray(quantos * 4)
+                    RandomAccessFile(t.tomada(nova.i), "r").use { it.seek(pular * 4); it.readFully(bytes) }
+                    val pcm = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+                    for (i in 0 until quantos) dados[n * 4 + para + i] += pcm.get(i)
+                }
+                val perto = novas.map { it.trecho }.filter { (de, ate) -> ate > em / TAXA.toDouble() - 1 && de < (em + n) / TAXA.toDouble() + 1 }
+                saida.escrever(RegrasDaDublagem.misturar(dados, TAXA, em, perto, fundo), n)
+                em += n
+                andamento(em.toDouble() / audio.quadros)
+            }
+        } } }
+    }
+
+    companion object {
+        const val TAXA = 44_100
+        private const val LIMITE = 30 * 60
+        private const val FOLGA = 0.2
+        /** Quantas vezes uma voz imitada pode tentar a mesma fala até ficar clara. */
+        private const val TENTATIVAS = 4
+        private const val VALIDADE = 7L * 24 * 3600 * 1000
+        private val SO_AUDIO = setOf("m4a", "mp3", "wav")
+        private val umaPorVez = Mutex()
+
+        /** WAV mono de 16 bits, o formato que o motor lê. */
+        internal fun wav(pcm: FloatArray, taxa: Int): ByteArray = ByteBuffer.allocate(44 + pcm.size * 2).order(ByteOrder.LITTLE_ENDIAN).apply {
+            put("RIFF".toByteArray()); putInt(36 + pcm.size * 2); put("WAVEfmt ".toByteArray()); putInt(16); putShort(1); putShort(1)
+            putInt(taxa); putInt(taxa * 2); putShort(2); putShort(16); put("data".toByteArray()); putInt(pcm.size * 2)
+            for (x in pcm) putShort((x.coerceIn(-1f, 1f) * 32767).roundToInt().toShort())
+        }.array()
+
+        internal fun lerWav(wav: ByteArray): Pair<FloatArray, Int>? {
+            if (wav.size < 44 || String(wav, 0, 4, Charsets.US_ASCII) != "RIFF") return null
+            val b = ByteBuffer.wrap(wav).order(ByteOrder.LITTLE_ENDIAN)
+            var taxa = 0; var bits = 0; var canais = 1; var tipo = 1; var em = 12
+            while (em + 8 <= wav.size) {
+                val tamanho = b.getInt(em + 4).toLong() and 0xffffffffL
+                when (String(wav, em, 4, Charsets.US_ASCII)) {
+                    "fmt " -> { tipo = b.getShort(em + 8).toInt() and 0xffff; canais = b.getShort(em + 10).toInt(); taxa = b.getInt(em + 12); bits = b.getShort(em + 22).toInt() }
+                    "data" -> {
+                        val n = minOf(tamanho, (wav.size - em - 8).toLong()).toInt()
+                        if (canais != 1 || taxa <= 0) return null
+                        return when {
+                            bits == 32 && (tipo == 3 || tipo == 0xfffe) -> FloatArray(n / 4) { b.getFloat(em + 8 + it * 4) } to taxa
+                            bits == 16 -> FloatArray(n / 2) { b.getShort(em + 8 + it * 2) / 32768f } to taxa
+                            else -> null
+                        }
+                    }
+                }
+                em += 8 + (tamanho + (tamanho and 1)).coerceAtMost(wav.size.toLong()).toInt()
+            }
+            return null
+        }
+    }
+}

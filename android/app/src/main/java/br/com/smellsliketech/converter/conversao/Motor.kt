@@ -78,6 +78,13 @@ object Motor {
             }
             Ferramenta.VIDEO_VOZ -> umPorArquivo { entrada, progresso -> FaixasNoConversor.vozDoVideo(context, entrada, opcoes, progresso) }
 
+            Ferramenta.VIDEO_DUBLAR, Ferramenta.AUDIO_DUBLAR -> umPorArquivo { entrada, progresso ->
+                br.com.smellsliketech.converter.dublagem.Dublagem(context) { etapa, porcentagem, restante ->
+                    progresso(porcentagem)
+                    estimarVoz(restante, etapa)
+                }.noConversor(entrada, opcoes)
+            }
+
             Ferramenta.AUDIO_CONVERTER -> umPorArquivo { entrada, progresso -> Midia.audio(context, entrada, opcoes, "", progresso) }
             Ferramenta.AUDIO_CORTAR -> umPorArquivo { entrada, progresso -> Midia.audio(context, entrada, opcoes, "cortado", progresso) }
             Ferramenta.AUDIO_EDITAR -> umPorArquivo { entrada, progresso -> Midia.audio(context, entrada, opcoes, "editado", progresso) }

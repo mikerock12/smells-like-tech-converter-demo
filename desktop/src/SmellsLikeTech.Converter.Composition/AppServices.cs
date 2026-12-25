@@ -5,6 +5,7 @@ using SmellsLikeTech.Converter.Core.Options;
 using SmellsLikeTech.Converter.Core.Player;
 using SmellsLikeTech.Converter.Core.Queue;
 using SmellsLikeTech.Converter.Engine.Documents;
+using SmellsLikeTech.Converter.Engine.Dubbing;
 using SmellsLikeTech.Converter.Engine.FFmpeg;
 using SmellsLikeTech.Converter.Engine.Image;
 using SmellsLikeTech.Converter.Engine.Music;
@@ -92,6 +93,7 @@ public sealed class AppServices : IAsyncDisposable
         MusicLibrary = new MusicLibrary(paths.Root);
         VstLibrary = new MusicVstLibrary(paths.Root);
         MusicTools = new MusicTools(() => ffmpeg.FfmpegPath, Processes, Path.Combine(paths.Temp, "musica"), paths.Models, useLegacyRockPath: useLegacyRockPath, vstLibrary: VstLibrary, remote: Remote);
+        Dubbing = new DubbingEngine(() => ffmpeg, Processes, probe, MusicTools, transcriber, Models, ModelInstaller, SavedSubtitles, paths.Root, paths.Models, () => MusicHttp.Value, log, Remote);
         CloudSync = new WindowsCloudSyncService(paths.Root, MusicHttp.Value);
         Recovery = new WorkRecoveryStore(paths.Root);
         EmbeddedSubtitles = new EmbeddedSubtitles(() => ffmpeg, Processes);
@@ -99,7 +101,8 @@ public sealed class AppServices : IAsyncDisposable
         var engines = new IConversionEngine[]
         {
             new MusicEngine(MusicTools, () => MusicHttp.Value),
-            new FfmpegEngine(() => ffmpeg, Processes, probe, log),
+            Dubbing,
+            new FfmpegEngine(() => ffmpeg, Processes, probe, log, Remote),
             new MagickImageEngine(log),
             transcriber,
             Studio,
@@ -189,6 +192,8 @@ public sealed class AppServices : IAsyncDisposable
     /// <summary>A criacao musical: projetos no disco e as ferramentas (importar, exportar, separar).</summary>
     public MusicLibrary MusicLibrary { get; }
     public MusicTools MusicTools { get; }
+    /// <summary>A dublagem de vídeos: modelos, requisitos e o motor da fila.</summary>
+    public DubbingEngine Dubbing { get; }
     /// <summary>A VPS ou o Colab do cliente como motor dos modelos pesados. Só no aplicativo com janela.</summary>
     public RemoteMotorService? Remote { get; }
     /// <summary>Biblioteca de VST3 gratuitos: os incluídos no instalador e os extras baixados.</summary>
@@ -214,7 +219,8 @@ public sealed class AppServices : IAsyncDisposable
         CancellationToken cancellationToken = default,
         ConverterPaths? initialPaths = null,
         bool companion = false,
-        bool remoteMotor = false)
+        bool remoteMotor = false,
+        string? remoteFolder = null)
     {
         var paths = initialPaths ?? ConverterPaths.CreateDefault();
         progress?.Report(new StartupStage($"Preparando pastas em {paths.Root}", 0.08));
@@ -258,7 +264,7 @@ public sealed class AppServices : IAsyncDisposable
         var ffmpegOptions = BuildFfmpegOptions(settings, hardware);
         var services = new AppServices(
             paths, initialPaths is null, log, database, settingsStore, history, settings, ffmpegOptions, hardware,
-            remoteMotor && !companion ? RemoteFolder(initialPaths) : null);
+            remoteMotor && !companion ? remoteFolder ?? RemoteFolder(initialPaths) : null);
 
         if (!companion)
         {

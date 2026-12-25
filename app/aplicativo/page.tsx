@@ -109,6 +109,10 @@ export default function PaginaDoAplicativo() {
               <p><Texto mensagem={"Solte quantos quiser: eles são agrupados por tipo, e cada grupo escolhe o que fazer. Todas as músicas para o mesmo formato com o volume normalizado, todos os PDFs para DOCX — ou um por um, se algum precisar de tratamento diferente."} /></p>
             </div>
             <div className="cartao">
+              <strong><Texto mensagem={"Mesmo volume nas músicas"} /></strong>
+              <p><Texto mensagem={"Escolha a pasta da playlist e todas as músicas ficam no mesmo volume, sem uma mais alta que a outra. Título, artista e capa continuam, e as originais não mudam. Vídeos e músicas em lote também podem ir para a sua VPS ou o seu Colab."} /></p>
+            </div>
+            <div className="cartao">
               <strong><Texto mensagem={"PDF e reconhecimento de texto"} /></strong>
               <p><Texto mensagem={"PDF vira DOCX, TXT, Markdown, HTML ou imagens. PDF escaneado passa pelo reconhecimento do próprio Windows, sem instalar mais nada."} /></p>
             </div>

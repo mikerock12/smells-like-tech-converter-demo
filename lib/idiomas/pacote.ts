@@ -23,7 +23,8 @@ export async function validarPacote(idioma: Idioma, bytes: ArrayBuffer): Promise
     throw new Error("Pacote de idioma incompatível.");
   }
   const adicionais = (textosDoPlayer as Record<string, Mensagens>)[idioma.id];
-  return { ...adicionais, ...dados.mensagens } as Mensagens;
+  // Os textos do app são revisados depois do pacote distribuído, então valem sobre ele.
+  return { ...dados.mensagens, ...adicionais } as Mensagens;
 }
 
 export async function obterPacote(idioma: Idioma, sinal: AbortSignal) {

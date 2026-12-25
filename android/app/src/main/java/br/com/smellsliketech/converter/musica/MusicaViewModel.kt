@@ -18,6 +18,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
+import br.com.smellsliketech.converter.dublagem.DublagensDosEstudios
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -826,6 +827,44 @@ class MusicaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
         }
     }
 
+    private val dublagens = object : DublagensDosEstudios.Estudio {
+        override suspend fun receber(chave: String, dublado: File, nome: String) = receberDublagem(chave, dublado, nome)
+        override fun avisar(mensagem: String) { this@MusicaViewModel.mensagem = mensagem }
+    }
+
+    /** Dubla o clipe em segundo plano (experimental): a versão nova entra numa faixa logo abaixo. */
+    fun dublar(faixa: FaixaMusical, clipe: ClipeMusical, opcoes: String) {
+        val p = projeto ?: return
+        DublagensDosEstudios.ligar("musica", dublagens)
+        DublagensDosEstudios.iniciar(getApplication(), "musica", "${p.id}/${clipe.id}", biblioteca.midia(p.id, clipe.midia).absolutePath, clipe.nome ?: faixa.nome, opcoes, "wav",
+            "Dublagem pronta numa faixa nova. O clipe original ficou mudo como referência.")
+    }
+
+    internal suspend fun receberDublagem(chave: String, dublado: File, nome: String): Boolean {
+        val (projetoId, clipeId) = chave.split('/')
+        val p = projeto?.takeIf { it.id == projetoId && it.faixas.any { f -> f.clipes.any { c -> c.id == clipeId } } } ?: return false
+        val midiaId = novoId("dublada")
+        val (quadros, canais) = withContext(Dispatchers.IO) { biblioteca.importar(dublado, p.id, midiaId, p.taxa) }
+        if (projeto?.id != projetoId) { biblioteca.midia(p.id, midiaId).delete(); return false }
+        var midia: MidiaMusical? = null
+        mudar { q ->
+            val i = q.faixas.indexOfFirst { f -> f.clipes.any { it.id == clipeId } }
+            if (i < 0) return@mudar q
+            val faixa = q.faixas[i]
+            val clipe = faixa.clipes.first { it.id == clipeId }
+            val nova = MidiaMusical(midiaId, nome, "wav", q.taxa, canais, quadros, origem = clipe.midia).also { midia = it }
+            val criada = Musica.novaFaixa(novoId("faixa"), "dublada_${faixa.nome}", i + 1)
+                .copy(clipes = listOf(clipe.copy(id = novoId("clipe"), midia = midiaId, nome = "Dublagem", duracao = minOf(clipe.duracao, quadros))))
+            q.copy(midias = q.midias + nova, faixas = q.faixas.toMutableList().apply {
+                this[i] = faixa.copy(clipes = faixa.clipes.map { if (it.id == clipeId) it.copy(mudo = true) else it })
+                add(i + 1, criada)
+            })
+        }
+        midia?.let { carregarMidia(projeto!!, it) }
+        dublado.delete()
+        return midia != null
+    }
+
     fun reduzirRuido(faixaId: String, clipeId: String) {
         val p = projeto ?: return
         val clipe = p.faixas.first { it.id == faixaId }.clipes.first { it.id == clipeId }
@@ -907,6 +946,7 @@ class MusicaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
     }
 
     override fun onCleared() {
+        DublagensDosEstudios.desligar("musica", dublagens)
         emSegundoPlano?.let { fila.concluirExterno(it) }
         liberarMidias()
         motor?.desligar()

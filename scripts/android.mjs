@@ -203,6 +203,9 @@ function garantirNativos() {
       rmSync(temporaria, { recursive: true, force: true });
     }
   }
+  if (!existsSync(join(projeto, "app", "src", "main", "jniLibs", "arm64-v8a", "libllama-server.so"))) {
+    falhar("Falta o motor da dublagem: rode npm run dublagem:android.");
+  }
   if (!existsSync(join(projeto, "app", "src", "main", "assets", "licencas-nativas.txt"))) {
     falhar("Falta android/app/src/main/assets/licencas-nativas.txt: rode bash android/nativos/licencas.sh.");
   }

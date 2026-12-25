@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Ensaio do motor remoto num Linux de verdade: preparo, prova, um trabalho com o Apollo, uma
-transcrição, cancelamento e limpeza. Usa só a biblioteca padrão; nenhum áudio é tocado.
+transcrição, uma conversão com volume igual, cancelamento e limpeza. Usa só a biblioteca padrão; nenhum áudio é tocado.
 fala-ensaio.flac foi sintetizado com o Kokoro-82M do próprio Converter.
 
     python3 desktop/remote/testar_no_linux.py
@@ -63,6 +63,18 @@ class Canal:
         self.enviar(cmd="arquivo", nome="audio", bytes=len(flac), sha256=hashlib.sha256(flac).hexdigest(), ganho=1, bruto=True)
         self.enviar(flac, cmd="bloco")
         self.enviar(cmd="iniciar", etapas=[{"tipo": "fala", "nome": nome, "idioma": "pt", "entrada": "audio"}], entregar=["legenda"])
+
+    def igualar(self, flac):
+        """O volume igual do lote: mede, aplica o ganho e grava em MP3; o primeiro codificador falha de propósito."""
+        inicio = ["-hide_banner", "-nostdin", "-v", "error", "-n", "-progress", "pipe:1", "-nostats", "-i", "{entrada}"]
+        self.enviar(cmd="trabalho", id=uuid.uuid4().hex)
+        self.enviar(cmd="arquivo", nome="arquivo", bytes=len(flac), sha256=hashlib.sha256(flac).hexdigest(), ganho=1, bruto=True)
+        self.enviar(flac, cmd="bloco")
+        self.enviar(cmd="iniciar", entregar=["convertido"], etapas=[{
+            "tipo": "midia", "entrada": "arquivo", "extensaoEntrada": "flac", "extensao": "mp3", "duracao": 13.6,
+            "medir": ["info" if a == "error" else a for a in inicio] + ["-af", "{filtro},loudnorm=print_format=json", "-f", "null", "-"],
+            "volume": {"alvo": -20, "teto": -1, "taxa": 24000},
+            "comandos": [inicio + ["-c:a", "nao_existe", "{saida}"], inicio + ["-af", "{filtro}", "-c:a", "libmp3lame", "-b:a", "128k", "{saida}"]]}])
 
     def fechar(self):
         self.p.stdin.close()
@@ -153,6 +165,15 @@ soundfile.write(sys.argv[1], np.stack([s, s * 0.8], 1), 44100, subtype="PCM_24")
         limpo()
         canal.transcrever(fala, "inexistente")
         assert canal.ler("erro")["codigo"] == "pedido_invalido"
+        limpo()
+
+        canal.igualar(fala)
+        cab, dados = canal.ler("arquivo"), b""
+        while len(dados) < cab["bytes"]:
+            dados += canal.ler("bloco")["dados"]
+        pronto = canal.ler("pronto")
+        assert hashlib.sha256(dados).hexdigest() == cab["sha256"] and (dados[:3] == b"ID3" or dados[0] == 0xFF)
+        print(f"volume igual: 13,6 s de áudio em {pronto['segundos']} s")
         limpo()
 
         # Conexão que cai no meio: o motor termina sozinho e não deixa o áudio para trás.

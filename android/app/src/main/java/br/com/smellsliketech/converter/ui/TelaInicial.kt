@@ -87,7 +87,7 @@ fun TelaInicial(
                     }
                     val (texto, alerta) = when (situacao) {
                         is Acesso.Situacao.Ativa, is Acesso.Situacao.Comprada, is Acesso.Situacao.Assinada -> "Licença ativa" to false
-                        is Acesso.Situacao.Teste -> "Teste: ${situacao.diasRestantes} ${if (situacao.diasRestantes == 1) "dia" else "dias"}" to false
+                        is Acesso.Situacao.Teste -> (if (situacao.diasRestantes == 1) traduz("Teste: 1 dia") else traduz("Teste: {0} dias", situacao.diasRestantes.toString())) to false
                         Acesso.Situacao.TesteAcabou -> "Teste acabou" to true
                     }
                     OutlinedButton(onClick = abrirLicenca, border = BorderStroke(1.dp, if (alerta) Cores.amarelo else Cores.borda)) {

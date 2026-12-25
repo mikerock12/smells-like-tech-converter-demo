@@ -59,6 +59,7 @@
     <ProjectReference Include="..\..\src\SmellsLikeTech.Converter.Engine.Documents\SmellsLikeTech.Converter.Engine.Documents.csproj" />
     <ProjectReference Include="..\..\src\SmellsLikeTech.Converter.Engine.Studio\SmellsLikeTech.Converter.Engine.Studio.csproj" />
     <ProjectReference Include="..\..\src\SmellsLikeTech.Converter.Engine.Music\SmellsLikeTech.Converter.Engine.Music.csproj" />
+    <ProjectReference Include="..\..\src\SmellsLikeTech.Converter.Engine.Dubbing\SmellsLikeTech.Converter.Engine.Dubbing.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../../src/SmellsLikeTech.Converter.Desktop/Services/PlayerAdvancedAudio.cs" Link="PlayerAdvancedAudio.cs" />

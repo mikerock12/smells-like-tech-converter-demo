@@ -165,3 +165,16 @@ Modelo professor UVR MDX-Net KARA 2 da comunidade Ultimate Vocal Remover (MIT).
 https://github.com/Anjok07/ultimatevocalremovergui
 Referência de inferência publicada pelo Musetric (MIT).
 https://github.com/musetric/lab
+
+
+Dublagem
+--------
+Motor llama.cpp e ggml (MIT), em dublagem\llama.cpp-LICENSE.txt, com o OpenMP da LLVM
+(Apache License 2.0 com exceções LLVM), em dublagem\LICENSE-LLVM-OpenMP.
+https://github.com/ggml-org/llama.cpp
+Os modelos não acompanham o instalador: são baixados só quando a dublagem é usada.
+Hy-MT3 1.8B (Tencent), Qwen3-ASR 0.6B (Qwen), CAM++ (3D-Speaker), ZONOS3-Mini (Zyphra) e
+VoxCPM2 (OpenBMB), Apache License 2.0. ACE-Step 1.5 (ACE Studio e StepFun), MIT. Supertonic 3 (Supertone), código MIT e pesos
+BigScience Open RAIL-M, com regras de uso que valem para quem usa o aplicativo.
+Créditos, alterações, SHA-256 e regras de uso:
+https://converter.smellsliketech.com.br/modelos/dublagem-creditos.txt

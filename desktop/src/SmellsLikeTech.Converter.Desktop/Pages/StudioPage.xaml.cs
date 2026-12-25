@@ -411,6 +411,9 @@ public sealed partial class StudioPage : Page
             }
             else
             {
+                var dublar = Action("Dublar este clipe para outro idioma");
+                dublar.Click += async (_, _) => await DubClipAsync(clip.Id);
+                corpo.Children.Add(dublar);
                 corpo.Children.Add(Muted("Toque o vídeo e marque o início e o fim do trecho:"));
                 var player = trimControl = new TrimPlayer();
                 trimPlayer = new MediaPlayer { AutoPlay = false, Source = MediaSource.CreateFromUri(new Uri(clip.File)) };
@@ -1049,8 +1052,7 @@ public sealed partial class StudioPage : Page
         fullscreen = null;
         trimControl?.Detach();
         trimControl = null;
-        trimPlayer?.Pause();
-        trimPlayer?.Dispose();
+        if (trimPlayer is not null) PreviewMedia.Discard(trimPlayer, trimPlayer.Source as IDisposable);
         trimPlayer = null;
     }
 

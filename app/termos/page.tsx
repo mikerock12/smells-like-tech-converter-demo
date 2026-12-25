@@ -71,6 +71,13 @@ export default function PaginaDeTermos() {
             diz e aponta o plugin. Não nos responsabilizamos por perdas decorrentes de arquivos corrompidos na origem
             ou de conversões interrompidas.
           </p>
+          <p>
+            A dublagem cria vozes por inteligência artificial. Ao usá-la, você concorda em usar gravações suas ou que
+            tenha direito de usar, em não imitar a voz de alguém nem se passar por outra pessoa sem autorização, em
+            avisar que a voz é gerada por IA quando publicar o resultado e em seguir as{" "}
+            <a href="/modelos/dublagem-creditos.txt">regras de uso dos modelos de voz</a>, que valem para todos os
+            aplicativos.
+          </p>
         </section>
 
         <section className="plugin-page__secao">
@@ -99,7 +106,7 @@ export default function PaginaDeTermos() {
           <h2 className="panel__title">7. Foro</h2>
           <p>
             Aplicam-se os direitos e o foro que a legislação assegura ao consumidor. Quando a escolha de foro for permitida,
-            fica eleito o foro de Porto Alegre/RS. Última atualização: 6 de dezembro de 2026.
+            fica eleito o foro de Porto Alegre/RS. Última atualização: 24 de dezembro de 2026.
           </p>
         </section>
       </main>

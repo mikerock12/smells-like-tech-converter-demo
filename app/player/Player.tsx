@@ -2,7 +2,7 @@
 
 import { nextPlaybackIndex, playbackMemory, savePlayback } from "@/lib/player/playback";
 
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { offerPlayerFile, rememberPlayerSession, resumePlayerSession, takePlayerFile, type PlayerRange } from "@/lib/player/handoff";
 import { legacyEncodings, probe } from "@/lib/player/native";
@@ -113,6 +113,8 @@ async function preview(item: Item, signal: AbortSignal): Promise<Preview> {
 }
 
 export default function Player() {
+  // O servidor não sabe se o navegador grava no arquivo original: o botão aparece depois de montar.
+  const podeEditar = useSyncExternalStore(() => () => undefined, () => "showOpenFilePicker" in window, () => false);
   const t = useTexto();
   const router = useRouter();
   const choose = useRef<HTMLInputElement>(null);
@@ -334,17 +336,17 @@ export default function Player() {
     });
   }, []);
 
-  const forward = (target: keyof typeof editorRoutes, transcribe = false) => {
+  const forward = (target: keyof typeof editorRoutes, transcribe = false, dub = false) => {
     if (!current || !release()) return;
     const kind = family === 1 ? "audio" : family === 2 ? "video" : family === 3 ? "image" : undefined;
-    const parameters = target === "converter" && family === 2 && range.current ? {
+    const parameters: Record<string, string | number | boolean> | undefined = dub ? { ferramenta: `${kind}.dublar` } : target === "converter" && family === 2 && range.current ? {
       ferramenta: "video.cortar", inicio: range.current.startUs / 1_000_000, fim: range.current.endUs / 1_000_000,
     } : undefined;
     const positionUs = Math.max(0, Math.round(position.current * 1_000_000));
     offerPlayerFile(target, current.file, { kind, range: range.current, parameters, tracks: activeTracks.current, positionUs });
     rememberPlayerSession(queue.map(({ file }) => file), current.file, position.current, transcribe, activeTracks.current);
     persistSession(queue, current);
-    router.push(transcribe ? "/converter/audio-para-srt" : editorRoutes[target]);
+    router.push(transcribe ? "/converter/audio-para-srt" : dub ? (kind === "audio" ? "/converter/dublar-audio" : "/converter/dublar-video") : editorRoutes[target]);
   };
 
   /** Encerra o estado de edição depois que o texto foi gravado. */
@@ -479,7 +481,7 @@ export default function Player() {
       <h1>SLT Player</h1>
       <div className="slt-player-toolbar">
         <button className="slt-open" onClick={() => choose.current?.click()}><Texto mensagem="Abrir arquivos" /></button>
-        {typeof window !== "undefined" && "showOpenFilePicker" in window && <button onClick={() => void openEditable()}><Texto mensagem="Abrir para editar" /></button>}
+        {podeEditar && <button onClick={() => void openEditable()}><Texto mensagem="Abrir para editar" /></button>}
       </div>
       <input ref={choose} type="file" hidden multiple onChange={(e) => { add(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       <PlayerTechnical onOpen={(file) => add([file])} metrics={metrics} />
@@ -502,6 +504,7 @@ export default function Player() {
           {(family === 5 || family === 6 || (family === 4 && /\.(txt|md|markdown)$/i.test(current.file.name))) &&
             <button onClick={() => void editDocument()}><Texto mensagem="Editar documento" /></button>}
           {media && <button onClick={() => forward("converter", true)}><Texto mensagem="Gerar legenda no Converter" /></button>}
+          {media && <button onClick={() => forward("converter", false, true)}><Texto mensagem="Dublar" /></button>}
           <button onClick={() => forward("converter")}><Texto mensagem="Converter original" /></button>
           <button onClick={remove}><Texto mensagem="Fechar arquivo" /></button>
         </div></div>}

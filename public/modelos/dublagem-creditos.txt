@@ -1,0 +1,108 @@
+Dublagem do Smells Like Tech Converter · modelos, licenças e regras de uso
+
+A dublagem roda no seu computador, no seu celular, no seu navegador ou na máquina remota que você ligar
+(sua VPS ou o seu Google Colab). O áudio não é enviado aos servidores da Smells Like Tech.
+
+As vozes são criadas por inteligência artificial. Avise isso a quem ouvir e não imite a voz de alguém
+sem autorização.
+
+
+Hy-MT3 1.8B · tradução das falas
+Tencent · Apache License 2.0 · https://huggingface.co/tencent/Hy-MT3-1.8B
+Alteração: conversão para GGUF e quantização em 4 bits.
+- https://converter.smellsliketech.com.br/modelos/dub-hy-mt3-1.8b-q4.gguf
+  1.348.432.160 bytes · SHA-256 bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942
+
+Qwen3-ASR 0.6B · escuta das falas
+Alibaba Cloud (Qwen) · Apache License 2.0 · https://huggingface.co/Qwen/Qwen3-ASR-0.6B
+Alteração: conversão para GGUF e quantização em 8 bits.
+- https://converter.smellsliketech.com.br/modelos/dub-qwen3-asr-0.6b-q8.gguf
+  804.749.536 bytes · SHA-256 05c9e10cecb37f6fc0cac0e786195dba82f12c15021f0b8a09473dbf3b6f090d
+- https://converter.smellsliketech.com.br/modelos/dub-qwen3-asr-0.6b-audio-q8.gguf
+  214.392.544 bytes · SHA-256 3b5e371a03e7d14bc1b5a66f38ff3c5eec3a99b3f96deb72b3814da9adafb16d
+
+CAM++ · descobre quem fala
+3D-Speaker (Alibaba) · Apache License 2.0 · https://github.com/modelscope/3D-Speaker
+Exportação em ONNX do projeto sherpa-onnx (Apache License 2.0), https://github.com/k2-fsa/sherpa-onnx
+- https://converter.smellsliketech.com.br/modelos/dub-campplus.onnx
+  28.281.165 bytes · SHA-256 53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b
+
+ACE-Step 1.5 · música cantada (experimental)
+ACE Studio e StepFun · licença MIT · https://huggingface.co/ACE-Music/Ace-Step1.5
+Baixado da origem, sem alteração, para o seu computador ou para a sua máquina remota. Usa o diffusers e o
+transformers (Hugging Face, Apache License 2.0), o PyTorch (BSD) e o Qwen3-Embedding 0.6B (Apache License 2.0).
+O resultado é uma versão nova da música. Publique só com autorização de quem tem os direitos dela.
+
+Supertonic 3 · vozes prontas da qualidade Rápida
+Supertone Inc. · código MIT, pesos BigScience Open RAIL-M · https://huggingface.co/Supertone/supertonic-3
+Alteração: quantização em 8 bits e agrupamento das vozes, como distribuído pelo projeto sherpa-onnx.
+Licença completa: https://converter.smellsliketech.com.br/modelos/dublagem-supertonic-licenca.txt
+- https://converter.smellsliketech.com.br/modelos/dub-supertonic3-duration_predictor.int8.onnx
+  3.700.147 bytes · SHA-256 c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db
+- https://converter.smellsliketech.com.br/modelos/dub-supertonic3-text_encoder.int8.onnx
+  36.416.150 bytes · SHA-256 c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff
+- https://converter.smellsliketech.com.br/modelos/dub-supertonic3-vector_estimator.int8.onnx
+  78.400.833 bytes · SHA-256 20cd86fa5c6effedfda0e7cffe5b0569ca401c440a0c3a1d72bf39286c0db3fd
+- https://converter.smellsliketech.com.br/modelos/dub-supertonic3-vocoder.int8.onnx
+  25.991.073 bytes · SHA-256 e923d60f53f95eb1ce235f1dc33ec56d9c057823c96fa6f8acf98f32b0da6152
+- https://converter.smellsliketech.com.br/modelos/dub-supertonic3-tts.json
+  8.253 bytes · SHA-256 42078d3aef1cd43ab43021f3c54f47d2d75ceb4e75f627f118890128b06a0d09
+- https://converter.smellsliketech.com.br/modelos/dub-supertonic3-unicode_indexer.bin
+  262.144 bytes · SHA-256 8402ca48e5189a8950138580b0fff64db6f072f24ac07cd54ba8b2fbb9883b30
+- https://converter.smellsliketech.com.br/modelos/dub-supertonic3-voice.bin
+  517.168 bytes · SHA-256 67d5209b0ee8ce6c74105ffbe12fe6a7628aea3b4ba2fcb308a4a67938a93ce8
+
+Kokoro-82M · vozes prontas em chinês
+hexgrad · Apache License 2.0 · https://huggingface.co/hexgrad/Kokoro-82M
+- https://converter.smellsliketech.com.br/modelos/dub-kokoro-lexicon-us-en.txt
+  5.956.885 bytes · SHA-256 7daaab53a181be9885b853a8582bf1838186317e5dadacbcef9c426d6fa0da14
+- https://converter.smellsliketech.com.br/modelos/dub-kokoro-lexicon-zh.txt
+  2.365.182 bytes · SHA-256 902bc2d20ac7c449c5ecbbbb23c89d12119c03ed5b8ed27f114f0260c9e35229
+- https://converter.smellsliketech.com.br/modelos/dub-kokoro-phone-zh.fst
+  88.630 bytes · SHA-256 1ac2b6fa56b1442320c4de7db08353bab8963a2b57f365eebcdd3a2d3562f8d7
+- https://converter.smellsliketech.com.br/modelos/dub-kokoro-date-zh.fst
+  59.154 bytes · SHA-256 eb8aa079ae3cb81d8f4404992f39d61a0cb990947512b5b8d1e54d1f6980e718
+- https://converter.smellsliketech.com.br/modelos/dub-kokoro-number-zh.fst
+  64.482 bytes · SHA-256 743f402181fcfebf76cc2f0546b71fa26476e626fbe4e460fb7b4c3a7a8bd5bd
+
+ZONOS3-Mini · qualidade Mantém a voz
+Zyphra · Apache License 2.0 · https://huggingface.co/Zyphra/ZONOS3-Mini
+Alteração: conversão para GGUF e quantização em 8 bits.
+- https://converter.smellsliketech.com.br/modelos/dub-zonos3-mini-q8.gguf
+  854.726.208 bytes · SHA-256 60568efc88e2f9231f4f5c061e246421f575986642d72ab9ae68f77d6cf76be4
+- https://converter.smellsliketech.com.br/modelos/dub-zonos3-mini-audio-f32.gguf
+  1.142.502.880 bytes · SHA-256 aeeb92325b4b6927bef656390b78e1246148065f947d8b59c2663557a809414d
+
+VoxCPM2 · qualidade Qualidade máxima
+OpenBMB · Apache License 2.0 · https://huggingface.co/openbmb/VoxCPM2
+Conversão para GGUF do projeto llama.cpp, baixada direto da origem.
+- https://huggingface.co/ggml-org/VoxCPM2-GGUF/resolve/7ea3060b0878d56dc14325b24daadd18de7a943c/VoxCPM2-Q8_0.gguf
+  1.565.764.064 bytes · SHA-256 b09cd3afab454f23922632fd474aa0d5d667e128e8bf36e81e77ec7e71fac64b
+- https://huggingface.co/ggml-org/VoxCPM2-GGUF/resolve/7ea3060b0878d56dc14325b24daadd18de7a943c/mmproj-VoxCPM2-BF16.gguf
+  2.007.741.504 bytes · SHA-256 2d0be367461d11e12a8544487491936a8f1d61d70d5313bb25dd50a4693be2ee
+
+Motor
+llama.cpp e ggml · MIT · https://github.com/ggml-org/llama.cpp
+wllama · MIT · https://github.com/ngxson/wllama
+Licença Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+
+
+Regras de uso das vozes do Supertonic 3 (Anexo A da licença, que vale também para quem usa o Converter)
+
+Você concorda em não usar o modelo:
+a) de forma que viole lei ou regulamento;
+b) para explorar ou prejudicar menores, ou tentar fazê-lo;
+c) para criar ou espalhar informação comprovadamente falsa com o objetivo de prejudicar alguém;
+d) para criar ou espalhar dados pessoais que possam ser usados para prejudicar uma pessoa;
+e) para criar ou espalhar conteúdo sem avisar, de forma clara, que ele foi gerado por máquina;
+f) para difamar, depreciar ou assediar;
+g) para se passar por outra pessoa, ou tentar, sem o consentimento dela (deepfakes, por exemplo);
+h) para decisões totalmente automáticas que prejudiquem direitos de alguém ou criem obrigação;
+i) para discriminar ou prejudicar pessoas ou grupos por comportamento social ou traços de personalidade;
+j) para explorar vulnerabilidades de um grupo por idade ou condição social, física ou mental, de modo
+   que cause ou possa causar dano físico ou psicológico;
+k) para discriminar pessoas ou grupos por características protegidas em lei;
+l) para dar conselho médico ou interpretar resultado de exame;
+m) para administração da justiça, segurança pública, imigração ou asilo, como prever que alguém cometerá
+   fraude ou crime.
+Vale o texto original em inglês, no link da licença completa.

@@ -113,6 +113,34 @@ public static class FfmpegCommandPlanner
         return new CommandSpec(engine.FfmpegPath, arguments);
     }
 
+    /// <summary>Mede o volume; o relatório do loudnorm sai no fim da saída de erro.</summary>
+    public static CommandSpec MeasureLoudness(FfmpegOptions engine, string inputPath, string filter)
+    {
+        var arguments = Prologue(inputPath, null, null);
+        arguments[arguments.IndexOf("-v") + 1] = "info";
+        arguments.AddRange(["-map", "0:a:0", "-vn", "-sn", "-dn", "-af", $"{filter},loudnorm=print_format=json", "-f", "null", "-"]);
+        return new CommandSpec(engine.FfmpegPath, arguments);
+    }
+
+    /// <summary>Grava a música com o ganho, mantendo as etiquetas e a capa.</summary>
+    public static CommandSpec NormalizeAudio(FfmpegOptions engine, string inputPath, string outputPath, string filter, string extension, MediaInfo? info)
+    {
+        var arguments = Prologue(inputPath, null, null);
+        arguments.AddRange(["-map", "0:a:0"]);
+        if (extension is "mp3" or "m4a" or "flac") arguments.AddRange(["-map", "0:v?", "-c:v", "copy", "-disposition:v", "attached_pic"]);
+        arguments.AddRange(["-sn", "-dn", "-af", filter]);
+        var stream = info?.AudioStreams.FirstOrDefault();
+        long? average = info is { SizeBytes: > 0, Duration.TotalSeconds: > 1 } ? (long)(info.SizeBytes * 8 / info.Duration.Value.TotalSeconds) : null;
+        arguments.AddRange(LoudnessPlan.Encoding(extension, stream, average));
+        // O loudnorm e o limitador mudam a taxa; a música volta à dela (o Opus só aceita as próprias).
+        if (extension != "opus" && stream?.SampleRateHz is { } rate) arguments.AddRange(["-ar", rate.ToString(Invariant)]);
+        // Um ganho antigo guardado na etiqueta mudaria o volume de novo no tocador.
+        foreach (var tag in new[] { "replaygain_track_gain", "replaygain_track_peak", "replaygain_album_gain", "replaygain_album_peak", "R128_TRACK_GAIN", "R128_ALBUM_GAIN" })
+            arguments.AddRange(["-metadata", $"{tag}=", "-metadata:s:a:0", $"{tag}="]);
+        arguments.Add(outputPath);
+        return new CommandSpec(engine.FfmpegPath, arguments);
+    }
+
     public static CommandSpec ToGif(
         FfmpegOptions engine,
         string inputPath,

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>SmellsLikeTech.Converter.Engine.Dubbing</RootNamespace>
+    <Description>Dublagem de videos: separa, transcreve, traduz e cria as vozes neste computador ou no motor remoto.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- llama.cpp (MIT), preparado por "npm run dublagem:windows". Sem ele, so as vozes prontas ficam indisponiveis. -->
+    <Content Include="..\..\..\packages\dublagem\windows\**\*">
+      <Link>dublagem\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SmellsLikeTech.Converter.Core\SmellsLikeTech.Converter.Core.csproj" />
+    <ProjectReference Include="..\SmellsLikeTech.Converter.Infrastructure\SmellsLikeTech.Converter.Infrastructure.csproj" />
+    <ProjectReference Include="..\SmellsLikeTech.Converter.Engine.FFmpeg\SmellsLikeTech.Converter.Engine.FFmpeg.csproj" />
+    <ProjectReference Include="..\SmellsLikeTech.Converter.Engine.Music\SmellsLikeTech.Converter.Engine.Music.csproj" />
+    <ProjectReference Include="..\SmellsLikeTech.Converter.Engine.Speech\SmellsLikeTech.Converter.Engine.Speech.csproj" />
+  </ItemGroup>
+</Project>

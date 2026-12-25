@@ -6,7 +6,7 @@ namespace SmellsLikeTech.Converter.Core.Remote;
 public sealed record RemoteModel(string File, long Bytes, string Sha256);
 
 /// <summary>
-/// Uma etapa pesada (roformer, rock, dueto, guitarra, apollo ou fala) com os ajustes dela. A fala não leva
+/// Uma etapa pesada (roformer, rock, dueto, guitarra, apollo, fala, dublagem ou canto) com os ajustes dela. A fala não leva
 /// modelo: a máquina conhece os do Whisper pelo nome, com a revisão e o SHA-256 fixos no motor.
 /// </summary>
 public sealed record RemoteStage(string Kind, RemoteModel? Model, JsonObject Settings, double Weight = 1);

@@ -23,7 +23,8 @@ public sealed partial class StartPage : Page
         new("\uE189", "Criação musical", "Grave, edite e exporte faixas de áudio.", false, "music"),
         new("\uE720", "Transcrever áudio ou vídeo", "A fala vira texto ou legenda com o Whisper, neste computador.", false, "transcribe"),
         new("\uE767", "Narrar um texto", "Texto vira áudio com vozes naturais em português (Kokoro-82M).", false, "speech"),
-        new("\uE8B7", "Vários arquivos de uma vez", "Escolha uma pasta ou muitos arquivos e converta tudo em lote.", false, "batch")
+        new("\uE8B7", "Vários arquivos de uma vez", "Escolha uma pasta ou muitos arquivos e converta tudo em lote.", false, "batch"),
+        new("\uE767", "Mesmo volume nas músicas", "Escolha a pasta da sua playlist e deixe todas as músicas no mesmo volume.", false, "volume")
     ];
 
     public StartPage()

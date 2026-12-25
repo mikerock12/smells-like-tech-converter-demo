@@ -826,6 +826,26 @@ public sealed partial class PlayerPage : Page
         }
     }
 
+    /// <summary>Dubla o arquivo aberto; pronta, a versão dublada entra na fila do Player.</summary>
+    private async void OnDub(object sender, RoutedEventArgs args)
+    {
+        if (activeFile is not { Path.Length: > 0 } file || SendToLauncher(LaunchRequest.Dub, file.Path) || App.MainWindow is not MainWindow window) return;
+        try
+        {
+            if (await window.DubAsync(file.Path) is not { } id) return;
+            Status.Text = Linguagem.T("Dublando em segundo plano. O vídeo dublado entra nesta lista quando ficar pronto.");
+            void Watch(object? _, Core.Jobs.JobSnapshot job)
+            {
+                if (job.Id != id || job.Status is not (Core.Jobs.JobStatus.Completed or Core.Jobs.JobStatus.Failed or Core.Jobs.JobStatus.Cancelled)) return;
+                App.Services.Queue.JobChanged -= Watch;
+                if (job.Status == Core.Jobs.JobStatus.Completed && job.OutputFiles is [{ } output, ..])
+                    Ui(async () => { if (IsLoaded) await AddPathsAsync([output]); });
+            }
+            App.Services.Queue.JobChanged += Watch;
+        }
+        catch (Core.ConversionException error) { Status.Text = Linguagem.T(error.Message); }
+    }
+
     private async void OnEditMusic(object sender, RoutedEventArgs args)
     {
         if (Queue.SelectedItem is StorageFile { Path.Length: > 0 } other && SendToLauncher(LaunchRequest.Music, other.Path)) return;

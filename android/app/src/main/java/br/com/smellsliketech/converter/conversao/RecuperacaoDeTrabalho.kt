@@ -78,6 +78,7 @@ object OpcoesJson {
         put("paginasPorBloco", o.paginasPorBloco)
         put("pacote", o.pacote)
         put("restauracao", o.restauracao)
+        put("dublagem", o.dublagem)
     }.toString()
 
     fun desserializar(json: String): Opcoes? = runCatching {
@@ -127,6 +128,7 @@ object OpcoesJson {
             paginasPorBloco = o.optInt("paginasPorBloco", 10),
             pacote = o.optString("pacote", ""),
             restauracao = o.optString("restauracao", ""),
+            dublagem = o.optString("dublagem", ""),
         )
     }.getOrNull()
 

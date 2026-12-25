@@ -11,6 +11,7 @@ import { IMAGEM_SOCIAL } from "@/lib/social";
 
 import { SiteFooter, SiteHeader } from "../../SiteChrome";
 import Oficina from "../Oficina";
+import RequisitosDaDublagem from "../RequisitosDaDublagem";
 
 /**
  * Uma página por busca: /converter/webp-para-png, /converter/juntar-pdf.
@@ -92,6 +93,7 @@ export default async function PaginaDaFerramenta({ params }: { params: Promise<{
         privacidade={privacidadeNoTopo(ferramenta)}
       />
 
+      {ferramenta.id.endsWith(".dublar") && <RequisitosDaDublagem />}
       <section className="seo" aria-labelledby="seo-titulo">
         <div className="seo__coluna">
           <h2 id="seo-titulo"><Texto mensagem={"Como fazer, em três passos"} /></h2>

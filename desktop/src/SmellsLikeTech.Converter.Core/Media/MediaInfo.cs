@@ -18,7 +18,8 @@ public sealed record AudioStreamInfo(
     int? SampleRateHz,
     int? Channels,
     long? BitrateBps,
-    string? Language);
+    string? Language,
+    int? BitDepth = null);
 
 /// <summary>
 /// Tudo o que o aplicativo conseguiu descobrir sobre o arquivo arrastado.

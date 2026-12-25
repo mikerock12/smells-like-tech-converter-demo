@@ -193,6 +193,7 @@
         <StackPanel Orientation="Horizontal" Spacing="8">
             <Button x:Name="CloseTab" Content="{i:Traducao Original='Fechar aba'}" Click="OnCloseTab" AutomationProperties.Name="Fechar aba" />
             <Button x:Name="Convert" Content="{i:Traducao Original='Converter original'}" Click="OnConvert" IsEnabled="False" />
+            <Button x:Name="Dub" Content="{i:Traducao Original='Dublar'}" Click="OnDub" Visibility="Collapsed" />
             <Button x:Name="EditMusic" Content="{i:Traducao Original='Criação musical'}" Click="OnEditMusic" Visibility="Collapsed" />
             <Button x:Name="EditImage" Content="{i:Traducao Original='Editar imagem'}" Click="OnEditImage" Visibility="Collapsed" />
             <Button x:Name="EditVideo" Content="{i:Traducao Original='Estúdio de Vídeo'}" Click="OnEditVideo" Visibility="Collapsed" />

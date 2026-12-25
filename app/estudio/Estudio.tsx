@@ -1,6 +1,6 @@
 "use client";
 
-import { Texto as TextoDaInterface, AtributosTraduzidos } from "@/app/IdiomaDoSite";
+import { Andamento as AndamentoNoIdioma, Texto as TextoDaInterface, AtributosTraduzidos } from "@/app/IdiomaDoSite";
 import OsTresEstudios from "./OsTresEstudios";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 
@@ -53,6 +53,7 @@ import { registrarUso, restanteHoje, usoDeHoje } from "@/lib/plano/contadores";
 import { usePlano } from "@/lib/plano/usePlano";
 import { usePlugin } from "@/lib/plugin/usePlugin";
 import { rangeWithinMedia, takePlayerTransfer, type PlayerTransfer } from "@/lib/player/handoff";
+import { DublarClipe, useDublagemDeClipe } from "./DublagemDoClipe";
 import Paywall from "../converter/Paywall";
 import ControlesDeCamada from "./ControlesDeCamada";
 import LinhaDoTempo from "./LinhaDoTempo";
@@ -401,6 +402,14 @@ export default function Estudio() {
   // ==================== exportar ====================
 
   const { plano, pro } = usePlano();
+  const { rodando: dublando, dublar, cancelar: cancelarDublagem } = useDublagemDeClipe(pro ? "pro" : "gratis", (original, dublado) => {
+    const antigas = new Set([...arquivos].filter(([, f]) => f === original).map(([chave]) => chave));
+    if (!atual.current?.clipes.some((c) => antigas.has(c.arquivo))) return;
+    const chave = novoId("a");
+    setArquivos((atuais) => new Map(atuais).set(chave, dublado));
+    setInfos((atuais) => ({ ...atuais, [chave]: { nome: dublado.name, duracao: atuais[[...antigas][0]]?.duracao ?? null } }));
+    mudar((p) => ({ ...p, clipes: p.clipes.map((c) => (antigas.has(c.arquivo) ? { ...c, arquivo: chave } : c)) }));
+  }, setErro, setBloqueio);
   const { cliente, ligado, apresentacao } = usePlugin();
   const [modeloLegendas,setModeloLegendas]=useState("base");
   const gerarLegendas=async()=>{
@@ -679,6 +688,7 @@ export default function Estudio() {
                   indice={indice}
                   quantidade={projeto.clipes.length}
                   info={infos[clipe.arquivo]}
+                  dublagem={clipe.tipo === "video" && <DublarClipe arquivo={arquivos.get(clipe.arquivo)} ocupado={dublando !== null} dublar={(arquivo, opcoes) => void dublar(arquivo, opcoes)} />}
                   aberto={aberto === clipe.id}
                   abrir={() => setAberto(aberto === clipe.id ? null : clipe.id)}
                   mudar={(m) => mudarClipe(clipe.id, m)}
@@ -769,6 +779,14 @@ export default function Estudio() {
             />
           )}
 
+          {dublando && (
+            <div className="estudio__resultado" role="status">
+              <strong><TextoDaInterface mensagem={"Dublando em segundo plano: pode continuar editando."} /></strong>
+              <span><AndamentoNoIdioma mensagem={dublando.andamento.etapa} /> · <AndamentoNoIdioma mensagem={dublando.andamento.texto} /></span>
+              <progress max={1} value={dublando.andamento.fracao} />
+              <button type="button" className="button" onClick={cancelarDublagem}><TextoDaInterface mensagem={"Cancelar a dublagem"} /></button>
+            </div>
+          )}
           {bloqueio && <Paywall bloqueio={bloqueio} />}
           {erro && <p className="estudio__erro" role="alert">{erro}</p>}
           {resultado && !verResultado && (
@@ -1032,6 +1050,7 @@ function CartaoDoClipe({
   indice,
   quantidade,
   info,
+  dublagem,
   aberto,
   abrir,
   mudar,
@@ -1045,6 +1064,7 @@ function CartaoDoClipe({
   indice: number;
   quantidade: number;
   info: Info | undefined;
+  dublagem: React.ReactNode;
   aberto: boolean;
   abrir: () => void;
   mudar: (m: (c: Clipe) => Clipe) => void;
@@ -1072,6 +1092,7 @@ function CartaoDoClipe({
       {aberto && (
         <div className="estudio__detalhe">
           <button type="button" className="button" onClick={dividir}><TextoDaInterface mensagem={"Dividir clipe no cursor"} /></button>
+          {dublagem}
           {clipe.tipo === "imagem" ? (
             <Controle rotulo={`Na tela por ${decimal(clipe.duracao ?? 3)} s`}>
               <Deslizante rotulo="Duração da foto" min={0.5} max={15} passo={0.5} valor={clipe.duracao ?? 3} mudar={(v) => mudar((c) => ({ ...c, duracao: v }))} />

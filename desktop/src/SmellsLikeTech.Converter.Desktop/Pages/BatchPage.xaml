@@ -60,7 +60,9 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                    <Button Content="{idiomas:Traducao Original='Adicionar arquivos'}" Click="OnPickFiles" />
+                    <Button x:Name="FilesButton" Content="{idiomas:Traducao Original='Adicionar arquivos'}" Click="OnPickFiles" />
+                    <Button x:Name="FolderButton" Content="{idiomas:Traducao Original='Adicionar pasta'}" Click="OnPickFolder" />
+                    <Button x:Name="VolumeButton" Content="{idiomas:Traducao Original='Mesmo volume nas músicas de uma pasta'}" Click="OnSameVolume" />
                     <Button x:Name="ClearButton" Content="{idiomas:Traducao Original='Limpar'}" Click="OnClear" IsEnabled="False" />
                 </StackPanel>
             </Grid>
@@ -114,6 +116,15 @@
                             VerticalAlignment="Center"
                             TextTrimming="CharacterEllipsis"
                             Foreground="{StaticResource BrandTextMutedBrush}" />
+                    </StackPanel>
+                    <StackPanel x:Name="RemotePanel" Spacing="2" Visibility="Collapsed">
+                        <ToggleSwitch x:Name="RemoteSwitch" Toggled="OnRemoteToggled" />
+                        <TextBlock
+                            x:Name="RemoteText"
+                            FontSize="12"
+                            TextWrapping="Wrap"
+                            Foreground="{StaticResource BrandTextMutedBrush}" />
+                        <HyperlinkButton x:Name="RemoteLink" Content="{idiomas:Traducao Original='Configurar VPS ou Colab'}" Padding="0" Click="OnRemoteSettings" />
                     </StackPanel>
                     <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="True" Severity="Informational" />
                 </StackPanel>

@@ -242,8 +242,10 @@ public sealed class RemoteMotorService : IRemoteMotor, IAsyncDisposable
                     await PrepareAsync(answer, token);
                     prepared = true;
                 }
-                catch (ConversionException e) when (e.Code == "remote_busy" && busy < 5 || e.Code == "remote_ocupada" && busy < 2)
+                catch (ConversionException e) when (e.Code == "remote_busy" && busy < 5 || e.Code == "remote_ocupada" && busy < 2
+                    || e.Code is "remote_unreachable" or "remote_lost" && Settings.Kind == RemoteKind.Colab && busy < 2)
                 {
+                    // Com o computador ocupado ou a internet instável, o túnel do Colab pode cair ou demorar logo na abertura.
                     // O Google leva alguns segundos para soltar o túnel anterior; o motor antigo, para notar que a conexão caiu.
                     await link.DisposeAsync();
                     await Task.Delay(TimeSpan.FromSeconds(3 + 3 * busy++), token);
@@ -450,7 +452,7 @@ public sealed class RemoteMotorService : IRemoteMotor, IAsyncDisposable
 
         private static string StageName(string kind) => kind switch
         {
-            "roformer" or "rock" => "separando as faixas", "dueto" => "dividindo as vozes", "guitarra" => "dividindo as guitarras", "apollo" => "restaurando com o Apollo", "fala" => "transcrevendo", _ => kind,
+            "roformer" or "rock" => "separando as faixas", "dueto" => "dividindo as vozes", "guitarra" => "dividindo as guitarras", "apollo" => "restaurando com o Apollo", "fala" => "transcrevendo", "dublagem" => "dublando", "canto" => "recriando a música", "midia" => "convertendo", _ => kind,
         };
 
         // Envio até 10%, processamento até 90% e volta das faixas até 100%.
@@ -462,13 +464,13 @@ public sealed class RemoteMotorService : IRemoteMotor, IAsyncDisposable
                 {
                     case "recebido":
                         sent[m.Text("nome")] = (long)(m.Number("bytes") ?? 0);
-                        Show($"{name}: enviando o áudio", 0.1 * sent.Values.Sum() / Math.Max(1, upload));
+                        Show($"{name}: enviando {(stages[^1].Kind == "midia" ? "o arquivo" : "o áudio")}", 0.1 * sent.Values.Sum() / Math.Max(1, upload));
                         break;
                     case "progresso":
                         var index = Math.Clamp((int)(m.Number("indice") ?? 0), 0, stages.Count - 1);
                         double total = stages.Sum(s => s.Weight), before = stages.Take(index).Sum(s => s.Weight), fraction = m.Number("fracao") ?? 0;
                         var phase = m.Text("fase");
-                        var text = phase switch { "modelo" => $"baixando o modelo ({fraction:P0}, só na primeira vez)", "carregando" => "abrindo o modelo", "preparando" => "preparando a transcrição (só na primeira vez)", _ => StageName(m.Text("etapa")) };
+                        var text = phase switch { "modelo" => $"baixando o modelo ({fraction:P0}, só na primeira vez)", "carregando" => "abrindo o modelo (até 4 min na primeira vez)", "motor" => $"baixando o motor ({fraction:P0}, só na primeira vez)", "preparando" => "preparando as bibliotecas (só na primeira vez)", _ => StageName(m.Text("etapa")) };
                         Show($"{name}: {text}", 0.1 + 0.8 * (before + (phase == "rodando" ? fraction * stages[index].Weight : 0)) / total, phase == "rodando" ? m.Number("falta") : null);
                         break;
                     case "arquivo":
@@ -483,7 +485,7 @@ public sealed class RemoteMotorService : IRemoteMotor, IAsyncDisposable
                         hash.AppendData(m.Data);
                         received += m.Data.Length;
                         var size = (long)(current.Number("bytes") ?? 0);
-                        Show($"{name}: recebendo {(stages[^1].Kind == "fala" ? "a legenda" : "as faixas")}", 0.9 + 0.1 * ((current.Number("indice") ?? 0) + received / (double)Math.Max(1, size)) / Math.Max(1, current.Number("quantos") ?? 1));
+                        Show($"{name}: recebendo {(stages[^1].Kind switch { "fala" => "a legenda", "dublagem" => "o resultado", "canto" => "a música", "midia" => "o arquivo", _ => "as faixas" })}", 0.9 + 0.1 * ((current.Number("indice") ?? 0) + received / (double)Math.Max(1, size)) / Math.Max(1, current.Number("quantos") ?? 1));
                         if (received < size) break;
                         var path = file.Name;
                         await file.DisposeAsync();

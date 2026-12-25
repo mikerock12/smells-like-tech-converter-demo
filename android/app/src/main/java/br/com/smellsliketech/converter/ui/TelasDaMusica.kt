@@ -149,13 +149,13 @@ fun TelaDaMusica(modelo: MusicaViewModel, podeCriar: Boolean, abrirLicenca: () -
             modelo.andamento?.let { (etapa, fracao) ->
                 Column(Modifier.padding(horizontal = 12.dp)) {
                     // Porcentagem e tempo também na notificação: continua com a tela apagada ou em outro app.
-                    Text(traduz("\$etapa · {0}", (br.com.smellsliketech.converter.conversao.textoDoAndamento((fracao * 100).toInt(), modelo.restante)).toString()), fontSize = 12.sp)
+                    Text("${traduz(etapa)} · ${br.com.smellsliketech.converter.conversao.textoDoAndamento((fracao * 100).toInt(), modelo.restante)}", fontSize = 12.sp)
                     LinearProgressIndicator(progress = { fracao.toFloat() }, modifier = Modifier.fillMaxWidth())
                     TextButton(onClick = modelo::cancelar) { Text(traduz("Cancelar")) }
                     AvisoDeBateria()
                 }
             }
-            val abas = listOf("Faixas", "Gravar", "Mixer", "Tempo e tom", "FX", "Separar", "Exportar")
+            val abas = listOf("Faixas", "Gravar", "Mixer", "Tempo e tom", "FX", "Separar", "Dublar", "Exportar")
             ScrollableTabRow(selectedTabIndex = aba, edgePadding = 8.dp) {
                 abas.forEachIndexed { i, rotulo -> Tab(selected = aba == i, onClick = { aba = i }, text = { Text(traduz(rotulo)) }) }
             }
@@ -167,6 +167,7 @@ fun TelaDaMusica(modelo: MusicaViewModel, podeCriar: Boolean, abrirLicenca: () -
                     3 -> AbaDeTempoETom(modelo, projeto)
                     4 -> AbaDeEfeitos(modelo, projeto)
                     5 -> AbaDeSeparar(modelo, projeto)
+                    6 -> AbaDeDublar(modelo, projeto)
                     else -> AbaDeExportar(modelo, projeto, podeCriar, abrirLicenca, abrirNoPlayer)
                 }
             }
@@ -407,7 +408,7 @@ private fun CartaoDaFaixa(modelo: MusicaViewModel, projeto: ProjetoMusical, faix
                     DropdownMenu(menu, { menu = false }) {
                         for ((clipe, destino, restaurada) in alternativas) {
                             val sufixo = if (alternativas.size > 1) " · ${clipe.nome ?: "Clipe"}" else ""
-                            DropdownMenuItem(text = { Text(traduz("Alternar para versão {0}\$sufixo", (if (restaurada) "bruta" else "restaurada").toString())) }, onClick = {
+                            DropdownMenuItem(text = { Text((if (restaurada) traduz("Alternar para versão bruta") else traduz("Alternar para versão restaurada")) + sufixo) }, onClick = {
                                 menu = false
                                 modelo.mudarFaixa(faixa.id) { f -> f.copy(clipes = f.clipes.map { if (it.id == clipe.id) it.copy(midia = destino) else it }) }
                             })
@@ -829,6 +830,32 @@ internal fun EditorDeEfeitosMusicais(
                 }
             }
         }
+    }
+}
+
+/** Dublagem de um clipe (experimental): segue em segundo plano, com a edição livre. */
+@Composable
+private fun AbaDeDublar(modelo: MusicaViewModel, projeto: ProjetoMusical) {
+    val clipes = projeto.faixas.flatMap { f -> f.clipes.filter { !it.mudo }.map { f to it } }
+    var escolhido by rememberSaveable { mutableStateOf<String?>(null) }
+    var opcoes by rememberSaveable { mutableStateOf("") }
+    val alvo = clipes.firstOrNull { it.second.id == escolhido } ?: clipes.firstOrNull()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(traduz("Dublar para outro idioma (experimental)"), fontWeight = FontWeight.Bold)
+        Text(traduz("Feita para podcasts, entrevistas e narrações: traduz as falas e cria as vozes, com a trilha original. A dublagem entra numa faixa nova e o clipe original fica mudo."), fontSize = 13.sp)
+        br.com.smellsliketech.converter.dublagem.DublagensDosEstudios.de("musica")?.let { AndamentoDaDublagem(it) }
+        if (alvo == null) {
+            Text(traduz("Importe ou grave um áudio para dublar."))
+            return@Column
+        }
+        clipes.forEach { (faixa, clipe) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(alvo.second.id == clipe.id, { escolhido = clipe.id })
+                Text("${faixa.nome} · ${clipe.nome ?: traduz("Clipe")}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        AjustesDaDublagem(android.net.Uri.fromFile(modelo.biblioteca.midia(projeto.id, alvo.second.midia)), opcoes, soAudio = true) { opcoes = it }
+        Button(onClick = { modelo.dublar(alvo.first, alvo.second, opcoes) }, enabled = br.com.smellsliketech.converter.dublagem.DublagensDosEstudios.atual == null, modifier = Modifier.fillMaxWidth()) { Text(traduz("Dublar")) }
     }
 }
 

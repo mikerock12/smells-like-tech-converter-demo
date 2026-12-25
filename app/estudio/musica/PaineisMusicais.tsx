@@ -1,6 +1,6 @@
 "use client";
 
-import { Texto, AtributosTraduzidos } from "@/app/IdiomaDoSite";
+import { Andamento, Texto, AtributosTraduzidos } from "@/app/IdiomaDoSite";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { offerPlayerFile } from "@/lib/player/handoff";
@@ -480,7 +480,7 @@ export function PainelDeSeparacao({ projeto, canaisDe, mudar, carregarMidia }: {
         )}
         {andamento && (
           <div className="estudio__andamento" aria-live="polite">
-            <span><Texto mensagem={andamento.etapa} /> · <Texto mensagem={andamento.texto} /></span>
+            <span><Texto mensagem={andamento.etapa} /> · <Andamento mensagem={andamento.texto} /></span>
             <progress max={1} value={andamento.fracao} />
             <button type="button" className="button button--ghost" onClick={() => { descarga.current?.abort(); separador.current?.cancelar(); cancelarNoPlugin.current?.(); }}><Texto mensagem={"Cancelar"} /></button>
           </div>
@@ -552,7 +552,7 @@ export function PainelDeExportacao({ projeto, fontes, faixaSelecionada }: { proj
           <button type="button" className="button" onClick={() => void exportar()} disabled={!!andamento}><Texto mensagem={"Exportar"} /></button>
           {andamento && <button type="button" className="button button--ghost" onClick={() => { cancelado.current = true; }}><Texto mensagem={"Cancelar"} /></button>}
         </div>
-        {andamento && <div className="estudio__andamento" aria-live="polite"><span><Texto mensagem={andamento.etapa} /> · <Texto mensagem={andamento.texto} /></span><progress max={1} value={andamento.fracao} /></div>}
+        {andamento && <div className="estudio__andamento" aria-live="polite"><span><Texto mensagem={andamento.etapa} /> · <Andamento mensagem={andamento.texto} /></span><progress max={1} value={andamento.fracao} /></div>}
         {erro && <p className="estudio__erro" role="alert">{erro}</p>}
         <p className="estudio__dica"><Texto mensagem={"WAV de 16 e 24 bits leva dither; o float32 não. Nenhum alvo de volume é imposto: escolha o master pela finalidade e confira a medida."} /></p>
       </section>

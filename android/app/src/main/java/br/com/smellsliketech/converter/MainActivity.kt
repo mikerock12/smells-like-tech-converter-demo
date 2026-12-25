@@ -94,6 +94,10 @@ class MainActivity : ComponentActivity() {
                     modelo.tela = OficinaViewModel.Tela.INICIO
                     modelo.adicionarDoPlayer(pedido.uri, pedido.intervalo)
                 }
+                is PonteDoPlayer.Pedido.Dublar -> {
+                    modelo.tela = OficinaViewModel.Tela.INICIO
+                    modelo.adicionarParaDublar(pedido.uri)
+                }
                 null -> Unit
             }
             // Pedido explícito a esta atividade (testes, versões antigas): o Player abre dentro do app.

@@ -126,7 +126,8 @@ internal object IdiomaDoApp {
         check(json.getInt("versao") == versao && json.getString("idioma") == idioma.id)
         val traducoes = json.getJSONObject("mensagens")
         val mensagens = buildMap {
-            for (bloco in complementos.mapNotNull { it.optJSONObject(idioma.id) } + traducoes) {
+            // Os textos do app são revisados depois do pacote distribuído, então valem sobre ele.
+            for (bloco in listOf(traducoes) + complementos.mapNotNull { it.optJSONObject(idioma.id) }) {
                 for (chave in bloco.keys()) put(chave, bloco.getString(chave))
             }
         }

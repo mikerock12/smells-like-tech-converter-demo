@@ -237,6 +237,15 @@ public static class OperationCatalog
         // aplicativo, aparece para qualquer audio (4 faixas, 48 kHz).
         new OperationDescriptor
         {
+            Id = OperationIds.AudioNormalize,
+            Title = "Deixar todas no mesmo volume",
+            Description = "Mede o volume de cada música e iguala todas, para nenhuma ficar mais alta que a outra. Os originais não mudam.",
+            InputKinds = [MediaKind.Audio],
+            OutputFormats = ["original", .. FormatCatalog.AudioOutputFormats],
+            DefaultOptions = _ => new AudioNormalizeOptions()
+        },
+        new OperationDescriptor
+        {
             Id = OperationIds.MusicSeparate,
             Title = "Separar faixas (IA)",
             Description = "Separa voz, bateria, baixo e outros (Spleeter 4 faixas, MIT) no próprio computador.",
@@ -266,6 +275,21 @@ public static class OperationCatalog
             {
                 Package = Music.MusicStemPackage.ToJson(Music.MusicStemPackage.ReadRequest(null, defaultKeep: "resto")),
                 OutputFormat = info?.Extension.TrimStart('.').ToLowerInvariant() is "webm" or "mkv" or "mov" ? info.Extension.TrimStart('.').ToLowerInvariant() : "mp4"
+            }
+        },
+
+        new OperationDescriptor
+        {
+            Id = OperationIds.VideoDub,
+            Title = "Dublar para outro idioma",
+            Description = "Traduz as falas e cria as vozes no idioma escolhido, com a música e os efeitos originais. A imagem não é recodificada.",
+            InputKinds = [MediaKind.Video, MediaKind.Audio],
+            RequiresAudioTrack = true,
+            OutputFormats = ["mp4", "mkv", "webm", "mov", "m4a", "mp3", "wav"],
+            DefaultOptions = info => new DubbingOptions
+            {
+                OutputFormat = info?.Kind == MediaKind.Audio ? "m4a"
+                    : info?.Extension.TrimStart('.').ToLowerInvariant() is "webm" or "mkv" or "mov" ? info.Extension.TrimStart('.').ToLowerInvariant() : "mp4"
             }
         },
 

@@ -5,7 +5,7 @@ namespace SmellsLikeTech.Converter.Desktop.Services;
 /// <summary>
 /// Pedido de abertura vindo da linha de comando ou de outro processo do Converter.
 /// <c>--player [--open arquivos]</c> abre só o SLT Player, em processo próprio e sem a abertura.
-/// <c>--studio video|image|music --open arquivo</c> e <c>--convert --open arquivos</c> vão ao Launcher,
+/// <c>--studio video|image|music --open arquivo</c>, <c>--convert --open arquivos</c> e <c>--dub --open arquivo</c> vão ao Launcher,
 /// o aplicativo completo, que mantém o SLT Cloud e a fila em segundo plano.
 /// </summary>
 internal sealed record LaunchRequest(string Kind, IReadOnlyList<string> Paths)
@@ -15,6 +15,7 @@ internal sealed record LaunchRequest(string Kind, IReadOnlyList<string> Paths)
     public const string Image = "image";
     public const string Music = "music";
     public const string Convert = "convert";
+    public const string Dub = "dub";
 
     public bool IsPlayer => Kind == Player;
 
@@ -34,6 +35,10 @@ internal sealed record LaunchRequest(string Kind, IReadOnlyList<string> Paths)
                 kind = Convert;
                 open = 1;
                 break;
+            case "--dub":
+                kind = Dub;
+                open = 1;
+                break;
             case "--studio" when args.Count > 1 && args[1] is Video or Image or Music:
                 kind = args[1];
                 open = 2;
@@ -45,7 +50,7 @@ internal sealed record LaunchRequest(string Kind, IReadOnlyList<string> Paths)
         if (args[open] != "--open") return null;
         var paths = PlayerLaunch.Parse(new[] { "--player", "--open" }.Concat(args.Skip(open + 1)));
         if (paths.Count == 0 && kind != Player) return null;
-        if (kind is Video or Image or Music && paths.Count > 1) paths = [paths[0]];
+        if (kind is Video or Image or Music or Dub && paths.Count > 1) paths = [paths[0]];
         return new LaunchRequest(kind, paths);
     }
 
@@ -53,6 +58,7 @@ internal sealed record LaunchRequest(string Kind, IReadOnlyList<string> Paths)
     {
         Player => ["--player", "--open", .. Paths],
         Convert => ["--convert", "--open", .. Paths],
+        Dub => ["--dub", "--open", .. Paths],
         _ => ["--studio", Kind, "--open", .. Paths],
     };
 

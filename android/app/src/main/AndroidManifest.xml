@@ -43,6 +43,7 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/nome_do_app"
+        android:networkSecurityConfig="@xml/rede"
         android:supportsRtl="true"
         android:theme="@style/Tema.Abertura">
 

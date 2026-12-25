@@ -84,7 +84,8 @@ public sealed class FfprobeInspector(Func<FfmpegOptions> optionsAccessor, Proces
                 ParseInt(stream.SampleRate),
                 stream.Channels,
                 ParseLong(stream.BitRate),
-                stream.Tags is not null && stream.Tags.TryGetValue("language", out var language) ? language : null))
+                stream.Tags is not null && stream.Tags.TryGetValue("language", out var language) ? language : null,
+                ParseInt(stream.BitsPerRawSample)))
             .ToArray();
 
         var duration = ParseDouble(document.Format?.Duration);
@@ -172,6 +173,7 @@ public sealed class FfprobeInspector(Func<FfmpegOptions> optionsAccessor, Proces
         [property: JsonPropertyName("avg_frame_rate")] string? AverageFrameRate,
         [property: JsonPropertyName("r_frame_rate")] string? RFrameRate,
         [property: JsonPropertyName("bit_rate")] string? BitRate,
+        [property: JsonPropertyName("bits_per_raw_sample")] string? BitsPerRawSample,
         [property: JsonPropertyName("pix_fmt")] string? PixelFormat,
         [property: JsonPropertyName("sample_rate")] string? SampleRate,
         [property: JsonPropertyName("channels")] int? Channels,

@@ -51,6 +51,12 @@ for (const nome of ["ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm",
 for (const nome of ["u2netp.onnx", "LICENSE", "README.md"]) copyFileSync(join(raiz, "packages", "recorte", nome), join(recorte, nome));
 copyFileSync(join(raiz, "packages", "recorte", "LICENSE-ONNX-Runtime"), join(recorte, "LICENSE-ONNX-Runtime"));
 
+// Dublagem: llama.cpp em WebAssembly/WebGPU (wllama, MIT) e o executor das vozes prontas.
+const dublagem = join(raiz, "public", "motores", "dublagem");
+mkdirSync(dublagem, { recursive: true });
+copyFileSync(join(raiz, "node_modules", "@wllama", "wllama", "esm", "wasm", "wllama.wasm"), join(dublagem, "wllama.wasm"));
+for (const nome of ["vozes.js", "llama.cpp-LICENSE.txt"]) copyFileSync(join(raiz, "packages", "dublagem", nome), join(dublagem, nome));
+
 const nativo = join(raiz, "public", "motores", "nativo");
 mkdirSync(nativo, { recursive: true });
 for (const nome of ["slt_native.wasm", "slt_native.json"]) {

@@ -1,0 +1,109 @@
+using System.Buffers.Binary;
+using System.Runtime.InteropServices;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using SmellsLikeTech.Converter.Core.Player;
+
+namespace SmellsLikeTech.Converter.Core.Dubbing;
+
+public sealed record DubbingLine(
+    [property: JsonPropertyName("inicio")] double Start,
+    [property: JsonPropertyName("fim")] double End,
+    [property: JsonPropertyName("texto")] string Text)
+{
+    [JsonIgnore] public double Seconds => End - Start;
+}
+
+public sealed record DubbingTone([property: JsonPropertyName("f0")] float Pitch, [property: JsonPropertyName("rms")] float Rms, [property: JsonPropertyName("sonoro")] float Voiced);
+
+public sealed record DubbingPerson(
+    [property: JsonPropertyName("f0")] float Pitch,
+    [property: JsonPropertyName("feminina")] bool Female,
+    [property: JsonPropertyName("voz")] int? Voice,
+    [property: JsonPropertyName("segundos")] float Seconds,
+    [property: JsonPropertyName("referencia")] IReadOnlyList<int> Reference);
+
+public sealed record DubbingCast([property: JsonPropertyName("falas")] IReadOnlyList<int> Lines, [property: JsonPropertyName("pessoas")] IReadOnlyList<DubbingPerson> People);
+
+public sealed record DubbingText([property: JsonPropertyName("texto")] string Text, [property: JsonPropertyName("previsto")] double Expected, [property: JsonPropertyName("longa")] bool TooLong);
+
+public sealed record DubbingCheck([property: JsonPropertyName("nota")] double Score, [property: JsonPropertyName("clara")] bool Clear);
+
+public sealed record DubbingTake([property: JsonPropertyName("velocidade")] double Speed, [property: JsonPropertyName("segundos")] double Seconds, [property: JsonPropertyName("refazer")] bool Retry);
+
+/// <summary>
+/// As regras da dublagem no núcleo Rust (<c>native/slt-player/src/dubbing.rs</c>), iguais nos três
+/// aplicativos: quais falas dublar, quem fala, como a tomada cabe no tempo e a mistura final.
+/// </summary>
+public static class DubbingRules
+{
+    private const uint LinesOp = 30, PitchOp = 32, SpeakersOp = 33, PromptOp = 34, ReplyOp = 35, FitOp = 36, MixOp = 37, EnvelopeOp = 38, AlignOp = 39, CheckOp = 40;
+    private static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    public static IReadOnlyList<DubbingLine> Lines(IEnumerable<DubbingLine> cues) => Read<List<DubbingLine>>(LinesOp, Bytes(cues), []);
+
+    /// <summary>Volume a cada 20 ms (mono, 16 kHz, blocos de minutos inteiros).</summary>
+    public static float[] Envelope(ReadOnlySpan<float> pcm) => MemoryMarshal.Cast<byte, float>(Call(EnvelopeOp, MemoryMarshal.AsBytes(pcm).ToArray(), []).AsSpan(1)).ToArray();
+
+    /// <summary>Leva cada fala ao instante em que a voz separada realmente soa e descarta as inventadas no silêncio.</summary>
+    public static IReadOnlyList<DubbingLine> Align(ReadOnlySpan<float> envelope, IEnumerable<DubbingLine> cues, bool keep) =>
+        Read<List<DubbingLine>>(AlignOp, MemoryMarshal.AsBytes(envelope).ToArray(), Bytes(new { falas = cues, manter = keep }));
+
+    /// <summary>Altura e volume de uma fala (mono, 16 kHz).</summary>
+    public static DubbingTone Pitch(ReadOnlySpan<float> pcm) => Read<DubbingTone>(PitchOp, MemoryMarshal.AsBytes(pcm).ToArray(), []);
+
+    public static DubbingCast Speakers(IReadOnlyList<float[]> embeddings, IReadOnlyList<(double Seconds, float Pitch)> lines, int people, DubbingVoices? voices)
+    {
+        var dimension = embeddings[0].Length;
+        var data = new float[embeddings.Count * dimension];
+        for (var i = 0; i < embeddings.Count; i++) embeddings[i].CopyTo(data, i * dimension);
+        return Read<DubbingCast>(SpeakersOp, MemoryMarshal.AsBytes(data.AsSpan()).ToArray(), Bytes(new
+        {
+            dimensao = dimension,
+            falas = lines.Select(l => new { segundos = l.Seconds, f0 = l.Pitch }),
+            pessoas = people,
+            femininas = voices?.Female ?? [],
+            masculinas = voices?.Male ?? [],
+        }));
+    }
+
+    public static string Prompt(string language, string text, double seconds, string tooLong = "")
+    {
+        using var body = JsonDocument.Parse(Call(PromptOp, Bytes(new { idioma = language, texto = text, segundos = seconds, longa = tooLong }), []).AsMemory(1));
+        return body.RootElement.GetProperty("pedido").GetString()!;
+    }
+
+    public static DubbingText Reply(string language, string answer, string original, double seconds) =>
+        Read<DubbingText>(ReplyOp, Bytes(new { idioma = language, resposta = answer, original, segundos = seconds }), []);
+
+    /// <summary>Quanto da fala se entende na tomada, comparando o texto com o que o reconhecedor ouviu.</summary>
+    public static DubbingCheck Check(string text, string heard) => Read<DubbingCheck>(CheckOp, Bytes(new { texto = text, ouvido = heard }), []);
+
+    /// <summary>Apara, ajusta a duração e o volume e leva a tomada à taxa final.</summary>
+    public static (DubbingTake Take, float[] Pcm) Fit(ReadOnlySpan<float> pcm, int rate, int output, string language, string text, double target, double maximum, float rms)
+    {
+        // Uma voz imitada pode não parar de falar. O excesso nunca caberia na fala, e o núcleo recusa áudio longo demais.
+        if (pcm.Length > 30 * rate) pcm = pcm[..(30 * rate)];
+        var result = Call(FitOp, MemoryMarshal.AsBytes(pcm).ToArray(),
+            Bytes(new { taxa = rate, saida = output, idioma = language, texto = text, alvo = target, maximo = maximum, rms }));
+        var length = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(result.AsSpan(1)));
+        return (JsonSerializer.Deserialize<DubbingTake>(result.AsSpan(5, length), Json)!, MemoryMarshal.Cast<byte, float>(result.AsSpan(5 + length)).ToArray());
+    }
+
+    /// <summary>Um bloco final: fundo e voz originais (estéreo intercalado) e as tomadas (mono).</summary>
+    public static float[] Mix(ReadOnlySpan<float> backgroundVoiceTakes, int rate, long start, IEnumerable<DubbingLine> lines, double background) =>
+        MemoryMarshal.Cast<byte, float>(Call(MixOp, MemoryMarshal.AsBytes(backgroundVoiceTakes).ToArray(),
+            Bytes(new { taxa = rate, inicio = start, falas = lines.Select(l => new[] { l.Start, l.End }), fundo = background })).AsSpan(1)).ToArray();
+
+    private static byte[] Bytes(object value) => JsonSerializer.SerializeToUtf8Bytes(value, Json);
+
+    private static T Read<T>(uint op, byte[] data, byte[] arg) => JsonSerializer.Deserialize<T>(Call(op, data, arg).AsSpan(1), Json)!;
+
+    private static byte[] Call(uint op, byte[] data, byte[] arg)
+    {
+        var output = PlayerTextTools.RunBytes(op, data, arg);
+        if (output[0] != PlayerTextTools.Ok) throw new InvalidDataException("O núcleo da dublagem recusou estes dados.");
+        return output;
+    }
+}
