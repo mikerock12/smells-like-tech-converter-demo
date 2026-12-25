@@ -1,6 +1,7 @@
 import { detectFormat, formatFromFileName, kindOf } from "@/packages/converter-core/index.mjs";
 import type { FormatId } from "@/packages/converter-core/index.mjs";
 import { ferramenta as buscarFerramenta } from "@/packages/converter-core/catalogo.mjs";
+import { alvoValido, extensaoDoVolume } from "@/packages/converter-core/volume-igual.mjs";
 
 import { Acompanhamento } from "@/lib/segundo-plano";
 import {
@@ -14,7 +15,7 @@ import {
 } from "../recuperacao";
 
 import { type Opcoes } from "./ferramentas";
-import { ConversionError, type Entrada, type Saida, type WorkerRequest, type WorkerResponse } from "./protocol";
+import { ConversionError, type CodificarAudioRequest, type Entrada, type IgualarVolumeRequest, type Saida, type WorkerRequest, type WorkerResponse } from "./protocol";
 
 export type JobStatus = "pending" | "running" | "done" | "failed" | "cancelled";
 
@@ -22,6 +23,8 @@ export interface Resultado {
   readonly blob: Blob;
   readonly url: string;
   readonly nome: string;
+  /** A pasta dele no lote ("Rock - mesmo volume/Ao vivo"), quando veio de uma pasta. */
+  readonly pasta?: string;
   readonly tamanho: number;
   readonly largura?: number;
   readonly altura?: number;
@@ -52,13 +55,20 @@ export interface Job {
 interface InternalJob extends Job {
   entradas: Entrada[];
   opcoes: Opcoes;
+  /** A pasta de saída deste arquivo, quando ele veio de uma pasta. */
+  pasta?: string;
+  /** Lote grande: um registro de recuperação e um aviso só, no fim. */
+  lote?: string;
 }
+
+/** Acima disto, o lote vira um registro só: centenas de arquivos não viram centenas de avisos. */
+const LOTE_GRANDE = 20;
 
 /** Ferramentas que juntam vários arquivos numa saída só. */
 export const FERRAMENTAS_DE_LOTE = new Set(["pdf.juntar", "imagem.para-pdf"]);
 
 /** Ferramentas que rodam na página, e não no worker. */
-const NA_PAGINA = new Set(["audio.converter", "audio.editar", "pdf.para-imagens", "pdf.para-texto", "imagem.ocr", "voz.narrar", "audio.separar-faixas", "video.voz", "video.dublar", "audio.dublar", "audio.restaurar"]);
+const NA_PAGINA = new Set(["audio.converter", "audio.editar", "pdf.para-imagens", "pdf.para-texto", "imagem.ocr", "voz.narrar", "audio.separar-faixas", "video.voz", "video.dublar", "audio.dublar", "audio.restaurar", "audio.normalizar"]);
 
 const NO_JOBS: Job[] = [];
 
@@ -105,9 +115,10 @@ export class Oficina {
 
   /**
    * Coloca arquivos na fila para uma ferramenta. Ferramentas de lote viram um job só;
-   * as outras, um job por arquivo. Devolve os ids criados.
+   * as outras, um job por arquivo. Devolve os ids criados. `pastas` diz onde cada arquivo
+   * fica na saída, na mesma ordem.
    */
-  async add(ferramentaId: string, arquivos: readonly File[], opcoes: Opcoes): Promise<string[]> {
+  async add(ferramentaId: string, arquivos: readonly File[], opcoes: Opcoes, pastas: readonly (string | undefined)[] = []): Promise<string[]> {
     const ferramenta = buscarFerramenta(ferramentaId);
     if (!ferramenta) throw new Error(`Ferramenta desconhecida: ${ferramentaId}`);
 
@@ -119,16 +130,19 @@ export class Oficina {
 
     const grupos = FERRAMENTAS_DE_LOTE.has(ferramentaId) ? [entradas] : entradas.map((entrada) => [entrada]);
     const ids: string[] = [];
+    const lote = grupos.length > LOTE_GRANDE ? `lote-${crypto.randomUUID()}` : undefined;
+    const novos: InternalJob[] = [];
 
-    for (const grupo of grupos) {
+    for (const [indice, grupo] of grupos.entries()) {
       const aceito = grupo.every((entrada) => entrada.formato !== null && ferramenta.entradas.includes(kindOf(entrada.formato) as never));
       const id = crypto.randomUUID();
       ids.push(id);
       const nomes = grupo.map((entrada) => entrada.nome);
-      this.jobs = [
-        ...this.jobs,
+      novos.push(
         {
           id,
+          pasta: grupos.length === entradas.length ? pastas[indice] : undefined,
+          lote,
           ferramenta: ferramentaId,
           titulo: ferramenta.titulo,
           nomes,
@@ -146,9 +160,9 @@ export class Oficina {
           entradas: grupo,
           opcoes: { ...opcoes },
         },
-      ];
+      );
 
-      if (aceito && typeof window !== "undefined") {
+      if (!lote && aceito && typeof window !== "undefined") {
         const resumoNome = nomes.length > 1 ? `${nomes.length} arquivos (${nomes[0]})` : (nomes[0] ?? "");
         const titulo = resumoNome ? `${ferramenta.titulo} · ${resumoNome}` : ferramenta.titulo;
         registrarTrabalhoRecuperavel({
@@ -174,6 +188,17 @@ export class Oficina {
       }
     }
 
+    this.jobs = [...this.jobs, ...novos];
+    if (lote && typeof window !== "undefined" && novos.some((job) => job.status === "pending")) {
+      registrarTrabalhoRecuperavel({
+        id: lote,
+        kind: "conversion",
+        title: `${ferramenta.titulo} · ${novos.length} arquivos (${novos[0].nomes[0]})`,
+        route: "/converter",
+        payload: { ferramenta: ferramentaId, opcoes: { ...opcoes } as Record<string, unknown>, nomes: novos.slice(0, 5).map((job) => job.nomes[0]) },
+        onCancel: () => { for (const job of this.jobs.filter((item) => item.lote === lote)) this.cancel(job.id); },
+      });
+    }
     this.publish();
     this.pump();
     return ids;
@@ -358,6 +383,8 @@ export class Oficina {
       let resultado: { saidas: Saida[]; nota?: string };
       if (job.ferramenta === "audio.converter" || job.ferramenta === "audio.editar") {
         resultado = await this.converterAudio(jobId, job);
+      } else if (job.ferramenta === "audio.normalizar") {
+        resultado = await this.igualarVolume(jobId, job);
       } else if (job.ferramenta === "pdf.para-imagens") {
         resultado = await (await import("./pagina/pdfjs")).pdfParaImagens(contexto);
       } else if (job.ferramenta === "pdf.para-texto") {
@@ -411,56 +438,87 @@ export class Oficina {
     const formato = String(job.opcoes.formato ?? "mp3") === "wav" ? "wav" : "mp3";
     const nome = nomeDeSaidaDeAudio(entrada.nome, job.opcoes, job.ferramenta === "audio.editar" ? "-editado" : "");
 
-    const worker = await this.acquireWorker();
-    if (!worker) {
-      // Todos ocupados: espera um vagar, sem perder a vez.
-      await new Promise<void>((resolva) => {
-        const tentar = () => {
-          if (this.workers.some((item) => !this.ocupados.has(item))) resolva();
-          else setTimeout(tentar, 200);
-        };
-        tentar();
-      });
-      return this.converterAudio(jobId, job);
-    }
+    return this.noWorker(jobId, {
+      type: "codificarAudio",
+      jobId,
+      nome,
+      canais: pcm.canais,
+      sampleRate: pcm.sampleRate,
+      formato,
+      bitrate: Number(job.opcoes.bitrate ?? 192) || 192,
+    }, pcm.canais);
+  }
 
-    return new Promise<{ saidas: Saida[] }>((resolva, rejeita) => {
+  /** "Mesmo volume": decodifica aqui; o worker mede, ajusta e grava no formato da música. */
+  private async igualarVolume(jobId: string, job: InternalJob): Promise<{ saidas: Saida[]; nota?: string }> {
+    const { decodificarAudio, emAteDoisCanais } = await import("./pagina/audio");
+    const entrada = job.entradas[0];
+    const propria = entrada.nome.split(".").pop() ?? "";
+    const extensao = extensaoDoVolume(String(job.opcoes.formato ?? "original"), propria);
+    // O navegador não grava Vorbis: a música em OGG sai em Opus.
+    const formato = (extensao === "ogg" ? "opus" : extensao) as "mp3" | "wav" | "flac" | "m4a" | "aac" | "opus";
+
+    this.update(jobId, { etapa: "lendo", progress: 0.02 });
+    const pcm = emAteDoisCanais(await decodificarAudio(entrada.arquivo, entrada.formato, (origem) => {
+      if (formato === "opus") return 48000;
+      if (formato === "wav" || formato === "flac") return origem ?? 48000;
+      return origem && origem <= 48000 ? origem : 48000;
+    }));
+    if (this.canceladosNaPagina.has(jobId)) return { saidas: [] };
+    if (!pcm.canais[0]?.length) throw new ConversionError("sem_audio", "O arquivo não tem áudio.");
+
+    const base = entrada.nome.replace(/\.[^./\\]+$/, "");
+    return this.noWorker(jobId, {
+      type: "igualarVolume",
+      jobId,
+      nome: job.pasta ? `${base}.${formato}` : `${base}-mesmo-volume.${formato}`,
+      canais: pcm.canais,
+      sampleRate: pcm.sampleRate,
+      alvo: alvoValido(job.opcoes.alvo),
+      formato,
+      arquivo: entrada.arquivo,
+    }, pcm.canais, 0.1);
+  }
+
+  /** Manda o PCM a um worker livre e espera o arquivo pronto; `inicio` é a parte da barra que já passou. */
+  private async noWorker(jobId: string, pedido: CodificarAudioRequest | IgualarVolumeRequest, canais: readonly Float32Array[], inicio = 0.35): Promise<{ saidas: Saida[]; nota?: string }> {
+    let worker = await this.acquireWorker();
+    while (!worker) {
+      // Todos ocupados: espera um vagar, sem perder a vez.
+      await new Promise((resolva) => setTimeout(resolva, 200));
+      if (this.disposed || this.canceladosNaPagina.has(jobId)) return { saidas: [] };
+      worker = await this.acquireWorker();
+    }
+    const livre = worker;
+
+    return new Promise<{ saidas: Saida[]; nota?: string }>((resolva, rejeita) => {
       const ouvinte = (event: MessageEvent<WorkerResponse>) => {
         const mensagem = event.data;
         if (mensagem.jobId !== jobId) return;
         if (mensagem.type === "progress") {
-          this.update(jobId, { etapa: mensagem.etapa, progress: 0.35 + mensagem.fraction * 0.65 });
+          this.update(jobId, { etapa: mensagem.etapa, progress: inicio + mensagem.fraction * (1 - inicio) });
           return;
         }
-        worker.removeEventListener("message", ouvinte);
-        this.ocupados.delete(worker);
+        livre.removeEventListener("message", ouvinte);
+        this.ocupados.delete(livre);
         if (mensagem.type === "failed") rejeita(new ConversionError(mensagem.code, mensagem.message));
-        else resolva({ saidas: [...mensagem.saidas] });
+        else resolva({ saidas: [...mensagem.saidas], nota: mensagem.nota });
       };
-      worker.addEventListener("message", ouvinte);
-      this.ocupados.set(worker, jobId);
-      worker.postMessage(
-        {
-          type: "codificarAudio",
-          jobId,
-          nome,
-          canais: pcm.canais,
-          sampleRate: pcm.sampleRate,
-          formato,
-          bitrate: Number(job.opcoes.bitrate ?? 192) || 192,
-        } satisfies WorkerRequest,
-        pcm.canais.map((canal) => canal.buffer),
-      );
+      livre.addEventListener("message", ouvinte);
+      this.ocupados.set(livre, jobId);
+      livre.postMessage(pedido satisfies WorkerRequest, canais.map((canal) => canal.buffer));
     });
   }
 
   private concluir(jobId: string, saidas: readonly Saida[], nota?: string): void {
+    const pasta = this.jobs.find((job) => job.id === jobId)?.pasta;
     const resultados: Resultado[] = saidas.map((saida) => {
       const blob = new Blob([saida.bytes], { type: saida.mime });
       return {
         blob,
         url: URL.createObjectURL(blob),
         nome: saida.nome,
+        pasta,
         tamanho: blob.size,
         largura: saida.largura,
         altura: saida.altura,
@@ -513,7 +571,13 @@ export class Oficina {
         void limparArquivosEstagiados(id);
       }
     }
-    if (acompanhamento) {
+    const restantes = job.lote ? this.jobs.filter((item) => item.lote === job.lote && item.id !== id && (item.status === "pending" || item.status === "running")).length : 0;
+    const terminou = status === "done" || status === "failed" || status === "cancelled";
+    if (job.lote && terminou && !restantes) concluirTrabalhoRecuperavel(job.lote);
+    if (acompanhamento && job.lote) {
+      this.acompanhamentos.delete(id);
+      acompanhamento.terminar(restantes || status === "cancelled" ? undefined : `${job.titulo}: o lote terminou. Toque para baixar.`);
+    } else if (acompanhamento) {
       this.acompanhamentos.delete(id);
       acompanhamento.terminar(status === "done" ? `${job.nomes[0] ?? job.titulo} está pronto. Toque para baixar.` : status === "failed" ? `${job.titulo} não terminou: ${patch.error ?? job.error ?? "erro"}` : `${job.titulo} cancelado.`);
     }

@@ -102,6 +102,13 @@ const CAMINHOS = [
     destaque: true,
   },
   {
+    icone: "≋",
+    titulo: "Mesmo volume nas músicas",
+    descricao: "Escolha a pasta da sua playlist e deixe todas as músicas no mesmo volume.",
+    acao: "Igualar o volume",
+    destino: "/converter/mesmo-volume-nas-musicas",
+  },
+  {
     icone: "✎",
     titulo: "Transcrever áudio ou vídeo",
     descricao: "A fala vira texto ou legenda com o Whisper, no seu computador.",

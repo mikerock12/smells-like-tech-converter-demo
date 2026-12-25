@@ -20,6 +20,8 @@ import kotlin.math.roundToInt
  * bibliotecas nativas. Roda como um processo à parte: um travamento dele não derruba o app.
  */
 object Ffmpeg {
+    const val SEM_ESPACO = "Não há espaço livre no celular."
+
     private fun executavel(context: Context) = File(context.applicationInfo.nativeLibraryDir, "libffmpeg.so")
 
     fun disponivel(context: Context): Boolean = executavel(context).canExecute()
@@ -153,6 +155,7 @@ object Ffmpeg {
             fonte.use { entradaDeDados -> destino.outputStream().use { entradaDeDados.copyTo(it, 1 shl 16) } }
         } catch (erro: Throwable) {
             destino.delete()
+            if (erro is java.io.IOException && "ENOSPC" in erro.message.orEmpty()) throw ErroDeConversao(SEM_ESPACO, erro)
             throw erro
         }
         destino
@@ -180,7 +183,7 @@ object Ffmpeg {
             texto.isEmpty() -> "O FFmpeg parou sem explicar o motivo."
             "Invalid data found" in texto -> "O arquivo está corrompido ou não é de um formato conhecido."
             "does not contain any stream" in texto || "matches no streams" in texto -> "O arquivo não tem a trilha pedida (por exemplo, um vídeo sem áudio)."
-            "No space left" in texto -> "Não há espaço livre no celular."
+            "No space left" in texto || "ENOSPC" in texto -> SEM_ESPACO
             "whisper" in texto.lowercase() && "model" in texto.lowercase() -> "O modelo do Whisper não abriu. Apague-o e baixe de novo."
             else -> "O FFmpeg recusou a conversão: $texto"
         }

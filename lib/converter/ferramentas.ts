@@ -1,5 +1,6 @@
 import { REPETICOES } from "@/packages/converter-core/repeticoes.mjs";
 import { PERFIS_JXL, PROFUNDIDADES_JXL } from "@/packages/converter-core/jxl.mjs";
+import { ALVOS, ALVO_PADRAO } from "@/packages/converter-core/volume-igual.mjs";
 import type { FormatId } from "@/packages/converter-core/index.mjs";
 import { getFormat } from "@/packages/converter-core/index.mjs";
 import { AUDIO_BITRATES } from "@/packages/converter-core/index.mjs";
@@ -433,6 +434,25 @@ export const CAMPOS: Readonly<Record<string, readonly Campo[]>> = {
   "audio.dublar": [
     formatos(["m4a", "mp3", "wav"], "m4a"),
     { id: "dublagem", tipo: "texto", rotulo: "Dublagem", padrao: "", quando: () => false },
+  ],
+  "audio.normalizar": [
+    {
+      id: "alvo",
+      tipo: "select",
+      rotulo: "Volume final",
+      opcoes: ALVOS.map((alvo) => ({ valor: String(alvo.lufs), rotulo: alvo.rotulo })),
+      padrao: String(ALVO_PADRAO),
+      largo: true,
+      ajuda: "Cada música é medida e recebe um ajuste só, do começo ao fim: as partes calmas e fortes continuam como eram. Título, artista e capa são mantidos. As originais não mudam.",
+    },
+    {
+      id: "formato",
+      tipo: "select",
+      rotulo: "Formato de saída",
+      opcoes: [{ valor: "original", rotulo: "O de cada música" }, ...(["mp3", "m4a", "flac", "wav"] as const).map((id) => ({ valor: id, rotulo: getFormat(id)?.label ?? id.toUpperCase() }))],
+      padrao: "original",
+      ajuda: "No navegador, música em OGG sai em Opus.",
+    },
   ],
   // Perfil, intensidade, formato e etapas viajam em JSON: o painel OpcoesDoRestaurador edita.
   "audio.restaurar": [{ id: "restauracao", tipo: "texto", rotulo: "Restauração", padrao: "", quando: () => false }],

@@ -22,6 +22,7 @@ const site: Componente[] = [
   { nome: "gifenc", uso: "GIF", licenca: "MIT", link: "https://github.com/mattdesl/gifenc" },
   { nome: "lamejs", uso: "MP3", licenca: "LGPL-3.0", link: "https://www.npmjs.com/package/@breezystack/lamejs" },
   { nome: "Mediabunny 1.59.1", uso: "áudio e vídeo no navegador", licenca: "MPL-2.0", link: "https://registry.npmjs.org/mediabunny/-/mediabunny-1.59.1.tgz" },
+  { nome: "@mediabunny/flac-encoder (libFLAC)", uso: "gravar FLAC no navegador", licenca: "MPL-2.0 e BSD-3-Clause", link: "https://github.com/xiph/flac" },
   { nome: "zip, roxmltree e zlib-rs", uso: "prévia de documentos no SLT Player", licenca: "MIT e Zlib", link: "/licencas/player/player-documentos-licencas.txt" },
   { nome: "fflate", uso: "arquivos ZIP", licenca: "MIT", link: "https://github.com/101arrowz/fflate" },
   { nome: "React", uso: "a interface", licenca: "MIT", link: "https://github.com/facebook/react" },

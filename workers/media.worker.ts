@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 // SPDX-License-Identifier: GPL-3.0-or-later — worker do cliente navegador, não backend.
 
-import type { CodificarAudioRequest, ContextoDoMotor, Motor, TarefaRequest, WorkerRequest, WorkerResponse } from "@/lib/converter/protocol";
+import type { CodificarAudioRequest, ContextoDoMotor, IgualarVolumeRequest, Motor, TarefaRequest, WorkerRequest, WorkerResponse } from "@/lib/converter/protocol";
 import { ConversionError } from "@/lib/converter/protocol";
 
 /**
@@ -34,6 +34,11 @@ self.addEventListener("message", (evento: MessageEvent<WorkerRequest>) => {
 
   if (pedido.type === "codificarAudio") {
     void codificarAudio(pedido);
+    return;
+  }
+
+  if (pedido.type === "igualarVolume") {
+    void igualarVolume(pedido);
   }
 });
 
@@ -87,6 +92,20 @@ async function executar(pedido: TarefaRequest) {
         : `Não foi possível converter. ${erro instanceof Error ? erro.message : "O arquivo pode estar corrompido ou usar um recurso não suportado."}`,
       detalhes: conhecido ? erro.detalhes : undefined,
     });
+  } finally {
+    cancelados.delete(jobId);
+  }
+}
+
+async function igualarVolume(pedido: IgualarVolumeRequest) {
+  const { jobId } = pedido;
+  try {
+    const { igualar } = await import("@/lib/converter/motores/volume");
+    const feito = await igualar(pedido, (etapa, fraction) => responder({ type: "progress", jobId, etapa, fraction }), () => cancelados.has(jobId));
+    if (!feito || cancelados.has(jobId)) return;
+    responder({ type: "done", jobId, saidas: [feito.saida], nota: feito.nota }, [feito.saida.bytes]);
+  } catch (erro) {
+    responder({ type: "failed", jobId, code: "volume_failed", message: erro instanceof Error ? erro.message : "O volume desta música não pôde ser ajustado." });
   } finally {
     cancelados.delete(jobId);
   }

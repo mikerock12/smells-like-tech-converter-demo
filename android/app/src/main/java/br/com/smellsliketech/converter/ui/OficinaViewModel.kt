@@ -28,6 +28,7 @@ import br.com.smellsliketech.converter.conversao.ModeloWhisper
 import br.com.smellsliketech.converter.conversao.ModelosWhisper
 import br.com.smellsliketech.converter.conversao.Motor
 import br.com.smellsliketech.converter.conversao.Narracao
+import br.com.smellsliketech.converter.conversao.PastaEscolhida
 import br.com.smellsliketech.converter.conversao.Opcoes
 import br.com.smellsliketech.converter.conversao.Resultado
 import br.com.smellsliketech.converter.conversao.Tipo
@@ -145,6 +146,10 @@ class OficinaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
 
     /** Veio de "Transcrever áudio ou vídeo": os arquivos escolhidos já entram na transcrição. */
     var transcreverAoReceber = false
+    /** Veio de "Mesmo volume nas músicas": a pasta escolhida já abre com a ferramenta certa. */
+    var igualarAoReceber = false
+    var lendoPasta by mutableStateOf(false)
+        private set
     var opcoesDaNarracao by mutableStateOf(Ferramenta.TEXTO_NARRAR.opcoesPadrao())
 
     /** Os modelos do Whisper no celular; a tela dos modelos atualiza enquanto está aberta. */
@@ -196,6 +201,37 @@ class OficinaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
             1 -> "“${recusados.first()}” não é de um tipo que o app converte."
             else -> "${recusados.size} arquivos não são de um tipo que o app converte."
         }
+    }
+
+    /** Uma pasta inteira, com as subpastas: entra só o que o app converte. Nulo: a pessoa desistiu. */
+    fun adicionarPasta(arvore: Uri?) {
+        val igualar = igualarAoReceber
+        igualarAoReceber = false
+        if (arvore == null) return
+        tela = Tela.CONVERTER
+        aviso = null
+        lendoPasta = true
+        // A permissão vale para a árvore toda e continua depois de fechar o app: o lote pode ser retomado.
+        runCatching { contexto.contentResolver.takePersistableUriPermission(arvore, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        viewModelScope.launch {
+            try {
+                val achados = PastaEscolhida.ler(contexto, arvore, soAudio = igualar)
+                val jaEstao = entradas.mapTo(HashSet()) { it.uri }
+                entradas.addAll(achados.filter { it.uri !in jaEstao })
+                if (igualar) ferramentaDoTipo[Tipo.AUDIO] = Ferramenta.AUDIO_MESMO_VOLUME
+                if (achados.isEmpty()) aviso = if (igualar) "Nenhuma música foi encontrada nesta pasta." else "Nenhum arquivo aceito foi encontrado nesta pasta."
+            } catch (erro: kotlinx.coroutines.CancellationException) {
+                throw erro
+            } catch (_: Exception) {
+                aviso = "Não foi possível ler esta pasta. Escolha outra, ou use Escolher arquivos."
+            } finally {
+                lendoPasta = false
+            }
+        }
+    }
+
+    fun removerTodos(tipo: Tipo) {
+        entradas.removeAll { it.tipo == tipo }
     }
 
     private fun descrever(uri: Uri): Pair<String, Long> {
@@ -317,12 +353,14 @@ class OficinaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
             mostrarModelos = true
             return
         }
-        entradas.removeAll(grupo)
+        entradas.removeAll { it.tipo == tipo }
         enfileirarConversao(ferramenta, grupo, opcoes)
     }
 
     private fun enfileirarConversao(ferramenta: Ferramenta, grupo: List<Entrada>, opcoes: Opcoes) {
-        grupo.forEach { entrada ->
+        // Os de uma pasta já têm a permissão da árvore, guardada quando ela foi escolhida.
+        val avulsos = grupo.filter { it.pasta.isEmpty() }
+        avulsos.forEach { entrada ->
             runCatching {
                 contexto.contentResolver.takePersistableUriPermission(
                     entrada.uri,
@@ -331,15 +369,16 @@ class OficinaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
             }
         }
         val trabalho = Trabalho(UUID.randomUUID().toString(), ferramenta.titulo, grupo.map { it.nome })
-        trabalho.avisarNoFim = ferramenta.dubla
+        trabalho.lote = grupo.size > 1 && !ferramenta.juntaTudo
+        trabalho.avisarNoFim = ferramenta.dubla || grupo.size > avulsos.size
         RecuperacaoDeTrabalho.obter(contexto).registrarConversao(
             id = trabalho.id,
             ferramenta = ferramenta,
             opcoes = opcoes,
-            entradas = grupo.map { EntradaRecuperavel(it.uri.toString(), it.nome, it.tipo.name, it.bytes) },
+            entradas = grupo.map { EntradaRecuperavel(it.uri.toString(), it.nome, it.tipo.name, it.bytes, it.pasta, it.dentro) },
         )
         if (ferramenta.transcreve) {
-            fila.enfileirar(trabalho, uris = grupo.map { it.uri }) {
+            fila.enfileirar(trabalho, uris = avulsos.map { it.uri }) {
                 trabalho.transcricoes = Motor.transcrever(
                     contexto, grupo, opcoes,
                     aoAvancar = { parcial -> avancar(trabalho, parcial, estimar = grupo.size > 1) },
@@ -349,9 +388,10 @@ class OficinaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
             }
             return
         }
-        fila.enfileirar(trabalho, midia = ferramenta.narra || ferramenta.tipo in setOf(Tipo.AUDIO, Tipo.VIDEO, Tipo.IMAGEM), uris = grupo.map { it.uri }) {
+        fila.enfileirar(trabalho, midia = ferramenta.narra || ferramenta.tipo in setOf(Tipo.AUDIO, Tipo.VIDEO, Tipo.IMAGEM), uris = avulsos.map { it.uri }) {
             Motor.executar(contexto, ferramenta, grupo, opcoes,
                 aoEstimarNarracao = { restante, etapa -> fila.estimar(trabalho, restante, etapa) },
+                aoTerminarArquivo = { entrada, resultados, falha -> fila.terminouArquivo(trabalho, entrada, resultados, falha) },
             ) { parcial -> avancar(trabalho, parcial, estimar = !ferramenta.estimaSozinha) }
         }
     }
@@ -477,11 +517,14 @@ class OficinaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
                         avisos += "${registro.titulo}: não foi possível recuperar os parâmetros."
                         continue
                     }
-                    val grupo = registro.entradas.mapNotNull { e ->
+                    // Numa pasta basta conferir um arquivo: a permissão é uma só, e podem ser milhares.
+                    val pastaAcessivel = mutableMapOf<String, Boolean>()
+                    val grupo = registro.entradas.drop(registro.feitos).mapNotNull { e ->
                         val tipo = Tipo.entries.firstOrNull { it.name == e.tipo } ?: return@mapNotNull null
                         val uri = Uri.parse(e.uri)
-                        val acessivel = runCatching { contexto.contentResolver.openInputStream(uri)?.use { true } ?: false }.getOrDefault(false)
-                        if (acessivel) Entrada(uri, e.nome, tipo, e.bytes) else null
+                        fun abre() = runCatching { contexto.contentResolver.openInputStream(uri)?.use { true } ?: false }.getOrDefault(false)
+                        val acessivel = if (e.pasta.isEmpty()) abre() else pastaAcessivel.getOrPut(e.pasta, ::abre)
+                        if (acessivel) Entrada(uri, e.nome, tipo, e.bytes, e.pasta, e.dentro) else null
                     }
                     if (grupo.isEmpty()) {
                         avisos += "${registro.titulo}: o Android revogou o acesso ao arquivo após fechar; selecione-o novamente em Escolher arquivos."

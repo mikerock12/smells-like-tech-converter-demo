@@ -113,12 +113,12 @@ public static class FfmpegCommandPlanner
         return new CommandSpec(engine.FfmpegPath, arguments);
     }
 
-    /// <summary>Mede o volume; o relatório do loudnorm sai no fim da saída de erro.</summary>
+    /// <summary>Mede o volume; o relatório do loudnorm sai no fim da saída de erro. Uma música mono soa nas duas caixas (dual_mono).</summary>
     public static CommandSpec MeasureLoudness(FfmpegOptions engine, string inputPath, string filter)
     {
         var arguments = Prologue(inputPath, null, null);
         arguments[arguments.IndexOf("-v") + 1] = "info";
-        arguments.AddRange(["-map", "0:a:0", "-vn", "-sn", "-dn", "-af", $"{filter},loudnorm=print_format=json", "-f", "null", "-"]);
+        arguments.AddRange(["-map", "0:a:0", "-vn", "-sn", "-dn", "-af", $"{filter},loudnorm=dual_mono=true:print_format=json", "-f", "null", "-"]);
         return new CommandSpec(engine.FfmpegPath, arguments);
     }
 

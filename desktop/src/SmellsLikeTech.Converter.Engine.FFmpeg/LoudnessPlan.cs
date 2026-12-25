@@ -14,6 +14,8 @@ namespace SmellsLikeTech.Converter.Engine.FFmpeg;
 public static partial class LoudnessPlan
 {
     public const double MaximumGain = 20;
+    /// <summary>Quantas vezes o volume é conferido quando o limitador age.</summary>
+    public const int LimiterMeasures = 3;
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
     [GeneratedRegex("""\{[^{}]*"input_i"[^{}]*\}""")]
@@ -33,6 +35,14 @@ public static partial class LoudnessPlan
     public static double Gain(double loudness, double target) => Math.Min(MaximumGain, target - loudness);
 
     public static bool NeedsLimiter(double gain, double peak) => peak + gain > AudioNormalizeOptions.Ceiling;
+
+    /// <summary>O ganho que falta depois de medir com o limitador, pelo que rendeu cada dB acima do teto.</summary>
+    public static double Complete(double gain, double loudness, double peak, double after, double target)
+    {
+        var aboveCeiling = Math.Max(gain - (AudioNormalizeOptions.Ceiling - peak), 0.01);
+        var kept = Math.Clamp(1 - (loudness + gain - after) / aboveCeiling, 1.0 / 3, 1);
+        return Math.Min(MaximumGain, gain + (target - after) / kept);
+    }
 
     public static string Filter(double gain, double peak, int sampleRate)
     {

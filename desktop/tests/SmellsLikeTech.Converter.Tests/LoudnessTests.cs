@@ -1,3 +1,4 @@
+using System.Text.Json;
 using SmellsLikeTech.Converter.Core;
 using SmellsLikeTech.Converter.Core.Abstractions;
 using SmellsLikeTech.Converter.Core.Jobs;
@@ -33,6 +34,65 @@ public sealed class LoudnessTests : IDisposable
         Assert.Equal("m4a", LoudnessPlan.Extension(new(), "a.wma"));
         Assert.Throws<ConversionException>(() => new AudioNormalizeOptions { TargetLufs = -3 }.Validate());
         Assert.IsType<AudioNormalizeOptions>(JobOptionsJson.Deserialize(JobOptionsJson.Serialize(new AudioNormalizeOptions())));
+    }
+
+    /// <summary>Os casos de packages/converter-core/volume-igual-casos.json saem da regra em JS e valem nos três aplicativos.</summary>
+    [Fact]
+    public void Matches_Shared_Cases()
+    {
+        var folder = AppContext.BaseDirectory;
+        string At(string path) => Path.Combine(path, "packages", "converter-core", "volume-igual-casos.json");
+        while (!File.Exists(At(folder))) folder = Path.GetDirectoryName(folder) ?? throw new InvalidOperationException("Casos não encontrados.");
+        var cases = JsonDocument.Parse(File.ReadAllText(At(folder))).RootElement;
+        foreach (var c in cases.GetProperty("filtros").EnumerateArray())
+            Assert.Equal(c.GetProperty("filtro").GetString(),
+                LoudnessPlan.Filter(LoudnessPlan.Gain(c.GetProperty("lufs").GetDouble(), c.GetProperty("alvo").GetDouble()), c.GetProperty("pico").GetDouble(), c.GetProperty("taxa").GetInt32()));
+        foreach (var c in cases.GetProperty("completar").EnumerateArray())
+        {
+            double Number(string name) => c.GetProperty(name).GetDouble();
+            Assert.Equal(Number("novo"), LoudnessPlan.Complete(Number("ganho"), Number("lufs"), Number("pico"), Number("depois"), Number("alvo")), 5);
+        }
+        foreach (var c in cases.GetProperty("relatorios").EnumerateArray())
+        {
+            var expected = c.GetProperty("medida");
+            (double, double)? value = expected.ValueKind == JsonValueKind.Null ? null : (expected.GetProperty("lufs").GetDouble(), expected.GetProperty("pico").GetDouble());
+            Assert.Equal(value, LoudnessPlan.Read(c.GetProperty("log").GetString()!));
+        }
+        foreach (var c in cases.GetProperty("extensoes").EnumerateArray())
+            Assert.Equal(c.GetProperty("saida").GetString(), LoudnessPlan.Extension(new() { OutputFormat = c.GetProperty("formato").GetString()! }, $"a.{c.GetProperty("extensao").GetString()}"));
+        foreach (var c in cases.GetProperty("bitrates").EnumerateArray())
+            Assert.Contains($"{c.GetProperty("kbps").GetInt32()}k", LoudnessPlan.Encoding("mp3", null, c.GetProperty("origem").GetInt64() is > 0 and var source ? source * 1000 : null));
+        foreach (var c in cases.GetProperty("pastas").EnumerateArray().Where(c => c.GetProperty("pasta").GetString() != ""))
+        {
+            var chosen = Path.Combine(root, c.GetProperty("pasta").GetString()!);
+            Assert.Equal(c.GetProperty("lugar").GetString(),
+                SmellsLikeTech.Converter.Core.Batch.BatchFolder.RelativeOutput(chosen, Path.Combine(chosen, c.GetProperty("dentro").GetString()!), c.GetProperty("mesmoVolume").GetBoolean()).Replace('\\', '/'));
+        }
+    }
+
+    /// <summary>Só batidas secas: o limitador come tanto volume que uma correção não chega ao alvo.</summary>
+    [Fact]
+    public async Task DryBeats_ReachTheTarget()
+    {
+        if (ffmpeg is null || ffprobe is null) return;
+        var source = Path.Combine(root, "batidas.wav");
+        await FfmpegAsync("-f", "lavfi", "-i", "aevalsrc='0.8*exp(-40*mod(t\\,1))*sin(2*PI*90*t)|0.8*exp(-40*mod(t\\,1))*sin(2*PI*90*t)':s=44100:d=12", source);
+        Assert.InRange((await MeasureAsync(await NormalizeAsync(source))).Loudness, -14.9, -13.5);
+    }
+
+    [Fact]
+    public async Task Mono_SoundsAsLoudAsStereo()
+    {
+        if (ffmpeg is null || ffprobe is null) return;
+        async Task<double> StereoLoudnessAsync(int channels)
+        {
+            var source = Path.Combine(root, $"tom-{channels}.wav");
+            await FfmpegAsync("-f", "lavfi", "-i", "sine=frequency=1000:duration=8", "-af", "volume=-6dB", "-ac", $"{channels}", source);
+            var stereo = Path.Combine(root, $"estereo-{channels}.wav");
+            await FfmpegAsync("-i", await NormalizeAsync(source), "-af", channels == 1 ? "pan=stereo|c0=c0|c1=c0" : "anull", stereo);
+            return (await MeasureAsync(stereo)).Loudness;
+        }
+        Assert.Equal(await StereoLoudnessAsync(2), await StereoLoudnessAsync(1), 0.5);
     }
 
     [Fact]

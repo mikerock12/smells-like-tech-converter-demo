@@ -1,5 +1,6 @@
 import { repeticoesValidas } from "@/packages/converter-core/repeticoes.mjs";
 import type { Ferramenta } from "@/packages/converter-core/catalogo.mjs";
+import { alvoValido } from "@/packages/converter-core/volume-igual.mjs";
 
 import { lerOpcoes } from "@/lib/dublagem/catalogo";
 import type { Opcoes } from "@/lib/converter/ferramentas";
@@ -72,6 +73,8 @@ export function opcoesDoPlugin(ferramenta: Ferramenta, opcoes: Opcoes): Record<s
     case "audio.restore":
       // As mesmas opções do navegador (JSON), lidas pelas mesmas regras no Windows.
       return { operation, Restoration: String(opcoes.restauracao ?? "") };
+    case "audio.normalize":
+      return { operation, OutputFormat: String(opcoes.formato ?? "original"), TargetLufs: alvoValido(opcoes.alvo) };
     case "video.extractAudio":
       return {
         operation,

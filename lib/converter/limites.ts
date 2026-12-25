@@ -21,6 +21,8 @@ export interface ItemParaConverter {
   readonly caminho?: string;
   /** Ficha do seletor do plugin para este arquivo. */
   readonly escolha?: string;
+  /** Veio de uma pasta: o nome dela e o caminho dele lá dentro. */
+  readonly origem?: { readonly pasta: string; readonly dentro: string };
 }
 
 /**

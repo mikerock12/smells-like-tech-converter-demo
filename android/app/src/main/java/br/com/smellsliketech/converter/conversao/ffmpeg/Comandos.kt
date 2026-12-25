@@ -5,6 +5,7 @@ import br.com.smellsliketech.converter.conversao.Encaixe
 import br.com.smellsliketech.converter.conversao.ErroDeConversao
 import br.com.smellsliketech.converter.conversao.Listas
 import br.com.smellsliketech.converter.conversao.Opcoes
+import br.com.smellsliketech.converter.conversao.VolumeIgual
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
@@ -19,11 +20,20 @@ data class Sondagem(
     val largura: Int? = null,
     val altura: Int? = null,
     val quadrosPorSegundo: Double? = null,
+    val codecDoAudio: String? = null,
+    val taxaDoAudio: Int? = null,
+    /** A taxa da trilha ou, quando ela não diz, a do arquivo inteiro. */
+    val kbpsDoAudio: Double? = null,
+    val audioAcimaDe16Bits: Boolean = false,
 ) {
     companion object {
         private val DURACAO = Regex("""Duration:\s*(\d+):(\d{2}):(\d{2}(?:\.\d+)?)""")
         private val TAMANHO = Regex(""",\s*(\d{2,5})x(\d{2,5})[\s,\[]""")
         private val FPS = Regex("""(\d+(?:\.\d+)?)\s*fps""")
+        private val CODEC_DO_AUDIO = Regex("""Audio:\s*(\w+)""")
+        private val TAXA_DO_AUDIO = Regex("""(\d+) Hz""")
+        private val KBPS = Regex("""(\d+) kb/s""")
+        private val BITRATE_DO_ARQUIVO = Regex("""bitrate:\s*(\d+) kb/s""")
         private val ROTACAO = Regex("""rotation of (-?\d+(?:\.\d+)?) degrees""")
 
         /**
@@ -36,7 +46,8 @@ data class Sondagem(
             }
             val linhas = saida.lines()
             val video = linhas.firstOrNull { "Stream #" in it && "Video:" in it && "attached pic" !in it }
-            val audio = linhas.any { "Stream #" in it && "Audio:" in it }
+            val audio = linhas.firstOrNull { "Stream #" in it && "Audio:" in it }
+            val codec = audio?.let { CODEC_DO_AUDIO.find(it)?.groupValues?.get(1) }
             var largura: Int? = null
             var altura: Int? = null
             video?.let { linha ->
@@ -51,7 +62,11 @@ data class Sondagem(
             return Sondagem(
                 duracaoSegundos = duracao,
                 temVideo = video != null,
-                temAudio = audio,
+                temAudio = audio != null,
+                codecDoAudio = codec,
+                taxaDoAudio = audio?.let { TAXA_DO_AUDIO.find(it)?.groupValues?.get(1)?.toIntOrNull() },
+                kbpsDoAudio = (audio?.let { KBPS.find(it) } ?: BITRATE_DO_ARQUIVO.find(saida))?.groupValues?.get(1)?.toDoubleOrNull(),
+                audioAcimaDe16Bits = codec in setOf("pcm_s24le", "pcm_s32le", "pcm_f32le", "pcm_s24be", "pcm_s32be") || audio != null && "(24 bit)" in audio,
                 largura = largura,
                 altura = altura,
                 quadrosPorSegundo = video?.let { FPS.find(it)?.groupValues?.get(1)?.toDoubleOrNull() },
@@ -129,6 +144,38 @@ object Comandos {
         argumentos += codificacaoDeAudio(opcoes.formato, opcoes.bitrate)
         argumentos += formaDoAudio(opcoes)
         argumentos += listOf("-map_metadata", "-1", "-map_chapters", "-1", saida)
+        return argumentos
+    }
+
+    /** Mede o volume: o relatório do loudnorm sai no fim do log. Uma música mono soa nas duas caixas (dual_mono). */
+    fun medirVolume(entrada: String, filtro: String): List<String> {
+        val argumentos = prologo(entrada, 0.0, 0.0)
+        argumentos[argumentos.indexOf("-v") + 1] = "info"
+        argumentos += listOf("-map", "0:a:0", "-vn", "-sn", "-dn", "-af", "$filtro,loudnorm=dual_mono=true:print_format=json", "-f", "null", "-")
+        return argumentos
+    }
+
+    /** Grava a música com o ganho, mantendo as etiquetas, a capa, a taxa e a profundidade. */
+    fun igualarVolume(entrada: String, saida: String, filtro: String, extensao: String, sondagem: Sondagem): List<String> {
+        val argumentos = prologo(entrada, 0.0, 0.0)
+        argumentos += listOf("-map", "0:a:0")
+        if (extensao in setOf("mp3", "m4a", "flac")) argumentos += listOf("-map", "0:v?", "-c:v", "copy", "-disposition:v", "attached_pic")
+        argumentos += listOf("-sn", "-dn", "-af", filtro)
+        val fundo = sondagem.audioAcimaDe16Bits
+        argumentos += when (extensao) {
+            "mp3" -> codificacaoDeAudio("mp3", VolumeIgual.taxaDeBits(sondagem.kbpsDoAudio ?: 0.0)) + listOf("-id3v2_version", "3")
+            "m4a" -> if (sondagem.codecDoAudio == "alac") listOf("-c:a", "alac") else codificacaoDeAudio("m4a", VolumeIgual.taxaDeBits(sondagem.kbpsDoAudio ?: 0.0))
+            "flac" -> listOf("-c:a", "flac", "-sample_fmt", if (fundo) "s32" else "s16")
+            "wav" -> listOf("-c:a", if (fundo) "pcm_s24le" else "pcm_s16le")
+            else -> codificacaoDeAudio(extensao, VolumeIgual.taxaDeBits(sondagem.kbpsDoAudio ?: 0.0))
+        }
+        // O limitador muda a taxa; a música volta à dela (o Opus só aceita as próprias).
+        if (extensao != "opus") sondagem.taxaDoAudio?.let { argumentos += listOf("-ar", it.toString()) }
+        // Um ganho antigo guardado na etiqueta mudaria o volume de novo no tocador.
+        for (etiqueta in listOf("replaygain_track_gain", "replaygain_track_peak", "replaygain_album_gain", "replaygain_album_peak", "R128_TRACK_GAIN", "R128_ALBUM_GAIN")) {
+            argumentos += listOf("-metadata", "$etiqueta=", "-metadata:s:a:0", "$etiqueta=")
+        }
+        argumentos += saida
         return argumentos
     }
 

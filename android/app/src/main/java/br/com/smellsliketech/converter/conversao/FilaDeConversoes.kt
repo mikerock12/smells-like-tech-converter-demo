@@ -1,5 +1,6 @@
 package br.com.smellsliketech.converter.conversao
 
+import br.com.smellsliketech.converter.traduz
 import android.content.Context
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -24,11 +25,17 @@ class Trabalho(val id: String, val titulo: String, val arquivos: List<String>) {
     var restante by mutableStateOf<Int?>(null)
     var etapa by mutableStateOf("Na fila…")
     internal var andamento = Andamento()
+    /** Num lote: quantos arquivos já passaram, e os que falharam, com o motivo. */
+    var feitos by mutableStateOf(0)
+    var falhas by mutableStateOf<List<Pair<String, String>>>(emptyList())
     var resultados by mutableStateOf<List<Resultado>>(emptyList())
     var transcricoes by mutableStateOf<List<Transcricao>>(emptyList())
     var salvando by mutableStateOf(false)
     var erro by mutableStateOf<String?>(null)
     var terminado by mutableStateOf(false)
+    /** Um arquivo por vez: a etapa mostra em qual deles está. */
+    internal var lote = false
+    fun textoDaEtapa(): String = if (lote && etapa == "Preparando…") traduz("Arquivo {0} de {1}", (feitos + 1).coerceAtMost(arquivos.size), arquivos.size) else traduz(etapa)
     internal var tarefa: Job? = null
     internal var midia = false
     /** Trabalho de fora da fila (separação, exportação do estúdio): como cancelá-lo pela notificação. */
@@ -106,7 +113,7 @@ class FilaDeConversoes private constructor(private val contexto: Context) {
     }
 
     private fun terminar(trabalho: Trabalho, erro: String?) {
-        if (trabalho.avisarNoFim && erro != "Cancelada.") AvisoDeConclusao.mostrar(contexto, trabalho.titulo, erro ?: trabalho.arquivos.joinToString(), erro == null, trabalho.abrir)
+        if (trabalho.avisarNoFim && erro != "Cancelada.") AvisoDeConclusao.mostrar(contexto, trabalho.titulo, erro ?: trabalho.arquivos.take(3).joinToString(), erro == null, trabalho.abrir)
         trabalho.erro = erro
         trabalho.restante = null
         trabalho.terminado = true
@@ -203,6 +210,17 @@ class FilaDeConversoes private constructor(private val contexto: Context) {
             trabalho.progresso = maxOf(trabalho.progresso, parcial.coerceIn(0, 99))
             if (estimar) trabalho.restante = trabalho.andamento.registrar(trabalho.progresso)
             RecuperacaoDeTrabalho.obter(contexto).atualizarProgresso(trabalho.id, trabalho.progresso, trabalho.etapa)
+            aoMudar?.invoke()
+        }
+    }
+
+    /** Um arquivo do lote terminou: o resultado já aparece, e a recuperação não o refaz. */
+    fun terminouArquivo(trabalho: Trabalho, entrada: Entrada, resultados: List<Resultado>, falha: String?) {
+        escopo?.launch(Dispatchers.Main.immediate) {
+            if (trabalho.terminado) return@launch
+            trabalho.feitos++
+            if (falha != null) trabalho.falhas += entrada.nome to falha else trabalho.resultados += resultados
+            RecuperacaoDeTrabalho.obter(contexto).marcarFeitos(trabalho.id, trabalho.feitos)
             aoMudar?.invoke()
         }
     }

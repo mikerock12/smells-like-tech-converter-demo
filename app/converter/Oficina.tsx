@@ -4,6 +4,8 @@ import { Texto, AtributosTraduzidos } from "@/app/IdiomaDoSite";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent, type DragEvent } from "react";
 
+import { lugarNaSaida } from "@/packages/converter-core/volume-igual.mjs";
+
 import { kindOf, getFormat } from "@/packages/converter-core/index.mjs";
 import type { FormatId } from "@/packages/converter-core/index.mjs";
 import {
@@ -19,6 +21,7 @@ import {
 import { opcoesPadrao, type Opcoes } from "@/lib/converter/ferramentas";
 import { linhaDoLimiteGratis } from "@/packages/converter-core/paginas.mjs";
 import { conferirLimites, minutosDaTranscricao } from "@/lib/converter/limites";
+import { daEscolhaDePasta, daPastaSolta, entradasSoltas, type DaPasta } from "@/lib/converter/pastas";
 import { Oficina as FilaLocal, identificar, type Job } from "@/lib/converter/queue";
 import {
   consumirTrabalhoRecuperavel,
@@ -47,6 +50,8 @@ import { AVISO_DE_MEMORIA } from "./avisos";
 const NO_JOBS: Job[] = [];
 const SEM_OPCOES: Readonly<Opcoes> = Object.freeze({});
 const ACEITOS = extensoesAceitas().join(",");
+const semAssinatura = () => () => {};
+const aceitaPasta = () => "webkitdirectory" in HTMLInputElement.prototype;
 
 /**
  * A oficina.
@@ -73,13 +78,18 @@ export default function Oficina({
 }) {
   // Na página de uma ferramenta só de áudio (o restaurador), os limites de vídeo/PDF e a narração
   // Kokoro não têm a ver com o que a pessoa veio fazer.
-  const soAudio = ferramentaInicial === "audio.restaurar";
+  const soAudio = ferramentaInicial === "audio.restaurar" || ferramentaInicial === "audio.normalizar";
+  const mesmoVolume = ferramentaInicial === "audio.normalizar";
   const [grupos, setGrupos] = useState<Grupo[]>([]);
   const [texto, setTexto] = useState("");
   const [dragging, setDragging] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [trabalhosDoPlugin, setTrabalhosDoPlugin] = useState<TrabalhoDoPlugin[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
+  const pastaRef = useRef<HTMLInputElement>(null);
+  const [lendoPasta, setLendoPasta] = useState(false);
+  // Celulares sem seletor de pasta ficam só com "Escolher arquivos".
+  const comPasta = useSyncExternalStore(semAssinatura, aceitaPasta, () => false);
   const acompanhamentos = useRef(new Map<string, () => void>());
 
   const { plano, pro } = usePlano();
@@ -173,6 +183,32 @@ export default function Oficina({
     [adicionarItens],
   );
 
+  /** Uma pasta inteira, com as subpastas: entra só o que a oficina converte, sem reclamar do resto. */
+  const addPasta = useCallback(
+    async (ler: () => DaPasta[] | Promise<DaPasta[]>) => {
+      setAviso(null);
+      setLendoPasta(true);
+      try {
+        const novos: { item: Item; tipo: TipoDeMidia }[] = [];
+        for (const { arquivo, pasta, dentro } of await ler()) {
+          const formato = await identificar(arquivo);
+          const tipo = formato ? kindOf(formato) : null;
+          if (!formato || !tipo || ferramentasPara(tipo, [formato]).length === 0) continue;
+          // Na página de uma ferramenta, a capa do disco e a lista .txt não viram outros cartões.
+          if (inicial && !inicial.entradas.includes(tipo)) continue;
+          novos.push({ item: { id: crypto.randomUUID(), nome: arquivo.name, bytes: arquivo.size, arquivo, formato, origem: { pasta, dentro } }, tipo });
+        }
+        adicionarItens(novos);
+        if (!novos.length) setAviso(mesmoVolume ? "Nenhuma música foi encontrada nesta pasta." : "Nenhum arquivo aceito foi encontrado nesta pasta.");
+      } catch {
+        setAviso("O navegador não conseguiu ler esta pasta. Escolha os arquivos em vez dela.");
+      } finally {
+        setLendoPasta(false);
+      }
+    },
+    [adicionarItens, inicial, mesmoVolume],
+  );
+
   // Arquivos compartilhados com o app (Android: Compartilhar → Converter) entram como se
   // tivessem sido soltos aqui. Eles vêm do Cache Storage do aparelho, não da rede.
   useEffect(() => {
@@ -235,9 +271,13 @@ export default function Oficina({
     (event: DragEvent<HTMLDivElement>) => {
       event.preventDefault();
       setDragging(false);
-      void addFiles(event.dataTransfer.files);
+      const { avulsos, pastas } = entradasSoltas(event.dataTransfer);
+      if (!pastas.length) { void addFiles(event.dataTransfer.files); return; }
+      void addFiles(avulsos).then(async () => {
+        for (const pasta of pastas) await addPasta(() => daPastaSolta(pasta));
+      });
     },
-    [addFiles],
+    [addFiles, addPasta],
   );
 
   const onSelect = useCallback(
@@ -246,6 +286,15 @@ export default function Oficina({
       event.target.value = "";
     },
     [addFiles],
+  );
+
+  const onSelectPasta = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      const arquivos = Array.from(event.target.files ?? []);
+      event.target.value = "";
+      if (arquivos.length) void addPasta(() => daEscolhaDePasta(arquivos));
+    },
+    [addPasta],
   );
 
   const doDisco = useCallback(
@@ -355,10 +404,12 @@ export default function Oficina({
         const doDisco = grupo.itens.some((item) => item.caminho);
         const viaPlugin = !ferramenta.navegador || doDisco || (grupo.peloPlugin && ferramenta.plugin !== null && ligado);
 
+        const pastaDe = (item: Item) => (item.origem?.pasta ? lugarNaSaida(item.origem.pasta, item.origem.dentro, ferramenta.id === "audio.normalizar") : undefined);
         if (!viaPlugin) {
-          const arquivos = grupo.itens.map((item) => item.arquivo).filter((arquivo): arquivo is File => Boolean(arquivo));
+          const comArquivo = grupo.itens.filter((item) => item.arquivo);
+          const arquivos = comArquivo.map((item) => item.arquivo!);
           const restanteDaNarracao = !pro && ferramenta.limite === "narracao" ? restanteHoje(plano, "narracao") : null;
-          await fila.add(ferramenta.id, arquivos, restanteDaNarracao === null ? grupo.opcoes : { ...grupo.opcoes, restanteDaNarracao });
+          await fila.add(ferramenta.id, arquivos, restanteDaNarracao === null ? grupo.opcoes : { ...grupo.opcoes, restanteDaNarracao }, comArquivo.map(pastaDe));
           if (!pro && ferramenta.limite === "ocr") registrarUso("ocr", arquivos.length);
           if (!pro && ferramenta.limite === "separacao") registrarUso("separacao", arquivos.length);
         } else {
@@ -391,7 +442,7 @@ export default function Oficina({
               router.push("/player");
               return;
             }
-            setTrabalhosDoPlugin((atuais) => [...atuais, { id, titulo: ferramenta.titulo, nome: item.nome, bytes: item.bytes, trabalho: null, erro: null, playerSource, asrKey }]);
+            setTrabalhosDoPlugin((atuais) => [...atuais, { id, titulo: ferramenta.titulo, nome: item.nome, pasta: pastaDe(item), bytes: item.bytes, trabalho: null, erro: null, playerSource, asrKey }]);
             try {
               const nomeDeSaida = item.nome.replace(/\.[^.]+$/, "");
               const criado = item.caminho
@@ -479,7 +530,13 @@ export default function Oficina({
         <p className="dropzone__title"><Texto mensagem={"Arraste seus arquivos aqui"} /></p>
         <p className="dropzone__hint">{dica}</p>
         {inicial?.id === "audio.separar-faixas" && !ligado && <p className="notice notice--warning dropzone__aviso" role="note"><Texto mensagem={AVISO_DE_MEMORIA} /></p>}
-        <button type="button" className="button button--primary" onClick={() => inputRef.current?.click()}><Texto mensagem={"Escolher arquivos"} /></button>
+        <div className="dropzone__botoes">
+          {comPasta && mesmoVolume && <button type="button" className="button button--primary" disabled={lendoPasta} onClick={() => pastaRef.current?.click()}><Texto mensagem={lendoPasta ? "Lendo a pasta…" : "Escolher a pasta das músicas"} /></button>}
+          <button type="button" className={`button${comPasta && mesmoVolume ? "" : " button--primary"}`} onClick={() => inputRef.current?.click()}><Texto mensagem={"Escolher arquivos"} /></button>
+          {comPasta && !mesmoVolume && <button type="button" className="button" disabled={lendoPasta} onClick={() => pastaRef.current?.click()}><Texto mensagem={lendoPasta ? "Lendo a pasta…" : "Escolher uma pasta"} /></button>}
+        </div>
+        {/* React não conhece o atributo webkitdirectory: ele entra pela referência. */}
+        <input ref={(elemento) => { pastaRef.current = elemento; elemento?.setAttribute("webkitdirectory", ""); }} type="file" multiple hidden onChange={onSelectPasta} data-pasta="" />
         <AtributosTraduzidos atributos={["aria-label"]}><input ref={inputRef} type="file" accept={ligado ? undefined : ACEITOS} multiple hidden onChange={onSelect} aria-label="Escolher arquivos para converter" /></AtributosTraduzidos>
       </div>
 

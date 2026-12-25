@@ -44,6 +44,53 @@ object Midia {
             gravar(context, entrada, sufixo, opcoes.formato, saida)
         }
 
+    /**
+     * "Deixar todas no mesmo volume": mede, calcula um ganho só para a música inteira e grava.
+     * Quando os picos precisam ser segurados, confere o volume de novo e completa o que faltou.
+     */
+    suspend fun mesmoVolume(context: Context, entrada: Entrada, opcoes: Opcoes, aoAvancar: (Int) -> Unit): Resultado =
+        Ffmpeg.comCopia(context, entrada) { copia ->
+            val sondagem = Ffmpeg.sondar(context, copia)
+            if (!sondagem.temAudio) throw ErroDeConversao("${entrada.nome} não tem áudio.")
+            val alvo = VolumeIgual.alvoValido(opcoes.alvoDeVolume)
+            val extensao = VolumeIgual.extensao(opcoes.formato, entrada.extensao)
+            val taxa = sondagem.taxaDoAudio ?: 44_100
+            val duracao = sondagem.duracaoSegundos
+            suspend fun medir(filtro: String, de: Int): VolumeIgual.Medida? {
+                val log = StringBuilder()
+                Ffmpeg.executar(context, Comandos.medirVolume(copia.absolutePath, filtro), duracao, aoLerLog = { linha ->
+                    synchronized(log) { log.appendLine(linha); if (log.length > 32_000) log.delete(0, log.length - 16_000) }
+                }) { aoAvancar(de + it / 4) }
+                return VolumeIgual.ler(synchronized(log) { log.toString() })
+            }
+            var filtro = "anull"
+            var nota = "sem som"
+            medir(filtro, 0)?.let { antes ->
+                var ganho = VolumeIgual.ganho(antes.lufs, alvo)
+                filtro = VolumeIgual.filtro(ganho, antes.pico, taxa)
+                var depois = antes.lufs + ganho
+                // O limitador tira um pouco do volume: confere e completa. Uma correção pequena dispensa nova medida.
+                var medidas = 0
+                while (VolumeIgual.precisaSegurar(ganho, antes.pico) && medidas < VolumeIgual.MEDIDAS_COM_LIMITADOR) {
+                    depois = (medir(filtro, 25) ?: break).lufs
+                    val novo = VolumeIgual.completar(ganho, antes, depois, alvo)
+                    val completa = novo - ganho
+                    if (++medidas == VolumeIgual.MEDIDAS_COM_LIMITADOR || kotlin.math.abs(completa) < 0.05) break
+                    ganho = novo
+                    if (novo < VolumeIgual.GANHO_MAXIMO) depois = alvo.toDouble()
+                    filtro = VolumeIgual.filtro(ganho, antes.pico, taxa)
+                    if (kotlin.math.abs(completa) <= 1) break
+                }
+                nota = String.format(java.util.Locale.ROOT, "%.1f → %.1f LUFS", antes.lufs, depois).replace('-', '−').replace('.', ',')
+            }
+            val saida = Saida.temporario(context, extensao)
+            try {
+                Ffmpeg.executar(context, Comandos.igualarVolume(copia.absolutePath, saida.absolutePath, filtro, extensao, sondagem), duracao) { aoAvancar(50 + it / 2) }
+                // Numa pasta, a música mantém o nome; avulsa, ganha o sufixo para não se confundir com a original.
+                gravar(context, entrada, if (entrada.pasta.isEmpty()) "mesmo-volume" else null, extensao, saida).copy(nota = nota)
+            } finally { saida.delete() }
+        }
+
     suspend fun video(context: Context, entrada: Entrada, opcoes: Opcoes, sufixo: String, aoAvancar: (Int) -> Unit): Resultado =
         Ffmpeg.comCopia(context, entrada) { copia ->
             val sondagem = Ffmpeg.sondar(context, copia)
@@ -199,13 +246,14 @@ object Midia {
         }
     }
 
-    private suspend fun gravar(context: Context, entrada: Entrada, sufixo: String, formato: String, arquivo: File): Resultado =
+    private suspend fun gravar(context: Context, entrada: Entrada, sufixo: String?, formato: String, arquivo: File): Resultado =
         withContext(Dispatchers.IO) {
             if (arquivo.length() == 0L) {
                 arquivo.delete()
                 throw ErroDeConversao("A conversão não gerou nada.")
             }
-            val nome = Saida.nomeDeSaida(entrada.nome, sufixo.ifBlank { if (entrada.extensao == formato) "convertido" else "" }, formato)
+            // Sem sufixo (nulo), o nome é o da própria música.
+            val nome = Saida.nomeDeSaida(entrada.nome, sufixo?.ifBlank { if (entrada.extensao == formato) "convertido" else "" }.orEmpty(), formato)
             Saida.gravarArquivo(context, nome, Mimes.de(formato), arquivo)
         }
 }

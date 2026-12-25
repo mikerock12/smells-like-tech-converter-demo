@@ -1,5 +1,6 @@
 package br.com.smellsliketech.converter
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.Manifest
@@ -33,6 +34,9 @@ class MainActivity : ComponentActivity() {
         if (uris.isNotEmpty()) modelo.adicionar(uris)
     }
 
+    /** Uma pasta inteira; nulo quando a pessoa desistiu. */
+    private val escolherPasta = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> modelo.adicionarPasta(uri) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         IdiomaDoApp.inicializar(this)
@@ -53,7 +57,13 @@ class MainActivity : ComponentActivity() {
                 // "*/*" para converter (documentos vêm com dezenas de tipos, e o app recusa o que
                 // não converte); áudio e vídeo para transcrever.
                 CompositionLocalProvider(LocalLayoutDirection provides if (IdiomaDoApp.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-                    Oficina(modelo) { tipos -> escolher.launch(tipos) }
+                    Oficina(
+                        modelo,
+                        escolherPasta = {
+                            try { escolherPasta.launch(null) }
+                            catch (_: ActivityNotFoundException) { modelo.aviso = "Este aparelho não tem o seletor de pastas. Use Escolher arquivos." }
+                        },
+                    ) { tipos -> escolher.launch(tipos) }
                 }
             }
         }

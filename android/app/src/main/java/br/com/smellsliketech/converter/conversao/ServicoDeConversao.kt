@@ -137,7 +137,7 @@ class ServicoDeConversao : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val cancelar = PendingIntent.getService(this, 1, Intent(this, ServicoDeConversao::class.java).setAction(CANCELAR),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val descricao = "${traduz(trabalho.etapa)} · ${textoDoAndamento(trabalho.progresso, trabalho.restante)}"
+        val descricao = "${trabalho.textoDaEtapa()} · ${textoDoAndamento(trabalho.progresso, trabalho.restante)}"
         return NotificationCompat.Builder(this, CANAL)
             .setSmallIcon(R.drawable.ic_conversao)
             .setContentTitle(if (quantidade == 1) traduz(trabalho.titulo) else traduz("{0} tarefas · {1}", quantidade, traduz(trabalho.titulo)))

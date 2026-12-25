@@ -41,12 +41,27 @@ export interface CodificarAudioRequest {
   readonly bitrate: number;
 }
 
+/**
+ * "Mesmo volume": a página decodifica, o worker mede, ajusta e grava. O arquivo original vai
+ * junto só para as etiquetas e a capa.
+ */
+export interface IgualarVolumeRequest {
+  readonly type: "igualarVolume";
+  readonly jobId: string;
+  readonly nome: string;
+  readonly canais: readonly Float32Array[];
+  readonly sampleRate: number;
+  readonly alvo: number;
+  readonly formato: "mp3" | "wav" | "flac" | "m4a" | "aac" | "opus";
+  readonly arquivo: Blob;
+}
+
 export interface CancelRequest {
   readonly type: "cancel";
   readonly jobId: string;
 }
 
-export type WorkerRequest = TarefaRequest | CodificarAudioRequest | CancelRequest;
+export type WorkerRequest = TarefaRequest | CodificarAudioRequest | IgualarVolumeRequest | CancelRequest;
 
 export interface Saida {
   readonly nome: string;
