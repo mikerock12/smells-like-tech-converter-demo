@@ -38,7 +38,10 @@ public sealed record TranscribeOptions : JobOptions
         ["fr"] = "Francês",
         ["de"] = "Alemão",
         ["it"] = "Italiano",
-        ["ja"] = "Japonês"
+        ["ja"] = "Japonês",
+        ["zh"] = "Chinês",
+        ["hi"] = "Hindi",
+        ["ar"] = "Árabe"
     };
 
     public override void Validate()

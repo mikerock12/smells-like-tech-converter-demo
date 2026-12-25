@@ -94,6 +94,10 @@ if (-not (Test-Path -LiteralPath (Join-Path $payloadDir 'slt_player.dll'))) {
     throw 'O pacote está sem o núcleo do SLT Player.'
 }
 
+foreach ($parte in 'llama-server.exe', 'llama.cpp-LICENSE.txt', 'gpu\ggml-vulkan.dll') {
+    if (-not (Test-Path -LiteralPath (Join-Path $payloadDir "dublagem\$parte"))) { throw "O motor da dublagem está incompleto ($parte): rode npm run dublagem:windows antes." }
+}
+
 if (-not $ApenasPublicarNoSite) {
 # Nenhum arquivo do pacote pode levar a pasta do usuário deste PC.
 node (Join-Path $PSScriptRoot '..\..\scripts\sem-caminho-pessoal.mjs') $payloadDir

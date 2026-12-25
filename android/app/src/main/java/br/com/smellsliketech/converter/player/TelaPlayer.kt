@@ -146,7 +146,7 @@ private fun identificar(context: Context, uri: Uri): Fonte {
 
 @Composable
 internal fun TelaPlayer(uri: Uri?, selecionar: (Uri?) -> Unit, voltar: () -> Unit, converter: (Uri, IntervaloDoPlayer?) -> Unit,
-    encaminhar: (EnvioDoPlayer) -> Unit) {
+    dublar: (Uri) -> Unit = { converter(it, null) }, encaminhar: (EnvioDoPlayer) -> Unit) {
     val context = LocalContext.current
     val activity = LocalActivity.current as? ComponentActivity
     val armazenamentoSessao = remember(context) { ArmazenamentoDeSessaoDoPlayer(File(context.filesDir, "player")) }
@@ -450,7 +450,7 @@ internal fun TelaPlayer(uri: Uri?, selecionar: (Uri?) -> Unit, voltar: () -> Uni
         servico?.fechar()
         encaminhar(EnvioDoPlayer(ativo.uri, ativo.nome, destino, handoffId = env.handoffId, intervalo = intervaloAB, trilhas = trilhasAtuais))
     }
-    fun converterOriginal() = sairComCuidado {
+    fun converterOriginal(paraDublar: Boolean = false) = sairComCuidado {
         val posUs = (servico?.estado?.value?.posicao?.toLong() ?: 0L) * 1000L
         val trilhasAtuais = buildMap { trilhaAudio?.let { put("audio", it) } }
         val tipoMidia = when (tipo) { 1 -> "audio"; 2 -> "video"; 3 -> "image"; 4 -> "text"; else -> "document" }
@@ -458,7 +458,7 @@ internal fun TelaPlayer(uri: Uri?, selecionar: (Uri?) -> Unit, voltar: () -> Uni
         CoordenadorDeHandoff.lembrarSessao(abas.map { it.uri }, ativo.uri, posUs, trilhasAtuais, intervaloAB)
         salvarSessaoLocal()
         servico?.fechar()
-        converter(ativo.uri, intervaloAB)
+        if (paraDublar) dublar(ativo.uri) else converter(ativo.uri, intervaloAB)
     }
     val extras: @Composable ColumnScope.() -> Unit = {
         // Ajuste fino: cada formato abre no estúdio que edita esse tipo de arquivo.
@@ -472,7 +472,8 @@ internal fun TelaPlayer(uri: Uri?, selecionar: (Uri?) -> Unit, voltar: () -> Uni
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             estudio?.let { (destino, rotulo) -> Button(onClick = { enviar(destino) }) { Text(traduz(rotulo)) } }
             if (tipo == 3) OutlinedButton(onClick = { enviar(DestinoDoPlayer.VIDEO) }) { Text(traduz("Abrir no Estúdio de Vídeo")) }
-            OutlinedButton(onClick = ::converterOriginal) { Text(traduz("Converter original")) }
+            if (tipo == 1 || tipo == 2) OutlinedButton(onClick = { converterOriginal(paraDublar = true) }) { Text(traduz("Dublar")) }
+            OutlinedButton(onClick = { converterOriginal() }) { Text(traduz("Converter original")) }
         }
         if (abas.count { it.formato shr 8 in 1..2 } > 1) Row(Modifier.horizontalScroll(rememberScrollState())) {
             TextButton(onClick = { repetirFila = !repetirFila }) { Text(traduz("Repetir fila") + if (repetirFila) " ✓" else "") }

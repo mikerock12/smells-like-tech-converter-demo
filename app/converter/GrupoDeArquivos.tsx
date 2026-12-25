@@ -12,6 +12,7 @@ import type { Bloqueio, ItemParaConverter } from "@/lib/converter/limites";
 import type { Apresentacao } from "@/lib/plugin/protocolo";
 
 import CamposDeOpcoes from "./CamposDeOpcoes";
+import OpcoesDaDublagem from "./OpcoesDaDublagem";
 import OpcoesDasFaixas from "./OpcoesDasFaixas";
 import OpcoesDoRestaurador from "./OpcoesDoRestaurador";
 import Paywall from "./Paywall";
@@ -164,6 +165,10 @@ export default function GrupoDeArquivos({
           disabled={grupo.convertendo} viaPlugin={viaPlugin} plugin={apresentacaoDoPlugin} />
       )}
 
+      {(ferramenta.id === "video.dublar" || ferramenta.id === "audio.dublar") && (
+        <OpcoesDaDublagem opcoes={grupo.opcoes} onChange={(opcoes) => onChange({ opcoes })} disabled={grupo.convertendo} arquivo={amostra} viaPlugin={viaPlugin} soAudio={ferramenta.id === "audio.dublar"} />
+      )}
+
       {ferramenta.id === "audio.restaurar" && (
         <OpcoesDoRestaurador opcoes={grupo.opcoes} onChange={(opcoes) => onChange({ opcoes })} disabled={grupo.convertendo} arquivo={amostra} />
       )}
@@ -171,7 +176,7 @@ export default function GrupoDeArquivos({
       {podeEscolherOnde && (
         <label className="field field--check grupo__onde">
           <input type="checkbox" checked={grupo.peloPlugin} onChange={(evento) => onChange({ peloPlugin: evento.target.checked })} disabled={grupo.convertendo} />
-          <span>{(ferramenta.id === "audio.separar-faixas" || ferramenta.id === "video.voz" ? <Texto mensagem={"Converter pelo plugin (usa os modelos instalados no Windows)"} /> : <Texto mensagem={"Converter pelo plugin (usa a placa de vídeo e o FFmpeg da sua máquina; melhor para arquivos grandes)"} />)}</span>
+          <span>{(ferramenta.id === "audio.separar-faixas" || ferramenta.id === "video.voz" || ferramenta.id.endsWith(".dublar") ? <Texto mensagem={"Converter pelo plugin (usa os modelos instalados no Windows)"} /> : <Texto mensagem={"Converter pelo plugin (usa a placa de vídeo e o FFmpeg da sua máquina; melhor para arquivos grandes)"} />)}</span>
         </label>
       )}
 

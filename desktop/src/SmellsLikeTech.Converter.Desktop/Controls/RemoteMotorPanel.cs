@@ -171,7 +171,7 @@ public sealed class RemoteMotorPanel : UserControl
         else BuildVps(status);
     }
 
-    private static string Time(double seconds) => seconds >= 3600 ? $"{(int)(seconds / 3600)} h {(int)(seconds % 3600 / 60)} min" : seconds >= 90 ? $"{seconds / 60:0} min" : $"{seconds:0} s";
+    private static string Time(double seconds) => ColabStart.Time(seconds);
     private static string Gb(double bytes) => $"{bytes / (1L << 30):0.0} GB";
 
     private void Meter(string label, double fraction, string value)
@@ -387,15 +387,7 @@ public sealed class RemoteMotorPanel : UserControl
         var start = Action("Ligar a máquina", async token =>
         {
             await SaveAsync();
-            await motor.RefreshColabAsync(token);
-            if (motor.WhyNotStartColab() is { } reason) throw new ConversionException("colab_budget", reason);
-            var chosen = ColabBudget.Gpus.First(g => g.Id == motor.Settings.Gpu);
-            var limits = motor.Settings.Limits;
-            var available = ColabBudget.MinutesAvailable(limits, motor.Status.Colab.Usage!.Balance, chosen.IndicativeRate);
-            var question = Text(Linguagem.T("{0}, cerca de {1} CCU por hora. Saldo atual: {2} CCUs. O gasto começa quando a máquina liga e continua até ela desligar. Com os seus limites, ela fica ligada no máximo {3} e gasta até cerca de {4} CCUs.",
-                chosen.Label, $"{chosen.IndicativeRate:0.00}", $"{motor.Status.Colab.Usage.Balance:0.00}", Time(available * 60), $"{Math.Min(limits.SessionCap, chosen.IndicativeRate * available / 60):0.0}"));
-            if (await AskAsync("Ligar a máquina do Colab?", question, "Ligar e gastar CCUs") != ContentDialogResult.Primary) return;
-            await motor.StartColabAsync(token);
+            if (!await ColabStart.AskAndStartAsync(motor, XamlRoot, token)) return;
             if (!motor.Settings.Enabled) await motor.SaveAsync(motor.Settings with { Enabled = true });
         }, main: true, enabled: free);
         form.Children.Add(Row(start, Action("Atualizar saldo", motor.RefreshColabAsync, enabled: free), Action("Sair da conta", async token =>

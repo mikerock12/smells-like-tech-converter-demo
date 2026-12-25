@@ -276,6 +276,7 @@ fun Oficina(modelo: OficinaViewModel, escolher: (Array<String>) -> Unit) {
                     selecionar = { modelo.arquivoDoPlayer = it },
                     voltar = { modelo.arquivoDoPlayer = null; modelo.tela = OficinaViewModel.Tela.INICIO },
                     converter = { uri, intervalo -> modelo.adicionarDoPlayer(uri, intervalo) },
+                    dublar = { uri -> modelo.arquivoDoPlayer = null; modelo.tela = OficinaViewModel.Tela.INICIO; modelo.adicionarParaDublar(uri) },
                     encaminhar = { envio ->
                         modelo.envioDoPlayer = envio
                         modelo.tela = when (envio.destino) {
@@ -386,7 +387,7 @@ private fun Cabecalho(situacao: Acesso.Situacao, abrirLicenca: () -> Unit) {
             }
             val (texto, destaque) = when (situacao) {
                 is Acesso.Situacao.Ativa, is Acesso.Situacao.Comprada, is Acesso.Situacao.Assinada -> "Licença ativa" to false
-                is Acesso.Situacao.Teste -> "Teste: ${situacao.diasRestantes} ${if (situacao.diasRestantes == 1) "dia" else "dias"}" to false
+                is Acesso.Situacao.Teste -> (if (situacao.diasRestantes == 1) traduz("Teste: 1 dia") else traduz("Teste: {0} dias", situacao.diasRestantes.toString())) to false
                 Acesso.Situacao.TesteAcabou -> "Teste acabou" to true
             }
             OutlinedButton(onClick = abrirLicenca, border = BorderStroke(1.dp, if (destaque) Cores.amarelo else Cores.borda)) {
@@ -418,7 +419,7 @@ private fun CartaoDoTipo(modelo: OficinaViewModel, tipo: Tipo) {
     val ferramenta = modelo.ferramentaDe(tipo)
     val opcoes = modelo.opcoesDe(ferramenta)
     Painel {
-        Rotulo("${tipo.rotulo.uppercase()} · ${arquivos.size} ${if (arquivos.size == 1) "ARQUIVO" else "ARQUIVOS"}")
+        Rotulo("${traduz(tipo.rotulo).uppercase()} · ${if (arquivos.size == 1) traduz("1 ARQUIVO") else traduz("{0} ARQUIVOS", arquivos.size.toString())}")
         arquivos.forEach { entrada ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(entrada.nome, Modifier.weight(1f), fontSize = 13.sp, maxLines = 1)
@@ -434,7 +435,7 @@ private fun CartaoDoTipo(modelo: OficinaViewModel, tipo: Tipo) {
         }
         Ajustes(modelo, ferramenta, opcoes, arquivos.firstOrNull()) { modelo.opcoesDaFerramenta[ferramenta] = it }
         Button(onClick = { modelo.converter(tipo) }, modifier = Modifier.fillMaxWidth()) {
-            Text(if (arquivos.size == 1 || ferramenta.juntaTudo) ferramenta.titulo else "${ferramenta.titulo} (${arquivos.size})")
+            Text(if (arquivos.size == 1 || ferramenta.juntaTudo) traduz(ferramenta.titulo) else "${traduz(ferramenta.titulo)} (${arquivos.size})")
         }
     }
 }
@@ -588,6 +589,7 @@ private fun Ajustes(modelo: OficinaViewModel, ferramenta: Ferramenta, opcoes: Op
         }
         Ferramenta.AUDIO_SEPARAR_FAIXAS, Ferramenta.VIDEO_VOZ -> AjustesDasFaixas(ferramenta == Ferramenta.VIDEO_VOZ, opcoes, mudar)
         Ferramenta.AUDIO_RESTAURAR -> AjustesDoRestaurador(opcoes, mudar)
+        Ferramenta.VIDEO_DUBLAR, Ferramenta.AUDIO_DUBLAR -> AjustesDaDublagem(amostra?.uri, opcoes.dublagem, soAudio = ferramenta == Ferramenta.AUDIO_DUBLAR) { mudar(opcoes.copy(dublagem = it)) }
         else -> Unit
     }
 }
@@ -784,7 +786,7 @@ private fun TelaDaLicenca(modelo: OficinaViewModel, fechar: () -> Unit) {
                         is Acesso.Situacao.Ativa -> {
                             Rotulo(traduz("LICENÇA ATIVA"))
                             Text("${nomeDoPlano(situacao.carga.plano)} · ${situacao.carga.email}", fontWeight = FontWeight.SemiBold)
-                            Text(traduz("Pedido {0} · {1}", (situacao.carga.id).toString(), (if (situacao.carga.expira == null) "não vence" else "vale até ${situacao.carga.expira.take(10)}").toString()), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                            Text(traduz("Pedido {0} · {1}", (situacao.carga.id).toString(), (if (situacao.carga.expira == null) traduz("não vence") else traduz("vale até {0}", situacao.carga.expira.take(10)))), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                             OutlinedButton(onClick = modelo::removerLicenca) { Text(traduz("Remover deste celular")) }
                         }
                         is Acesso.Situacao.Comprada -> {
@@ -806,7 +808,7 @@ private fun TelaDaLicenca(modelo: OficinaViewModel, fechar: () -> Unit) {
                         }
                         is Acesso.Situacao.Teste -> {
                             Rotulo(traduz("TESTE GRÁTIS"))
-                            Text(traduz("{0} {1} {2} de teste completo.", (if (situacao.diasRestantes == 1) "Falta" else "Faltam").toString(), (situacao.diasRestantes).toString(), (if (situacao.diasRestantes == 1) "dia" else "dias").toString()), fontWeight = FontWeight.SemiBold)
+                            Text(if (situacao.diasRestantes == 1) traduz("Falta 1 dia de teste completo.") else traduz("Faltam {0} dias de teste completo.", situacao.diasRestantes.toString()), fontWeight = FontWeight.SemiBold)
                             Text(traduz("Depois, escolha: assinatura mensal ou licença vitalícia."), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                         }
                         Acesso.Situacao.TesteAcabou -> {
@@ -821,12 +823,12 @@ private fun TelaDaLicenca(modelo: OficinaViewModel, fechar: () -> Unit) {
                     val assinada = modelo.situacao is Acesso.Situacao.Assinada
                     if (!ativa && !assinada) {
                         Button(onClick = { atividade?.let { modelo.comprar(it, mensal = true) } }, enabled = atividade != null) {
-                            Text(modelo.precoMensalDaLoja?.let { "Assinar por mês · $it/mês" } ?: "Assinar por mês")
+                            Text(modelo.precoMensalDaLoja?.let { traduz("Assinar por mês · {0}/mês", it) } ?: traduz("Assinar por mês"))
                         }
                     }
                     if (!ativa) {
                         OutlinedButton(onClick = { atividade?.let { modelo.comprar(it) } }, enabled = atividade != null) {
-                            Text(modelo.precoDaLoja?.let { "Licença vitalícia · $it, uma vez" } ?: "Licença vitalícia, uma vez")
+                            Text(modelo.precoDaLoja?.let { traduz("Licença vitalícia · {0}, uma vez", it) } ?: traduz("Licença vitalícia, uma vez"))
                         }
                     }
                     if (pelaPlay && modelo.situacao !is Acesso.Situacao.Comprada) {

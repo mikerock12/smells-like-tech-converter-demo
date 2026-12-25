@@ -598,6 +598,57 @@ public sealed partial class MainWindow : Window
         var svc = App.Services.CloudSync;
         svc.ProgressChanged += OnCloudSyncProgress;
         svc.SyncCompleted += OnCloudSyncCompleted;
+        App.Services.Queue.JobChanged += OnDubbingChanged;
+    }
+
+    // ==================== dublagem em segundo plano ====================
+
+    private CloudSyncTrayIcon? dubbingTray;
+    private Guid? dubbingJob;
+    private long dubbingTipMs;
+
+    /// <summary>Pergunta idioma e qualidade e põe a dublagem na fila; a fila mostra o andamento.</summary>
+    internal async Task<Guid?> DubAsync(string path)
+    {
+        if (Content?.XamlRoot is not { } root) return null;
+        var id = await DubbingDialog.ShowAsync(root, path);
+        if (id is not null && ContentFrame.Content is not StudioPage and not PlayerPage) ShowQueue();
+        return id;
+    }
+
+    private void OnDubbingChanged(object? sender, JobSnapshot job)
+    {
+        if (job.Operation != Core.Operations.OperationIds.VideoDub) return;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (job.Status is JobStatus.Preparing or JobStatus.Processing or JobStatus.Finalizing)
+            {
+                dubbingTray ??= new CloudSyncTrayIcon(BrandInfo.AssetPath("icon.ico"),
+                    () => DispatcherQueue.TryEnqueue(() =>
+                    {
+                        if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter) presenter.Restore();
+                        Activate();
+                        ShowQueue();
+                    }),
+                    () => { if (dubbingJob is { } running) App.Services.Queue.Cancel(running); },
+                    "Abrir a fila", "Cancelar a dublagem");
+                var first = dubbingJob != job.Id;
+                if (!first && Environment.TickCount64 - dubbingTipMs < 900) return;
+                dubbingJob = job.Id;
+                dubbingTipMs = Environment.TickCount64;
+                var left = job.Eta is { } eta ? $" · {Linguagem.T("faltam {0}", Core.Media.MediaInfo.FormatDuration(eta))}" : "";
+                var tip = $"{Linguagem.T("Dublando")} {job.Progress ?? 0:P0}{left} · {job.DisplayName}";
+                if (first) dubbingTray.UpdateProgress(tip, true, Linguagem.T("Dublagem em segundo plano"), Linguagem.T("Pode minimizar ou usar outras telas: o andamento fica aqui e aviso quando terminar."));
+                else dubbingTray.UpdateProgress(tip, true);
+            }
+            else if (dubbingJob == job.Id)
+            {
+                dubbingJob = null;
+                if (job.Status == JobStatus.Completed) dubbingTray?.ShowBalloonAndHideLater(Linguagem.T("Dublagem pronta"), job.DisplayName);
+                else if (job.Status == JobStatus.Failed) dubbingTray?.ShowBalloonAndHideLater(Linguagem.T("A dublagem parou"), Linguagem.T(job.ErrorMessage ?? "Tente de novo: ela continua de onde parou."), warning: true);
+                else dubbingTray?.Hide();
+            }
+        });
     }
 
     private void OnCloudSyncProgress(SmellsLikeTech.Converter.Infrastructure.CloudSync.WindowsSyncProgress p)
@@ -707,6 +758,8 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        if (destino == "volume") (BatchPage.AskForMusicFolder, destino) = (true, "batch");
+
         Select(destino);
     }
 
@@ -789,6 +842,9 @@ public sealed partial class MainWindow : Window
             case Services.LaunchRequest.Convert:
                 ShowBatch(request.Paths);
                 break;
+            case Services.LaunchRequest.Dub:
+                await DubAsync(request.Paths[0]);
+                break;
             case Services.LaunchRequest.Music:
                 ContentFrame.Navigate(typeof(MusicPage));
                 Select("music");
@@ -840,7 +896,10 @@ public sealed partial class MainWindow : Window
             if (App.Services.Remote is { } remote) remote.Changed -= OnRemoteChanged;
             App.Services.CloudSync.ProgressChanged -= OnCloudSyncProgress;
             App.Services.CloudSync.SyncCompleted -= OnCloudSyncCompleted;
+            App.Services.Queue.JobChanged -= OnDubbingChanged;
         }
+        dubbingTray?.Dispose();
+        dubbingTray = null;
         cloudWorkToken?.Dispose();
         cloudWorkToken = null;
         cloudTray?.Dispose();

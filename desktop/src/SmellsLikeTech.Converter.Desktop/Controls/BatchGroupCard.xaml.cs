@@ -249,6 +249,13 @@ public sealed partial class BatchGroupCard : UserControl
         ShowOptionsFor(groupOperation, groupOptions);
     }
 
+    /// <summary>Escolhe a conversão do grupo por fora do cartão, como se a pessoa tivesse clicado.</summary>
+    internal void Choose(string operationId)
+    {
+        if (OperationCombo.ItemsSource is IEnumerable<OperationItemViewModel> items && items.FirstOrDefault(item => item.Id == operationId) is { } item)
+            OperationCombo.SelectedItem = item;
+    }
+
     private void SelectOperation(OperationDescriptor operation)
     {
         if (OperationCombo.ItemsSource is not IEnumerable<OperationItemViewModel> items)
@@ -383,7 +390,7 @@ public sealed partial class BatchGroupCard : UserControl
     /// Os jobs deste grupo, já validados. Lança <see cref="ConversionException"/> com o
     /// nome do arquivo problemático — no lote, "opção inválida" sem dizer onde não ajuda.
     /// </summary>
-    internal IReadOnlyList<ConversionJob> BuildJobs(string outputDirectory)
+    internal IReadOnlyList<ConversionJob> BuildJobs(Func<string, string> directoryFor, bool remote)
     {
         if (!model.HasWork || model.Files.Count == 0)
         {
@@ -420,10 +427,10 @@ public sealed partial class BatchGroupCard : UserControl
 
             jobs.Add(new ConversionJob
             {
-                Options = options,
+                Options = remote ? RemoteConversion.Set(options, true) : options,
                 InputPath = file.File.Path,
                 Input = file.File,
-                OutputDirectory = outputDirectory,
+                OutputDirectory = directoryFor(file.File.Path),
                 OutputBaseName = SafeFileName.FromPath(file.File.Path)
             });
         }

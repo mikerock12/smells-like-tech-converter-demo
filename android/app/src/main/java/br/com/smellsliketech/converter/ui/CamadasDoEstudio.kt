@@ -140,7 +140,7 @@ fun ControlesDeTransformacao(
 
 @Composable
 private fun ControleDaCamada(nome: String, valor: Double, limites: ClosedFloatingPointRange<Double>, unidade: String, mudar: (Double) -> Unit) {
-    Text(traduz("\$nome: {0}\$unidade", (String.format(Locale.ROOT, "%.1f", valor)).toString()))
+    Text("${traduz(nome)}: ${String.format(Locale.ROOT, "%.1f", valor)}$unidade")
     DeslizanteComAjusteFino(valor.toFloat(), { mudar(Math.round(it * 10) / 10.0) },
         limites.start.toFloat()..limites.endInclusive.toFloat(), .1f, nome)
 }

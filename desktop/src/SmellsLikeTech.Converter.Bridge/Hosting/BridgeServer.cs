@@ -384,12 +384,14 @@ public sealed class BridgeServer(AppServices servicos, BridgeOptions opcoes, UiT
             or OperationIds.VideoToGif
             or OperationIds.VideoToFrames
             or OperationIds.AudioConvert
+            or OperationIds.AudioNormalize
             or OperationIds.SpeechTranscribe
             or OperationIds.SpeechSynthesize
             or OperationIds.StudioExport
             or OperationIds.MusicSeparate
             or OperationIds.MusicStemsPackage
-            or OperationIds.VideoVoice;
+            or OperationIds.VideoVoice
+            or OperationIds.VideoDub;
 
     // ==================== criacao de jobs ====================
 

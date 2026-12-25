@@ -124,8 +124,12 @@ internal sealed class RemoteChannel : IAsyncDisposable
         catch (OperationCanceledException) { return -1; }
     }
 
+    private int closed;
+
+    /// <summary>Pode ser chamado mais de uma vez: quem trata um erro nem sempre sabe se o canal já fechou.</summary>
     public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref closed, 1) == 1) return;
         try { process.StandardInput.Close(); } catch (Exception e) when (e is IOException or InvalidOperationException or ObjectDisposedException) { }
         await ExitCodeAsync(TimeSpan.FromSeconds(3));
         RemoteTools.Kill(process);

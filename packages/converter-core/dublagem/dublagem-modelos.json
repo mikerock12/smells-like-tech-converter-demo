@@ -1,0 +1,299 @@
+{
+  "versao": 1,
+  "endereco": "https://converter.smellsliketech.com.br/modelos/",
+  "creditos": "https://converter.smellsliketech.com.br/modelos/dublagem-creditos.txt",
+  "idiomas": [
+    {
+      "id": "pt",
+      "rotulo": "Português (Brasil)"
+    },
+    {
+      "id": "en",
+      "rotulo": "Inglês"
+    },
+    {
+      "id": "es",
+      "rotulo": "Espanhol (América Latina)"
+    },
+    {
+      "id": "zh",
+      "rotulo": "Chinês (mandarim)"
+    },
+    {
+      "id": "hi",
+      "rotulo": "Hindi"
+    },
+    {
+      "id": "ar",
+      "rotulo": "Árabe"
+    }
+  ],
+  "arquivos": {
+    "traducao": {
+      "nome": "dub-hy-mt3-1.8b-q4.gguf",
+      "bytes": 1348432160,
+      "sha256": "bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942",
+      "origem": "https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/02969629feae5b30a9c084179517a5de188f8862/Hy-MT3-1.8B-Q4_K_M.gguf"
+    },
+    "escuta": {
+      "nome": "dub-qwen3-asr-0.6b-q8.gguf",
+      "bytes": 804749536,
+      "sha256": "05c9e10cecb37f6fc0cac0e786195dba82f12c15021f0b8a09473dbf3b6f090d",
+      "origem": "https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF/resolve/b98bf4381df3b400b929dcaff0dc83b6dafe221b/Qwen3-ASR-0.6B-Q8_0.gguf"
+    },
+    "escuta_audio": {
+      "nome": "dub-qwen3-asr-0.6b-audio-q8.gguf",
+      "bytes": 214392544,
+      "sha256": "3b5e371a03e7d14bc1b5a66f38ff3c5eec3a99b3f96deb72b3814da9adafb16d",
+      "origem": "https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF/resolve/b98bf4381df3b400b929dcaff0dc83b6dafe221b/mmproj-Qwen3-ASR-0.6B-Q8_0.gguf"
+    },
+    "personagens": {
+      "nome": "dub-campplus.onnx",
+      "bytes": 28281165,
+      "sha256": "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b"
+    },
+    "supertonic_duration_predictor": {
+      "nome": "dub-supertonic3-duration_predictor.int8.onnx",
+      "bytes": 3700147,
+      "sha256": "c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db"
+    },
+    "supertonic_text_encoder": {
+      "nome": "dub-supertonic3-text_encoder.int8.onnx",
+      "bytes": 36416150,
+      "sha256": "c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff"
+    },
+    "supertonic_vector_estimator": {
+      "nome": "dub-supertonic3-vector_estimator.int8.onnx",
+      "bytes": 78400833,
+      "sha256": "20cd86fa5c6effedfda0e7cffe5b0569ca401c440a0c3a1d72bf39286c0db3fd"
+    },
+    "supertonic_vocoder": {
+      "nome": "dub-supertonic3-vocoder.int8.onnx",
+      "bytes": 25991073,
+      "sha256": "e923d60f53f95eb1ce235f1dc33ec56d9c057823c96fa6f8acf98f32b0da6152"
+    },
+    "supertonic_tts": {
+      "nome": "dub-supertonic3-tts.json",
+      "bytes": 8253,
+      "sha256": "42078d3aef1cd43ab43021f3c54f47d2d75ceb4e75f627f118890128b06a0d09"
+    },
+    "supertonic_unicode_indexer": {
+      "nome": "dub-supertonic3-unicode_indexer.bin",
+      "bytes": 262144,
+      "sha256": "8402ca48e5189a8950138580b0fff64db6f072f24ac07cd54ba8b2fbb9883b30"
+    },
+    "supertonic_voice": {
+      "nome": "dub-supertonic3-voice.bin",
+      "bytes": 517168,
+      "sha256": "67d5209b0ee8ce6c74105ffbe12fe6a7628aea3b4ba2fcb308a4a67938a93ce8"
+    },
+    "kokoro_lexicon_us_en": {
+      "nome": "dub-kokoro-lexicon-us-en.txt",
+      "bytes": 5956885,
+      "sha256": "7daaab53a181be9885b853a8582bf1838186317e5dadacbcef9c426d6fa0da14"
+    },
+    "kokoro_lexicon_zh": {
+      "nome": "dub-kokoro-lexicon-zh.txt",
+      "bytes": 2365182,
+      "sha256": "902bc2d20ac7c449c5ecbbbb23c89d12119c03ed5b8ed27f114f0260c9e35229"
+    },
+    "kokoro_phone_zh": {
+      "nome": "dub-kokoro-phone-zh.fst",
+      "bytes": 88630,
+      "sha256": "1ac2b6fa56b1442320c4de7db08353bab8963a2b57f365eebcdd3a2d3562f8d7"
+    },
+    "kokoro_date_zh": {
+      "nome": "dub-kokoro-date-zh.fst",
+      "bytes": 59154,
+      "sha256": "eb8aa079ae3cb81d8f4404992f39d61a0cb990947512b5b8d1e54d1f6980e718"
+    },
+    "kokoro_number_zh": {
+      "nome": "dub-kokoro-number-zh.fst",
+      "bytes": 64482,
+      "sha256": "743f402181fcfebf76cc2f0546b71fa26476e626fbe4e460fb7b4c3a7a8bd5bd"
+    },
+    "zonos": {
+      "nome": "dub-zonos3-mini-q8.gguf",
+      "bytes": 854726208,
+      "sha256": "60568efc88e2f9231f4f5c061e246421f575986642d72ab9ae68f77d6cf76be4",
+      "origem": "https://huggingface.co/ggml-org/ZONOS3-Mini-GGUF/resolve/932e429e3c75b5eda8325bf9c21f6c3d2b3059e2/ZONOS3-Mini-Q8_0.gguf"
+    },
+    "zonos_audio": {
+      "nome": "dub-zonos3-mini-audio-f32.gguf",
+      "bytes": 1142502880,
+      "sha256": "aeeb92325b4b6927bef656390b78e1246148065f947d8b59c2663557a809414d",
+      "origem": "https://huggingface.co/ggml-org/ZONOS3-Mini-GGUF/resolve/932e429e3c75b5eda8325bf9c21f6c3d2b3059e2/mmproj-ZONOS3-Mini-F32.gguf"
+    },
+    "voxcpm": {
+      "nome": "dub-voxcpm2-q8.gguf",
+      "bytes": 1565764064,
+      "sha256": "b09cd3afab454f23922632fd474aa0d5d667e128e8bf36e81e77ec7e71fac64b",
+      "url": "https://huggingface.co/ggml-org/VoxCPM2-GGUF/resolve/7ea3060b0878d56dc14325b24daadd18de7a943c/VoxCPM2-Q8_0.gguf"
+    },
+    "voxcpm_audio": {
+      "nome": "dub-voxcpm2-audio-bf16.gguf",
+      "bytes": 2007741504,
+      "sha256": "2d0be367461d11e12a8544487491936a8f1d61d70d5313bb25dd50a4693be2ee",
+      "url": "https://huggingface.co/ggml-org/VoxCPM2-GGUF/resolve/7ea3060b0878d56dc14325b24daadd18de7a943c/mmproj-VoxCPM2-BF16.gguf"
+    }
+  },
+  "comuns": {
+    "traducao": [
+      "traducao"
+    ],
+    "escuta": [
+      "escuta",
+      "escuta_audio"
+    ],
+    "personagens": [
+      "personagens"
+    ]
+  },
+  "ritmo": {
+    "separacao": 0.25,
+    "escuta": 0.35,
+    "traducao": 4,
+    "rapida": 0.55,
+    "voz": 12,
+    "maxima": 9,
+    "mistura": 0.03,
+    "remoto": {
+      "separacao": 0.4,
+      "escuta": 0.12,
+      "traducao": 0.35,
+      "rapida": 0.42,
+      "voz": 0.8,
+      "maxima": 1.7,
+      "mistura": 0.03,
+      "canto": 0.6
+    },
+    "canto": 0.6
+  },
+  "modelos": [
+    {
+      "id": "rapida",
+      "rotulo": "Rápida",
+      "resumo": "Vozes prontas, uma para cada personagem, escolhidas pelo tom da voz original.",
+      "tecnico": "Supertonic 3 e Kokoro-82M",
+      "motor": "sherpa",
+      "clona": false,
+      "separacao": "spleeter",
+      "vozes": {
+        "padrao": {
+          "arquivos": [
+            "supertonic_duration_predictor",
+            "supertonic_text_encoder",
+            "supertonic_vector_estimator",
+            "supertonic_vocoder",
+            "supertonic_tts",
+            "supertonic_unicode_indexer",
+            "supertonic_voice"
+          ],
+          "femininas": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "masculinas": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        },
+        "zh": {
+          "arquivos": [
+            "kokoro_lexicon_us_en",
+            "kokoro_lexicon_zh",
+            "kokoro_phone_zh",
+            "kokoro_date_zh",
+            "kokoro_number_zh"
+          ],
+          "femininas": [
+            45,
+            46,
+            47,
+            48
+          ],
+          "masculinas": [
+            49,
+            50,
+            51,
+            52
+          ]
+        }
+      },
+      "passos": 8,
+      "memoriaMb": 2300,
+      "locais": [
+        "windows",
+        "android",
+        "web"
+      ]
+    },
+    {
+      "id": "voz",
+      "rotulo": "Mantém a voz",
+      "resumo": "Imita a voz de cada pessoa a partir do próprio arquivo e refaz as falas que não ficam claras.",
+      "idiomas": [
+        "pt",
+        "en",
+        "es"
+      ],
+      "tecnico": "ZONOS3-Mini",
+      "motor": "llama",
+      "clona": true,
+      "separacao": "spleeter",
+      "arquivos": [
+        "zonos",
+        "zonos_audio"
+      ],
+      "referencia": "pessoa",
+      "memoriaMb": 3000,
+      "locais": [
+        "windows",
+        "android",
+        "web",
+        "remoto"
+      ]
+    },
+    {
+      "id": "maxima",
+      "rotulo": "Qualidade máxima",
+      "resumo": "Imita a voz, a emoção e o jeito de falar de cada frase.",
+      "tecnico": "VoxCPM2",
+      "motor": "llama",
+      "clona": true,
+      "separacao": "roformer",
+      "arquivos": [
+        "voxcpm",
+        "voxcpm_audio"
+      ],
+      "referencia": "fala",
+      "memoriaMb": 5600,
+      "memoriaDeVideoMb": 6000,
+      "locais": [
+        "windows",
+        "remoto"
+      ]
+    },
+    {
+      "id": "canto",
+      "rotulo": "Música cantada (experimental)",
+      "resumo": "Refaz uma música com a letra em outro idioma. A melodia e o tempo seguem o original; a voz e os instrumentos são recriados.",
+      "tecnico": "ACE-Step 1.5",
+      "motor": "ace-step",
+      "clona": true,
+      "separacao": "roformer",
+      "memoriaMb": 12000,
+      "memoriaDeVideoMb": 12000,
+      "locais": [
+        "windows",
+        "remoto"
+      ]
+    }
+  ]
+}

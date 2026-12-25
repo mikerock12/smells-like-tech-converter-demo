@@ -267,7 +267,7 @@ public sealed partial class SpeechPage : Page
 
     private void ReleasePreview()
     {
-        previewPlayer?.Dispose();
+        if (previewPlayer is not null) PreviewMedia.Discard(previewPlayer);
         previewPlayer = null;
     }
 

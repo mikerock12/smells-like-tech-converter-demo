@@ -58,8 +58,12 @@ internal sealed class CloudSyncTrayIcon : IDisposable
     private volatile bool syncActive;
     private volatile string currentTooltip = "SLT Cloud — pronto";
 
-    public CloudSyncTrayIcon(string iconPath, Action onOpenCloudSync, Action onCancelSync)
+    private readonly string openLabel, cancelLabel;
+
+    public CloudSyncTrayIcon(string iconPath, Action onOpenCloudSync, Action onCancelSync, string openLabel = "Abrir SLT Cloud", string cancelLabel = "Cancelar sincronização")
     {
+        this.openLabel = openLabel;
+        this.cancelLabel = cancelLabel;
         this.iconPath = iconPath;
         this.onOpenCloudSync = onOpenCloudSync;
         this.onCancelSync = onCancelSync;
@@ -232,10 +236,10 @@ internal sealed class CloudSyncTrayIcon : IDisposable
         {
             AppendMenuW(menu, MfString | MfGrayed, 0, currentTooltip);
             AppendMenuW(menu, MfSeparator, 0, null);
-            AppendMenuW(menu, MfString, CmdOpen, "Abrir SLT Cloud");
+            AppendMenuW(menu, MfString, CmdOpen, Linguagem.T(openLabel));
             if (syncActive)
             {
-                AppendMenuW(menu, MfString, CmdCancel, "Cancelar sincronização");
+                AppendMenuW(menu, MfString, CmdCancel, Linguagem.T(cancelLabel));
             }
             GetCursorPos(out var pt);
             SetForegroundWindow(hwnd);

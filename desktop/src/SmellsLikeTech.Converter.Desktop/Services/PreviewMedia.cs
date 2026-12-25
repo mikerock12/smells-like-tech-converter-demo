@@ -23,10 +23,19 @@ internal static class PreviewMedia
             // O controle ainda recebe eventos do player até ser desconectado.
             try { element.SetMediaPlayer(null); }
             catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
-            try { player.Dispose(); }
-            catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
-            try { source?.Dispose(); }
-            catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
+            Discard(player, source);
         }
     }
+
+    /// <summary>
+    /// Descarta o player fora da tela. Com o arquivo ainda abrindo, o Windows espera a tela
+    /// terminar o descarte e a tela espera o Windows: o aplicativo congelava.
+    /// </summary>
+    public static Task Discard(MediaPlayer player, IDisposable? source = null) => Task.Run(() =>
+    {
+        try { player.Dispose(); }
+        catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
+        try { source?.Dispose(); }
+        catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
+    });
 }

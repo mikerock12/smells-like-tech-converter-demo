@@ -195,7 +195,7 @@ public sealed partial class StudioPage
                         if (previousPlayer.PlaybackSession.CanPause) previousPlayer.Pause();
                         previousPlayer.Source = null;
                     }
-                    finally { previousPlayer.Dispose(); }
+                    finally { PreviewMedia.Discard(previousPlayer); }
                 }
             }
             finally

@@ -80,7 +80,8 @@ button:focus-visible, a:focus-visible, select:focus-visible, textarea:focus-visi
 .site-idioma [role="status"] { position: absolute; inset-inline-end: 0; inset-block-start: 100%; min-inline-size: 145px; padding: 6px; background: var(--surface); border: 1px solid var(--stroke); }
 [dir="rtl"] .voltar-idioma { display: inline-block; transform: scaleX(-1); }
 [dir="rtl"] :is(.musica__rolagem, .foto-palco) { direction: ltr; }
-@media (max-width: 1100px) {
+/* Com onze itens, o menu só cabe ao lado da marca acima de 1400 px. */
+@media (max-width: 1400px) {
   .site-header { grid-template-columns: 1fr auto; }
   .site-header nav { grid-column: 1 / -1; grid-row: 2; overflow-x: auto; gap: 16px; }
   .site-header nav a { white-space: nowrap; }
@@ -1200,3 +1201,29 @@ audio.previa__midia { background: transparent; cursor: default; }
 .editor-documento { max-width: 1280px; margin: 0 auto; padding: 16px 20px 40px; }
 .editor-documento__titulo { font-size: 22px; margin: 4px 0; }
 .editor-documento__dica { margin: 0 0 10px; color: var(--text-muted); font-size: 14px; }
+
+/* Dublagem de vídeos (OpcoesDaDublagem) */
+.dublagem { display: grid; gap: 12px; margin: 12px 0; }
+.dublagem__qualidades { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; min-width: 0; }
+.dublagem__qualidade { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+.dublagem__qualidade small { display: block; margin-top: 2px; color: var(--text-muted); overflow-wrap: anywhere; }
+.requisitos { width: min(1080px, calc(100% - 40px)); margin: 48px auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.requisitos h2 { font-size: 26px; font-weight: 700; line-height: 1.2; }
+.requisitos h3 { font-size: 18px; font-weight: 700; color: var(--orange); }
+.requisitos ul { list-style: disc; padding-inline-start: 20px; display: grid; gap: 8px; }
+.requisitos__lugar { display: grid; gap: 8px; min-width: 0; margin-top: 12px; }
+.requisitos__rolagem { overflow-x: auto; min-width: 0; }
+.requisitos__rotulo { display: none; color: var(--text-muted); }
+.requisitos table { width: 100%; border-collapse: collapse; min-width: 640px; font-size: 15px; }
+.requisitos th, .requisitos td { text-align: start; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--stroke); }
+.requisitos thead th { color: var(--text-muted); font-weight: 600; }
+@media (max-width: 720px) {
+  .requisitos__rotulo { display: inline; }
+  .requisitos table { min-width: 0; }
+  .requisitos thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .requisitos__rolagem { position: relative; }
+  .requisitos tr, .requisitos td, .requisitos tbody th { display: block; border: 0; padding: 2px 0; }
+  .requisitos tr { border-bottom: 1px solid var(--stroke); padding: 12px 0; }
+}
+.dublagem__mais summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.dublagem__mais[open] { display: grid; gap: 10px; }

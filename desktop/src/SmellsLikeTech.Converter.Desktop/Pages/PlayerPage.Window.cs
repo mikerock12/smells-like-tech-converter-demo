@@ -126,6 +126,7 @@ public sealed partial class PlayerPage
     {
         var kind = StudioKind();
         ToStudio.Visibility = kind is null ? Visibility.Collapsed : Visibility.Visible;
+        Dub.Visibility = kind is LaunchRequest.Video or LaunchRequest.Music ? Visibility.Visible : Visibility.Collapsed;
         ToStudio.Content = Linguagem.T(kind switch
         {
             LaunchRequest.Music => "Abrir na Criação Musical",

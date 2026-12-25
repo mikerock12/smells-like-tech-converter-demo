@@ -1,6 +1,7 @@
 import { repeticoesValidas } from "@/packages/converter-core/repeticoes.mjs";
 import type { Ferramenta } from "@/packages/converter-core/catalogo.mjs";
 
+import { lerOpcoes } from "@/lib/dublagem/catalogo";
 import type { Opcoes } from "@/lib/converter/ferramentas";
 import { lerTempoEmSegundos } from "@/lib/converter/ferramentas";
 
@@ -61,6 +62,13 @@ export function opcoesDoPlugin(ferramenta: Ferramenta, opcoes: Opcoes): Record<s
       return { operation, Package: String(opcoes.pacote ?? "") };
     case "video.voice":
       return { operation, Package: String(opcoes.pacote ?? ""), OutputFormat: formato === "webm" ? "webm" : "mp4" };
+    case "video.dub": {
+      const d = lerOpcoes(opcoes.dublagem);
+      return {
+        operation, Language: d.idioma, Model: d.modelo, SourceLanguage: d.origem, SpeechModel: d.escuta, People: d.pessoas,
+        Background: d.fundo, KeepOriginal: d.manterOriginal, Subtitles: d.legenda, OutputFormat: formato,
+      };
+    }
     case "audio.restore":
       // As mesmas opções do navegador (JSON), lidas pelas mesmas regras no Windows.
       return { operation, Restoration: String(opcoes.restauracao ?? "") };

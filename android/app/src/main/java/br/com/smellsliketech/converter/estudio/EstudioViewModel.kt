@@ -13,6 +13,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import br.com.smellsliketech.converter.conversao.Andamento
 import br.com.smellsliketech.converter.conversao.ErroDeConversao
+import br.com.smellsliketech.converter.dublagem.DublagensDosEstudios
 import br.com.smellsliketech.converter.conversao.Resultado
 import br.com.smellsliketech.converter.conversao.ffmpeg.Ffmpeg
 import kotlinx.coroutines.CancellationException
@@ -95,6 +96,11 @@ class EstudioViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
         tocandoPrevia = !tocandoPrevia
     }
     var erro by mutableStateOf<String?>(null)
+    var avisoDaDublagem by mutableStateOf<String?>(null)
+    private val dublagens = object : DublagensDosEstudios.Estudio {
+        override suspend fun receber(chave: String, dublado: File, nome: String) = receberDublagem(chave, dublado, nome)
+        override fun avisar(mensagem: String) { avisoDaDublagem = mensagem }
+    }
     private var trabalho: Job? = null
     private var trabalhoDaPrevia: Job? = null
     private var andamento = Andamento()
@@ -189,6 +195,7 @@ class EstudioViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
     }
 
     init {
+        DublagensDosEstudios.ligar("video", dublagens)
         runCatching {
             val textoDoProjeto = lerAtomico(arquivoDoProjeto)
             if (textoDoProjeto != null) {
@@ -236,6 +243,8 @@ class EstudioViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
     /** Apaga o projeto e as cópias das mídias e volta ao começo do assistente. */
     fun novoProjeto() {
         trabalho?.cancel()
+        // A pasta das mídias sai junto: uma dublagem deste projeto não teria mais o vídeo.
+        if (DublagensDosEstudios.de("video") != null) DublagensDosEstudios.cancelar()
         trabalhoDaPrevia?.cancel()
         synchronized(travaDoSalvamento) {
             revisaoDoSalvamento++
@@ -408,6 +417,20 @@ class EstudioViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
         projeto = atual.copy(audios = atual.audios + audio)
         audioAberto = audio.id
         salvar()
+    }
+
+    /** Dubla o arquivo do clipe em segundo plano; no fim, todo clipe que o usa troca de arquivo (Desfazer volta). */
+    fun dublarClipe(clipe: Clipe, opcoes: String) = DublagensDosEstudios.iniciar(contexto, "video", clipe.arquivo, clipe.arquivo, infos[clipe.arquivo]?.nome ?: File(clipe.arquivo).name, opcoes,
+        File(clipe.arquivo).extension.lowercase().takeIf { it == "webm" || it == "mkv" } ?: "mp4", "Clipe dublado. Use Desfazer para voltar ao áudio original.")
+
+    private suspend fun receberDublagem(original: String, dublado: File, nome: String): Boolean {
+        if (projeto?.clipes?.none { it.arquivo == original } != false) return false
+        val destino = File(File(pasta, "midias").apply { mkdirs() }, "${UUID.randomUUID()}.${dublado.extension}")
+        withContext(Dispatchers.IO) { if (!dublado.renameTo(destino)) { dublado.copyTo(destino); dublado.delete() } }
+        infos[destino.absolutePath] = (infos[original] ?: InfoDaMidia(nome, null, null, null, true)).copy(nome = nome, temAudio = true)
+        falhaNoPlayerDireto = false
+        mudar { p -> p.copy(clipes = p.clipes.map { if (it.arquivo == original) it.copy(arquivo = destino.absolutePath) else it }) }
+        return true
     }
 
     fun adicionarCamada(uri: Uri, descartarAoAbrir: Boolean = false) = executar("Adicionando camada…") {
@@ -757,6 +780,7 @@ class EstudioViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
     private fun novoId(prefixo: String) = "$prefixo${UUID.randomUUID().toString().take(8)}"
 
     override fun onCleared() {
+        DublagensDosEstudios.desligar("video", dublagens)
         videoDaPrevia?.delete()
     }
 }

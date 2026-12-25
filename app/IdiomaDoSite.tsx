@@ -54,6 +54,17 @@ export function Texto({ mensagem, partes }: { mensagem: ReactNode; partes?: (str
   return typeof mensagem === "string" ? texto(mensagens, mensagem, partes) : mensagem;
 }
 
+/** Andamento com partes separadas por " · " e números no meio: "Criando as vozes · fala 3 de 12". */
+export function Andamento({ mensagem }: { mensagem: string }) {
+  const t = useTexto();
+  return mensagem.split(" · ").map((parte) => {
+    const numeros: string[] = [];
+    const molde = parte.replace(/\d+/g, (n) => `{${numeros.push(n) - 1}}`);
+    const frase = t(molde, ...numeros);
+    return frase === parte ? t(parte) : frase;
+  }).join(" · ");
+}
+
 export function AtributosTraduzidos({ atributos, children }: { atributos: string[]; children: ReactElement<Record<string, unknown>> }) {
   const t = useTexto();
   const localizados: Record<string, string> = {};

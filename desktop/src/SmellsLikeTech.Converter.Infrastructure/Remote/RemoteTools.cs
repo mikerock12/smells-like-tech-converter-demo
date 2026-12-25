@@ -149,7 +149,7 @@ internal static class PinnedUv
 /// <summary>O que vai para a máquina remota: o servidor de trabalho, o preparo e o uv.</summary>
 internal static class MotorPackage
 {
-    private static readonly byte[] Server = Resource("slt_motor.py");
+    internal static readonly byte[] Server = Resource("slt_motor.py");
     private static readonly byte[] Setup = Resource("instalar.sh");
 
     /// <summary>Muda quando qualquer arquivo muda: máquina com outra versão é preparada de novo.</summary>

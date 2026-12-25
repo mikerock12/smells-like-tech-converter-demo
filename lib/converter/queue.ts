@@ -58,7 +58,7 @@ interface InternalJob extends Job {
 export const FERRAMENTAS_DE_LOTE = new Set(["pdf.juntar", "imagem.para-pdf"]);
 
 /** Ferramentas que rodam na página, e não no worker. */
-const NA_PAGINA = new Set(["audio.converter", "audio.editar", "pdf.para-imagens", "pdf.para-texto", "imagem.ocr", "voz.narrar", "audio.separar-faixas", "video.voz", "audio.restaurar"]);
+const NA_PAGINA = new Set(["audio.converter", "audio.editar", "pdf.para-imagens", "pdf.para-texto", "imagem.ocr", "voz.narrar", "audio.separar-faixas", "video.voz", "video.dublar", "audio.dublar", "audio.restaurar"]);
 
 const NO_JOBS: Job[] = [];
 
@@ -370,6 +370,8 @@ export class Oficina {
         resultado = await (await import("./pagina/restaurar")).restaurar(contexto);
       } else if (job.ferramenta === "video.voz") {
         resultado = await (await import("./pagina/faixas")).vozDoVideo(contexto);
+      } else if (job.ferramenta === "video.dublar" || job.ferramenta === "audio.dublar") {
+        resultado = await (await import("./pagina/dublagem")).dublar(contexto);
       } else if (job.ferramenta === "voz.narrar") {
         resultado = await (await import("./pagina/narracao")).narrar(contexto);
       } else {

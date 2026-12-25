@@ -74,6 +74,7 @@ yarn-error.log*
 /android/artifacts/
 /packages/kokoro/model/
 /packages/kokoro/model-web/
+/packages/dublagem/windows/
 /android/app/src/main/assets/kokoro/
 /android/app/libs/*.aar
 /desktop/tests/**/TestResults/
@@ -86,3 +87,5 @@ yarn-error.log*
 /build/*
 !/build/*.ts
 /build/player-*.log
+
+__pycache__/

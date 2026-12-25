@@ -148,6 +148,11 @@ export default function PaginaDePrivacidade() {
             — uma consulta que não envia identificação alguma. Os registros de uso (logs) ficam na sua máquina e nunca
             contêm o conteúdo dos arquivos.
           </p>
+          <p>
+            Nos três apps, &quot;Denunciar conteúdo criado por IA&quot; envia somente quando você toca em enviar, e vai só o
+            motivo escolhido, o app e a versão, a qualidade da dublagem e o idioma. Nenhum arquivo, texto ou identificação
+            acompanha a denúncia, que chega por e-mail à nossa equipe.
+          </p>
         </section>
 
         <section className="plugin-page__secao">
@@ -261,7 +266,7 @@ export default function PaginaDePrivacidade() {
             <br />
             Dúvidas e pedidos sobre dados: <a className="converter__link" href="mailto:converter@smellsliketech.com.br">converter@smellsliketech.com.br</a>.
           </p>
-          <p>Última atualização: 23 de dezembro de 2026.</p>
+          <p>Última atualização: 24 de dezembro de 2026.</p>
         </section>
       </main>
       <SiteFooter />

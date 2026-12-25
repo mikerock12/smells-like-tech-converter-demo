@@ -140,7 +140,8 @@ public sealed class PacotesDeIdioma
         if (pacote is null || pacote.Versao != Indice.Versao || pacote.Idioma != idioma.Id || pacote.Mensagens is null)
             throw new InvalidDataException("Pacote de idioma incompatível.");
         if (MensagensDoPlayer.Value.TryGetValue(idioma.Id, out var adicionais))
-            foreach (var (original, traducao) in adicionais) pacote.Mensagens.TryAdd(original, traducao);
+            // Os textos do app são revisados depois do pacote distribuído, então valem sobre ele.
+            foreach (var (original, traducao) in adicionais) pacote.Mensagens[original] = traducao;
         return pacote;
     }
 

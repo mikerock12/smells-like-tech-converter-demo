@@ -88,6 +88,8 @@ enum class Ferramenta(val titulo: String, val tipo: Tipo, val formatos: List<Str
     VIDEO_TRANSCREVER("Transcrever (Whisper)", Tipo.VIDEO, listOf("txt")),
     // Experimental: tira a voz e mantém o resto, ou só a voz, sem recodificar a imagem.
     VIDEO_VOZ("Tirar ou isolar a voz (experimental)", Tipo.VIDEO, listOf("mp4")),
+    // Troca o idioma das falas e mantém a música e os efeitos; a imagem não é recodificada.
+    VIDEO_DUBLAR("Dublar o vídeo", Tipo.VIDEO, listOf("mp4", "mkv", "webm", "m4a", "mp3", "wav")),
 
     AUDIO_CONVERTER("Converter áudio", Tipo.AUDIO, AUDIO),
     AUDIO_CORTAR("Cortar áudio", Tipo.AUDIO, AUDIO),
@@ -95,6 +97,8 @@ enum class Ferramenta(val titulo: String, val tipo: Tipo, val formatos: List<Str
     AUDIO_TRANSCREVER("Transcrever (Whisper)", Tipo.AUDIO, listOf("txt")),
     // Experimental: Spleeter ou RoFormer, as combinações e os efeitos escolhidos, num .zip.
     AUDIO_SEPARAR_FAIXAS("Separar faixas em .zip (experimental)", Tipo.AUDIO, listOf("zip")),
+    // Podcasts, entrevistas e gravações: o mesmo da dublagem de vídeo, só com o som.
+    AUDIO_DUBLAR("Dublar o áudio", Tipo.AUDIO, listOf("m4a", "mp3", "wav")),
     // Experimental: diagnóstico e reparo (zumbido, estalos, recorte, chiado) no núcleo nativo.
     AUDIO_RESTAURAR("Restaurar áudio com IA (experimental)", Tipo.AUDIO, listOf("wav", "flac", "mp3")),
 
@@ -117,6 +121,10 @@ enum class Ferramenta(val titulo: String, val tipo: Tipo, val formatos: List<Str
 
     val transcreve: Boolean get() = this == VIDEO_TRANSCREVER || this == AUDIO_TRANSCREVER
     val narra: Boolean get() = this in setOf(TEXTO_NARRAR, LEGENDA_NARRAR, PDF_NARRAR, DOCUMENTO_NARRAR, IMAGEM_NARRAR)
+
+    /** Quem calcula o próprio tempo restante: a porcentagem sozinha não serve para estimar. */
+    val estimaSozinha: Boolean get() = narra || dubla
+    val dubla: Boolean get() = this == VIDEO_DUBLAR || this == AUDIO_DUBLAR
 
     /** As escolhas com que a ferramenta abre: a saída mais útil e os ajustes de cada uma. */
     fun opcoesPadrao(): Opcoes = when (this) {
@@ -234,6 +242,8 @@ data class Opcoes(
     val pacote: String = "",
     /** Restaurar áudio: as opções do restaurador (JSON, o mesmo do site e do Windows). */
     val restauracao: String = "",
+    /** Dublar vídeo: idioma, qualidade e ajustes (JSON, o mesmo do site; OpcoesDaDublagem). */
+    val dublagem: String = "",
 )
 
 /** As listas permitidas, iguais às do aplicativo para Windows. */

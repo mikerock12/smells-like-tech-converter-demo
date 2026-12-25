@@ -34,7 +34,7 @@ object Kokoro {
         else -> throw ErroDeConversao("Escolha Dora, Alex ou Santa do Kokoro-82M.")
     }
 
-    private fun preparar(context: Context): File {
+    internal fun preparar(context: Context): File {
         val destino = File(context.filesDir, "kokoro-82m-v1-fp32-ptbr")
         val pronto = File(destino, ".pronto-1")
         if (!pronto.exists()) {

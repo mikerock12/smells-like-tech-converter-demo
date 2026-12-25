@@ -7,6 +7,7 @@ using SmellsLikeTech.Converter.Core.Abstractions;
 using SmellsLikeTech.Converter.Core.Batch;
 using SmellsLikeTech.Converter.Core.Jobs;
 using SmellsLikeTech.Converter.Core.Media;
+using SmellsLikeTech.Converter.Core.Options;
 using SmellsLikeTech.Converter.Desktop.Controls;
 using SmellsLikeTech.Converter.Desktop.Services;
 using SmellsLikeTech.Converter.Desktop.ViewModels;
@@ -33,6 +34,8 @@ public sealed partial class BatchPage : Page
         // Ir até a fila e voltar não pode apagar um lote que a pessoa acabou de montar.
         NavigationCacheMode = NavigationCacheMode.Required;
         Loaded += OnLoaded;
+        Loaded += (_, _) => { if (App.Services.Remote is { } motor) motor.Changed += OnRemoteChanged; RefreshRemote(); };
+        Unloaded += (_, _) => { if (App.Services.Remote is { } motor) motor.Changed -= OnRemoteChanged; };
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -62,6 +65,11 @@ public sealed partial class BatchPage : Page
             var start = TimeSpan.FromTicks(range.StartUs * 10);
             var duration = TimeSpan.FromTicks((range.EndUs - range.StartUs) * 10);
             foreach (var card in cards) card.ApplyInitialRange(start, duration);
+        }
+        if (AskForMusicFolder)
+        {
+            AskForMusicFolder = false;
+            await PickFolderAsync(sameVolume: true);
         }
     }
 
@@ -102,13 +110,15 @@ public sealed partial class BatchPage : Page
 
             var items = await e.DataView.GetStorageItemsAsync();
             var paths = items.OfType<StorageFile>().Select(file => file.Path).ToList();
-            if (paths.Count == 0)
+            var folders = items.OfType<StorageFolder>().Select(folder => folder.Path).Where(path => path.Length > 0).ToList();
+            if (paths.Count == 0 && folders.Count == 0)
             {
-                ShowStatus("Solte arquivos (pastas ainda não são aceitas).", InfoBarSeverity.Warning);
+                ShowStatus("Esse conteúdo não é um arquivo do computador.", InfoBarSeverity.Warning);
                 return;
             }
 
-            await AddAsync(paths);
+            if (paths.Count > 0) await AddAsync(paths);
+            foreach (var folder in folders) await AddFolderAsync(folder, sameVolume: false);
         }
         catch (Exception exception)
         {
@@ -161,33 +171,47 @@ public sealed partial class BatchPage : Page
     {
         var conhecidos = files.Select(file => file.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var recusados = new List<string>();
-        var novos = 0;
+        var candidatos = paths.Where(path => !conhecidos.Contains(path)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
-        foreach (var path in paths)
+        // Uma playlist tem centenas de músicas: quatro leituras por vez, com a contagem à vista.
+        var lidos = new MediaInfo?[candidatos.Count];
+        var feitos = 0;
+        FilesButton.IsEnabled = FolderButton.IsEnabled = VolumeButton.IsEnabled = ClearButton.IsEnabled = ConvertButton.IsEnabled = false;
+        try
         {
-            if (conhecidos.Contains(path))
+            await Parallel.ForEachAsync(Enumerable.Range(0, candidatos.Count), new ParallelOptions { MaxDegreeOfParallelism = 4 }, async (i, token) =>
             {
-                continue;
-            }
+                try
+                {
+                    lidos[i] = await App.Services.Inspector.InspectAsync(candidatos[i], token);
+                }
+                catch (ConversionException exception)
+                {
+                    lock (recusados) recusados.Add($"{Path.GetFileName(candidatos[i])} — {exception.Message}");
+                }
 
-            try
-            {
-                var info = await App.Services.Inspector.InspectAsync(path, CancellationToken.None);
-                files.Add(info);
-                conhecidos.Add(info.Path);
-                novos++;
-            }
-            catch (ConversionException exception)
-            {
-                recusados.Add($"{Path.GetFileName(path)} — {exception.Message}");
-            }
+                var agora = Interlocked.Increment(ref feitos);
+                if (candidatos.Count > 8 && agora % 4 == 0)
+                    DispatcherQueue.TryEnqueue(() => { if (feitos < candidatos.Count) SummaryText.Text = Linguagem.T("Lendo os arquivos: {0} de {1}", $"{agora}", $"{candidatos.Count}"); });
+            });
+        }
+        finally
+        {
+            FilesButton.IsEnabled = FolderButton.IsEnabled = VolumeButton.IsEnabled = true;
+        }
+
+        var novos = 0;
+        foreach (var info in lidos.OfType<MediaInfo>().Where(info => conhecidos.Add(info.Path)))
+        {
+            files.Add(info);
+            novos++;
         }
 
         App.Services.Log.Write(LogChannel.App, $"Lote: {novos} arquivo(s) adicionado(s), {recusados.Count} recusado(s).");
 
         RejectedBar.IsOpen = recusados.Count > 0;
         RejectedBar.Title = recusados.Count == 1 ? "1 arquivo não entrou" : $"{recusados.Count} arquivos não entraram";
-        RejectedBar.Message = string.Join(Environment.NewLine, recusados);
+        RejectedBar.Message = string.Join(Environment.NewLine, recusados.Take(12)) + (recusados.Count > 12 ? Environment.NewLine + "…" : "");
 
         Rebuild();
 
@@ -227,6 +251,7 @@ public sealed partial class BatchPage : Page
         }
 
         UpdateHeader(groups);
+        RefreshRemote();
     }
 
     private void UpdateHeader(IReadOnlyList<BatchGroup> groups)
@@ -247,6 +272,7 @@ public sealed partial class BatchPage : Page
     private void OnClear(object sender, RoutedEventArgs e)
     {
         files.Clear();
+        places.Clear();
         RejectedBar.IsOpen = false;
         StatusBar.IsOpen = false;
         Rebuild();
@@ -275,9 +301,9 @@ public sealed partial class BatchPage : Page
         }
     }
 
-    private void OnConvertAll(object sender, RoutedEventArgs e)
+    private async void OnConvertAll(object sender, RoutedEventArgs e)
     {
-        var destino = string.IsNullOrWhiteSpace(outputDirectory) ? App.Services.OutputDirectory : outputDirectory;
+        var remoto = RemotePanel.Visibility == Visibility.Visible && RemoteSwitch.IsOn;
         List<ConversionJob> jobs = [];
 
         // Monta e valida tudo antes de enfileirar qualquer coisa: meia fila enviada e
@@ -286,7 +312,7 @@ public sealed partial class BatchPage : Page
         {
             foreach (var card in cards)
             {
-                jobs.AddRange(card.BuildJobs(destino));
+                jobs.AddRange(card.BuildJobs(DirectoryFor, remoto));
             }
         }
         catch (ConversionException exception)
@@ -306,6 +332,8 @@ public sealed partial class BatchPage : Page
             ShowStatus(licenca, InfoBarSeverity.Warning);
             return;
         }
+
+        if (remoto && jobs.Any(job => RemoteConversion.IsRemote(job.Options)) && !await RemoteReadyAsync()) return;
 
         var enfileirados = 0;
         var falhas = new List<string>();
@@ -331,6 +359,7 @@ public sealed partial class BatchPage : Page
         }
 
         files.Clear();
+        places.Clear();
         Rebuild();
         ShowStatus($"{enfileirados} arquivo(s) entraram na fila.", InfoBarSeverity.Success);
 

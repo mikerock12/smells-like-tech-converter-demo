@@ -62,6 +62,17 @@ internal object LegendasSalvas {
         return File(pasta(context), chave(tamanho) { requireNotNull(context.contentResolver.openInputStream(uri)) } + ".json")
     }
 
+    /** As falas no idioma do vídeo que a pessoa salvou, já sincronizadas; nulo se só houver traduções ou nada. */
+    suspend fun falasOriginais(context: Context, uri: Uri): List<Fala>? = withContext(Dispatchers.IO) {
+        runCatching {
+            if (pasta(context).list().isNullOrEmpty()) return@runCatching null
+            val texto = arquivo(context, uri).takeIf { it.isFile }?.readText() ?: return@runCatching null
+            val trilhas = JSONObject(texto).getJSONArray("trilhas")
+            val original = (0 until trilhas.length()).map(trilhas::getJSONObject).firstOrNull { !it.optBoolean("traduzida") } ?: return@runCatching null
+            ler(texto)[original.getInt("trilha")]?.let { t -> t.falas.map { Fala(t.ajuste.aplicar(it.inicio), t.ajuste.aplicar(it.fim), it.texto) } }
+        }.getOrNull()
+    }
+
     suspend fun salvar(context: Context, uri: Uri, sessao: SessaoDeLegendas) {
         val texto = escrever(sessao.trilhas.toList()) { it.nome.contains(traduz("Tradução para o português")) }
         withContext(Dispatchers.IO) {

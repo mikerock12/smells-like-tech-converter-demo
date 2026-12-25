@@ -27,6 +27,18 @@ const site: Componente[] = [
   { nome: "React", uso: "a interface", licenca: "MIT", link: "https://github.com/facebook/react" },
 ];
 
+/** A dublagem é a mesma nos três aplicativos. */
+const dublagem: Componente[] = [
+  { nome: "llama.cpp, ggml e wllama", uso: "motor da dublagem", licenca: "MIT", link: "https://github.com/ggml-org/llama.cpp" },
+  { nome: "Hy-MT3 1.8B (Tencent)", uso: "tradução das falas", licenca: "Apache-2.0", link: "https://huggingface.co/tencent/Hy-MT3-1.8B" },
+  { nome: "Qwen3-ASR 0.6B (Qwen)", uso: "escuta das falas", licenca: "Apache-2.0", link: "https://huggingface.co/Qwen/Qwen3-ASR-0.6B" },
+  { nome: "CAM++ (3D-Speaker)", uso: "descobre quem fala", licenca: "Apache-2.0", link: "https://github.com/modelscope/3D-Speaker" },
+  { nome: "Supertonic 3 (Supertone)", uso: "vozes prontas", licenca: "MIT e BigScience Open RAIL-M, com regras de uso", link: "/modelos/dublagem-supertonic-licenca.txt" },
+  { nome: "ZONOS3-Mini (Zyphra)", uso: "imita a voz original", licenca: "Apache-2.0", link: "https://huggingface.co/Zyphra/ZONOS3-Mini" },
+  { nome: "VoxCPM2 (OpenBMB)", uso: "qualidade máxima, no Windows, na VPS ou no Colab", licenca: "Apache-2.0", link: "https://huggingface.co/openbmb/VoxCPM2" },
+  { nome: "ACE-Step 1.5 (ACE Studio e StepFun)", uso: "música cantada (experimental), no Windows, na VPS ou no Colab", licenca: "MIT", link: "https://huggingface.co/ACE-Music/Ace-Step1.5" },
+];
+
 const android: Componente[] = [
   { nome: "FFmpeg 8.1.3", uso: "vídeo, áudio e o motor da transcrição", licenca: "LGPL-2.1+", link: "https://ffmpeg.org" },
   { nome: "whisper.cpp 1.9.4 e ggml", uso: "transcrição no aparelho", licenca: "MIT", link: "https://github.com/ggml-org/whisper.cpp" },
@@ -85,6 +97,14 @@ export default function PaginaDoCodigoAberto() {
           <h2 className="panel__title"><Texto mensagem={"No site"} /></h2>
           <p><Texto mensagem={"Rodam no seu navegador: os arquivos não saem do aparelho."} /></p>
           <Lista itens={site} />
+        </section>
+
+        <section className="plugin-page__secao">
+          <h2 className="panel__title"><Texto mensagem={"Na dublagem"} /></h2>
+          <Lista itens={dublagem} />
+          <p><Texto mensagem={"Os modelos são baixados só quando você usa a dublagem. As vozes prontas têm regras de uso, como não se passar por outra pessoa e avisar que a voz é gerada por IA."} />{" "}
+            <a href="/modelos/dublagem-creditos.txt"><Texto mensagem={"Créditos e regras de uso da dublagem"} /></a>
+          </p>
         </section>
 
         <section className="plugin-page__secao">

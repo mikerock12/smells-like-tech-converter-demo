@@ -16,6 +16,9 @@ public static class OperationIds
 
     public const string AudioConvert = "audio.convert";
 
+    /// <summary>Deixar músicas no mesmo volume, medindo cada uma (pasta de playlist).</summary>
+    public const string AudioNormalize = "audio.normalize";
+
     public const string SpeechTranscribe = "speech.transcribe";
     public const string SpeechSynthesize = "speech.synthesize";
 
@@ -36,6 +39,9 @@ public static class OperationIds
     // Separar faixas no conversor (experimental): áudio vira .zip, vídeo perde ou mantém só a voz.
     public const string MusicStemsPackage = "music.stemsPackage";
     public const string VideoVoice = "video.voice";
+
+    /// <summary>Dublagem: falas em outro idioma sobre a música e os efeitos originais.</summary>
+    public const string VideoDub = "video.dub";
 
     /// <summary>Restaurar áudio com IA (experimental): diagnóstico e reparo conservador no núcleo nativo.</summary>
     public const string AudioRestore = "audio.restore";

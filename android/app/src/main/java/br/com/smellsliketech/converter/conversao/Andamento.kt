@@ -1,5 +1,6 @@
 package br.com.smellsliketech.converter.conversao
 
+import br.com.smellsliketech.converter.traduz
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -42,12 +43,13 @@ class Andamento(private val relogioMs: () -> Long = { System.nanoTime() / 1_000_
     companion object {
         /** "faltam cerca de 2 min", "faltam cerca de 1 h 10 min", "quase pronto". */
         fun descrever(segundos: Int): String = when {
-            segundos <= 5 -> "quase pronto"
-            segundos < 60 -> "faltam cerca de ${(ceil(segundos / 5.0) * 5).toInt()} s"
-            segundos < 3600 -> "faltam cerca de ${ceil(segundos / 60.0).toInt()} min"
+            segundos <= 5 -> traduz("quase pronto")
+            segundos < 60 -> traduz("faltam cerca de {0} s", (ceil(segundos / 5.0) * 5).toInt())
+            segundos < 3600 -> traduz("faltam cerca de {0} min", ceil(segundos / 60.0).toInt())
             else -> {
                 val minutos = ceil(segundos / 60.0).toInt()
-                "faltam cerca de ${minutos / 60} h" + if (minutos % 60 != 0) " ${minutos % 60} min" else ""
+                if (minutos % 60 == 0) traduz("faltam cerca de {0} h", minutos / 60)
+                else traduz("faltam cerca de {0} h {1} min", minutos / 60, minutos % 60)
             }
         }
     }
@@ -57,8 +59,8 @@ class Andamento(private val relogioMs: () -> Long = { System.nanoTime() / 1_000_
 fun textoDoAndamento(porcentagem: Int, restante: Int?): String {
     val tempo = restante?.let { Andamento.descrever(it) }
     return when {
-        porcentagem <= 0 && tempo == null -> "Preparando…"
-        porcentagem <= 0 -> "Preparando… · $tempo"
+        porcentagem <= 0 && tempo == null -> traduz("Preparando…")
+        porcentagem <= 0 -> "${traduz("Preparando…")} · $tempo"
         tempo == null -> "$porcentagem%"
         else -> "$porcentagem% · $tempo"
     }

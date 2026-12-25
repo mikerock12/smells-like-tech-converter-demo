@@ -1,6 +1,6 @@
 "use client";
 
-import { Texto } from "@/app/IdiomaDoSite";
+import { Andamento, Texto } from "@/app/IdiomaDoSite";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { canReturnPlayerSubtitle, offerPlayerFile, returnPlayerSubtitle } from "@/lib/player/handoff";
@@ -128,8 +128,8 @@ function JobRow({ job, canOpenPlayer, onCancel, onRemove, onRetry }: { job: Job;
           <div className="progress" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
             <div className="progress__bar" style={{ width: `${percent}%` }} />
             <span className="progress__label">
-              {(job.status === "pending" ? <Texto mensagem={"na fila"} /> : <Texto mensagem={job.etapa} />)} {job.status === "running" ? `${percent}%` : ""}
-              {job.status === "running" && job.segundosRestantes !== null ? <> · {tempoRestante(job.segundosRestantes)}</> : null}
+              {(job.status === "pending" ? <Texto mensagem={"na fila"} /> : <Andamento mensagem={job.etapa} />)} {job.status === "running" ? `${percent}%` : ""}
+              {job.status === "running" && job.segundosRestantes !== null ? <> · <Andamento mensagem={tempoRestante(job.segundosRestantes) ?? ""} /></> : null}
             </span>
           </div>
         )}
@@ -250,9 +250,9 @@ function PluginRow({ item, cliente, canOpenPlayer, onCancel, onRemove }: { item:
           <div className="progress" role="progressbar" aria-valuenow={porcento} aria-valuemin={0} aria-valuemax={100}>
             <div className="progress__bar" style={{ width: `${porcento}%` }} />
             <span className="progress__label">
-              {(trabalho ? `${trabalho.etapa} ${porcento}%` : <Texto mensagem={"enviando ao plugin"} />)}
+              {(trabalho ? <><Andamento mensagem={trabalho.etapa} /> {porcento}%</> : <Texto mensagem={"enviando ao plugin"} />)}
               {trabalho?.velocidade ? ` · ${trabalho.velocidade.toFixed(1)}×` : ""}
-              {tempoRestante(trabalho?.segundosRestantes) ? ` · ${tempoRestante(trabalho?.segundosRestantes)}` : ""}
+              {tempoRestante(trabalho?.segundosRestantes) ? <> · <Andamento mensagem={tempoRestante(trabalho?.segundosRestantes) ?? ""} /></> : ""}
             </span>
           </div>
         )}

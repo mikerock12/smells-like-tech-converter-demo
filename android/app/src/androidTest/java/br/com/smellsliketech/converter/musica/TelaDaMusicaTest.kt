@@ -118,6 +118,43 @@ class TelaDaMusicaTest {
         }
     }
 
+    @Test fun dublagemEntraNumaFaixaNovaESilenciaOOriginal() {
+        val biblioteca = BibliotecaDaMusica(contexto)
+        val p = Musica.projetoDoModelo("vazio", "projeto-dublagem", "Entrevista")
+        val clipe = ClipeMusical("clipe-fala", "fala", 4800, 0, 48000, nome = "Fala")
+        val projeto = p.copy(midias = listOf(MidiaMusical("fala", "Fala.wav", "wav", 48000, 1, 48000)), faixas = listOf(p.faixas[0].copy(nome = "Entrevista", clipes = listOf(clipe))))
+        EscritorDeWav(biblioteca.midia(p.id, "fala"), 1, 48000).use { it.escrever(FloatArray(48000)) }
+        biblioteca.salvar(projeto)
+        lateinit var modelo: MusicaViewModel
+        i.runOnMainSync { modelo = MusicaViewModel(app); modelo.abrir(biblioteca.ler(p.id)) }
+        val atividade = i.startActivitySync(Intent().setClassName(contexto.packageName, "br.com.smellsliketech.converter.EditorDeTesteActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as ComponentActivity
+        try {
+            i.runOnMainSync { atividade.setContent { TemaDoConverter { TelaDaMusica(modelo, true, {}, {}) } } }
+            tocar("Dublar")
+            no("Dublar para outro idioma (experimental)")
+            no("Entrevista · Fala")
+            fotografar("musica-dublar.png")
+            // O resultado de verdade é provado em DublagemNoAparelhoTest: aqui entra um WAV pronto.
+            val dublado = File(contexto.cacheDir, "dublado-teste.wav")
+            EscritorDeWav(dublado, 1, 44100).use { it.escrever(FloatArray(44100 / 2)) }
+            val entrou = kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.Main) { modelo.receberDublagem("${p.id}/clipe-fala", dublado, "Fala-pt.wav") }
+            assertTrue(entrou)
+            val q = modelo.projeto!!
+            assertEquals(listOf("Entrevista", "dublada_Entrevista"), q.faixas.map { it.nome })
+            assertTrue(q.faixas[0].clipes.single().mudo)
+            val novo = q.faixas[1].clipes.single()
+            assertEquals(4800L, novo.inicio)
+            assertEquals(24000.0, novo.duracao.toDouble(), 60.0)
+            i.runOnMainSync { modelo.desfazer() }
+            assertEquals(1, modelo.projeto!!.faixas.size)
+            assertEquals(false, kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.Main) { modelo.receberDublagem("outro/clipe-fala", dublado, "x") })
+        } finally {
+            i.runOnMainSync { modelo.fechar() }
+            biblioteca.apagar(p.id)
+            atividade.finish()
+        }
+    }
+
     @Test fun listaApareceAoEntrarESaidaPerguntaSemSalvar() {
         val biblioteca = BibliotecaDaMusica(contexto)
         val salvo = Musica.projetoDoModelo("vazio", "projeto-lista", "Projeto que estava salvo")

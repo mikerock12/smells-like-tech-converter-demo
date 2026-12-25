@@ -244,6 +244,17 @@ class OficinaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
         }
     }
 
+    /** O botão Dublar do Player: o vídeo ou o áudio entra na lista com a dublagem escolhida. */
+    fun adicionarParaDublar(uri: Uri) {
+        br.com.smellsliketech.converter.player.CoordenadorDeHandoff.consumir("converter")
+        adicionar(listOf(uri))
+        when (entradas.lastOrNull { it.uri == uri }?.tipo) {
+            Tipo.VIDEO -> ferramentaDoTipo[Tipo.VIDEO] = Ferramenta.VIDEO_DUBLAR
+            Tipo.AUDIO -> ferramentaDoTipo[Tipo.AUDIO] = Ferramenta.AUDIO_DUBLAR
+            else -> Unit
+        }
+    }
+
     /** Devolve uma exportação à fila do SLT Player sem substituir o arquivo original. */
     fun retornarExportacaoAoPlayer(uri: Uri, nome: String) {
         br.com.smellsliketech.converter.player.CoordenadorDeHandoff.oferecerRetornoAoPlayer(uri, nome)
@@ -320,6 +331,7 @@ class OficinaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
             }
         }
         val trabalho = Trabalho(UUID.randomUUID().toString(), ferramenta.titulo, grupo.map { it.nome })
+        trabalho.avisarNoFim = ferramenta.dubla
         RecuperacaoDeTrabalho.obter(contexto).registrarConversao(
             id = trabalho.id,
             ferramenta = ferramenta,
@@ -340,7 +352,7 @@ class OficinaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
         fila.enfileirar(trabalho, midia = ferramenta.narra || ferramenta.tipo in setOf(Tipo.AUDIO, Tipo.VIDEO, Tipo.IMAGEM), uris = grupo.map { it.uri }) {
             Motor.executar(contexto, ferramenta, grupo, opcoes,
                 aoEstimarNarracao = { restante, etapa -> fila.estimar(trabalho, restante, etapa) },
-            ) { parcial -> avancar(trabalho, parcial, estimar = !ferramenta.narra) }
+            ) { parcial -> avancar(trabalho, parcial, estimar = !ferramenta.estimaSozinha) }
         }
     }
 

@@ -172,4 +172,25 @@ public class BatchTests
         Kind = MediaKind.Document,
         SizeBytes = 120_000
     };
+
+    [Fact]
+    public void Folder_KeepsSubfoldersAndSkipsAnEarlierResult()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "slt-pasta-" + Guid.NewGuid().ToString("N"), "Rock");
+        try
+        {
+            foreach (var file in new[] { "b.mp3", "a.flac", "capa.jpg", "lista.xyz", @"Ao vivo\c.ogg", @"Ao vivo - mesmo volume\c.ogg" })
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(root, file))!);
+                File.WriteAllText(Path.Combine(root, file), "");
+            }
+            Assert.Equal(["a.flac", @"Ao vivo\c.ogg", "b.mp3"], BatchFolder.Files(root, onlyAudio: true).Select(f => Path.GetRelativePath(root, f)));
+            Assert.Equal(4, BatchFolder.Files(root, onlyAudio: false).Count);
+            Assert.Equal(@"Rock - mesmo volume\Ao vivo", BatchFolder.RelativeOutput(root, Path.Combine(root, "Ao vivo", "c.ogg"), true));
+            Assert.Equal("Rock", BatchFolder.RelativeOutput(root + @"\", Path.Combine(root, "b.mp3"), false));
+            Assert.Equal(Path.GetDirectoryName(root), BatchFolder.OutputBeside(root + @"\"));
+            Assert.Equal(@"D:\", BatchFolder.OutputBeside(@"D:\"));
+        }
+        finally { Directory.Delete(Path.GetDirectoryName(root)!, true); }
+    }
 }

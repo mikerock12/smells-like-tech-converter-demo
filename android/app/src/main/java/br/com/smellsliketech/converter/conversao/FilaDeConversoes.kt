@@ -35,6 +35,8 @@ class Trabalho(val id: String, val titulo: String, val arquivos: List<String>) {
     internal var aoCancelar: (() -> Unit)? = null
     /** Tela que o toque na notificação abre; sem ela, a tela inicial do Converter. */
     internal var abrir: Intent? = null
+    /** Trabalho demorado: com o app fora da frente, uma notificação diz que terminou ou por que parou. */
+    internal var avisarNoFim = false
 }
 
 class FilaDeConversoes private constructor(private val contexto: Context) {
@@ -104,6 +106,7 @@ class FilaDeConversoes private constructor(private val contexto: Context) {
     }
 
     private fun terminar(trabalho: Trabalho, erro: String?) {
+        if (trabalho.avisarNoFim && erro != "Cancelada.") AvisoDeConclusao.mostrar(contexto, trabalho.titulo, erro ?: trabalho.arquivos.joinToString(), erro == null, trabalho.abrir)
         trabalho.erro = erro
         trabalho.restante = null
         trabalho.terminado = true
@@ -171,6 +174,7 @@ class FilaDeConversoes private constructor(private val contexto: Context) {
 
     fun concluirExterno(trabalho: Trabalho, erro: String? = null) {
         if (trabalho.terminado) return
+        if (trabalho.avisarNoFim && erro != "Cancelada.") AvisoDeConclusao.mostrar(contexto, trabalho.titulo, erro ?: "Concluído", erro == null, trabalho.abrir)
         trabalho.erro = erro
         trabalho.restante = null
         trabalho.terminado = true

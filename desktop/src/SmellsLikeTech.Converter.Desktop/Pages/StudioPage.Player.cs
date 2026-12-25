@@ -9,6 +9,7 @@ using SmellsLikeTech.Converter.Core.Jobs;
 using SmellsLikeTech.Converter.Core.Studio;
 using Windows.Media.Core;
 using Windows.Media.Playback;
+using SmellsLikeTech.Converter.Desktop.Services;
 
 namespace SmellsLikeTech.Converter.Desktop.Pages;
 
@@ -350,16 +351,19 @@ public sealed partial class StudioPage
         previewBuild?.Cancel();
         StopPlayback(keepPosition: true);
         PreviewPlayer.SetMediaPlayer(null);
-        previewPlayer?.Dispose();
+        var closed = previewPlayer is null ? Task.CompletedTask : PreviewMedia.Discard(previewPlayer);
         previewPlayer = null;
-        ForgetPreviewVideo();
+        ForgetPreviewVideo(closed);
     }
 
-    private void ForgetPreviewVideo()
+    /// <summary>A pasta só pode ser apagada depois que o player soltar o arquivo.</summary>
+    private void ForgetPreviewVideo(Task? closed = null)
     {
         if (previewVideo is not null)
         {
-            TryDeleteFolder(Path.GetDirectoryName(previewVideo)!);
+            var folder = Path.GetDirectoryName(previewVideo)!;
+            if (closed is null) TryDeleteFolder(folder);
+            else closed.ContinueWith(_ => TryDeleteFolder(folder), TaskScheduler.Default);
         }
 
         previewVideo = null;

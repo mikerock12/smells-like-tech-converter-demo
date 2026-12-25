@@ -1,6 +1,6 @@
 "use client";
 
-import { ALL_FORMATS, AudioSample, AudioSampleSink, AudioSampleSource, BlobSource, BufferSource, BufferTarget, EncodedPacketSink, EncodedVideoPacketSource, Input, MkvOutputFormat, Mp4OutputFormat, Output, WebMOutputFormat, type InputAudioTrack } from "mediabunny";
+import { ALL_FORMATS, AudioSample, AudioSampleSink, AudioSampleSource, BlobSource, BufferSource, BufferTarget, EncodedAudioPacketSource, EncodedPacketSink, EncodedVideoPacketSource, Input, MkvOutputFormat, Mp4OutputFormat, Output, TextSubtitleSource, WebMOutputFormat, type InputAudioTrack } from "mediabunny";
 
 import { caudaEmQuadros, fonteDaMemoria, Misturador, type FonteDeAudio } from "@/packages/converter-core/musica-mixer.mjs";
 import { FORMATOS_DE_EXPORTACAO, masterizar } from "@/packages/converter-core/musica-master.mjs";
@@ -227,7 +227,7 @@ async function lerPeloWebAudio(arquivo: Blob, taxaDesejada: number, inicio: numb
  * Lê a trilha do vídeo inteira. O WebCodecs vem primeiro; se ele não decodifica o codec
  * (Chromium sem codecs proprietários, alguns Linux) ou não devolve nada, o Web Audio lê.
  */
-async function lerTrilha(arquivo: Blob, contexto: ContextoDoMotor): Promise<Trilha> {
+export async function lerTrilha(arquivo: Blob, contexto: ContextoDoMotor): Promise<Trilha> {
   const input = new Input({ source: new BlobSource(arquivo), formats: ALL_FORMATS });
   try {
     const trilha = await input.getPrimaryAudioTrack();
@@ -260,8 +260,9 @@ async function lerTrilha(arquivo: Blob, contexto: ContextoDoMotor): Promise<Tril
  * e o áudio é codificado aqui (AAC no MP4/MKV, Opus no WebM). Não depende de o navegador
  * decodificar o áudio original, e o AAC tem recurso em WebAssembly.
  */
-async function juntar(arquivo: Blob, extensao: "mp4" | "mkv" | "webm", esq: Float32Array, dir: Float32Array, taxa: number, inicio: number,
-                      progresso: (f: number) => void, cancelado: () => boolean) {
+export async function juntar(arquivo: Blob, extensao: "mp4" | "mkv" | "webm", esq: Float32Array, dir: Float32Array, taxa: number, inicio: number,
+                      progresso: (f: number) => void, cancelado: () => boolean,
+                      extras: { idioma?: string; titulo?: string; comentario?: string; original?: boolean; legenda?: string } = {}) {
   const codecDoAudio = extensao === "webm" ? "opus" as const : "aac" as const;
   const wasm = codecDoAudio === "aac" ? await garantirAac({ numberOfChannels: 2, sampleRate: taxa, bitrate: 192_000 }) : false;
   const input = new Input({ source: new BlobSource(arquivo), formats: ALL_FORMATS });
@@ -274,8 +275,27 @@ async function juntar(arquivo: Blob, extensao: "mp4" | "mkv" | "webm", esq: Floa
     const imagem = new EncodedVideoPacketSource(video.codec);
     output.addVideoTrack(imagem, { rotation: video.rotation });
     const som = new AudioSampleSource({ codec: codecDoAudio, bitrate: 192_000 });
-    output.addAudioTrack(som);
+    output.addAudioTrack(som, { languageCode: extras.idioma, name: extras.titulo, disposition: extras.original ? { default: true } : undefined });
+    // A faixa original entra copiada, sem recodificar, quando o contêiner aceita o codec dela.
+    const antiga = extras.original ? await input.getPrimaryAudioTrack() : null;
+    const copia = antiga?.codec && formato.getSupportedAudioCodecs().includes(antiga.codec) ? new EncodedAudioPacketSource(antiga.codec) : null;
+    if (copia) output.addAudioTrack(copia, { name: "Original", disposition: { default: false } });
+    const falas = extras.legenda ? new TextSubtitleSource("webvtt") : null;
+    if (falas) output.addSubtitleTrack(falas, { languageCode: extras.idioma, name: extras.titulo });
+    if (extras.comentario) output.setMetadataTags({ comment: extras.comentario });
     await output.start();
+    if (falas) { await falas.add(extras.legenda!); falas.close(); }
+    const antigos = copia ? new EncodedPacketSink(antiga!).packets() : null;
+    const ajuste = copia ? await antiga!.getDecoderConfig() : null;
+    let pendente = antigos ? (await antigos.next()).value ?? null : null;
+    let primeiroSom = true;
+    const originalAte = async (segundos: number) => {
+      while (copia && pendente && pendente.timestamp < segundos) {
+        await copia.add(pendente, primeiroSom && ajuste ? { decoderConfig: ajuste } : undefined);
+        primeiroSom = false;
+        pendente = (await antigos!.next()).value ?? null;
+      }
+    };
     const configuracao = await video.getDecoderConfig();
     const duracao = Math.max(1e-3, await video.computeDuration());
     const quadros = esq.length;
@@ -296,11 +316,13 @@ async function juntar(arquivo: Blob, extensao: "mp4" | "mkv" | "webm", esq: Floa
     for await (const pacote of new EncodedPacketSink(video).packets()) {
       if (cancelado()) throw new ConversionError("cancelado", "Cancelado.");
       await somAte(pacote.timestamp + 0.5);
+      await originalAte(pacote.timestamp + 0.5);
       await imagem.add(pacote, primeiro && configuracao ? { decoderConfig: configuracao } : undefined);
       primeiro = false;
       progresso(Math.min(0.99, pacote.timestamp / duracao));
     }
     await somAte(Infinity);
+    await originalAte(Infinity);
     await output.finalize();
     const bytes = output.target.buffer;
     if (!bytes) throw new Error("o vídeo não foi gravado");

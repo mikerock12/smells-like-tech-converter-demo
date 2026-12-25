@@ -268,7 +268,7 @@ public sealed class ConversionQueue : IAsyncDisposable
 
                 pending.RemoveAt(index);
                 var entry = new RunningJob(job, CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token));
-                entry.Cancellation.CancelAfter(settings.JobTimeout);
+                entry.Cancellation.CancelAfter(settings.TimeoutFor(job.Options));
                 running[job.Id] = entry;
                 starting.Add(entry);
             }

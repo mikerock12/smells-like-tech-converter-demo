@@ -11,6 +11,7 @@
     <EmbeddedResource Include="..\..\..\packages\converter-core\estudio-presets.json" LogicalName="estudio-presets.json" Link="Studio\estudio-presets.json" />
     <EmbeddedResource Include="..\..\..\packages\converter-core\musica-catalogo\efeitos.json" LogicalName="musica-efeitos.json" Link="Music\efeitos.json" />
     <EmbeddedResource Include="..\..\..\packages\converter-core\player-traducao\modelos.json" LogicalName="player-traducao-modelos.json" Link="Player\traducao-modelos.json" />
+    <EmbeddedResource Include="..\..\..\packages\converter-core\dublagem\dublagem-modelos.json" LogicalName="dublagem-modelos.json" Link="Dubbing\modelos.json" />
   </ItemGroup>
   <ItemGroup Condition="'$(SltNativeDll)' != ''">
     <None Include="$(SltNativeDll)" Link="slt_native.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

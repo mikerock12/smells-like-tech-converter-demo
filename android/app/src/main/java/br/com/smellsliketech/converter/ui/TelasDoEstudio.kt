@@ -248,7 +248,7 @@ private fun CartaoDoPreset(preset: Preset, selecionado: Boolean, escolher: () ->
             Column {
                 Text(preset.nome, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 val limite = preset.duracaoMaxima?.let { " · até ${Estudio.duracaoLegivel(it)}" } ?: ""
-                Text(traduz("{0}×{1}\$limite", (preset.largura).toString(), (preset.altura).toString()), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${preset.largura}×${preset.altura}$limite", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -341,7 +341,8 @@ private fun Editor(modelo: EstudioViewModel, podeExportar: Boolean, abrirLicenca
                     }
                     if (projeto.clipes.isEmpty()) Dica(traduz("Os clipes tocam um depois do outro, na ordem da lista. Toque num clipe para cortar, enquadrar e ajustar o som."))
                 }
-                items(projeto.clipes, key = { it.id }) { clipe -> CartaoDoClipe(modelo, projeto, clipe) }
+                item { DublagemEmAndamento(modelo) }
+                items(projeto.clipes, key = { it.id }) { clipe -> CartaoDoClipe(modelo, projeto, clipe, podeExportar, abrirLicenca) }
             }
             AbaDoEstudio.TEXTOS -> {
                 item {
@@ -520,7 +521,7 @@ private fun GuiasNaPrevia(modelo: EstudioViewModel, projeto: Projeto) {
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-private fun CartaoDoClipe(modelo: EstudioViewModel, projeto: Projeto, clipe: Clipe) {
+private fun CartaoDoClipe(modelo: EstudioViewModel, projeto: Projeto, clipe: Clipe, podeExportar: Boolean, abrirLicenca: () -> Unit) {
     val aberto = modelo.clipeAberto == clipe.id
     val indice = projeto.clipes.indexOf(clipe)
     val info = modelo.infos[clipe.arquivo]
@@ -542,6 +543,7 @@ private fun CartaoDoClipe(modelo: EstudioViewModel, projeto: Projeto, clipe: Cli
         TextButton({ runCatching {
             modelo.mudarProjeto { br.com.smellsliketech.converter.estudio.Criacao.dividirClipe(it, clipe.id, modelo.instante, java.util.UUID.randomUUID().toString()) }
         }.onFailure { modelo.erro = it.message } }) { Text(traduz("Dividir clipe no cursor")) }
+        if (!clipe.ehImagem && info?.temAudio != false) DublarClipe(modelo, clipe, podeExportar, abrirLicenca)
         ControlesDeTransformacao(clipe.transformacao, duracao=Estudio.duracaoDoClipe(clipe), medidas = modelo.medidasDoQuadro,
             enquadrar = { ajuste -> modelo.mudarClipe(clipe.id) { it.copy(ajuste = ajuste) } },
             mostrarGuias = { modelo.mostrarGuias(modelo.medidasDoQuadro, it) }) { valor -> modelo.mudarClipe(clipe.id) { it.copy(transformacao = valor) } }
@@ -884,3 +886,28 @@ private fun tempo(segundos: Double): String {
 }
 
 private fun decimal1(valor: Double) = if (valor == Math.floor(valor)) valor.toInt().toString() else String.format(Locale.ROOT, "%.1f", valor).replace('.', ',')
+
+/** A dublagem em andamento, sem travar a edição, e o aviso de quando ela termina. */
+@Composable
+private fun DublagemEmAndamento(modelo: EstudioViewModel) {
+    br.com.smellsliketech.converter.dublagem.DublagensDosEstudios.de("video")?.let { t -> Painel { AndamentoDaDublagem(t) } }
+    modelo.avisoDaDublagem?.let { aviso ->
+        Painel {
+            Text(traduz(aviso), fontSize = 13.sp)
+            TextButton({ modelo.avisoDaDublagem = null }) { Text(traduz("Ok")) }
+        }
+    }
+}
+
+/** Botão e ajustes da dublagem dentro do cartão do clipe. */
+@Composable
+private fun DublarClipe(modelo: EstudioViewModel, clipe: Clipe, podeExportar: Boolean, abrirLicenca: () -> Unit) {
+    var aberto by remember(clipe.arquivo) { mutableStateOf(false) }
+    var opcoes by rememberSaveable { mutableStateOf("") }
+    val rodando = br.com.smellsliketech.converter.dublagem.DublagensDosEstudios.atual != null
+    TextButton({ aberto = !aberto }, enabled = !rodando) { Text(traduz("Dublar este clipe para outro idioma")) }
+    if (!aberto || rodando) return
+    AjustesDaDublagem(Uri.fromFile(File(clipe.arquivo)), opcoes) { opcoes = it }
+    Button({ if (podeExportar) { aberto = false; modelo.dublarClipe(clipe, opcoes) } else abrirLicenca() }) { Text(traduz("Dublar")) }
+    Dica("O clipe é trocado quando a dublagem ficar pronta. Desfazer volta ao áudio original.")
+}

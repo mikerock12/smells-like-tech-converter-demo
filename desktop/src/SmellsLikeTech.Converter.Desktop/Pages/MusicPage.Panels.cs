@@ -26,6 +26,7 @@ public sealed partial class MusicPage
         Panels.TabItems.Add(Tab("Efeitos", EffectsView()));
         Panels.TabItems.Add(Tab("Gravação", RecordingView()));
         Panels.TabItems.Add(Tab("Separar por IA", SeparationView()));
+        Panels.TabItems.Add(Tab("Dublar", DubbingView()));
         Panels.TabItems.Add(Tab("Tempo e tom", TempoPitchView()));
         Panels.TabItems.Add(Tab("Exportar", ExportView()));
         Panels.SelectedIndex = Math.Min(selected, Panels.TabItems.Count - 1);
@@ -809,7 +810,7 @@ public sealed partial class MusicPage
             void Show(string text, double fraction)
             {
                 progress.Value = fraction;
-                stage.Text = $"{text} · {estimate.Text(fraction)}";
+                stage.Text = $"{Linguagem.Andamento(text)} · {Linguagem.Andamento(estimate.Text(fraction))}";
                 background.Report(fraction);
             }
             try
@@ -1034,7 +1035,7 @@ public sealed partial class MusicPage
             {
                 var request = new MusicExportRequest(MusicMastering.Formats[format.SelectedIndex].Id, MusicMastering.Presets[master.SelectedIndex].Id, range.SelectedIndex == 1, what.SelectedIndex == 1, tail.IsChecked == true, what.SelectedIndex == 2 ? selectedTrack : null);
                 var folder = Path.Combine(App.Services.OutputDirectory, "Criação musical");
-                var files = await Tools.ExportAsync(project, m => Library.MediaPath(project.Id, m.Id), request, folder, new Progress<(string Stage, double Fraction)>(p => { result.Text = $"{p.Stage} · {estimate.Text(p.Fraction)}"; progress.Value = p.Fraction; background.Report(p.Fraction); }), CancellationToken.None);
+                var files = await Tools.ExportAsync(project, m => Library.MediaPath(project.Id, m.Id), request, folder, new Progress<(string Stage, double Fraction)>(p => { result.Text = $"{Linguagem.Andamento(p.Stage)} · {Linguagem.Andamento(estimate.Text(p.Fraction))}"; progress.Value = p.Fraction; background.Report(p.Fraction); }), CancellationToken.None);
                 result.Text = string.Join(Environment.NewLine, files.Select(f => $"{f.Path}{(f.Measures is { } m ? $" · {(double.IsFinite(m.Lufs) ? $"{m.Lufs:0.0} LUFS" : "silêncio")} · pico real {m.TruePeakDb:0.0} dBTP" : "")}"));
                 lastExportPath = files.FirstOrDefault()?.Path;
                 openInPlayer.Visibility = !string.IsNullOrWhiteSpace(lastExportPath) ? Visibility.Visible : Visibility.Collapsed;

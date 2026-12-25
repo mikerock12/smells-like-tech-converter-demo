@@ -425,6 +425,15 @@ export const CAMPOS: Readonly<Record<string, readonly Campo[]>> = {
   // O pedido inteiro (modelo, arquivos, efeitos) viaja em JSON: o painel OpcoesDasFaixas edita.
   "audio.separar-faixas": [{ id: "pacote", tipo: "texto", rotulo: "Pacote", padrao: "", quando: () => false }],
   "video.voz": [{ id: "pacote", tipo: "texto", rotulo: "Pacote", padrao: "", quando: () => false }],
+  // Idioma, qualidade e ajustes viajam em JSON: o painel OpcoesDaDublagem edita.
+  "video.dublar": [
+    formatos(["mp4", "webm", "mkv", "m4a", "mp3", "wav"], "mp4"),
+    { id: "dublagem", tipo: "texto", rotulo: "Dublagem", padrao: "", quando: () => false },
+  ],
+  "audio.dublar": [
+    formatos(["m4a", "mp3", "wav"], "m4a"),
+    { id: "dublagem", tipo: "texto", rotulo: "Dublagem", padrao: "", quando: () => false },
+  ],
   // Perfil, intensidade, formato e etapas viajam em JSON: o painel OpcoesDoRestaurador edita.
   "audio.restaurar": [{ id: "restauracao", tipo: "texto", rotulo: "Restauração", padrao: "", quando: () => false }],
   "legenda.converter": [

@@ -51,6 +51,9 @@ pub fn run(op: u32, text: &[u8], arg: &[u8]) -> Option<Vec<u8>> {
         crate::subtitles::OP_SUB_WRITE => return crate::subtitles::write_op(text, arg),
         crate::translation::OP_MT_ENCODE => return crate::translation::encode_op(text, arg),
         crate::translation::OP_MT_DECODE => return crate::translation::decode_op(text, arg),
+        crate::dubbing::OP_LINES..=crate::dubbing::OP_CHECK => {
+            return crate::dubbing::run(op, text, arg);
+        }
         crate::text_formats::OP_ENCODE => {
             return crate::text_formats::encode(std::str::from_utf8(text).ok()?, *arg.first()?);
         }

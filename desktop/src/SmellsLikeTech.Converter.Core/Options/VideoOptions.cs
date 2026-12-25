@@ -9,6 +9,9 @@ public sealed record VideoConvertOptions : JobOptions
     public override string Operation => OperationIds.VideoConvert;
     public override string OutputExtension => FormatCatalog.FileExtension(OutputFormat);
 
+    /// <summary>Converter na VPS ou no Colab do cliente, em vez de neste computador.</summary>
+    public bool Remote { get; init; }
+
     public string OutputFormat { get; init; } = "mp4";
     public VideoCodecChoice VideoCodec { get; init; } = VideoCodecChoice.Automatic;
     public HardwareAcceleration Acceleration { get; init; } = HardwareAcceleration.Automatic;
@@ -157,6 +160,9 @@ public sealed record ExtractAudioOptions : JobOptions
     public override string Operation => OperationIds.VideoExtractAudio;
     public override string OutputExtension => FormatCatalog.FileExtension(OutputFormat);
 
+    /// <summary>Converter na VPS ou no Colab do cliente, em vez de neste computador.</summary>
+    public bool Remote { get; init; }
+
     public string OutputFormat { get; init; } = "mp3";
 
     /// <summary>Indice da faixa de audio dentro do arquivo (0 = primeira).</summary>
@@ -289,6 +295,9 @@ public sealed record AudioConvertOptions : JobOptions
     public override string Operation => OperationIds.AudioConvert;
     public override string OutputExtension => FormatCatalog.FileExtension(OutputFormat);
 
+    /// <summary>Converter na VPS ou no Colab do cliente, em vez de neste computador.</summary>
+    public bool Remote { get; init; }
+
     public string OutputFormat { get; init; } = "mp3";
     public int? AudioBitrateKbps { get; init; }
     public int? SampleRateHz { get; init; }
@@ -318,6 +327,37 @@ public sealed record AudioConvertOptions : JobOptions
 
         return string.Join(" · ", parts);
     }
+}
+
+/// <summary>
+/// Deixar a música no volume combinado, para nenhuma da pasta ficar mais alta que a outra.
+/// O volume é medido (LUFS) e só o ganho muda; título, artista e capa continuam.
+/// </summary>
+public sealed record AudioNormalizeOptions : JobOptions
+{
+    /// <summary>Pico real máximo depois do ganho, em dBTP.</summary>
+    public const double Ceiling = -1;
+
+    /// <summary>-14 é o volume usado pelos aplicativos de música.</summary>
+    public static IReadOnlyList<int> Targets { get; } = [-11, -14, -16, -18];
+
+    public override string Operation => OperationIds.AudioNormalize;
+    public override string OutputExtension => OutputFormat;
+
+    /// <summary>"original" mantém o formato de cada música.</summary>
+    public string OutputFormat { get; init; } = "original";
+    public int TargetLufs { get; init; } = -14;
+
+    /// <summary>Medir e converter na VPS ou no Colab do cliente, em vez de neste computador.</summary>
+    public bool Remote { get; init; }
+
+    public override void Validate()
+    {
+        if (OutputFormat != "original") AudioAllowlist.ValidateFormat(OutputFormat);
+        if (!Targets.Contains(TargetLufs)) throw new ConversionException("invalid_options", "Volume fora da lista permitida.");
+    }
+
+    public override string Summary() => $"Mesmo volume · {TargetLufs} LUFS{(OutputFormat == "original" ? "" : $" · {OutputFormat.ToUpperInvariant()}")}";
 }
 
 public static class ColorAllowlist

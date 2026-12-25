@@ -9,6 +9,8 @@ pub mod chapters;
 #[cfg(feature = "documents")]
 pub mod document;
 pub mod dsp;
+#[cfg(feature = "text-tools")]
+pub mod dubbing;
 pub mod encoding;
 mod ffi;
 #[cfg(test)]

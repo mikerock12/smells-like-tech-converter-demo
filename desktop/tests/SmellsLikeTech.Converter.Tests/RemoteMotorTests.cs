@@ -198,10 +198,10 @@ public sealed class RemoteMotorTests(ITestOutputHelper output)
         await using var service = new RemoteMotorService(Environment.GetEnvironmentVariable("SLT_TESTE_VPS_PASTA")!, () => http, Log);
         await service.SaveAsync(new RemoteSettings { Enabled = true, Host = address });
         service.Trust(await service.ScanAsync(default));
-        await TranscribeAsync(service, "tiny");
+        await TranscribeAsync(service, "tiny", repeats: 4);
     }
 
-    private async Task TranscribeAsync(RemoteMotorService service, string model)
+    private async Task TranscribeAsync(RemoteMotorService service, string model, int repeats = 0)
     {
         var root = Directory.CreateTempSubdirectory("slt fala remota ").FullName;
         try
@@ -212,12 +212,12 @@ public sealed class RemoteMotorTests(ITestOutputHelper output)
             // Nenhum modelo neste computador: quem baixa é a máquina.
             var engine = new WhisperTranscriptionEngine(() => options, runner, new FfprobeInspector(() => options, runner),
                 new WhisperModelCatalog(Path.Combine(root, "sem-modelos")), () => 240, new FileLog(new ConverterPaths(root)), service);
-            async Task<string> Run(IProgress<JobProgress> progress, CancellationToken token)
+            async Task<string> Run(IProgress<JobProgress> progress, CancellationToken token, string? input = null)
             {
                 using var workspace = JobWorkspace.Create(root, Guid.NewGuid());
                 var job = new ConversionJob
                 {
-                    InputPath = speech, OutputDirectory = root,
+                    InputPath = input ?? speech, OutputDirectory = root,
                     Options = new TranscribeOptions { Model = model, Language = "pt", OutputFormat = "srt", Remote = true },
                 };
                 var result = await engine.ExecuteAsync(new EngineContext(job, workspace, progress), token);
@@ -242,6 +242,23 @@ public sealed class RemoteMotorTests(ITestOutputHelper output)
             Log("cancelado no meio");
             // Depois de cancelar, a mesma conexão atende o próximo pedido.
             Assert.Contains("legenda", await Run(new Steps(_ => { }), default), StringComparison.OrdinalIgnoreCase);
+            if (repeats == 0) return;
+            var longer = Path.Combine(root, "longa.flac");
+            using (var ffmpeg = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ffmpeg",
+                ["-v", "error", "-stream_loop", $"{repeats - 1}", "-i", speech, "-c:a", "flac", longer]) { CreateNoWindow = true, UseShellExecute = false })!)
+                await ffmpeg.WaitForExitAsync();
+            clock.Restart();
+            var all = await Run(new Steps(_ => { }), default, longer);
+            var last2 = all.Split('\n').Last(line => line.Contains(" --> "));
+            Log($"{repeats} repetições em {clock.Elapsed.TotalSeconds:0.0} s, {all.Split(" --> ").Length - 1} trechos, último {last2.Trim()}");
+            // Frase repetida faz o Whisper refazer cada trecho com outras temperaturas: o tempo só vale com fala variada.
+            if (Environment.GetEnvironmentVariable("SLT_TESTE_FALA_LONGA") is { Length: > 0 } varied)
+            {
+                clock.Restart();
+                var text = await Run(new Steps(_ => { }), default, varied);
+                Log($"fala variada em {clock.Elapsed.TotalSeconds:0.0} s, {text.Split(" --> ").Length - 1} trechos\n{text}");
+            }
+            Assert.InRange(all.Split(" --> ").Length - 1, repeats, repeats * 6);
         }
         finally { Directory.Delete(root, true); }
     }
@@ -249,6 +266,37 @@ public sealed class RemoteMotorTests(ITestOutputHelper output)
     private sealed class Steps(Action<JobProgress> show) : IProgress<JobProgress>
     {
         public void Report(JobProgress value) => show(value);
+    }
+
+    /// <summary>
+    /// Só a transcrição numa T4 do Colab, com o maior modelo. Gasta CCUs: exige SLT_TESTE_COLAB=fala e a autorização do
+    /// titular, com teto de 1 CCU e 20 minutos, e sempre desliga no fim.
+    /// </summary>
+    [Fact]
+    public async Task Colab_TranscribesSpeech()
+    {
+        if (Environment.GetEnvironmentVariable("SLT_TESTE_COLAB") != "fala") return;
+        using var http = new HttpClient();
+        await using var service = new RemoteMotorService(Environment.GetEnvironmentVariable("SLT_TESTE_VPS_PASTA")!, () => http, Log);
+        try
+        {
+            await service.SaveAsync(new RemoteSettings { Enabled = true, Kind = RemoteKind.Colab, Gpu = "T4", Limits = new ColabLimits { SessionCap = 1, MaxMinutes = 20, IdleMinutes = 5 } });
+            await service.InstallColabAsync(default);
+            Assert.Equal(ColabAccountState.SignedIn, service.Status.Colab.Account);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            await service.StartColabAsync(default);
+            Log($"ligada e preparada em {clock.Elapsed.TotalSeconds:0} s · {service.Status.Machine?.Label}");
+            Assert.True(service.Status.Machine is { UsesGpu: true });
+            await TranscribeAsync(service, "large", repeats: 4);
+            var (machine, colab) = (service.Status.Machine!, service.Status.Colab);
+            Log($"GPU {machine.Gpu} · {machine.GpuUse}% · {machine.GpuMemory}/{machine.GpuMemoryTotal} MiB");
+            Log($"saldo {colab.Usage?.Balance} · taxa {colab.Rate} · gasto {colab.Lease.Spent:0.000} · outras máquinas {colab.OtherMachines}");
+        }
+        finally
+        {
+            for (var i = 0; i < 3 && service.Status.Colab.Lease.Open; i++) try { await service.StopColabAsync(); } catch (ConversionException e) { Log(e.Message); }
+            Log($"máquina aberta no fim: {service.Status.Colab.Lease.Open}");
+        }
     }
 
     /// <summary>
@@ -279,7 +327,6 @@ public sealed class RemoteMotorTests(ITestOutputHelper output)
             Log($"ligada e preparada em {clock.Elapsed.TotalSeconds:0} s · {service.Status.Message}");
             Assert.True(service.Connected);
 
-            await TranscribeAsync(service, "large");
             var there = Tools("remoto", service);
             await there.RestoreAudioAsync(small, Path.Combine(work, "r.wav"), options, progress, default);
             var separated = await there.SeparateRockPrecisionAsync(small, Path.Combine(work, "r"), 44100, progress, default, splitGuitar: true, useVocalDuet: true, refineHighs: false);
@@ -332,6 +379,15 @@ public sealed class RemoteMotorTests(ITestOutputHelper output)
             pcm[1][i] = (float)(0.5 * Math.Sin(2 * Math.PI * 110 * t) + 0.4 * Math.Sin(2 * Math.PI * 880 * t) + 0.7 * hit * (random.NextDouble() - 0.5));
         }
         writer.Write(pcm, 0, frames);
+    }
+
+    /// <summary>Fechar de novo um canal já fechado escondia o erro da conexão e impedia a nova tentativa.</summary>
+    [Fact]
+    public async Task Channel_ClosesTwiceWithoutHidingTheError()
+    {
+        var link = RemoteChannel.Open(RemoteTools.Start("cmd.exe", ["/c", "exit 0"]));
+        await link.DisposeAsync();
+        await link.DisposeAsync();
     }
 
     private sealed class Direct(Action<(string Stage, double Fraction)> report) : IProgress<(string Stage, double Fraction)>
