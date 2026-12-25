@@ -141,17 +141,27 @@ public sealed class FfmpegEngine(
             return new EngineResult([output], DescribeResult(info, output, $"{options.Summary()} · {remote!.Name}"));
         }
 
-        async Task<(double Loudness, double Peak)?> MeasureAsync(string filter, double from) => LoudnessPlan.Read(
-            await RunAsync(context, FfmpegCommandPlanner.MeasureLoudness(engine, inputPath, filter), info.Duration, JobStage.Probing, token, from, from + 0.25, "Medindo o volume"));
+        async Task<(double Loudness, double Peak)?> MeasureAsync(string filter, double from, double to) => LoudnessPlan.Read(
+            await RunAsync(context, FfmpegCommandPlanner.MeasureLoudness(engine, inputPath, filter), info.Duration, JobStage.Probing, token, from, to, "Medindo o volume"));
 
         var (plan, note) = ("anull", "sem som");
-        if (await MeasureAsync("anull", 0) is var (loudness, peak))
+        if (await MeasureAsync("anull", 0, 0.25) is var (loudness, peak))
         {
             var gain = LoudnessPlan.Gain(loudness, options.TargetLufs);
             plan = LoudnessPlan.Filter(gain, peak, rate);
-            if (LoudnessPlan.NeedsLimiter(gain, peak) && await MeasureAsync(plan, 0.25) is var (after, _))
-                plan = LoudnessPlan.Filter(Math.Min(LoudnessPlan.MaximumGain, gain + Math.Max(0, options.TargetLufs - after)), peak, rate);
-            note = $"{loudness:0.0} → {loudness + gain:0.0} LUFS";
+            var final = loudness + gain;
+            // O limitador tira um pouco do volume: confere e completa. Uma correção pequena dispensa nova medida.
+            for (var measure = 1; LoudnessPlan.NeedsLimiter(gain, peak) && await MeasureAsync(plan, 0.17 + measure * 0.08, 0.25 + measure * 0.08) is var (after, _); measure++)
+            {
+                final = after;
+                var missing = LoudnessPlan.Complete(gain, loudness, peak, after, options.TargetLufs) - gain;
+                if (measure == LoudnessPlan.LimiterMeasures || Math.Abs(missing) < 0.05) break;
+                gain += missing;
+                if (gain < LoudnessPlan.MaximumGain) final = options.TargetLufs;
+                plan = LoudnessPlan.Filter(gain, peak, rate);
+                if (Math.Abs(missing) <= 1) break;
+            }
+            note = $"{loudness:0.0} → {final:0.0} LUFS";
         }
         await RunAsync(context, FfmpegCommandPlanner.NormalizeAudio(engine, inputPath, output, plan, extension, info), info.Duration, JobStage.Encoding, token, 0.5, 1, "Gravando a música");
         return new EngineResult([output], DescribeResult(info, output, note));

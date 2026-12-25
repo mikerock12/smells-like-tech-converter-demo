@@ -1030,6 +1030,12 @@ def filtro_de_volume(ganho, pico, teto, taxa):
     return f"volume={ganho:.2f}dB,aresample=176400,alimiter=limit={limite:.4f}:attack=5:release=80:level=disabled:latency=1,aresample={taxa}"
 
 
+def completar_ganho(ganho, volume, pico, depois, alvo, teto):
+    """O ganho que falta depois de medir com o limitador, pelo que rendeu cada dB acima do teto."""
+    rendeu = min(1, max(1 / 3, 1 - (volume + ganho - depois) / max(ganho - (teto - pico), 0.01)))
+    return min(20.0, ganho + (alvo - depois) / rendeu)
+
+
 def ler_volume(registro):
     """O resumo do loudnorm: (volume em LUFS, pico em dBTP), ou None no silêncio."""
     achado = re.findall(r"\{[^{}]*\"input_i\"[^{}]*\}", registro)
@@ -1073,11 +1079,16 @@ def converter(ctx, etapa, avisar):
         if medido:
             ganho = min(20.0, alvo - medido[0])
             filtro = filtro_de_volume(ganho, medido[1], teto, taxa)
-            if medido[1] + ganho > teto:
-                # O limitador tira um pouco do volume: confere e completa a diferença.
-                depois = ler_volume(rodar(etapa["medir"], 0.25, 0.5))
-                if depois:
-                    filtro = filtro_de_volume(min(20.0, ganho + max(0.0, alvo - depois[0])), medido[1], teto, taxa)
+            # O limitador tira um pouco do volume: confere e completa. Uma correção pequena dispensa nova medida.
+            for medida in (1, 2, 3):
+                depois = ler_volume(rodar(etapa["medir"], 0.17 + medida * 0.08, 0.25 + medida * 0.08)) if medido[1] + ganho > teto else None
+                falta = completar_ganho(ganho, *medido, depois[0], alvo, teto) - ganho if depois else 0
+                if medida == 3 or abs(falta) < 0.05:
+                    break
+                ganho += falta
+                filtro = filtro_de_volume(ganho, medido[1], teto, taxa)
+                if abs(falta) <= 1:
+                    break
     for i, argumentos in enumerate(etapa["comandos"]):
         try:
             if os.path.exists(saida_):

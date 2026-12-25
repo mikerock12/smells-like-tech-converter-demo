@@ -86,6 +86,7 @@ import br.com.smellsliketech.converter.conversao.Resultado
 import br.com.smellsliketech.converter.conversao.Tipo
 import br.com.smellsliketech.converter.conversao.textoDoAndamento
 import br.com.smellsliketech.converter.conversao.Transcricao
+import br.com.smellsliketech.converter.conversao.VolumeIgual
 import br.com.smellsliketech.converter.licenca.Acesso
 import br.com.smellsliketech.converter.licenca.ReciboDaPlay
 import kotlinx.coroutines.delay
@@ -97,7 +98,7 @@ private const val CODIGO_ABERTO = "https://converter.smellsliketech.com.br/codig
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun Oficina(modelo: OficinaViewModel, escolher: (Array<String>) -> Unit) {
+fun Oficina(modelo: OficinaViewModel, escolherPasta: () -> Unit, escolher: (Array<String>) -> Unit) {
     val escolherArquivos = { escolher(arrayOf("*/*")) }
     val contextoRaiz = LocalContext.current
     var confirmarSaidaComTrabalho by remember { mutableStateOf(false) }
@@ -260,6 +261,7 @@ fun Oficina(modelo: OficinaViewModel, escolher: (Array<String>) -> Unit) {
                 estudio = { modelo.tela = OficinaViewModel.Tela.ESTUDIO },
                 musica = { modelo.tela = OficinaViewModel.Tela.MUSICA },
                 imagem = { modelo.tela = OficinaViewModel.Tela.IMAGEM },
+                mesmoVolume = { modelo.igualarAoReceber = true; escolherPasta() },
                 transcrever = { modelo.transcreverAoReceber = true; escolher(arrayOf("audio/*", "video/*")) },
                 narrar = { modelo.textoParaNarrar = "" },
                 figurinhas = { modelo.mostrarFigurinhas = true },
@@ -342,8 +344,9 @@ fun Oficina(modelo: OficinaViewModel, escolher: (Array<String>) -> Unit) {
             item { TextButton(onClick = { modelo.tela = OficinaViewModel.Tela.INICIO }) { Text(traduz("← Início")) } }
             item { Cabecalho(modelo.situacao) { modelo.mostrarLicenca = true } }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(onClick = escolherArquivos) { Text(traduz("Escolher arquivos")) }
+                    OutlinedButton(onClick = escolherPasta, enabled = !modelo.lendoPasta) { Text(traduz(if (modelo.lendoPasta) "Lendo a pasta…" else "Escolher uma pasta")) }
                     OutlinedButton(onClick = { modelo.textoParaNarrar = "" }) { Text(traduz("Narrar um texto")) }
                 }
             }
@@ -408,6 +411,7 @@ private fun Explicacao() {
     Painel {
         Rotulo(traduz("COMO USAR"))
         Text(traduz("Toque em Escolher arquivos, ou compartilhe um arquivo de outro app (galeria, WhatsApp, Arquivos) e escolha Converter: um áudio do WhatsApp vira MP3 ou texto, um .doc vira PDF."), fontSize = 14.sp)
+        Text(traduz("Em Escolher uma pasta, entram todos os arquivos dela e das subpastas. O Android não libera a pasta Downloads inteira: escolha uma pasta dentro dela."), fontSize = 14.sp)
         Text(traduz("Os resultados vão para a pasta Downloads/SmellsLikeTech."), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
     }
 }
@@ -418,14 +422,24 @@ private fun CartaoDoTipo(modelo: OficinaViewModel, tipo: Tipo) {
     val arquivos = modelo.entradas.filter { it.tipo == tipo }
     val ferramenta = modelo.ferramentaDe(tipo)
     val opcoes = modelo.opcoesDe(ferramenta)
+    var todos by remember(tipo) { mutableStateOf(false) }
     Painel {
-        Rotulo("${traduz(tipo.rotulo).uppercase()} · ${if (arquivos.size == 1) traduz("1 ARQUIVO") else traduz("{0} ARQUIVOS", arquivos.size.toString())}")
-        arquivos.forEach { entrada ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Rotulo("${traduz(tipo.rotulo).uppercase()} · ${if (arquivos.size == 1) traduz("1 ARQUIVO") else traduz("{0} ARQUIVOS", arquivos.size.toString())}", Modifier.weight(1f))
+            if (arquivos.size > 3) TextButton(onClick = { modelo.removerTodos(tipo) }) { Text(traduz("Remover todos")) }
+        }
+        val mostrados = if (todos) arquivos.take(200) else arquivos.take(ENTRADAS_NA_TELA)
+        mostrados.forEach { entrada ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(entrada.nome, Modifier.weight(1f), fontSize = 13.sp, maxLines = 1)
+                Text(entrada.dentro.ifEmpty { entrada.nome }, Modifier.weight(1f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(tamanho(entrada.bytes), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                 TextButton(onClick = { modelo.remover(entrada) }) { Text("×") }
             }
+        }
+        val escondidos = arquivos.size - mostrados.size
+        if (escondidos > 0) {
+            if (todos) Dica(traduz("E mais {0} arquivos.", escondidos))
+            else TextButton(onClick = { todos = true }) { Text(traduz("Mostrar mais {0} arquivos", escondidos), fontSize = 12.sp) }
         }
         Text(traduz("O que fazer"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -434,6 +448,9 @@ private fun CartaoDoTipo(modelo: OficinaViewModel, tipo: Tipo) {
             }
         }
         Ajustes(modelo, ferramenta, opcoes, arquivos.firstOrNull()) { modelo.opcoesDaFerramenta[ferramenta] = it }
+        arquivos.firstOrNull { it.pasta.isNotEmpty() }?.let { primeiro ->
+            if (!ferramenta.juntaTudo && !ferramenta.transcreve) Dica(traduz("O resultado vai para Downloads/SmellsLikeTech/{0}, com as mesmas subpastas.", primeiro.lugarNaSaida(ferramenta).substringBefore('/')))
+        }
         Button(onClick = { modelo.converter(tipo) }, modifier = Modifier.fillMaxWidth()) {
             Text(if (arquivos.size == 1 || ferramenta.juntaTudo) traduz(ferramenta.titulo) else "${traduz(ferramenta.titulo)} (${arquivos.size})")
         }
@@ -469,7 +486,7 @@ private fun decimal(valor: Number) = valor.toString().removeSuffix(".0").replace
 private fun Ajustes(modelo: OficinaViewModel, ferramenta: Ferramenta, opcoes: Opcoes, amostra: Entrada?, mudar: (Opcoes) -> Unit) {
     var mais by remember(ferramenta) { mutableStateOf(false) }
     if (ferramenta.formatos.size > 1) {
-        Escolha("Formato", ferramenta.formatos, opcoes.formato, ::maiusculo) { mudar(opcoes.copy(formato = it)) }
+        Escolha("Formato", ferramenta.formatos, opcoes.formato, { if (it == "original") traduz("O de cada música") else maiusculo(it) }) { mudar(opcoes.copy(formato = it)) }
     }
     val perdeQualidade = opcoes.formato in listOf("jpg", "webp", "avif")
     when (ferramenta) {
@@ -588,6 +605,10 @@ private fun Ajustes(modelo: OficinaViewModel, ferramenta: Ferramenta, opcoes: Op
             AjustesDaFala(opcoes, mudar)
         }
         Ferramenta.AUDIO_SEPARAR_FAIXAS, Ferramenta.VIDEO_VOZ -> AjustesDasFaixas(ferramenta == Ferramenta.VIDEO_VOZ, opcoes, mudar)
+        Ferramenta.AUDIO_MESMO_VOLUME -> {
+            Escolha("Volume final", VolumeIgual.ALVOS.keys.toList(), opcoes.alvoDeVolume, { traduz(VolumeIgual.ALVOS.getValue(it)) }) { mudar(opcoes.copy(alvoDeVolume = it)) }
+            Dica(traduz("Cada música é medida e recebe um ajuste só, do começo ao fim: as partes calmas e fortes continuam como eram. Título, artista e capa são mantidos. As originais não mudam."))
+        }
         Ferramenta.AUDIO_RESTAURAR -> AjustesDoRestaurador(opcoes, mudar)
         Ferramenta.VIDEO_DUBLAR, Ferramenta.AUDIO_DUBLAR -> AjustesDaDublagem(amostra?.uri, opcoes.dublagem, soAudio = ferramenta == Ferramenta.AUDIO_DUBLAR) { mudar(opcoes.copy(dublagem = it)) }
         else -> Unit
@@ -679,6 +700,8 @@ private fun CampoDeTempo(rotulo: String, segundos: Double, modifier: Modifier, m
 
 /** Resultados mostrados por conversão; o resto fica só na pasta (um vídeo pode virar 300 quadros). */
 private const val RESULTADOS_NA_TELA = 12
+/** Arquivos de uma pasta mostrados antes de "Mostrar mais". */
+private const val ENTRADAS_NA_TELA = 12
 
 @Composable
 private fun CartaoDoTrabalho(trabalho: br.com.smellsliketech.converter.conversao.Trabalho, cancelar: () -> Unit, salvar: (Transcricao, String) -> Unit) {
@@ -688,15 +711,19 @@ private fun CartaoDoTrabalho(trabalho: br.com.smellsliketech.converter.conversao
             Text(traduz(trabalho.titulo), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             if (!trabalho.terminado) TextButton(onClick = cancelar) { Text(traduz("Cancelar")) }
         }
-        Text(trabalho.arquivos.joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(trabalho.arquivos.take(20).joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (!trabalho.terminado) {
             if (trabalho.progresso <= 0) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             else LinearProgressIndicator(progress = { trabalho.progresso / 100f }, modifier = Modifier.fillMaxWidth())
             Text(textoDoAndamento(trabalho.progresso, trabalho.restante), fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            Text(traduz(trabalho.etapa), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(trabalho.textoDaEtapa(), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             AvisoDeBateria()
         }
         trabalho.erro?.let { Aviso(it) }
+        if (trabalho.falhas.isNotEmpty()) {
+            Aviso(traduz(if (trabalho.falhas.size == 1) "{0} arquivo não pôde ser convertido. Os outros seguiram." else "{0} arquivos não puderam ser convertidos. Os outros seguiram.", trabalho.falhas.size))
+            trabalho.falhas.take(5).forEach { (nome, motivo) -> Dica("$nome: ${traduz(motivo)}") }
+        }
         trabalho.transcricoes.forEach { transcricao ->
             CaixaDaTranscricao(transcricao, mostrarNome = trabalho.transcricoes.size > 1, salvando = trabalho.salvando) { formato -> salvar(transcricao, formato) }
         }

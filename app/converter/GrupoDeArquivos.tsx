@@ -1,7 +1,9 @@
 "use client";
 
 import { Texto, AtributosTraduzidos } from "@/app/IdiomaDoSite";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+
+import { lugarNaSaida } from "@/packages/converter-core/volume-igual.mjs";
 
 import { formatBytes, type FormatId } from "@/packages/converter-core/index.mjs";
 import { TIPOS, ferramentasPara, type Ferramenta, type TipoDeMidia } from "@/packages/converter-core/catalogo.mjs";
@@ -69,6 +71,10 @@ export default function GrupoDeArquivos({
   const ferramentas = useMemo(() => ordenar(ferramentasPara(grupo.tipo, formatos)), [grupo.tipo, formatos]);
   const ferramenta = ferramentas.find((item) => item.id === grupo.ferramenta) ?? ferramentas[0];
   const tipo = TIPOS[grupo.tipo];
+  const [todos, setTodos] = useState(false);
+  const mostrados = todos ? grupo.itens : grupo.itens.slice(0, ITENS_A_VISTA);
+  const escondidos = grupo.itens.length - mostrados.length;
+  const pastas = [...new Set(grupo.itens.flatMap((item) => (item.origem?.pasta ? [item.origem.pasta] : [])))];
   const total = grupo.itens.reduce((soma, item) => soma + item.bytes, 0);
   const lote = FERRAMENTAS_DE_LOTE.has(ferramenta.id);
   const doDisco = grupo.itens.some((item) => item.caminho);
@@ -100,10 +106,10 @@ export default function GrupoDeArquivos({
       </header>
 
       <ul className="grupo__itens">
-        {grupo.itens.map((item, indice) => (
+        {mostrados.map((item, indice) => (
           <li key={item.id} className="grupo__item">
-            <span className="grupo__nome" title={item.nome}>
-              {item.nome}
+            <span className="grupo__nome" title={item.origem?.dentro ?? item.nome}>
+              {item.origem?.dentro ?? item.nome}
             </span>
             <small>
               {formatBytes(item.bytes)}
@@ -125,6 +131,7 @@ export default function GrupoDeArquivos({
           </li>
         ))}
       </ul>
+      {escondidos > 0 && <button type="button" className="button button--ghost grupo__mais" onClick={() => setTodos(true)}><Texto mensagem={"Mostrar mais {0} arquivos"} partes={[String(escondidos)]} /></button>}
 
       <div className="grupo__ferramenta">
         <label className="field field--wide">
@@ -180,6 +187,10 @@ export default function GrupoDeArquivos({
         </label>
       )}
 
+      {pastas.length === 1 && !lote && (
+        <p className="notice"><Texto mensagem={"No fim, baixe tudo de uma vez: os arquivos vêm na pasta “{0}”, com as mesmas subpastas."} partes={[lugarNaSaida(pastas[0], "", ferramenta.id === "audio.normalizar")]} /></p>
+      )}
+
       {lote && grupo.itens.length < 2 && ferramenta.id === "pdf.juntar" && (
         <p className="notice"><Texto mensagem={"Para juntar, solte pelo menos dois PDFs neste cartão. A ordem da lista é a ordem do arquivo final."} /></p>
       )}
@@ -210,6 +221,9 @@ export default function GrupoDeArquivos({
     </section>
   );
 }
+
+/** Uma pasta com centenas de músicas não vira centenas de linhas de saída. */
+const ITENS_A_VISTA = 12;
 
 /** Navegador primeiro, depois plugin; dentro de cada, a ordem do catálogo. */
 function ordenar(lista: Ferramenta[]): Ferramenta[] {

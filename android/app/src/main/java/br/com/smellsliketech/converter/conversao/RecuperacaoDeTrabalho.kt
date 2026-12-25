@@ -11,6 +11,8 @@ data class EntradaRecuperavel(
     val nome: String,
     val tipo: String,
     val bytes: Long,
+    val pasta: String = "",
+    val dentro: String = "",
 )
 
 data class RegistroRecuperavel(
@@ -26,6 +28,8 @@ data class RegistroRecuperavel(
     val entradas: List<EntradaRecuperavel> = emptyList(),
     val textoNarracao: String? = null,
     val destinoTela: String? = null,
+    /** Num lote, quantas entradas já terminaram: ao retomar, elas não são refeitas. */
+    val feitos: Int = 0,
 )
 
 /**
@@ -79,6 +83,7 @@ object OpcoesJson {
         put("pacote", o.pacote)
         put("restauracao", o.restauracao)
         put("dublagem", o.dublagem)
+        put("alvoDeVolume", o.alvoDeVolume)
     }.toString()
 
     fun desserializar(json: String): Opcoes? = runCatching {
@@ -129,6 +134,7 @@ object OpcoesJson {
             pacote = o.optString("pacote", ""),
             restauracao = o.optString("restauracao", ""),
             dublagem = o.optString("dublagem", ""),
+            alvoDeVolume = o.optInt("alvoDeVolume", VolumeIgual.ALVO_PADRAO),
         )
     }.getOrNull()
 
@@ -210,6 +216,14 @@ class RecuperacaoDeTrabalho internal constructor(private val rootDir: File) {
                 destinoTela = destinoTela,
             ),
         )
+    }
+
+    /** Só na memória: vai ao disco com a próxima mudança de progresso ou com a pausa. */
+    fun marcarFeitos(id: String, feitos: Int) {
+        synchronized(lock) {
+            val idx = registros.indexOfFirst { it.id == id }
+            if (idx >= 0) registros[idx] = registros[idx].copy(feitos = feitos)
+        }
     }
 
     fun atualizarProgresso(id: String, progresso: Int?, etapa: String?) {
@@ -300,6 +314,8 @@ class RecuperacaoDeTrabalho internal constructor(private val rootDir: File) {
                                     nome = e.optString("nome", "arquivo"),
                                     tipo = e.optString("tipo", "IMAGEM"),
                                     bytes = e.optLong("bytes", 0L),
+                                    pasta = e.optString("pasta", ""),
+                                    dentro = e.optString("dentro", ""),
                                 ),
                             )
                         }
@@ -319,6 +335,7 @@ class RecuperacaoDeTrabalho internal constructor(private val rootDir: File) {
                         entradas = entradas,
                         textoNarracao = obj.optString("textoNarracao").takeIf { it.isNotBlank() },
                         destinoTela = obj.optString("destinoTela").takeIf { it.isNotBlank() },
+                        feitos = obj.optInt("feitos", 0),
                     ),
                 )
             }
@@ -347,6 +364,7 @@ class RecuperacaoDeTrabalho internal constructor(private val rootDir: File) {
                         if (!r.opcoesJson.isNullOrBlank()) put("opcoesJson", r.opcoesJson)
                         if (!r.textoNarracao.isNullOrBlank()) put("textoNarracao", r.textoNarracao)
                         if (!r.destinoTela.isNullOrBlank()) put("destinoTela", r.destinoTela)
+                        if (r.feitos > 0) put("feitos", r.feitos)
                         if (r.entradas.isNotEmpty()) {
                             val eArr = JSONArray()
                             for (e in r.entradas) {
@@ -356,6 +374,7 @@ class RecuperacaoDeTrabalho internal constructor(private val rootDir: File) {
                                         put("nome", e.nome)
                                         put("tipo", e.tipo)
                                         put("bytes", e.bytes)
+                                        if (e.pasta.isNotEmpty()) { put("pasta", e.pasta); put("dentro", e.dentro) }
                                     },
                                 )
                             }

@@ -53,8 +53,13 @@ enum class Tipo(val rotulo: String) {
     }
 }
 
-data class Entrada(val uri: Uri, val nome: String, val tipo: Tipo, val bytes: Long) {
+/** `pasta` e `dentro`: a pasta escolhida e o caminho do arquivo dentro dela; vazios num arquivo avulso. */
+data class Entrada(val uri: Uri, val nome: String, val tipo: Tipo, val bytes: Long, val pasta: String = "", val dentro: String = "") {
     val extensao: String get() = nome.substringAfterLast('.', "").lowercase()
+
+    /** Onde o resultado fica, dentro de Downloads/SmellsLikeTech. */
+    fun lugarNaSaida(ferramenta: Ferramenta): String =
+        if (pasta.isEmpty()) "" else VolumeIgual.lugarNaSaida(pasta, dentro, ferramenta == Ferramenta.AUDIO_MESMO_VOLUME)
 }
 
 private val AUDIO = listOf("mp3", "wav", "flac", "aac", "m4a", "ogg", "opus", "wma")
@@ -94,6 +99,8 @@ enum class Ferramenta(val titulo: String, val tipo: Tipo, val formatos: List<Str
     AUDIO_CONVERTER("Converter áudio", Tipo.AUDIO, AUDIO),
     AUDIO_CORTAR("Cortar áudio", Tipo.AUDIO, AUDIO),
     AUDIO_EDITAR("Editar áudio", Tipo.AUDIO, AUDIO),
+    // Mede cada música e aplica um ganho só nela, para nenhuma ficar mais alta que a outra.
+    AUDIO_MESMO_VOLUME("Deixar todas no mesmo volume", Tipo.AUDIO, listOf("original", "mp3", "m4a", "flac", "wav")),
     AUDIO_TRANSCREVER("Transcrever (Whisper)", Tipo.AUDIO, listOf("txt")),
     // Experimental: Spleeter ou RoFormer, as combinações e os efeitos escolhidos, num .zip.
     AUDIO_SEPARAR_FAIXAS("Separar faixas em .zip (experimental)", Tipo.AUDIO, listOf("zip")),
@@ -244,6 +251,8 @@ data class Opcoes(
     val restauracao: String = "",
     /** Dublar vídeo: idioma, qualidade e ajustes (JSON, o mesmo do site; OpcoesDaDublagem). */
     val dublagem: String = "",
+    /** Mesmo volume nas músicas: o volume final, em LUFS (VolumeIgual.ALVOS). */
+    val alvoDeVolume: Int = VolumeIgual.ALVO_PADRAO,
 )
 
 /** As listas permitidas, iguais às do aplicativo para Windows. */

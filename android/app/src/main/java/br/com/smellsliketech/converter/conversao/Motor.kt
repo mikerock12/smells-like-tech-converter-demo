@@ -6,6 +6,8 @@ import br.com.smellsliketech.converter.conversao.documentos.Documento
 import br.com.smellsliketech.converter.conversao.documentos.EscritorDePdf
 import br.com.smellsliketech.converter.conversao.documentos.Escritores
 import br.com.smellsliketech.converter.conversao.documentos.Leitores
+import br.com.smellsliketech.converter.conversao.ffmpeg.Ffmpeg
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -23,6 +25,8 @@ object Motor {
         entradas: List<Entrada>,
         opcoes: Opcoes,
         aoEstimarNarracao: (Int?, String) -> Unit = { _, _ -> },
+        /** Num lote: cada arquivo que termina, com os resultados dele ou o motivo da falha. */
+        aoTerminarArquivo: (Entrada, List<Resultado>, String?) -> Unit = { _, _, _ -> },
         aoAvancar: (Int) -> Unit,
     ): List<Resultado> = withContext(Dispatchers.Default) {
         var indiceDaEntrada = 0
@@ -30,13 +34,31 @@ object Motor {
             aoEstimarNarracao(restante, if (entradas.size == 1) etapa
                 else "Arquivo ${indiceDaEntrada + 1}/${entradas.size} · $etapa")
         }
-        /** Um arquivo por vez, com o progresso de cada um somado no total. */
-        suspend fun porArquivo(fazer: suspend (Entrada, (Int) -> Unit) -> List<Resultado>): List<Resultado> =
-            entradas.flatMapIndexed { indice, entrada ->
+        /**
+         * Um arquivo por vez, com o progresso de cada um somado no total. Um arquivo com defeito
+         * não para o lote: os outros seguem, e só dá erro quando nenhum deu certo.
+         */
+        suspend fun porArquivo(fazer: suspend (Entrada, (Int) -> Unit) -> List<Resultado>): List<Resultado> {
+            var primeiraFalha: Exception? = null
+            var prontos = 0
+            val todos = entradas.flatMapIndexed { indice, entrada ->
                 indiceDaEntrada = indice
-                fazer(entrada) { parcial -> aoAvancar((indice * 100 + parcial.coerceIn(0, 100)) / entradas.size) }
-                    .also { aoAvancar(((indice + 1) * 100) / entradas.size) }
+                try {
+                    withContext(Saida.naPasta(entrada.lugarNaSaida(ferramenta))) {
+                        fazer(entrada) { parcial -> aoAvancar((indice * 100 + parcial.coerceIn(0, 100)) / entradas.size) }
+                    }.also { prontos++; aoTerminarArquivo(entrada, it, null) }
+                } catch (erro: CancellationException) {
+                    throw erro
+                } catch (erro: Exception) {
+                    if (entradas.size == 1 || erro.message == Ffmpeg.SEM_ESPACO) throw erro
+                    primeiraFalha = primeiraFalha ?: erro
+                    aoTerminarArquivo(entrada, emptyList(), if (erro is SecurityException) "O Android não deu acesso ao arquivo." else erro.message ?: "A conversão falhou.")
+                    emptyList()
+                }.also { aoAvancar(((indice + 1) * 100) / entradas.size) }
             }
+            if (prontos == 0) primeiraFalha?.let { throw it }
+            return todos
+        }
         suspend fun umPorArquivo(fazer: suspend (Entrada, (Int) -> Unit) -> Resultado) = porArquivo { entrada, progresso -> listOf(fazer(entrada, progresso)) }
 
         when (ferramenta) {
@@ -87,6 +109,7 @@ object Motor {
 
             Ferramenta.AUDIO_CONVERTER -> umPorArquivo { entrada, progresso -> Midia.audio(context, entrada, opcoes, "", progresso) }
             Ferramenta.AUDIO_CORTAR -> umPorArquivo { entrada, progresso -> Midia.audio(context, entrada, opcoes, "cortado", progresso) }
+            Ferramenta.AUDIO_MESMO_VOLUME -> umPorArquivo { entrada, progresso -> Midia.mesmoVolume(context, entrada, opcoes, progresso) }
             Ferramenta.AUDIO_EDITAR -> umPorArquivo { entrada, progresso -> Midia.audio(context, entrada, opcoes, "editado", progresso) }
 
             Ferramenta.PDF_JUNTAR -> listOf(withContext(Dispatchers.IO) { Pdf.juntar(context, entradas, aoAvancar) })

@@ -9,8 +9,10 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.asContextElement
 import java.io.File
 import java.io.OutputStream
+import kotlin.coroutines.CoroutineContext
 
 /**
  * Onde os resultados vão parar: Downloads/SmellsLikeTech. No Android 10+ pelo MediaStore, sem
@@ -20,6 +22,11 @@ import java.io.OutputStream
  */
 object Saida {
     private const val PASTA = "Download/SmellsLikeTech"
+    /** A subpasta do arquivo em andamento num lote por pasta. Vale só para a coroutine que a definiu. */
+    private val subpasta = ThreadLocal<String>()
+
+    /** Tudo o que for gravado neste contexto vai para esta subpasta ("Rock - mesmo volume/Ao vivo"). */
+    fun naPasta(lugar: String): CoroutineContext = subpasta.asContextElement(lugar)
 
     /**
      * Android 9: gravar em Downloads exige a permissão de armazenamento, pedida na abertura. Ler
@@ -43,7 +50,7 @@ object Saida {
         val valores = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, nome)
             put(MediaStore.Downloads.MIME_TYPE, mime)
-            put(MediaStore.Downloads.RELATIVE_PATH, PASTA)
+            put(MediaStore.Downloads.RELATIVE_PATH, listOf(PASTA, subpasta.get().orEmpty()).filter { it.isNotEmpty() }.joinToString("/"))
             put(MediaStore.Downloads.IS_PENDING, 1)
         }
         val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, valores)
@@ -64,7 +71,7 @@ object Saida {
         if (precisaDePermissao(context)) {
             throw ErroDeConversao("Para salvar em Downloads, permita o acesso ao armazenamento nas configurações do app.")
         }
-        val pasta = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "SmellsLikeTech")
+        val pasta = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "SmellsLikeTech/${subpasta.get().orEmpty()}")
         if (!pasta.isDirectory && !pasta.mkdirs()) error("O Android não deixou criar a pasta Downloads/SmellsLikeTech.")
         val destino = livre(pasta, nome)
         try {

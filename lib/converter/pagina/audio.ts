@@ -18,7 +18,8 @@ export interface Pcm {
   readonly sampleRate: number;
 }
 
-export async function decodificarAudio(arquivo: Blob, formato: FormatId | null): Promise<Pcm> {
+/** `escolherTaxa` recebe a taxa do arquivo (nula quando não dá para saber); sem ele, vale a mais próxima que o MP3 aceita. */
+export async function decodificarAudio(arquivo: Blob, formato: FormatId | null, escolherTaxa: (origem: number | null) => number | null = sampleRateParaMp3): Promise<Pcm> {
   const Contexto =
     window.OfflineAudioContext ??
     (window as unknown as { webkitOfflineAudioContext?: typeof OfflineAudioContext }).webkitOfflineAudioContext;
@@ -32,7 +33,7 @@ export async function decodificarAudio(arquivo: Blob, formato: FormatId | null):
   // A taxa sai do cabeçalho antes de decodificar: `decodeAudioData` reamostra para a
   // taxa do contexto, então perguntar depois devolveria a taxa do contexto, nunca a do
   // arquivo. Um MP3 de 44,1 kHz continua 44,1 kHz.
-  const desejada = formato ? sampleRateParaMp3(sampleRateDoArquivo(bytes, formato)) : null;
+  const desejada = escolherTaxa(formato ? sampleRateDoArquivo(bytes, formato) : null);
   const contexto = criarContexto(Contexto, desejada);
 
   try {
@@ -45,6 +46,16 @@ export async function decodificarAudio(arquivo: Blob, formato: FormatId | null):
   } catch {
     throw new ConversionError("audio_ilegivel", "Não foi possível ler este áudio. O arquivo pode estar incompleto, protegido, ou usar um codec que este navegador não tem.");
   }
+}
+
+/** Música com som ambiente (5.1) vira estéreo; mono e estéreo passam como estão. */
+export function emAteDoisCanais(pcm: Pcm): Pcm {
+  if (pcm.canais.length <= 2) return pcm;
+  const [esq, dir, centro, , atrasEsq, atrasDir] = pcm.canais;
+  // Quatro canais: frente e trás. Seis: frente, centro, graves (fora da mistura) e trás.
+  const quatro = pcm.canais.length === 4;
+  const lados: [Float32Array, Float32Array | undefined][] = quatro ? [[esq, centro], [dir, pcm.canais[3]]] : [[esq, atrasEsq], [dir, atrasDir]];
+  return { sampleRate: pcm.sampleRate, canais: lados.map(([frente, atras]) => frente.map((x, i) => x + Math.SQRT1_2 * ((quatro ? 0 : centro[i]) + (atras?.[i] ?? 0)))) };
 }
 
 function criarContexto(Contexto: typeof OfflineAudioContext, taxa: number | null): OfflineAudioContext {

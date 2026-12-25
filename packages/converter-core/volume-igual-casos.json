@@ -1,0 +1,243 @@
+{
+  "versao": 1,
+  "filtros": [
+    {
+      "lufs": -9,
+      "pico": 0.5,
+      "alvo": -14,
+      "taxa": 44100,
+      "filtro": "volume=-5.00dB"
+    },
+    {
+      "lufs": -24,
+      "pico": -3,
+      "alvo": -14,
+      "taxa": 44100,
+      "filtro": "volume=10.00dB,aresample=176400,alimiter=limit=0.8913:attack=5:release=80:level=disabled:latency=1,aresample=44100"
+    },
+    {
+      "lufs": -60,
+      "pico": -40,
+      "alvo": -14,
+      "taxa": 48000,
+      "filtro": "volume=20.00dB"
+    },
+    {
+      "lufs": -14,
+      "pico": -1,
+      "alvo": -14,
+      "taxa": 44100,
+      "filtro": "volume=0.00dB"
+    },
+    {
+      "lufs": -18.37,
+      "pico": -6.2,
+      "alvo": -11,
+      "taxa": 48000,
+      "filtro": "volume=7.37dB,aresample=176400,alimiter=limit=0.8913:attack=5:release=80:level=disabled:latency=1,aresample=48000"
+    },
+    {
+      "lufs": -15.5,
+      "pico": -0.3,
+      "alvo": -18,
+      "taxa": 96000,
+      "filtro": "volume=-2.50dB"
+    }
+  ],
+  "completar": [
+    {
+      "ganho": 5.5,
+      "lufs": -19.5,
+      "pico": -2,
+      "depois": -16.2,
+      "alvo": -14,
+      "novo": 9.804348
+    },
+    {
+      "ganho": 10,
+      "lufs": -24,
+      "pico": -3,
+      "depois": -14.6,
+      "alvo": -14,
+      "novo": 10.648649
+    },
+    {
+      "ganho": 5.5,
+      "lufs": -19.5,
+      "pico": -2,
+      "depois": -13.9,
+      "alvo": -14,
+      "novo": 5.4
+    },
+    {
+      "ganho": 18,
+      "lufs": -32,
+      "pico": -4,
+      "depois": -20,
+      "alvo": -14,
+      "novo": 20
+    },
+    {
+      "ganho": 9.02,
+      "lufs": -23.02,
+      "pico": -9,
+      "depois": -14,
+      "alvo": -14,
+      "novo": 9.02
+    },
+    {
+      "ganho": 12,
+      "lufs": -26,
+      "pico": -1,
+      "depois": -15.1,
+      "alvo": -14,
+      "novo": 13.211009
+    }
+  ],
+  "relatorios": [
+    {
+      "log": "[Parsed_loudnorm_1 @ 0x1]\n{\n\t\"input_i\" : \"-21.34\",\n\t\"input_tp\" : \"-3.02\",\n\t\"input_lra\" : \"5.10\"\n}\n",
+      "medida": {
+        "lufs": -21.34,
+        "pico": -3.02
+      }
+    },
+    {
+      "log": "{ \"input_i\" : \"-inf\", \"input_tp\" : \"-inf\" }",
+      "medida": null
+    },
+    {
+      "log": "{ \"input_i\" : \"-9.00\", \"input_tp\" : \"0.80\" } fim { \"input_i\" : \"-10.50\", \"input_tp\" : \"1.20\" }",
+      "medida": {
+        "lufs": -10.5,
+        "pico": 1.2
+      }
+    },
+    {
+      "log": "{ \"input_i\" : \"-71.20\", \"input_tp\" : \"-50.00\" }",
+      "medida": null
+    }
+  ],
+  "extensoes": [
+    {
+      "formato": "original",
+      "extensao": "MP3",
+      "saida": "mp3"
+    },
+    {
+      "formato": "original",
+      "extensao": "wma",
+      "saida": "m4a"
+    },
+    {
+      "formato": "original",
+      "extensao": "opus",
+      "saida": "opus"
+    },
+    {
+      "formato": "original",
+      "extensao": "",
+      "saida": "m4a"
+    },
+    {
+      "formato": "flac",
+      "extensao": "mp3",
+      "saida": "flac"
+    },
+    {
+      "formato": "original",
+      "extensao": "m4a",
+      "saida": "m4a"
+    }
+  ],
+  "bitrates": [
+    {
+      "origem": 0,
+      "kbps": 320
+    },
+    {
+      "origem": 64,
+      "kbps": 128
+    },
+    {
+      "origem": 96,
+      "kbps": 128
+    },
+    {
+      "origem": 128,
+      "kbps": 160
+    },
+    {
+      "origem": 160,
+      "kbps": 192
+    },
+    {
+      "origem": 192,
+      "kbps": 256
+    },
+    {
+      "origem": 256,
+      "kbps": 320
+    },
+    {
+      "origem": 320,
+      "kbps": 320
+    },
+    {
+      "origem": 900,
+      "kbps": 320
+    }
+  ],
+  "pastas": [
+    {
+      "pasta": "Rock",
+      "dentro": "a.mp3",
+      "mesmoVolume": true,
+      "lugar": "Rock - mesmo volume"
+    },
+    {
+      "pasta": "Rock",
+      "dentro": "Ao vivo/c.ogg",
+      "mesmoVolume": true,
+      "lugar": "Rock - mesmo volume/Ao vivo"
+    },
+    {
+      "pasta": "Rock",
+      "dentro": "Ao vivo/Lado B/d.flac",
+      "mesmoVolume": false,
+      "lugar": "Rock/Ao vivo/Lado B"
+    },
+    {
+      "pasta": "",
+      "dentro": "a.mp3",
+      "mesmoVolume": true,
+      "lugar": "Músicas - mesmo volume"
+    }
+  ],
+  "fora": [
+    {
+      "dentro": "a.mp3",
+      "fora": false
+    },
+    {
+      "dentro": ".oculto.mp3",
+      "fora": true
+    },
+    {
+      "dentro": ".cache/a.mp3",
+      "fora": true
+    },
+    {
+      "dentro": "Ao vivo - mesmo volume/c.ogg",
+      "fora": true
+    },
+    {
+      "dentro": "Ao vivo - Mesmo Volume/c.ogg",
+      "fora": true
+    },
+    {
+      "dentro": "Ao vivo/c - mesmo volume.ogg",
+      "fora": false
+    }
+  ]
+}

@@ -411,6 +411,7 @@ footer > small { color: rgba(166, 166, 176, .7); font-family: var(--font-geist-m
   text-align: center; transition: border-color .18s, box-shadow .18s, background .18s;
 }
 .dropzone--active { border-color: var(--orange); border-style: solid; box-shadow: 0 0 32px var(--glow), inset 0 0 40px rgba(255, 122, 24, .06); }
+.dropzone__botoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .dropzone__title { margin: 0; font-size: 20px; font-weight: 650; }
 .dropzone__hint { margin: 0; font: 550 11px var(--font-geist-mono), monospace; letter-spacing: .8px; color: var(--text-muted); }
 .dropzone__aviso { max-width: 560px; margin: 4px auto 0; text-align: left; font-size: 13px; }
@@ -528,6 +529,7 @@ audio.previa__midia { background: transparent; cursor: default; }
 .grupo__ordem button, .grupo__tirar { width: 26px; height: 26px; border: 1px solid var(--stroke); border-radius: 6px; background: var(--surface-alt); color: var(--text-muted); font-size: 13px; cursor: pointer; }
 .grupo__ordem button:hover:not(:disabled), .grupo__tirar:hover { border-color: var(--orange); color: var(--orange-light); }
 .grupo__ordem button:disabled { opacity: .3; cursor: default; }
+.grupo__mais { margin: -8px 0 16px; }
 .grupo__ferramenta { margin-bottom: 14px; }
 .grupo__resumo { margin: 8px 0 0; color: var(--text-muted); font-size: 12.5px; line-height: 1.6; }
 .grupo__onde { margin-top: 14px; font-size: 12.5px; color: var(--text-muted); }

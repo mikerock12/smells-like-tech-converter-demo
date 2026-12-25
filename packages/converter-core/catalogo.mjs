@@ -301,6 +301,23 @@ export const FERRAMENTAS = deepFreeze([
   },
 
   {
+    id: "audio.normalizar",
+    slug: "mesmo-volume-nas-musicas",
+    categoria: "audio",
+    titulo: "Deixar todas no mesmo volume",
+    acao: "Igualar",
+    resumo: "Mede o volume de cada música e iguala todas, para nenhuma ficar mais alta que a outra. Escolha a pasta da playlist inteira: as subpastas, o título, o artista e a capa continuam. As originais não mudam.",
+    entradas: ["audio"],
+    saidas: ["mp3", "m4a", "flac", "wav"],
+    navegador: true,
+    plugin: "audio.normalize",
+    plano: "gratis",
+    limite: "lote",
+    buscas: ["normalizar volume de músicas", "igualar volume das músicas", "nivelar volume de mp3", "mesmo volume playlist", "mp3gain online", "normalizar pasta de músicas"],
+    pares: [],
+  },
+
+  {
     id: "audio.restaurar",
     slug: "restaurar-audio",
     categoria: "audio",

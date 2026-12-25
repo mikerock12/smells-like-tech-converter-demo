@@ -9,6 +9,7 @@ import { MAX_SUBTITLE_BYTES } from "@/lib/player/subtitles";
 import { formatBytes, savingsPercent } from "@/packages/converter-core/index.mjs";
 
 import type { Job, Resultado } from "@/lib/converter/queue";
+import { baixarEmZip, podeSalvarEmPasta, salvarEmPasta, type ParaBaixar } from "@/lib/converter/pacote";
 import type { PluginClient } from "@/lib/plugin/cliente";
 import { tempoRestante, type Trabalho } from "@/lib/plugin/protocolo";
 
@@ -29,6 +30,8 @@ export interface TrabalhoDoPlugin {
   readonly id: string;
   readonly titulo: string;
   readonly nome: string;
+  /** A pasta dele na saída, quando veio de uma pasta. */
+  readonly pasta?: string;
   readonly bytes: number;
   readonly trabalho: Trabalho | null;
   readonly erro: string | null;
@@ -66,13 +69,29 @@ export default function Fila({
   const totalIn = prontos.reduce((soma, job) => soma + job.inputSize, 0);
   const totalOut = prontos.reduce((soma, job) => soma + (job.resultados ?? []).reduce((s, r) => s + r.tamanho, 0), 0);
   const resultados = prontos.flatMap((job) => job.resultados ?? []);
+  const paraBaixar: ParaBaixar[] = [
+    ...resultados.map((r) => ({ nome: r.nome, pasta: r.pasta, bytes: r.tamanho, ler: async () => r.blob })),
+    ...trabalhosDoPlugin.flatMap(({ trabalho, pasta }) => (trabalho?.encerrado && !trabalho.erro ? trabalho.arquivos.map((a) => ({
+      nome: a.nome, pasta, bytes: a.bytes, ler: async () => {
+        const resposta = await fetch(cliente.enderecoDoArquivo(trabalho.id, a.indice, trabalho.chaveDoArquivo));
+        if (!resposta.ok) throw new Error("O plugin não entregou um dos arquivos. Baixe-o pela lista.");
+        return resposta.blob();
+      },
+    })) : [])),
+  ];
+  // Num lote grande aparecem primeiro os que estão rodando e os que falharam; o resto, em parte.
+  const ordem = { running: 0, failed: 1, done: 2, pending: 3, cancelled: 4 } as const;
+  const aVista = jobs.length > LINHAS_A_VISTA ? [...jobs].sort((a, b) => ordem[a.status] - ordem[b.status]).slice(0, LINHAS_A_VISTA) : jobs;
+  const falhas = jobs.filter((job) => job.status === "failed").length;
 
   return (
     <section className="panel" aria-labelledby="fila-titulo">
       <div className="panel__head">
         <h2 id="fila-titulo" className="panel__title"><Texto mensagem={"Conversões"} /></h2>
         <div className="panel__actions">
-          {resultados.length > 1 && (
+          {/* "Tudo" só quando a fila acaba: antes disso o .zip sairia pela metade. */}
+          {paraBaixar.length > 1 && !ocupado && <BaixarOLote itens={paraBaixar} />}
+          {resultados.length > 1 && resultados.length <= 10 && !resultados.some((r) => r.pasta) && (
             <button type="button" className="button" onClick={() => baixarTodos(resultados)}><Texto mensagem={"Baixar "} />{resultados.length}<Texto mensagem={" arquivos"} /></button>
           )}
           <button type="button" className="button" onClick={onClear}><Texto mensagem={"Limpar encerrados"} /></button>
@@ -86,14 +105,19 @@ export default function Fila({
         </p>
       )}
 
+      {jobs.length > LINHAS_A_VISTA && (
+        <p className="summary" role="status"><Texto mensagem={"{0} de {1} prontos"} partes={[String(prontos.length), String(jobs.length)]} />{falhas > 0 && <> · <Texto mensagem={"{0} com erro"} partes={[String(falhas)]} /></>}</p>
+      )}
+
       <ul className="jobs">
-        {jobs.map((job) => (
+        {aVista.map((job) => (
           <JobRow key={job.id} job={job} canOpenPlayer={!ocupado} onCancel={() => onCancel(job.id)} onRemove={() => onRemove(job.id)} onRetry={() => onRetry(job.id)} />
         ))}
         {trabalhosDoPlugin.map((item) => (
           <PluginRow key={item.id} item={item} cliente={cliente} canOpenPlayer={!ocupado} onCancel={() => onCancelPlugin(item.id)} onRemove={() => onRemovePlugin(item.id)} />
         ))}
       </ul>
+      {jobs.length > aVista.length && <p className="summary summary--muted"><Texto mensagem={"E mais {0} arquivos neste lote."} partes={[String(jobs.length - aVista.length)]} /></p>}
 
       {rodando > 0 && (
         <p className="summary summary--muted"><Texto mensagem={"Processando no seu computador — "} />{rodando}<Texto mensagem={" em andamento. Nada está sendo enviado."} /></p>
@@ -102,6 +126,34 @@ export default function Fila({
         <p className="summary summary--muted"><Texto mensagem={"Mantenha esta aba aberta: a tela fica acesa enquanto converte, e o andamento aparece no título da aba e nas notificações quando você troca de aba ou de app. O navegador pode desacelerar ou pausar a página em segundo plano e congela tudo com a tela bloqueada. Para converter com a tela desligada, use o app Android, o aplicativo do Windows ou o plugin."} /></p>
       )}
     </section>
+  );
+}
+
+/** Linhas da fila desenhadas de uma vez; um lote pode ter milhares de arquivos. */
+const LINHAS_A_VISTA = 40;
+
+/** O lote inteiro de uma vez, com as subpastas: em .zip ou direto numa pasta (Chrome e Edge). */
+function BaixarOLote({ itens }: { itens: readonly ParaBaixar[] }) {
+  const [feitos, setFeitos] = useState<number | null>(null);
+  const [recado, setRecado] = useState<string | null>(null);
+  const rodar = async (fazer: () => Promise<boolean | void>, pronto: string) => {
+    setRecado(null);
+    setFeitos(0);
+    try {
+      if ((await fazer()) !== false) setRecado(pronto);
+    } catch (erro) {
+      setRecado(erro instanceof Error ? erro.message : "Não foi possível salvar o lote.");
+    } finally {
+      setFeitos(null);
+    }
+  };
+  if (feitos !== null) return <span className="summary" role="status"><Texto mensagem={"Salvando {0} de {1}…"} partes={[String(feitos), String(itens.length)]} /></span>;
+  return (
+    <>
+      {recado && <span className="summary" role="status"><Texto mensagem={recado} /></span>}
+      <button type="button" className="button button--primary" onClick={() => void rodar(() => baixarEmZip(itens, setFeitos), "O .zip está nos seus downloads.")}><Texto mensagem={"Baixar tudo em .zip"} /></button>
+      {podeSalvarEmPasta() && <button type="button" className="button" onClick={() => void rodar(() => salvarEmPasta(itens, setFeitos), "Tudo salvo na pasta escolhida.")}><Texto mensagem={"Salvar numa pasta"} /></button>}
+    </>
   );
 }
 
