@@ -8,7 +8,7 @@ import {
   type ArquivoEscolhido,
   type EstadoDoPlugin,
   type Trabalho,
-} from "./protocolo";
+} from "./protocolo.ts";
 
 /**
  * Conversa do site com o plugin.
@@ -18,6 +18,21 @@ import {
  * conversor do navegador. Nada de erro no console, nada de aviso vermelho.
  */
 const CHAVE_DO_PLUGIN = "slt.plugin.sessao";
+const SEM_RESPOSTA = "O plugin parou de responder. Confira o ícone dele perto do relógio do Windows e tente de novo.";
+/** Quanto tempo o site aguarda o plugin voltar: ao enviar um arquivo e ao acompanhar um trabalho. */
+const ESPERA_NO_ENVIO_MS = 20_000;
+const ESPERA_NO_ANDAMENTO_MS = 120_000;
+const pausa = (ms: number) => new Promise<void>((resolva) => setTimeout(resolva, ms));
+
+/** Recusa do próprio plugin (ele respondeu), ao contrário de uma falha de conexão. */
+class RecusaDoPlugin extends Error {
+  readonly status: number;
+
+  constructor(mensagem: string, status: number) {
+    super(mensagem);
+    this.status = status;
+  }
+}
 let sessaoVolatil: string | null = null;
 
 function sessaoDoPlugin(): string | null {
@@ -26,7 +41,11 @@ function sessaoDoPlugin(): string | null {
 }
 
 export class PluginClient {
-  constructor(private readonly base: string = ENDERECO_DO_PLUGIN) {}
+  private readonly base: string;
+
+  constructor(base: string = ENDERECO_DO_PLUGIN) {
+    this.base = base;
+  }
 
   /**
    * Procura o plugin nesta máquina.
@@ -106,8 +125,23 @@ export class PluginClient {
     corpo.append("arquivo", arquivo, arquivo.name);
     corpo.append("opcoes", JSON.stringify(opcoes));
     if (nomeDeSaida) corpo.append("nomeDeSaida", nomeDeSaida);
+    return this.enviar(corpo);
+  }
 
-    const resposta = await this.buscar("/v1/trabalhos", { method: "POST", body: corpo });
+  /** Se a conexão cair no meio do envio, espera o plugin voltar e envia mais uma vez. */
+  private async enviar(corpo: FormData): Promise<Trabalho> {
+    const enviarUmaVez = () => this.buscar("/v1/trabalhos", { method: "POST", body: corpo });
+    let resposta: Response;
+    try {
+      resposta = await enviarUmaVez();
+    } catch {
+      const limite = Date.now() + ESPERA_NO_ENVIO_MS;
+      while ((await this.procurar()).situacao !== "ligado") {
+        if (Date.now() > limite) throw new Error(SEM_RESPOSTA);
+        await pausa(1_000);
+      }
+      resposta = await enviarUmaVez().catch(() => { throw new Error(SEM_RESPOSTA); });
+    }
     if (!resposta.ok) throw await this.erro(resposta);
     return (await resposta.json()) as Trabalho;
   }
@@ -125,14 +159,11 @@ export class PluginClient {
     for (const arquivo of arquivos) corpo.append("arquivo", arquivo, arquivo.name);
     corpo.append("opcoes", JSON.stringify(opcoes));
     if (nomeDeSaida) corpo.append("nomeDeSaida", nomeDeSaida);
-
-    const resposta = await this.buscar("/v1/trabalhos", { method: "POST", body: corpo });
-    if (!resposta.ok) throw await this.erro(resposta);
-    return (await resposta.json()) as Trabalho;
+    return this.enviar(corpo);
   }
 
   async consultar(id: string): Promise<Trabalho> {
-    const resposta = await this.buscar(`/v1/trabalhos/${id}`, { method: "GET" });
+    const resposta = await this.buscar(`/v1/trabalhos/${id}`, { method: "GET" }, 20_000);
     if (!resposta.ok) throw await this.erro(resposta);
     return (await resposta.json()) as Trabalho;
   }
@@ -158,6 +189,10 @@ export class PluginClient {
    * Usa fluxo de eventos quando dá, porque é assim que a barra do site anda junto com a
    * do FFmpeg. Se o navegador não colaborar, cai para consulta periódica — mais pobre,
    * mas continua funcionando.
+   *
+   * Uma queda curta da conexão não encerra o acompanhamento. Se o plugin não voltar, ou se ele
+   * reiniciou e não conhece mais o trabalho, quem chamou recebe um trabalho encerrado com erro:
+   * nunca fica esperando para sempre.
    */
   acompanhar(id: string, aoMudar: (trabalho: Trabalho) => void): () => void {
     let encerrado = false;
@@ -198,15 +233,23 @@ export class PluginClient {
     aoMudar: (trabalho: Trabalho) => void,
     desistiu: () => boolean,
   ): Promise<void> {
+    let ultimo: Trabalho = { id, operacao: "", nome: "", estado: "", etapa: "", encerrado: false, bytesDeEntrada: 0, bytesDeSaida: 0, arquivos: [] };
+    let ultimaResposta = Date.now();
     while (!desistiu()) {
-      await new Promise((resolva) => setTimeout(resolva, 1_000));
+      await pausa(1_000);
+      let trabalho: Trabalho;
       try {
-        const trabalho = await this.consultar(id);
-        aoMudar(trabalho);
-        if (trabalho.encerrado) return;
-      } catch {
-        return;
+        trabalho = await this.consultar(id);
+        ultimaResposta = Date.now();
+      } catch (erro) {
+        const recusa = erro instanceof RecusaDoPlugin ? erro : null;
+        if (!recusa && Date.now() - ultimaResposta < ESPERA_NO_ANDAMENTO_MS) continue;
+        trabalho = { ...ultimo, encerrado: true, erro: !recusa ? SEM_RESPOSTA : recusa.status === 404 ? "O plugin foi reiniciado e perdeu esta conversão. Converta o arquivo de novo." : recusa.message };
       }
+      if (desistiu()) return;
+      ultimo = trabalho;
+      aoMudar(trabalho);
+      if (trabalho.encerrado) return;
     }
   }
 
@@ -278,9 +321,9 @@ export class PluginClient {
   private async erro(resposta: Response): Promise<Error> {
     try {
       const corpo = (await resposta.json()) as { mensagem?: string };
-      return new Error(corpo.mensagem ?? "O plugin recusou o pedido.");
+      return new RecusaDoPlugin(corpo.mensagem ?? "O plugin recusou o pedido.", resposta.status);
     } catch {
-      return new Error(`O plugin respondeu ${resposta.status}.`);
+      return new RecusaDoPlugin(`O plugin respondeu ${resposta.status}.`, resposta.status);
     }
   }
 }
