@@ -1,5 +1,5 @@
 {
-  "commit": "bc4f355804bb17c084ebb08e91bdaff0e19d8538",
+  "commit": "04808644f1bb6e4e3267ecfd43aacf9037f61b64",
   "repository": "https://github.com/mikerock12/smells-like-tech-converter-demo",
   "originals": [
     {
@@ -379,8 +379,8 @@
     },
     {
       "path": "android/app/src/main/assets/editor-documento/editor.js",
-      "sha256": "17d5a2db53649cbdf4c31bee18aab2a948b461b570bc328eb9ccc76b1ce2c424",
-      "bytes": 814543
+      "sha256": "ab0353d9095e83fa34c0d359dc3cb641bfc4febb6b3380ea9c0eeec997210c4c",
+      "bytes": 816595
     },
     {
       "path": "android/app/src/main/assets/editor-documento/index.html",
@@ -2944,8 +2944,8 @@
     },
     {
       "path": "app/converter/Fila.tsx",
-      "sha256": "52443c30938d4efeebf206864406bb8664f85f689c663cda7bd449e1a266b0f6",
-      "bytes": 18250
+      "sha256": "8847fb3f3ff3e47abd7e0d1623c570fce1fef68810a7625f14d1169d341b9520",
+      "bytes": 18317
     },
     {
       "path": "app/converter/GrupoDeArquivos.tsx",
@@ -4194,8 +4194,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Assets/EditorDocumento/editor.js",
-      "sha256": "17d5a2db53649cbdf4c31bee18aab2a948b461b570bc328eb9ccc76b1ce2c424",
-      "bytes": 814543
+      "sha256": "ab0353d9095e83fa34c0d359dc3cb641bfc4febb6b3380ea9c0eeec997210c4c",
+      "bytes": 816595
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Assets/EditorDocumento/index.html",
@@ -6539,8 +6539,8 @@
     },
     {
       "path": "lib/converter/pacote.ts",
-      "sha256": "ec4bdff261579608073e59ebe13a1b47e35c6f615851794b3dd923d1f589b223",
-      "bytes": 5910
+      "sha256": "187885b22452bb9fa66224723a8ffea39a310df1d097c74bc84fe581b6461c1d",
+      "bytes": 6374
     },
     {
       "path": "lib/converter/pagina/audio.ts",
@@ -7034,8 +7034,8 @@
     },
     {
       "path": "lib/plugin/cliente.ts",
-      "sha256": "27db4db48d8567ed463531ca68d901bfde3ee51a68bac7a569a1618bde09f1b2",
-      "bytes": 11030
+      "sha256": "ed9e016edfcb4eb303211aec193c8e4dd69818f866d759b37e089edabbed2a3d",
+      "bytes": 13058
     },
     {
       "path": "lib/plugin/protocolo.ts",
@@ -7874,8 +7874,8 @@
     },
     {
       "path": "packages/converter-core/idiomas/player.json",
-      "sha256": "da95afb36689f6dfba05d6c916ae0f014ffec769260d0134203038f32567e515",
-      "bytes": 770525
+      "sha256": "3baf491efb81bde48bf4733b2cfb3a45f280c5a385fabab75bd2f41768a7f36b",
+      "bytes": 772637
     },
     {
       "path": "packages/converter-core/imagem-casos.json",

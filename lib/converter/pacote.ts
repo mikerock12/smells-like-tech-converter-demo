@@ -18,6 +18,16 @@ const PEDACO = 8 * 1024 * 1024;
 
 const semProibidos = (nome: string) => nome.replace(/[\\/:*?"<>|]/g, "_");
 
+/**
+ * O plugin guarda tudo numa pasta só e numera os nomes repetidos: "Faixa 1 (2).mp3". No lote o
+ * arquivo volta ao nome da música, porque ele vai para a subpasta dela.
+ */
+export function nomeSemNumero(original: string, produzido: string): string {
+  const base = original.replace(/\.[^.]+$/, "");
+  const resto = produzido.startsWith(base) ? /^ \(\d+\)(\.[^.]+)$/.exec(produzido.slice(base.length)) : null;
+  return resto ? base + resto[1] : produzido;
+}
+
 /** Caminhos sem repetição: dois arquivos de mesmo nome na mesma pasta ganham "(2)". */
 export function caminhosDoLote(itens: readonly Pick<ParaBaixar, "nome" | "pasta">[]): string[] {
   const usados = new Set<string>();

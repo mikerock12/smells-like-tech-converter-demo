@@ -9,7 +9,7 @@ import { MAX_SUBTITLE_BYTES } from "@/lib/player/subtitles";
 import { formatBytes, savingsPercent } from "@/packages/converter-core/index.mjs";
 
 import type { Job, Resultado } from "@/lib/converter/queue";
-import { baixarEmZip, podeSalvarEmPasta, salvarEmPasta, type ParaBaixar } from "@/lib/converter/pacote";
+import { baixarEmZip, nomeSemNumero, podeSalvarEmPasta, salvarEmPasta, type ParaBaixar } from "@/lib/converter/pacote";
 import type { PluginClient } from "@/lib/plugin/cliente";
 import { tempoRestante, type Trabalho } from "@/lib/plugin/protocolo";
 
@@ -71,8 +71,8 @@ export default function Fila({
   const resultados = prontos.flatMap((job) => job.resultados ?? []);
   const paraBaixar: ParaBaixar[] = [
     ...resultados.map((r) => ({ nome: r.nome, pasta: r.pasta, bytes: r.tamanho, ler: async () => r.blob })),
-    ...trabalhosDoPlugin.flatMap(({ trabalho, pasta }) => (trabalho?.encerrado && !trabalho.erro ? trabalho.arquivos.map((a) => ({
-      nome: a.nome, pasta, bytes: a.bytes, ler: async () => {
+    ...trabalhosDoPlugin.flatMap(({ trabalho, pasta, nome }) => (trabalho?.encerrado && !trabalho.erro ? trabalho.arquivos.map((a) => ({
+      nome: nomeSemNumero(nome, a.nome), pasta, bytes: a.bytes, ler: async () => {
         const resposta = await fetch(cliente.enderecoDoArquivo(trabalho.id, a.indice, trabalho.chaveDoArquivo));
         if (!resposta.ok) throw new Error("O plugin não entregou um dos arquivos. Baixe-o pela lista.");
         return resposta.blob();
@@ -310,7 +310,7 @@ function PluginRow({ item, cliente, canOpenPlayer, onCancel, onRemove }: { item:
         )}
 
         {trabalho?.mensagem && !falhou && <p className="job__meta"><Texto mensagem={trabalho.mensagem} /></p>}
-        {falhou && <p className="job__error">{item.erro ?? trabalho?.erro}</p>}
+        {falhou && <p className="job__error"><Texto mensagem={item.erro ?? trabalho?.erro ?? ""} /></p>}
         {previewError && <p className="job__error" role="alert"><Texto mensagem={previewError} /></p>}
       </div>
 
