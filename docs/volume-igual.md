@@ -11,7 +11,7 @@ pasta serve a qualquer conversão nos três: aí a saída fica em `<pasta>`, sem
 - Mede em LUFS (EBU R128), aplica **um ganho só** na música inteira e segura picos acima de −1 dBTP. Quando o limitador age, mede
   de novo e completa pelo que cada dB rendeu (`completarGanho`, até três medidas). Alvos: −11, −14 (padrão), −16 e −18 LUFS. O ganho não passa de 20 dB, para não levantar só ruído.
 - **Mono é medido como soa nas duas caixas** (`loudnorm=dual_mono=true`). Sem isso, música mono saía uns 3 dB mais alta que as
-  estéreo. O Windows e o plugin até a 0.9.55 têm esse defeito; a correção está no código e sai na próxima versão deles.
+  estéreo. O Windows e o plugin até a 0.9.55 tinham esse defeito, corrigido na 0.9.56.
 - O formato é o da música, com taxa de bits igual ou maior. Etiquetas e capa ficam; o ReplayGain antigo é apagado, senão o
   tocador mudaria o volume de novo. OGG e Opus perdem a capa.
 - Uma música que falhe não para as outras. Arquivos escondidos e pastas "- mesmo volume" ficam de fora. Até 5.000 arquivos.

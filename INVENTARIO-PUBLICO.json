@@ -1,5 +1,5 @@
 {
-  "commit": "c0baa8c1798d475f09819cdd9dc55e4cd8fe6e51",
+  "commit": "bc4f355804bb17c084ebb08e91bdaff0e19d8538",
   "repository": "https://github.com/mikerock12/smells-like-tech-converter-demo",
   "originals": [
     {
@@ -3404,7 +3404,7 @@
     },
     {
       "path": "desktop/Directory.Build.props",
-      "sha256": "d1a6eb8ff7584f649f37aeee0034a592f04601935ee9a9ec8a18f947cb19fd73",
+      "sha256": "d868b5b368835845ff181818e672f16164f53443f55668bb774106883f973d73",
       "bytes": 473
     },
     {
@@ -3649,7 +3649,7 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Bridge/SmellsLikeTech.Converter.Bridge.csproj",
-      "sha256": "c998e66b291addc81921a56ec2507c01e5e44cdab09bb8fe2d47a416251c5dee",
+      "sha256": "710ded785194bd0a9cf86f22897860facf00bcc57df4d0f78c8863db33b490d6",
       "bytes": 1632
     },
     {
@@ -6119,8 +6119,8 @@
     },
     {
       "path": "docs/volume-igual.md",
-      "sha256": "f587b13e7e5040997aac5b088f790a81738d6f995766ff3a4d532cf8940b79b1",
-      "bytes": 3969
+      "sha256": "fc8dd6abb161a06164503b7d3a5bd497b7ee1a8be44d963d451779dfb15590f9",
+      "bytes": 3929
     },
     {
       "path": "eslint.config.mjs",
@@ -8494,12 +8494,12 @@
     },
     {
       "path": "public/baixar/app.json",
-      "sha256": "1baea4be1b62d5b0c30c77160afb7dc9ef00d9cc8cbff816ca16a14bfb6a4b25",
+      "sha256": "a0d15f57ada4dbfcce362b838495aa544e03ba8fa449bf1695e88dff0db51ef1",
       "bytes": 212
     },
     {
       "path": "public/baixar/plugin.json",
-      "sha256": "baccba85cf294936e8904eaab834367c854f2f4e2708ea948342b1d4243776de",
+      "sha256": "8fe92463cb5b4a5d4b61a9ce3052df8573d8a13b6e2e56bfa632b856f15b8a16",
       "bytes": 209
     },
     {
