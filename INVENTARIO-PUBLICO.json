@@ -1,5 +1,5 @@
 {
-  "commit": "04808644f1bb6e4e3267ecfd43aacf9037f61b64",
+  "commit": "a51d88e26e3f0e4ce563c99570854999e286874b",
   "repository": "https://github.com/mikerock12/smells-like-tech-converter-demo",
   "originals": [
     {
@@ -39,7 +39,7 @@
     },
     {
       "path": "android/app/build.gradle.kts",
-      "sha256": "01c75be16cd1a7ab6c847d781f61d0bcc4be9c19d953471a275cc24fbd0264a2",
+      "sha256": "3d97b348e77f6c95f3695a14d98a33afa5602472104fea79a5749df5198c6a5a",
       "bytes": 13166
     },
     {
@@ -208,6 +208,11 @@
       "bytes": 12850
     },
     {
+      "path": "android/app/src/androidTest/java/br/com/smellsliketech/converter/figurinhas/FalasDaFigurinhaTest.kt",
+      "sha256": "86157aa49681091c4241172e24aa14443b975bf3953b8332e20282818714a7ce",
+      "bytes": 15059
+    },
+    {
       "path": "android/app/src/androidTest/java/br/com/smellsliketech/converter/figurinhas/FigurinhaDeVideoTest.kt",
       "sha256": "6ffb6bac75155dc5706e04393da75a67fa5b18d1191ab3fc3dd83ed01de2bc7d",
       "bytes": 8692
@@ -223,14 +228,19 @@
       "bytes": 15108
     },
     {
+      "path": "android/app/src/androidTest/java/br/com/smellsliketech/converter/figurinhas/FinalDaFigurinhaTest.kt",
+      "sha256": "84fcd04e81c2872fcccfa32b5e65f6b20ef5cd5c75e45dcf4009f9aa05101b6f",
+      "bytes": 4694
+    },
+    {
       "path": "android/app/src/androidTest/java/br/com/smellsliketech/converter/figurinhas/GuiasTest.kt",
       "sha256": "eb485c195680af2dc8e582a8c9daa584b05a181985445a0f69bf0b057529b98b",
       "bytes": 3603
     },
     {
       "path": "android/app/src/androidTest/java/br/com/smellsliketech/converter/figurinhas/PlayerDaCamadaTest.kt",
-      "sha256": "b632afe64a09a0c9ed7b9773cd9a3b7760b8d0b8790bf5411797afeea323065a",
-      "bytes": 23746
+      "sha256": "9855104562a722f8f507e6fdfe1f79524972f0b57e2635b58391c2257c3ee321",
+      "bytes": 24484
     },
     {
       "path": "android/app/src/androidTest/java/br/com/smellsliketech/converter/figurinhas/QualidadeDaFigurinhaTest.kt",
@@ -394,8 +404,8 @@
     },
     {
       "path": "android/app/src/main/assets/figurinhas.json",
-      "sha256": "a6f8d0f8f93501b39d95eeeefe6e0217faf145597318ab9ab5cf1af6c2196afe",
-      "bytes": 6371
+      "sha256": "ca3210ed6a43d3769a76fba4374449642ff616d1da265a63c3b8dbfd89ecd464",
+      "bytes": 30684
     },
     {
       "path": "android/app/src/main/assets/fontes/Anton-Regular.ttf",
@@ -914,13 +924,13 @@
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/dublagem/Dublagem.kt",
-      "sha256": "608b0d61b7973a868787fc5c493c9d8f314765f06638818b6555a478e34764aa",
-      "bytes": 34071
+      "sha256": "5797dedd415ad4b259f3a58fc738cd2479d3858867903ff91f44d8731cfef445",
+      "bytes": 34378
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/dublagem/DublagensDosEstudios.kt",
-      "sha256": "77696f2a1c0b8ca17b8ca6e72d52619e3a2f7f2e76c21cf5d3080852e31020f8",
-      "bytes": 3771
+      "sha256": "0f9f9818ecb952eb0f8d0b87ceb004577926d6a4e341fa6c624b0f9d3dc88fcd",
+      "bytes": 3995
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/dublagem/ModelosDaDublagem.kt",
@@ -1039,8 +1049,8 @@
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/figurinhas/Camadas.kt",
-      "sha256": "e36c05062ec3875fcafb3b0f81c82acf8b5619c9ab2ef38be3247e202bdcff91",
-      "bytes": 6423
+      "sha256": "abb8e3276de1cb924152e883315a8dce53c04c6e4178d2fbc3fdac87e6acdaa5",
+      "bytes": 7356
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/figurinhas/Edicao.kt",
@@ -1054,8 +1064,8 @@
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/figurinhas/FigurinhasViewModel.kt",
-      "sha256": "096d59322f290c94e9a34999a8c23e518151324e9b98bdb922acaa4f64c28d90",
-      "bytes": 84993
+      "sha256": "cf58b40e350a729e0df615a6d3c0d377d45bf02a72cf7b4e0ae9453d4a85a492",
+      "bytes": 101421
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/figurinhas/Fundo.kt",
@@ -1078,6 +1088,11 @@
       "bytes": 1602
     },
     {
+      "path": "android/app/src/main/java/br/com/smellsliketech/converter/figurinhas/LegendaDaFigurinha.kt",
+      "sha256": "c142215bebb70b3e21c4549884e2cfc4a459da20c76ddac15c31717b8364fdf5",
+      "bytes": 4985
+    },
+    {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/figurinhas/OpusDaFigurinha.kt",
       "sha256": "7d3cd96eb0d7119bff566bdbd321fefc91ae513a7d5104e896377a2e6d128193",
       "bytes": 1990
@@ -1094,13 +1109,13 @@
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/figurinhas/Producao.kt",
-      "sha256": "77bcf5b7243d1ca52271b8741c5c17dad2659ec06c1d8bd89398b8ea58c6296a",
-      "bytes": 18273
+      "sha256": "9dc38129137fe2911be2ad9f625e7ea84585a5b9091f0630c42a97f8bf47ee37",
+      "bytes": 18716
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/figurinhas/Projetos.kt",
-      "sha256": "ce98e55093a3c8766cb0457b151ad0394da398f89dc12ec18b3fffa7bef603cf",
-      "bytes": 13880
+      "sha256": "dd272fae1bedcc26d448d8478d069908af09e3044613061c041e374fd2fad9e7",
+      "bytes": 15030
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/figurinhas/ProvedorDeFigurinhas.kt",
@@ -1114,8 +1129,8 @@
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/figurinhas/SomDaFigurinha.kt",
-      "sha256": "b861b0dd979f4b007ed3ad20845c1f7ad1238de11eea3cf82b2b3ba826ada148",
-      "bytes": 9160
+      "sha256": "df1102dbbe36db5b4d40f85fb0ee9c0f4b20a194e0880dc4923bde0e0fab0012",
+      "bytes": 9443
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/figurinhas/SomDoEditor.kt",
@@ -1124,8 +1139,8 @@
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/figurinhas/TempoDaCamada.kt",
-      "sha256": "171ae36ed96e5a37188db06b52fb1f912b1798094d3c806a7dc4517845051c0b",
-      "bytes": 1454
+      "sha256": "9201549062238571cd4aa5caf59f44632b22416ab5ac2058d03bf2987c644c9c",
+      "bytes": 2628
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/figurinhas/WebpAnimado.kt",
@@ -1579,13 +1594,13 @@
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/AcoesDoEditor.kt",
-      "sha256": "2d00c8f7c95599eb9a70f6968f42eaadda59d2e934ca5a22cad615fbb613499c",
-      "bytes": 4134
+      "sha256": "89ca15ea4fc303c75c4c4213a8de617fee0c1de6c40f49fd273b7f355948381d",
+      "bytes": 4348
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/AjustesDaDublagem.kt",
-      "sha256": "1b020b84bca3871295e01d4ac15fe5ccdf7dbf05d31733d1ac6f503d6a48e0ed",
-      "bytes": 12483
+      "sha256": "f3064e7e47be36b219680158c262bf6777afe4f5ea461c3f59a76ee7baddceab",
+      "bytes": 12597
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/AjustesDoRestaurador.kt",
@@ -1663,6 +1678,11 @@
       "bytes": 3955
     },
     {
+      "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/FalasDaFigurinha.kt",
+      "sha256": "e1c845550cc8acda118c3503671a0ef93a41fd7fc5d8e33e2d572b63cc31910e",
+      "bytes": 7646
+    },
+    {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/ImportacaoDoPlayer.kt",
       "sha256": "f5e518d824b17c283b2875e1dace45a46ff5d97304605d1fe636f519927de651",
       "bytes": 621
@@ -1714,8 +1734,8 @@
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/Telas.kt",
-      "sha256": "d1054944b69683c9a734029009c418e30a1d92b2d9ce3996f23a36a085a197b0",
-      "bytes": 65801
+      "sha256": "7a19b547238ac76a329d887594ef8ecf7ab9128c180fd1a95fbd1786cac7d233",
+      "bytes": 65862
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/TelasDaMusica.kt",
@@ -1724,8 +1744,8 @@
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/TelasDasFigurinhas.kt",
-      "sha256": "71dce619ec079b51a010a597ad0b555a370da60d5e3405e0c465d6a9d41b8a1b",
-      "bytes": 70443
+      "sha256": "bb54f9455a3de7bd00835c4dc1b8accc41aae524769b17e2d0494a83339f5f07",
+      "bytes": 71257
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/TelasDoEstudio.kt",
@@ -1963,6 +1983,11 @@
       "bytes": 8307
     },
     {
+      "path": "android/app/src/test/java/br/com/smellsliketech/converter/figurinhas/LegendaDaFigurinhaTest.kt",
+      "sha256": "62e1b5ec4002bf9677fdb729a42143b9275ecbf2e999716f49cbb5c184d8a855",
+      "bytes": 4777
+    },
+    {
       "path": "android/app/src/test/java/br/com/smellsliketech/converter/figurinhas/PacotesTest.kt",
       "sha256": "106943daf5237d0131ef7fb02b74453415841404cedae0290907746d28ad4cf2",
       "bytes": 1552
@@ -1984,8 +2009,8 @@
     },
     {
       "path": "android/app/src/test/java/br/com/smellsliketech/converter/figurinhas/TempoDaCamadaTest.kt",
-      "sha256": "4a2eaa40a5a09bb2574006d38fd560ef492405c144dd0159c1703a2ae812702d",
-      "bytes": 2657
+      "sha256": "b6bb4eebb28b19e31ff839649ef5e3ae4850f7ca78cf121de5e51f628c098aba",
+      "bytes": 4610
     },
     {
       "path": "android/app/src/test/java/br/com/smellsliketech/converter/figurinhas/UmaFigurinhaTest.kt",
@@ -2728,6 +2753,11 @@
       "bytes": 3562
     },
     {
+      "path": "android/play/ficha-1.0.63.md",
+      "sha256": "fa4703a45bcc94b8b78a5a1b54544e165370ac718506180e6b5aef5a1e760120",
+      "bytes": 3586
+    },
+    {
       "path": "android/play/ficha-1.0.7.md",
       "sha256": "edb1b2d2af561ea541b9ae8bc092f1476e74cf8b2d858177d2ce252bb66df9a1",
       "bytes": 4757
@@ -2786,6 +2816,11 @@
       "path": "android/play/pagina-1.0.62.md",
       "sha256": "99c04096bd111f6304256117ea3dca2cfd3a3ecf6d69fc87be133a8402bdff59",
       "bytes": 28891
+    },
+    {
+      "path": "android/play/pagina-1.0.63.md",
+      "sha256": "019d87d363026acab33a07a15317eda0ea30d6f5c52ebc31af340ab38a794f4f",
+      "bytes": 31110
     },
     {
       "path": "android/settings.gradle.kts",
@@ -6014,8 +6049,8 @@
     },
     {
       "path": "docs/dublagem.md",
-      "sha256": "54289d3057395f57001b8b3641ced9d6286ce605e77ac3b40f74af6da4465b06",
-      "bytes": 4819
+      "sha256": "f8fae3ca92dbb2445768261484894eef068a518153a9714916db50f310ac5421",
+      "bytes": 4928
     },
     {
       "path": "docs/ecossistema-0.4.2.md",

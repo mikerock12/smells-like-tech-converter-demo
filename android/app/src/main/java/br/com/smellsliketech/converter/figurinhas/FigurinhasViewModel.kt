@@ -15,8 +15,14 @@ import androidx.lifecycle.viewModelScope
 import br.com.smellsliketech.converter.conversao.Andamento
 import br.com.smellsliketech.converter.conversao.Entrada
 import br.com.smellsliketech.converter.conversao.ErroDeConversao
+import br.com.smellsliketech.converter.conversao.FilaDeConversoes
+import br.com.smellsliketech.converter.conversao.Midia
+import br.com.smellsliketech.converter.conversao.ModeloWhisper
+import br.com.smellsliketech.converter.conversao.Opcoes
 import br.com.smellsliketech.converter.conversao.Tipo
 import br.com.smellsliketech.converter.conversao.ffmpeg.Ffmpeg
+import br.com.smellsliketech.converter.dublagem.Dublagem
+import br.com.smellsliketech.converter.dublagem.DublagensDosEstudios
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -44,6 +50,8 @@ class Origem(val uri: Uri, val nome: String, val tipo: TipoDaOrigem, val copia: 
  */
 /** Distância do texto até a borda nos atalhos "Em cima" e "Embaixo", em frações do lado. */
 private const val MARGEM_DO_TEXTO = 0.06f
+/** A letra da legenda: duas linhas cabem na largura da figurinha. */
+private const val TAMANHO_DA_LEGENDA = 46f
 
 class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
     private val contexto = aplicacao
@@ -95,6 +103,7 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
     private fun novoSom(bruto: SomDoEditor.Bruto, origem: SomDaFigurinha.Origem, credito: String? = null) {
         editorDeSom.pararTocador()
         descartarBrutoDoSom()
+        esquecerSomOriginal()
         brutoDoSom = bruto
         som = SomDaFigurinha(origem, bruto.arquivo.name, 0.0, minOf(SomDaFigurinha.DURACAO_MAX, bruto.segundos), credito = credito)
             .normalizado(bruto.segundos)
@@ -147,20 +156,21 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
     }
 
     /** Um ciclo da animação, em segundos: é o tamanho do laço do som do vídeo. */
-    private fun cicloDaAnimacao(encurtada: Double? = null) = (encurtada ?: duracaoDaComposicao).coerceIn(0.1, SomDaFigurinha.DURACAO_MAX)
+    private fun cicloDaAnimacao(real: Double? = null) = (real ?: duracaoDaComposicao).coerceIn(0.1, SomDaFigurinha.DURACAO_MAX)
 
     /**
      * O que vai ser tocado: o bruto e o trecho. Com o áudio do vídeo, o trecho é recalculado a
      * cada vez a partir do corte atual da camada (mudar o corte muda o som junto). Com o projeto
      * reaberto, o bruto é o áudio guardado do trecho, que começa no mesmo ponto do vídeo.
      */
-    private fun somParaTocar(encurtada: Double? = null): Triple<File, SomDaFigurinha, Double?>? {
+    private fun somParaTocar(real: Double? = null): Triple<File, SomDaFigurinha, Double?>? {
         val atual = som ?: return null
         if (!atual.doVideo) return Triple(brutoDoSom?.arquivo ?: return null, atual, null)
-        val ciclo = cicloDaAnimacao(encurtada)
+        val ciclo = cicloDaAnimacao(real)
         val (video, ini, fimDaCamada) = trechoDaCamadaDoSom(atual.camada) ?: return null
         val bruto = brutoDoSom?.arquivo?.takeIf { it.isFile } ?: video
-        return Triple(bruto, EdicaoDoSom.trechoDoVideo(atual, ini, fimDaCamada, ciclo), ciclo)
+        // O arquivo dublado não é o vídeo inteiro: começa em `desde`.
+        return Triple(bruto, EdicaoDoSom.trechoDoVideo(atual, ini - atual.desde, fimDaCamada - atual.desde, ciclo), ciclo)
     }
 
     /** "Usar o áudio do vídeo": o som da figurinha passa a ser o da cena, nas minutagens do corte. */
@@ -170,6 +180,7 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
         if (!withContext(Dispatchers.IO) { editorDeSom.temAudio(video) }) throw ErroDeConversao("Este vídeo não tem áudio.")
         editorDeSom.pararTocador()
         descartarBrutoDoSom()
+        esquecerSomOriginal()
         val anterior = som?.takeIf { it.doVideo || it.efeitos != EfeitosDoSom() }?.efeitos ?: EfeitosDoSom()
         brutoDoSom = SomDoEditor.Bruto(video, withContext(Dispatchers.IO) { editorDeSom.duracao(video) })
         som = SomDaFigurinha(SomDaFigurinha.Origem.VIDEO, "", efeitos = anterior, camada = id)
@@ -197,6 +208,9 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
         // Com o áudio do vídeo, o trecho segue a camada; só os efeitos mudam aqui.
         som = if (atual.doVideo) novo.copy(efeitos = novo.efeitos.normalizado(), inicio = atual.inicio, duracao = atual.duracao)
         else novo.normalizado(brutoDoSom?.segundos ?: atual.duracao)
+        // O som ficou mais rápido ou mais lento: a legenda dele acompanha.
+        val ritmo = som!!.efeitos.velocidade / atual.efeitos.velocidade
+        if (ritmo != 1.0) camadas = camadas.map { if (it.falas.isNotEmpty() && it.fonteDasFalas == atual.camada) it.copy(falas = LegendaDaFigurinha.acelerar(it.falas, ritmo)) else it }
     }
 
     fun ouvirSom() {
@@ -211,8 +225,230 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
         editorDeSom.pararTudo()
         gravandoSom = false
         descartarBrutoDoSom()
+        esquecerSomOriginal()
         som = null
         brutoDoSom = null
+    }
+
+    // ---- Legendas automáticas e dublagem ----
+
+    /** A aba aberta no editor: fica aqui para voltar à mesma depois de baixar um modelo. */
+    var abaDoEditor by mutableStateOf("ENQUADRAR")
+    /** Muda a cada arquivo aberto: uma dublagem pedida em outra figurinha não entra nesta. */
+    private var sessao = java.util.UUID.randomUUID().toString()
+    private val pedidas = mutableMapOf<String, DublagemPedida>()
+    /** O som de antes da dublagem, para voltar a ele. */
+    private var somOriginal by mutableStateOf<Pair<SomDaFigurinha?, SomDoEditor.Bruto?>?>(null)
+    val temSomOriginal get() = somOriginal != null
+
+    private val dublagens = object : DublagensDosEstudios.Estudio {
+        override suspend fun receber(chave: String, dublado: File, nome: String) = false
+        override suspend fun receber(chave: String, pronta: Dublagem.Pronta, nome: String) = receberDublagem(chave, pronta)
+        override fun avisar(mensagem: String) { aviso = mensagem }
+    }
+
+    init { DublagensDosEstudios.ligar("figurinhas", dublagens) }
+
+    val dublando get() = DublagensDosEstudios.de("figurinhas")
+
+    private fun esquecerSomOriginal() {
+        somOriginal?.second?.arquivo?.let { arquivo ->
+            val videos = (listOf(origem) + camadas.map { it.origem }).mapNotNull { it?.copia }
+            if (arquivo.name.startsWith("som-") && arquivo != brutoDoSom?.arquivo && arquivo !in videos) arquivo.delete()
+        }
+        somOriginal = null
+    }
+
+    /** Há um vídeo ou um som para entender as falas. */
+    val temFalaParaUsar get() = som != null || temVideoParaOSom
+
+    /**
+     * O arquivo e o trecho de onde saem as falas: o som da figurinha ou, sem som, o áudio do vídeo.
+     * Os efeitos ficam de fora (voz de esquilo não se entende); só a velocidade muda os tempos.
+     */
+    private suspend fun fonteDasFalas(atual: SomDaFigurinha?, bruto: SomDoEditor.Bruto?): Pair<File, SomDaFigurinha> {
+        if (atual != null && !atual.doVideo) {
+            val arquivo = bruto?.arquivo?.takeIf { it.isFile } ?: throw ErroDeConversao("Escolha o som de novo.")
+            return arquivo to atual
+        }
+        val id = atual?.camada ?: videoParaOSom() ?: throw ErroDeConversao("Ponha um vídeo ou um som com fala na figurinha primeiro.")
+        val (video, ini, ate) = trechoDaCamadaDoSom(id) ?: throw ErroDeConversao("Não deu para ler o vídeo desta camada.")
+        val arquivo = if (atual == null) video else bruto?.arquivo?.takeIf { it.isFile } ?: video
+        if (!withContext(Dispatchers.IO) { editorDeSom.temAudio(arquivo) }) throw ErroDeConversao("Este vídeo não tem áudio.")
+        val desde = atual?.desde ?: 0.0
+        val base = atual ?: SomDaFigurinha(SomDaFigurinha.Origem.VIDEO, "", camada = id)
+        return arquivo to EdicaoDoSom.trechoDoVideo(base, ini - desde, ate - desde, Regras.ANIMADA_MAX_SEGUNDOS)
+    }
+
+    private suspend fun audioDasFalas(atual: SomDaFigurinha?, bruto: SomDoEditor.Bruto?): Pair<File, SomDaFigurinha> {
+        val (arquivo, trecho) = fonteDasFalas(atual, bruto)
+        val audio = File.createTempFile("falas-", ".m4a", contexto.cacheDir)
+        try {
+            Ffmpeg.executar(contexto, EdicaoDoSom.comandoDoAudioDoTrecho(arquivo.absolutePath, audio.absolutePath, trecho.inicio, trecho.duracao), trecho.duracao)
+            if (audio.length() == 0L) throw ErroDeConversao("Não deu para ler o áudio desta figurinha.")
+        } catch (erro: Throwable) { audio.delete(); throw erro }
+        return audio to trecho
+    }
+
+    /** Para a estimativa de tempo da dublagem: o arquivo e quantos segundos dele vão ser dublados. */
+    val arquivoParaDublar: Uri? get() = (som?.takeIf { !it.doVideo }?.let { brutoDoSom?.arquivo } ?: trechoDaCamadaDoSom(som?.camada ?: videoParaOSom())?.first)?.let(Uri::fromFile)
+    val segundosParaDublar: Double get() = som?.takeIf { !it.doVideo }?.duracao
+        ?: trechoDaCamadaDoSom(som?.camada ?: videoParaOSom())?.let { (it.third - it.second).coerceIn(0.1, Regras.ANIMADA_MAX_SEGUNDOS) } ?: 0.0
+
+    val temLegendas get() = camadas.any { it.visivel && it.falas.isNotEmpty() }
+    val camadaDaLegenda get() = camadas.firstOrNull { it.falas.isNotEmpty() }
+
+    /** Transcreve no aparelho o som que a figurinha vai tocar e põe as falas numa camada de legenda. */
+    fun gerarLegendas(modelo: ModeloWhisper, idioma: String) {
+        if (origem == null || ocupado != null || trabalhandoNoSom != null || gravandoSom) return
+        if (!podeUsarEfeitos) { aviso = "Legendas precisam de figurinha animada, e esta está num pacote de estáticas. Crie uma figurinha nova para usar legendas."; return }
+        pararEfeito()
+        trabalho?.cancel()
+        val fila = FilaDeConversoes.obter(contexto)
+        trabalho = viewModelScope.launch {
+            ocupado = "Gerando legendas automáticas…"
+            progresso = 0
+            restante = null
+            // O serviço segura a CPU se a tela apagar no meio.
+            val externo = fila.acompanhar("Legendas da figurinha") { cancelar() }
+            var falha: String? = null
+            var audio: File? = null
+            try {
+                val (arquivo, trecho) = audioDasFalas(som, brutoDoSom)
+                audio = arquivo
+                val transcricao = Midia.transcrever(contexto, Entrada(Uri.fromFile(arquivo), "figurinha.m4a", Tipo.AUDIO, arquivo.length()),
+                    Opcoes(formato = "srt", modelo = modelo.id, idioma = idioma), aoAvancar = { progresso = it }, aoEstimar = {
+                        restante = it
+                        fila.atualizarExterno(externo, "Transcrevendo", progresso ?: 0, it, estimar = false)
+                    })
+                val falas = transcricao.trechos.map { FalaDaFigurinha(it.inicioMs / 1000.0, it.fimMs / 1000.0, it.texto) }
+                if (!porLegenda(falas, trecho)) throw ErroDeConversao("Nenhuma fala foi reconhecida nesta figurinha.")
+            } catch (erro: CancellationException) {
+                falha = "Cancelada."
+                throw erro
+            } catch (erro: Exception) {
+                falha = erro.message ?: "Não deu para gerar as legendas."
+                aviso = falha
+            } finally {
+                audio?.delete()
+                fila.concluirExterno(externo, falha)
+                ocupado = null
+                progresso = null
+                restante = null
+            }
+        }
+    }
+
+    /** As falas (nos tempos do trecho) viram a camada de legenda; refazer mantém o estilo e o lugar. */
+    private fun porLegenda(brutas: List<FalaDaFigurinha>, trecho: SomDaFigurinha): Boolean {
+        val anterior = camadaDaLegenda
+        val limite = if (temVideo) duracaoDisponivel else Regras.ANIMADA_MAX_SEGUNDOS
+        val falas = LegendaDaFigurinha.preparar(LegendaDaFigurinha.acelerar(brutas, trecho.efeitos.velocidade), limite)
+        if (falas.isEmpty()) return false
+        if (anterior == null && camadas.size >= 12) throw ErroDeConversao("Use até 12 camadas adicionais por figurinha.")
+        registrar()
+        val texto = LegendaDaFigurinha.maisLarga(falas)
+        val nova = anterior?.copy(falas = falas, fonteDasFalas = trecho.camada, visivel = true, edicao = anterior.edicao.copy(texto = texto))
+            ?: CamadaDeFigurinha(nome = "Legendas", imagem = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), texto = true,
+                edicao = Edicao(texto = texto, tamanhoDoTexto = TAMANHO_DA_LEGENDA, posicaoDoTexto = PosicaoDoTexto.BAIXO),
+                ordem = (camadas.maxOfOrNull { it.ordem } ?: 0) + 1, falas = falas, fonteDasFalas = trecho.camada)
+        camadas = if (anterior == null) camadas + nova else camadas.map { if (it.id == anterior.id) nova else it }
+        animada = true
+        camadaSelecionada = nova.id
+        if (anterior == null) posicionarTexto(PosicaoDoTexto.BAIXO, registrarPasso = false)
+        atualizarPrevia()
+        return true
+    }
+
+    fun mudarFala(indice: Int, texto: String) = mudarFalas("fala:$indice") { falas ->
+        falas.mapIndexed { i, fala -> if (i == indice) fala.copy(texto = texto.take(LegendaDaFigurinha.MAX_LETRAS)) else fala }
+    }
+
+    fun excluirFala(indice: Int) = mudarFalas("") { falas -> falas.filterIndexed { i, _ -> i != indice } }
+
+    private fun mudarFalas(chave: String, mudanca: (List<FalaDaFigurinha>) -> List<FalaDaFigurinha>) {
+        val camada = camadaDaLegenda ?: return
+        val falas = mudanca(camada.falas)
+        if (falas == camada.falas) return
+        if (falas.isEmpty()) { excluirCamada(camada.id); return }
+        registrar(chave)
+        camadas = camadas.map { if (it.id == camada.id) it.copy(falas = falas, edicao = it.edicao.copy(texto = LegendaDaFigurinha.maisLarga(falas))) else it }
+        atualizarPrevia()
+    }
+
+    /** Mostra na prévia o momento da fala, com a legenda selecionada para ajustar. */
+    fun mostrarFala(indice: Int) {
+        val camada = camadaDaLegenda ?: return
+        val fala = camada.falas.getOrNull(indice) ?: return
+        selecionarCamada(camada.id)
+        mostrarInstante(((fala.inicio + fala.fim) / 2).toFloat())
+    }
+
+    /**
+     * Dubla o som da figurinha em segundo plano. Só o trecho usado vai para a dublagem, e dá para
+     * continuar editando enquanto isso.
+     */
+    fun dublar(opcoes: String, comLegenda: Boolean) {
+        if (origem == null || DublagensDosEstudios.atual != null || trabalhandoNoSom != null || gravandoSom) return
+        if (comLegenda && !podeUsarEfeitos) { aviso = "Legendas precisam de figurinha animada, e esta está num pacote de estáticas. Crie uma figurinha nova para usar legendas."; return }
+        pararEfeito()
+        comSom("Preparando o áudio para dublar…") {
+            // Dublar de novo parte do original, e não da dublagem anterior.
+            val atual = som
+            val guardado = somOriginal
+            val (fonte, bruto) = when {
+                atual?.dublado != true -> atual to brutoDoSom
+                guardado != null -> guardado
+                else -> atual to brutoDoSom
+            }
+            val (audio, trecho) = audioDasFalas(fonte, bruto)
+            val chave = java.util.UUID.randomUUID().toString()
+            val doVideo = trecho.doVideo
+            pedidas[chave] = DublagemPedida(sessao, trecho.camada.takeIf { doVideo }, if (doVideo) trecho.inicio + trecho.desde else 0.0, comLegenda)
+            limparAudiosDublados(audio)
+            DublagensDosEstudios.iniciar(contexto, "figurinhas", chave, audio.absolutePath,
+                "figurinha.m4a", opcoes, "m4a", "Dublagem pronta: ela já é o som da figurinha.")
+        }
+    }
+
+    /** O trecho enviado à dublagem fica no cache só até a próxima: uma dublagem interrompida continua dele. */
+    private fun limparAudiosDublados(atual: File) {
+        contexto.cacheDir.listFiles { arquivo -> arquivo.name.startsWith("falas-") && arquivo != atual }?.forEach { it.delete() }
+    }
+
+    private suspend fun receberDublagem(chave: String, pronta: Dublagem.Pronta): Boolean {
+        val pedida = pedidas.remove(chave) ?: return false
+        if (pedida.sessao != sessao || origem == null || gravandoSom) return false
+        val trecho = pedida.camada?.let { trechoDaCamadaDoSom(it) ?: return false }
+        editorDeSom.pararTocador()
+        val destino = withContext(Dispatchers.IO) {
+            File(contexto.cacheDir, "som-dublado-${chave.take(8)}.m4a").also { if (!pronta.arquivo.renameTo(it)) { pronta.arquivo.copyTo(it, overwrite = true); pronta.arquivo.delete() } }
+        }
+        val anterior = som
+        if (anterior?.dublado == true) descartarBrutoDoSom()
+        else { esquecerSomOriginal(); somOriginal = anterior to brutoDoSom }
+        val segundos = withContext(Dispatchers.IO) { editorDeSom.duracao(destino) }
+        brutoDoSom = SomDoEditor.Bruto(destino, segundos)
+        som = SomDaFigurinha(SomDaFigurinha.Origem.DUBLAGEM, destino.name, 0.0, minOf(SomDaFigurinha.DURACAO_MAX, segundos),
+            efeitos = anterior?.efeitos ?: EfeitosDoSom(), credito = anterior?.credito, camada = pedida.camada, desde = pedida.desde).let { if (it.doVideo) it else it.normalizado(segundos) }
+        if (pedida.comLegenda) {
+            val atraso = trecho?.let { it.second - pedida.desde } ?: 0.0
+            val falas = LegendaDaFigurinha.deslocar(pronta.falas.map { FalaDaFigurinha(it.inicio, it.fim, it.texto) }, atraso)
+            runCatching { porLegenda(falas, som!!) }.onFailure { if (it is CancellationException) throw it; aviso = it.message }
+        }
+        return true
+    }
+
+    /** Desfaz a dublagem: volta o som de antes (ou nenhum). */
+    fun voltarAoSomOriginal() {
+        val (anterior, bruto) = somOriginal ?: return
+        if (trabalhandoNoSom != null) return
+        pararEfeito()
+        editorDeSom.pararTocador()
+        descartarBrutoDoSom()
+        som = anterior
+        brutoDoSom = bruto
+        somOriginal = null
     }
 
 
@@ -256,7 +492,9 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
     val duracaoDaComposicao get() = (duracaoEscolhida ?: duracaoAutomatica).coerceIn(0.2, duracaoDisponivel)
 
     /** Com vídeo ou GIF principal, o maior trecho; só com imagens, o tempo de um efeito se mostrar. */
-    private val duracaoAutomatica get() = if (temVideo || origem?.tipo == TipoDaOrigem.GIF) maiorTrecho else EfeitosDaFigurinha.DURACAO_SEM_MIDIA
+    private val duracaoAutomatica get() = if (temVideo || origem?.tipo == TipoDaOrigem.GIF) maiorTrecho else
+        // Só com imagem, a legenda precisa de tempo para passar inteira.
+        maxOf(EfeitosDaFigurinha.DURACAO_SEM_MIDIA, camadas.filter { it.visivel }.maxOfOrNull { c -> c.falas.maxOfOrNull { it.fim } ?: 0.0 } ?: 0.0)
     val tempoDaCamadaSelecionada get() = cursoresDasCamadas[camadaSelecionada ?: "principal"] ?: 0f
     val posicaoDoPlayer get() = inicioSelecionado + tempoDaCamadaSelecionada.coerceIn(0f,
         (fimSelecionado - inicioSelecionado).toFloat().coerceAtLeast(0f))
@@ -405,6 +643,7 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
         val inicioMudou = inicio != de
         camadas = camadas.map { if (it.origem?.tipo == TipoDaOrigem.VIDEO && it.fim == null)
             it.copy(fim = it.inicio + (fim - inicio).coerceIn(0.2, 10.0)) else it }
+        if (inicioMudou) acompanharCorte("principal", de - inicio)
         inicio = de; fim = ate
         cursorDaCamada("principal", if (inicioMudou) 0f else (cursoresDasCamadas["principal"] ?: 0f).coerceAtMost((ate - de).toFloat()))
         tempoDaPrevia = tempoDaPrevia.coerceIn(0f, duracaoDaComposicao.toFloat())
@@ -424,9 +663,16 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
         registrar("trecho:${camada.id}")
         duracaoEscolhida = null
         camadas = camadas.map { if (it.id == camada.id) it.copy(inicio = de, fim = limite) else it }
+        if (de != camada.inicio) acompanharCorte(camada.id, de - camada.inicio)
         cursorDaCamada(camada.id, if (de != camada.inicio) 0f else (cursoresDasCamadas[id] ?: 0f).coerceAtMost((limite - de).toFloat()))
         atualizarPrevia()
         if (de != camada.inicio) carregarBaseDaCamada(camada.id)
+    }
+
+    /** O começo do corte mudou: a legenda tirada desse vídeo continua junto da cena. */
+    private fun acompanharCorte(id: String, segundos: Double) {
+        val velocidade = som?.takeIf { it.camada == id }?.efeitos?.velocidade ?: 1.0
+        camadas = camadas.map { if (it.falas.isNotEmpty() && it.fonteDasFalas == id) it.copy(falas = LegendaDaFigurinha.deslocar(it.falas, segundos / velocidade)) else it }
     }
 
     fun mostrarInstanteDaSelecionada(segundosNaOrigem: Double) = mostrarInstanteDaCamada(camadaSelecionada, segundosNaOrigem)
@@ -453,8 +699,10 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
         val leitor = android.media.MediaMetadataRetriever()
         try {
             leitor.setDataSource(arquivo.absolutePath)
-            leitor.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toDoubleOrNull()
+            val doArquivo = leitor.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toDoubleOrNull()
                 ?.div(1000)?.takeIf { it.isFinite() && it > 0 } ?: Regras.ANIMADA_MAX_SEGUNDOS
+            // A duração do arquivo é a da faixa mais longa, muitas vezes o áudio: vale a da imagem.
+            Producao.segundosDaImagem(arquivo)?.takeIf { it < doArquivo } ?: doArquivo
         } finally { leitor.release() }
     }
 
@@ -569,7 +817,7 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
     val temEfeitos get() = EfeitosDaFigurinha.tem(edicaoPrincipal) || camadas.any { it.visivel && EfeitosDaFigurinha.tem(it.edicao) }
 
     /** Reeditando uma animada, ela continua animada: o pacote não aceita outro tipo. */
-    val temAnimacao get() = temMidiaAnimada || temEfeitos || (editando != null && animada)
+    val temAnimacao get() = temMidiaAnimada || temEfeitos || temLegendas || (editando != null && animada)
 
     /** O WhatsApp não mistura estáticas e animadas: uma estática reaberta não pode ganhar efeitos. */
     val podeUsarEfeitos get() = editando == null || animada
@@ -952,7 +1200,7 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
                     val segundo = tempoDaPrevia
                     val cursores = if (previaPorCamada) cursoresDasCamadas else null
                     val desenho = if (instanteEscolhido) desenharInstante(lista, segundo, cursores)
-                    else withContext(Dispatchers.Default) { compositor.desenhar(lista, corDeFundo, corFinalDoFundo) }
+                    else withContext(Dispatchers.Default) { compositor.desenhar(lista.comFalas(null), corDeFundo, corFinalDoFundo) }
                     ensureActive()
                     if (segundo == tempoDaPrevia && cursores == (if (previaPorCamada) cursoresDasCamadas else null)) previa = desenho else desenho.recycle()
                 }
@@ -998,7 +1246,10 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
             }
             // O player de uma camada inspeciona a mídia dela: os efeitos ficam na composição.
             val instante = if (cursores == null && saiAnimada) InstanteDosEfeitos(segundos.toDouble(), duracaoDaComposicao, quadrosPorSegundo, fimDosVideos()) else null
-            return withContext(Dispatchers.Default) { compositor.desenhar(quadros, corDeFundo, corFinalDoFundo, instante) }
+            // Pelo player de uma camada, o tempo da legenda é o do cursor dela; a legenda em ajuste não some.
+            val tempoDaLegenda = if (cursores == null) segundos else cursores[camadaSelecionada ?: "principal"] ?: cursores["principal"] ?: 0f
+            val visiveis = quadros.comFalas(tempoDaLegenda.toDouble(), camadaSelecionada.takeIf { cursores != null })
+            return withContext(Dispatchers.Default) { compositor.desenhar(visiveis, corDeFundo, corFinalDoFundo, instante) }
         } finally {
             if (ocupado == CONVERTENDO_PARA_A_PREVIA) ocupado = null
             temporarios.forEach { it.recycle() }
@@ -1019,6 +1270,10 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
             aviso = "Termine a gravação ou aguarde o áudio antes de salvar."
             return
         }
+        if (dublando != null) {
+            aviso = "A dublagem ainda está em andamento. Espere terminar, ou cancele na aba Dublagem, antes de salvar."
+            return
+        }
         pararEfeito()
         trabalho?.cancel()
         trabalho = viewModelScope.launch {
@@ -1028,10 +1283,11 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
             andamento = Andamento()
             try {
                 var encurtada: Double? = null
+                var segundosReais: Double? = null
                 val pronta = previaFinal?.takeIf { it.assinatura == assinatura() }
                 val webp = when {
-                    pronta != null -> withContext(Dispatchers.IO) { pronta.arquivo.readBytes() }.also { if (pronta.encurtada) encurtada = pronta.segundos }
-                    saiAnimada -> gerarAnimadaEmCamadas().also { if (it.encurtada) encurtada = it.segundos }.webp
+                    pronta != null -> withContext(Dispatchers.IO) { pronta.arquivo.readBytes() }.also { segundosReais = pronta.segundos; if (pronta.encurtada) encurtada = pronta.segundos }
+                    saiAnimada -> gerarAnimadaEmCamadas().also { segundosReais = it.segundos; if (it.encurtada) encurtada = it.segundos }.webp
                     else -> gerarEstatica()
                 }
                 // O som que tocou na prévia final é o que vai para o pacote, sem codificar de novo.
@@ -1040,7 +1296,7 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
                 else som?.let {
                     relatar(0.98, "Preparando o som para o WhatsApp…")
                     // O laço do som do vídeo usa a duração real da animação, também quando ela encurtou.
-                    val (bruto, trecho, laco) = somParaTocar(if (saiAnimada) encurtada else null)
+                    val (bruto, trecho, laco) = somParaTocar(if (saiAnimada) segundosReais else null)
                         ?: throw ErroDeConversao("Escolha o som de novo.")
                     editorDeSom.exportar(bruto, trecho, if (saiAnimada) laco else null)
                 }
@@ -1097,7 +1353,7 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
                     camada.copy(imagem = imagem, mascara = mascara)
                 }
             }
-            compositor.desenhar(quadros, corDeFundo, corFinalDoFundo)
+            compositor.desenhar(quadros.comFalas(null), corDeFundo, corFinalDoFundo)
         } finally { temporarios.forEach { it.recycle() } }
         relatar(0.6, "Compactando para o WhatsApp (até 100 KB)…")
         try { Producao.estatica(desenho) } finally { desenho.recycle() }
@@ -1105,9 +1361,7 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
 
     private suspend fun gerarAnimadaEmCamadas(): Producao.Animada {
         val lista = composicao().filter { it.visivel }
-        val duracao = duracaoDaComposicao
         val taxa = quadrosPorSegundo
-        val fins = fimDosVideos()
         val extraidos = mutableMapOf<String, Producao.Quadros>()
         val pasta = File.createTempFile("composicao-", "", contexto.cacheDir).apply { delete(); mkdirs() }
         try {
@@ -1122,7 +1376,11 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
             // 2. A composição, vários quadros de uma vez (um por núcleo, até 4): cada quadro é
             //    independente e desenhar é a parte mais longa.
             val crus = Producao.QuadrosCrus(File(pasta, "composicao.argb"), taxa)
-            val total = kotlin.math.ceil(duracao * taxa).toInt()
+            val total = TempoDaCamada.quadrosDaAnimacao(duracaoDaComposicao, taxa, lista.filter { it.origem?.tipo == TipoDaOrigem.VIDEO }
+                .mapNotNull { camada -> extraidos[camada.id]?.let { trechoDe(camada)!!.duracao to it.arquivos.size } })
+            // Os efeitos de saída terminam no último quadro que existe, não no fim pedido.
+            val duracao = minOf(duracaoDaComposicao, total.toDouble() / taxa)
+            val fins = fimDosVideos().mapValues { minOf(it.value, duracao) }
             val paralelos = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
             crus.use {
                 var feitos = 0
@@ -1159,7 +1417,7 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
                     camada.copy(imagem = imagem, mascara = recorte)
                 }
             }
-            return compositor.desenhar(quadros, corDeFundo, corFinalDoFundo, instante)
+            return compositor.desenhar(quadros.comFalas(instante.tempo), corDeFundo, corFinalDoFundo, instante)
         } finally {
             temporarios.forEach { it.recycle() }
         }
@@ -1229,6 +1487,11 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
     }
 
     private fun limparEditor() {
+        // Sair da figurinha descarta a dublagem que era só dela.
+        if (dublando != null) DublagensDosEstudios.cancelar()
+        sessao = java.util.UUID.randomUUID().toString()
+        pedidas.clear()
+        abaDoEditor = "ENQUADRAR"
         removerSom()
         cancelarEfeito()
         historico.limpar(); atualizarHistorico()
@@ -1365,7 +1628,7 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
                 var laco: Double? = null
                 val somDaPrevia = som?.let {
                     ocupado = "Preparando o som…"
-                    val (bruto, trecho, ciclo) = somParaTocar(if (animadaAgora && gerada.encurtada) gerada.segundos else null) ?: return@let null
+                    val (bruto, trecho, ciclo) = somParaTocar(if (animadaAgora) gerada.segundos else null) ?: return@let null
                     laco = if (animadaAgora) ciclo else null
                     editorDeSom.processar(bruto, trecho, laco, File.createTempFile("previa-final-", ".opus", contexto.cacheDir))
                 }
@@ -1422,7 +1685,7 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
                     CamadaDeFigurinha(id = salva.id, nome = salva.nome, origem = origemDaCamada, imagem = imagemDaCamada,
                         mascara = salva.mascara?.let { imagem(it) }, mascaraManual = salva.mascara != null,
                         edicao = salva.edicao, visivel = salva.visivel, ordem = salva.ordem, texto = salva.texto,
-                        inicio = salva.inicio, fim = salva.fim)
+                        inicio = salva.inicio, fim = salva.fim, falas = salva.falas, fonteDasFalas = salva.fonteDasFalas)
                 }
                 origem = origemPrincipal
                 animada = projeto.animada
@@ -1511,7 +1774,8 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
                 camada.mascara?.takeIf { camada.mascaraManual }?.let { png(it, "camada-$indice-mascara.png") },
                 camada.edicao, camada.visivel, camada.ordem, camada.texto,
                 inicio = if (video) 0.0 else camada.inicio,
-                fim = if (video) { if (animadaAgora) segundos else 0.5 } else camada.fim)
+                fim = if (video) { if (animadaAgora) segundos else 0.5 } else camada.fim,
+                falas = camada.falas, fonteDasFalas = camada.fonteDasFalas)
         }
         val projeto = ProjetoSalvo(
             animada = animadaAgora, quadrosPorSegundo = quadrosPorSegundo, inicio = inicioGuardado, fim = fimGuardado,
@@ -1531,10 +1795,10 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
                     val segundos = (fimDaCamada - ini).coerceIn(0.2, Regras.ANIMADA_MAX_SEGUNDOS)
                     val ok = runCatching {
                         Ffmpeg.executar(contexto, EdicaoDoSom.comandoDoAudioDoTrecho(bruto.absolutePath,
-                            File(temporaria, nome).absolutePath, ini, segundos), segundos)
+                            File(temporaria, nome).absolutePath, ini - atual.desde, segundos), segundos)
                     }.isSuccess && File(temporaria, nome).length() > 0
                     if (!ok) return@let null
-                    return@let atual.copy(arquivoOriginal = nome)
+                    return@let atual.copy(arquivoOriginal = nome, desde = 0.0, duracao = segundos)
                 }
                 val bruto = brutoDoSom?.arquivo ?: return@let null
                 // Só o editor usa o original. O Opus já foi gravado no pacote.
@@ -1615,6 +1879,7 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
     }
 
     override fun onCleared() {
+        DublagensDosEstudios.desligar("figurinhas", dublagens)
         pararSomDaPrevia()
         removerSom()
         previaFinal?.let { it.arquivo.delete(); it.som?.delete() }

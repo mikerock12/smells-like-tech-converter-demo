@@ -24,6 +24,8 @@ enum class AcaoEditor(val desenho: String) {
     FILTRO("M4,7 L20,7 M4,17 L20,17 M8,4 L8,10 M16,14 L16,20"),
     EFEITOS("M11,4 L13,10 L19,12 L13,14 L11,20 L9,14 L3,12 L9,10 Z M19,3 L19,7 M17,5 L21,5"),
     TEXTO("M4,5 L20,5 M12,5 L12,20 M8,20 L16,20"),
+    LEGENDAS("M3,5 L21,5 L21,19 L3,19 Z M6,12 L11,12 M14,12 L18,12 M6,15.5 L15,15.5"),
+    DUBLAGEM("M3,4 L15,4 L15,12 L9,12 L5,16 L5,12 L3,12 Z M18,8 L21,8 L21,16 L19,16 L19,20 L15,16 L11,16 M6,8 L12,8"),
     // A aba Som das figurinhas (Aba.SOM) usa o mesmo nome: AcaoEditor.valueOf(aba.name).
     SOM("M4,9 L8,9 L13,5 L13,19 L8,15 L4,15 Z M16,9 Q18.5,12 16,15 M18.5,6.5 Q23,12 18.5,17.5"),
     AUDIO("M9,18 L9,4 L20,2 L20,16 M9,4 L20,2 M9,16 C1,12 1,24 9,20 M20,14 C12,10 12,22 20,18"),
@@ -64,7 +66,7 @@ fun AcaoDoEditor(acao: AcaoEditor, descricao: String, modifier: Modifier = Modif
         FilledTonalIconButton(onClick = executar, enabled = habilitada, modifier = modifier,
             colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = if (selecionada)
                 MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer)) {
-            Icon(vetor, contentDescription = descricao)
+            Icon(vetor, contentDescription = traduz(descricao))
         }
     }
 }

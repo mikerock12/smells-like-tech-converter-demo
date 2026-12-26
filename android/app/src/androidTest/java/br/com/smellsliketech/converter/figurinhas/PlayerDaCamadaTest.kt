@@ -175,18 +175,25 @@ class PlayerDaCamadaTest {
             if (painelRolavel()?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) != true) return@repeat
             i.waitForIdleSync(); Thread.sleep(200)
         }
-        repeat(40) {
+        repeat(60) {
+            // A árvore em cache não vê o que a rolagem mostrou.
+            if (android.os.Build.VERSION.SDK_INT >= 34) i.uiAutomation.clearCache()
             val arvore = nos()
             val alvo = arvore.firstOrNull { it.contentDescription?.toString() == descricao }
             if (alvo != null) {
                 val b = Rect(); alvo.getBoundsInScreen(b)
                 if (alvo.isVisibleToUser && b.height() > 0) return alvo
                 alvo.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)
+            } else painelRolavel(arvore)?.let { painel ->
+                // Um terço da área por vez: a página inteira pulava os campos numa tela baixa.
+                val b = Rect().also(painel::getBoundsInScreen)
+                i.uiAutomation.executeShellCommand("input swipe ${b.left + 6} ${b.top + b.height() * 2 / 3} ${b.left + 6} ${b.top + b.height() / 3} 400").close()
+                Thread.sleep(700)
             }
-            painelRolavel(arvore)?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
             i.waitForIdleSync(); Thread.sleep(300)
         }
-        error("Campo não encontrado: $descricao")
+        i.uiAutomation.takeScreenshot()?.let { b -> File(app.getExternalFilesDir(null), "campo.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        error("Campo não encontrado: $descricao; na tela: ${nos().mapNotNull { it.contentDescription?.toString() ?: it.text?.toString() }}")
     }
     private fun digitar(rotulo: String, tempo: String) {
         val campo = trazer("$rotulo do trecho")

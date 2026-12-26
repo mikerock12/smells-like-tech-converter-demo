@@ -232,6 +232,7 @@ fun Oficina(modelo: OficinaViewModel, escolherPasta: () -> Unit, escolher: (Arra
             viewModel(),
             podeCriar = modelo.situacao.podeConverter,
             abrirLicenca = { modelo.mostrarLicenca = true },
+            abrirModelos = { modelo.mostrarModelos = true },
             voltar = { modelo.mostrarFigurinhas = false },
         )
         return

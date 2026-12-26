@@ -55,11 +55,12 @@ private fun duracaoEmTexto(segundos: Int) = when {
 
 /**
  * Idioma, qualidade e ajustes da dublagem, com o que cada qualidade exige neste celular: quanto baixa,
- * quanta memória usa e quanto deve demorar neste vídeo. Serve ao conversor e ao Estúdio de Vídeo.
+ * quanta memória usa e quanto deve demorar neste vídeo. Serve ao conversor, aos estúdios e às figurinhas
+ * ([trecho] é quanto do arquivo vai ser dublado, em segundos).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun AjustesDaDublagem(arquivo: Uri?, json: String, soAudio: Boolean = false, mudarJson: (String) -> Unit) {
+internal fun AjustesDaDublagem(arquivo: Uri?, json: String, soAudio: Boolean = false, trecho: Double? = null, mudarJson: (String) -> Unit) {
     val contexto = LocalContext.current.applicationContext
     val catalogo = remember { CatalogoDaDublagem.obter(contexto) }
     val modelos = remember { ModelosDaDublagem(contexto, catalogo) }
@@ -72,8 +73,8 @@ internal fun AjustesDaDublagem(arquivo: Uri?, json: String, soAudio: Boolean = f
     var conferir by remember { mutableStateOf(0) }
     var aviso by remember { mutableStateOf("") }
     var mais by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(arquivo) {
-        segundos = withContext(Dispatchers.IO) {
+    LaunchedEffect(arquivo, trecho) {
+        segundos = trecho ?: withContext(Dispatchers.IO) {
             val leitor = MediaMetadataRetriever()
             try {
                 arquivo?.let { leitor.setDataSource(contexto, it) }

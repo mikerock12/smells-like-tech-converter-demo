@@ -27,6 +27,8 @@ internal object DublagensDosEstudios {
     /** O estúdio aberto. [receber] fica com o arquivo dublado e diz se o clipe [chave] ainda existe. */
     interface Estudio {
         suspend fun receber(chave: String, dublado: File, nome: String): Boolean
+        /** Quem também usa o texto traduzido (a legenda da figurinha) recebe a dublagem inteira. */
+        suspend fun receber(chave: String, pronta: Dublagem.Pronta, nome: String): Boolean = receber(chave, pronta.arquivo, nome)
         fun avisar(mensagem: String)
     }
 
@@ -59,7 +61,7 @@ internal object DublagensDosEstudios {
                     escopo.launch { fila.atualizarExterno(trabalho, etapa, porcentagem, restante, estimar = false) }
                 }.criar(File(arquivo), Uri.fromFile(File(arquivo)), escolhas, formato)
                 val saida = Saida.nomeDeSaida(nome, "dublado-${escolhas.idioma}", formato)
-                if (abertos[dono]?.receber(chave, pronta.arquivo, saida) == true) abertos[dono]?.avisar(pronto)
+                if (abertos[dono]?.receber(chave, pronta, saida) == true) abertos[dono]?.avisar(pronto)
                 else {
                     withContext(Dispatchers.IO) { Saida.gravarArquivo(app, saida, Mimes.de(formato), pronta.arquivo) }
                     abertos[dono]?.avisar("O clipe não está mais no projeto. A dublagem foi salva em Downloads/SmellsLikeTech.")

@@ -128,7 +128,7 @@ private val EMOJIS = listOf("😀", "😂", "🤣", "😍", "😎", "😢", "�
  * WhatsApp pela tela "Adicionar ao WhatsApp" do próprio WhatsApp.
  */
 @Composable
-fun TelaDasFigurinhas(modelo: FigurinhasViewModel, podeCriar: Boolean, abrirLicenca: () -> Unit, voltar: () -> Unit) {
+fun TelaDasFigurinhas(modelo: FigurinhasViewModel, podeCriar: Boolean, abrirLicenca: () -> Unit, voltar: () -> Unit, abrirModelos: () -> Unit = {}) {
     val escolher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) modelo.abrir(uri)
     }
@@ -141,7 +141,7 @@ fun TelaDasFigurinhas(modelo: FigurinhasViewModel, podeCriar: Boolean, abrirLice
                     var confirmarSaida by rememberSaveable(modelo.origem) { mutableStateOf(false) }
                     val pedirSaida = { confirmarSaida = true }
                     BackHandler(onBack = pedirSaida)
-                    EditorDeFigurinha(modelo, pedirSaida)
+                    EditorDeFigurinha(modelo, abrirModelos, pedirSaida)
                     if (confirmarSaida) ConfirmarSaidaDaEdicao(
                         continuar = { confirmarSaida = false },
                         sair = { confirmarSaida = false; modelo.fecharEditor() },
@@ -367,11 +367,11 @@ private fun DetalheDoPacote(
 }
 
 /** As abas do editor de figurinha; cada uma tem o ícone de mesmo nome em [AcaoEditor] (AbasDaFigurinhaTest). */
-internal enum class Aba(val rotulo: String) { CAMADAS("Camadas"), ENQUADRAR("Enquadrar"), RECORTAR("Recortar"), FUNDO("Fundo"), FILTRO("Filtro"), TEXTO("Texto"), EFEITOS("Efeitos"), SOM("Som"), CONTORNO("Contorno"), EMOJI("Emoji") }
+internal enum class Aba(val rotulo: String) { CAMADAS("Camadas"), ENQUADRAR("Enquadrar"), RECORTAR("Recortar"), FUNDO("Fundo"), FILTRO("Filtro"), TEXTO("Texto"), LEGENDAS("Legendas"), EFEITOS("Efeitos"), SOM("Som"), DUBLAGEM("Dublagem"), CONTORNO("Contorno"), EMOJI("Emoji") }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EditorDeFigurinha(modelo: FigurinhasViewModel, pedirSaida: () -> Unit) {
+private fun EditorDeFigurinha(modelo: FigurinhasViewModel, abrirModelos: () -> Unit, pedirSaida: () -> Unit) {
     var catalogoAberto by remember { mutableStateOf(false) }
     if (catalogoAberto) SeletorDeStickers("figurinhas", { catalogoAberto = false }) {
         modelo.adicionarMidia(android.net.Uri.fromFile(it), descartarAoAbrir = true)
@@ -380,7 +380,8 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, pedirSaida: () -> Uni
     val origemSelecionada = modelo.origemSelecionada
     val edicao = modelo.edicao
     val giroVisivel = if (edicao.giro in -180..180) edicao.giro else (edicao.giro + 180).mod(360) - 180
-    var aba by remember { mutableStateOf(Aba.ENQUADRAR) }
+    // No modelo: abrir outra tela (baixar um modelo de transcrição) e voltar não perde a aba.
+    val aba = Aba.valueOf(modelo.abaDoEditor)
     var pincel by remember { mutableStateOf(false) }
     var apagar by remember { mutableStateOf(true) }
     var tamanhoDoPincel by remember { mutableStateOf(0.05f) }
@@ -390,7 +391,7 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, pedirSaida: () -> Uni
     LaunchedEffect(aba) {
         rolagemDosAjustes.scrollTo(0)
         // A prévia toca só enquanto os efeitos estão à vista; nas outras abas a figura fica parada.
-        if (aba != Aba.EFEITOS) modelo.pararEfeito()
+        if (aba !in listOf(Aba.EFEITOS, Aba.LEGENDAS, Aba.DUBLAGEM)) modelo.pararEfeito()
     }
     // O recorte em edição (só vale ao tocar em Aplicar). Recomeça ao trocar de camada ou de aba.
     var formaDoRecorte by remember { mutableStateOf(FormaDoRecorte.QUADRADO) }
@@ -414,7 +415,7 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, pedirSaida: () -> Uni
             else PreviaEditavelDaFigurinha(modelo, aba == Aba.FUNDO && pincel, apagar, tamanhoDoPincel, Modifier.size(ladoDaPrevia))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.Center) {
                 Aba.entries.forEach { opcao ->
-                    AcaoDoEditor(AcaoEditor.valueOf(opcao.name), opcao.rotulo, selecionada = aba == opcao) { aba = opcao }
+                    AcaoDoEditor(AcaoEditor.valueOf(opcao.name), opcao.rotulo, selecionada = aba == opcao) { modelo.abaDoEditor = opcao.name }
                 }
             }
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rolagemDosAjustes).padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -426,8 +427,8 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, pedirSaida: () -> Uni
                         Dica(traduz("Selecione uma camada para ajustar posição, giro, filtro ou recorte sem alterar as outras."))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             AcaoDoEditor(AcaoEditor.ADICIONAR, "Adicionar mídia, sticker ou GIF") { importarComoFundo = false; adicionarMidia.launch(arrayOf("image/*", "video/*")) }
-                            AcaoDoEditor(AcaoEditor.TEXTO, "Adicionar texto") { modelo.adicionarTexto(); aba = Aba.TEXTO }
-                            AcaoDoEditor(AcaoEditor.EMOJI, "Adicionar emoji") { aba = Aba.EMOJI }
+                            AcaoDoEditor(AcaoEditor.TEXTO, "Adicionar texto") { modelo.adicionarTexto(); modelo.abaDoEditor = Aba.TEXTO.name }
+                            AcaoDoEditor(AcaoEditor.EMOJI, "Adicionar emoji") { modelo.abaDoEditor = Aba.EMOJI.name }
                         }
                         FilterChip(selected = modelo.camadaSelecionada == null, onClick = { modelo.selecionarCamada(null) }, label = { Text(traduz("Mídia principal")) })
                         modelo.camadas.sortedByDescending { it.ordem }.forEach { camada ->
@@ -499,7 +500,7 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, pedirSaida: () -> Uni
                             } + if (origemSelecionada?.tipo == TipoDaOrigem.VIDEO) " No vídeo, o recorte vale para todos os quadros." else "")
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 // Depois de aplicar, a prévia volta a mostrar a figurinha, já com o pedaço recortado.
-                                Button(onClick = { modelo.recortar(rascunhoDoRecorte); aba = Aba.ENQUADRAR }, enabled = rascunhoDoRecorte?.valido == true) { Text(traduz("Aplicar recorte")) }
+                                Button(onClick = { modelo.recortar(rascunhoDoRecorte); modelo.abaDoEditor = Aba.ENQUADRAR.name }, enabled = rascunhoDoRecorte?.valido == true) { Text(traduz("Aplicar recorte")) }
                                 OutlinedButton(onClick = {
                                     modelo.recortar(null)
                                     rascunhoDoRecorte = recortePadrao(formaDoRecorte, imagemDoRecorte.width, imagemDoRecorte.height)
@@ -560,7 +561,8 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, pedirSaida: () -> Uni
                             OutlinedButton(onClick = { modelo.transformarTextoEmObjeto() }) { Text(traduz("Transformar o texto em objeto")) }
                         }
                     } else {
-                        OutlinedTextField(edicao.texto, { modelo.mudar(edicao.copy(texto = it.take(60))) }, label = { Text(traduz("Texto")) }, modifier = Modifier.fillMaxWidth())
+                        if (modelo.camadaSelecionada == modelo.camadaDaLegenda?.id) Dica(traduz("Estas opções mudam a legenda inteira. O texto de cada fala fica na aba Legendas."))
+                        else OutlinedTextField(edicao.texto, { modelo.mudar(edicao.copy(texto = it.take(60))) }, label = { Text(traduz("Texto")) }, modifier = Modifier.fillMaxWidth())
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Fonte.entries.forEach { fonte ->
                                 FilterChip(selected = edicao.fonte == fonte, onClick = { modelo.mudar(edicao.copy(fonte = fonte)) }, label = { Text(traduz(fonte.rotulo), fontSize = 12.sp) })
@@ -588,7 +590,9 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, pedirSaida: () -> Uni
                         }
                         Dica(traduz("Arraste o texto na prévia para mover; pinça aproxima e torção gira. Zoom, giro e inclinação finos ficam em Enquadrar."))
                     }
+                    Aba.LEGENDAS -> AbaDasLegendas(modelo, abrirModelos) { modelo.abaDoEditor = Aba.TEXTO.name }
                     Aba.SOM -> AbaDoSom(modelo)
+                    Aba.DUBLAGEM -> AbaDaDublagem(modelo)
                     Aba.EFEITOS -> if (!modelo.podeUsarEfeitos) {
                         Dica(traduz("Efeitos precisam de figurinha animada, e esta está num pacote de estáticas: o WhatsApp não mistura os dois tipos. Crie uma figurinha nova para usar efeitos."))
                     } else {
@@ -973,13 +977,14 @@ private fun AbaDoSom(modelo: FigurinhasViewModel) {
     if (modelo.gravandoSom) Text(traduz("Gravando… até {0} s.", (SomDaFigurinha.DURACAO_MAX.toInt()).toString()), color = Cores.amarelo, fontSize = 13.sp)
     val som = modelo.som ?: return
     val total = modelo.brutoDoSom?.segundos ?: som.duracao
+    if (som.dublado) OpcoesDoSomDublado(modelo)
     if (som.doVideo) {
-        Text(traduz("Áudio do vídeo") + (modelo.nomeDaCamadaDoSom()?.let { " · $it" } ?: ""), fontWeight = FontWeight.SemiBold)
+        Text(traduz(if (som.dublado) "Dublagem do vídeo" else "Áudio do vídeo") + (modelo.nomeDaCamadaDoSom()?.let { " · $it" } ?: ""), fontWeight = FontWeight.SemiBold)
         Text(traduz("O som acompanha o corte da camada de vídeo e recomeça junto com a animação a cada repetição."),
             color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
     } else Text(
         "${when (som.origem) { SomDaFigurinha.Origem.GALERIA -> "Da galeria"; SomDaFigurinha.Origem.CATALOGO_LIVRE -> "Som livre"
-            SomDaFigurinha.Origem.GRAVACAO -> "Gravado agora"; SomDaFigurinha.Origem.VIDEO -> "Áudio do vídeo" }} · " +
+            SomDaFigurinha.Origem.GRAVACAO -> "Gravado agora"; SomDaFigurinha.Origem.VIDEO -> "Áudio do vídeo"; SomDaFigurinha.Origem.DUBLAGEM -> "Dublagem" }} · " +
             "trecho de ${"%.1f".format(som.duracao)} s de ${"%.1f".format(total)} s",
         fontWeight = FontWeight.SemiBold,
     )

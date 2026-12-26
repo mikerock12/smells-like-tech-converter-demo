@@ -26,7 +26,24 @@ data class CamadaDeFigurinha(
     val texto: Boolean = false,
     val inicio: Double = 0.0,
     val fim: Double? = null,
+    /** Só na camada de legenda: o texto muda com o tempo ([LegendaDaFigurinha]). */
+    val falas: List<FalaDaFigurinha> = emptyList(),
+    /** De onde vieram as falas: a camada de vídeo ("principal" ou o id), ou nulo quando foi de outro som. */
+    val fonteDasFalas: String? = null,
 )
+
+/**
+ * As camadas como elas aparecem neste [tempo]: a legenda mostra a fala do momento e some no silêncio.
+ * [sempre] é a camada em edição, que continua à vista (com a primeira fala) para dar para ajustar.
+ */
+fun List<CamadaDeFigurinha>.comFalas(tempo: Double?, sempre: String? = null): List<CamadaDeFigurinha> = mapNotNull { camada ->
+    if (camada.falas.isEmpty()) camada
+    else {
+        val fala = tempo?.let { LegendaDaFigurinha.em(camada.falas, it) }
+            ?: if (tempo == null || camada.id == sempre) camada.falas.first() else null
+        fala?.let { camada.copy(edicao = camada.edicao.copy(texto = it.texto)) }
+    }
+}
 
 /** Cada camada é recortada/filtrada isoladamente, e só depois é mesclada na composição. */
 class CompositorDeFigurinhas(contexto: Context, val renderizador: Renderizador = Renderizador(contexto)) {
