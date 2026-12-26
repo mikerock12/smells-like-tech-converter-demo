@@ -116,17 +116,25 @@ object Producao {
         )
     }
 
+    /** Quanto dura a faixa de vídeo, que pode acabar antes do áudio; null se o Android não souber. */
+    fun segundosDaImagem(arquivo: File): Double? = formatoDoVideo(arquivo) { formato ->
+        formato.takeIf { it.containsKey(MediaFormat.KEY_DURATION) }?.getLong(MediaFormat.KEY_DURATION)?.div(1_000_000.0)?.takeIf { it > 0 }
+    }
+
     /** Quadros por segundo do vídeo, pelo próprio Android (rápido, sem FFmpeg); null se não souber. */
-    private fun quadrosPorSegundoDoVideo(arquivo: File): Float? = runCatching {
+    private fun quadrosPorSegundoDoVideo(arquivo: File): Float? = formatoDoVideo(arquivo) { formato ->
+        formato.takeIf { it.containsKey(MediaFormat.KEY_FRAME_RATE) }?.let {
+            runCatching { it.getInteger(MediaFormat.KEY_FRAME_RATE).toFloat() }.getOrElse { _ -> it.getFloat(MediaFormat.KEY_FRAME_RATE) }
+        }
+    }
+
+    private fun <T> formatoDoVideo(arquivo: File, ler: (MediaFormat) -> T?): T? = runCatching {
         val extrator = MediaExtractor()
         try {
             extrator.setDataSource(arquivo.absolutePath)
             (0 until extrator.trackCount).asSequence().map(extrator::getTrackFormat)
                 .firstOrNull { it.getString(MediaFormat.KEY_MIME).orEmpty().startsWith("video/") }
-                ?.takeIf { it.containsKey(MediaFormat.KEY_FRAME_RATE) }
-                ?.let { formato ->
-                    runCatching { formato.getInteger(MediaFormat.KEY_FRAME_RATE).toFloat() }.getOrElse { formato.getFloat(MediaFormat.KEY_FRAME_RATE) }
-                }
+                ?.let(ler)
         } finally {
             extrator.release()
         }

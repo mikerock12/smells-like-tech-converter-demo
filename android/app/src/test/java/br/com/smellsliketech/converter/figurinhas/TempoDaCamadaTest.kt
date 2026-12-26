@@ -5,10 +5,42 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TempoDaCamadaTest {
+    /** Todo quadro da animação tem imagem, com qualquer corte e com o áudio passando do vídeo. */
+    @Test fun oUltimoQuadroSempreTemImagem() {
+        for (fps in listOf(8, 10, 12, 15)) for (centesimos in 20..1000) {
+            val duracao = centesimos / 100.0
+            // O FFmpeg arredonda para o quadro mais próximo; o vídeo pode acabar até 0,15 s antes do áudio.
+            for (imagem in listOf(duracao, duracao - .05, duracao - .15)) {
+                val entregues = Math.round(imagem * fps).toInt().coerceAtLeast(1)
+                val total = TempoDaCamada.quadrosDaAnimacao(duracao, fps, listOf(duracao to entregues))
+                assertTrue(total in 1..entregues)
+                for (n in 0 until total) assertEquals("$fps q/s, $duracao s", n, TempoDaCamada.indice(n.toDouble() / fps, duracao, fps, entregues))
+            }
+        }
+    }
+
+    @Test fun aAnimacaoSoEncurtaQuandoOVideoADefine() {
+        assertEquals(40, TempoDaCamada.quadrosDaAnimacao(4.04, 10, listOf(4.04 to 40)))
+        // Um vídeo curto sobre um GIF ou uma composição mais longa não corta a animação.
+        assertEquals(50, TempoDaCamada.quadrosDaAnimacao(5.0, 10, listOf(2.0 to 20)))
+        // Dois vídeos: vale o que tem mais imagem.
+        assertEquals(40, TempoDaCamada.quadrosDaAnimacao(5.0, 10, listOf(5.0 to 20, 4.0 to 40)))
+        assertEquals(30, TempoDaCamada.quadrosDaAnimacao(3.0, 10, emptyList()))
+    }
+
+    /** A camada que dura a composição inteira segura o último quadro enquanto falta pouco. */
+    @Test fun faltaPequenaNoFimNaoApagaACamada() {
+        assertEquals(39, TempoDaCamada.indice(4.0, 4.04, 10, 40))
+        assertNull(TempoDaCamada.indice(4.04, 4.04, 10, 40))
+        assertNull(TempoDaCamada.indice(3.0, 4.04, 10, 20))
+    }
+
     @Test fun inspecaoDoFimEntreQuadrosMostraOUltimoSemAlterarAComposicao() {
         // 1,025 s de corte, mas a versão leve só tem quadros até 1,0 s.
         for (fps in listOf(8, 10, 12, 15)) {
-            assertNull(TempoDaCamada.indice(1.025, 1.025, fps, fps, ultimoNaBorda = true))
+            assertNull(TempoDaCamada.indice(1.025, 1.025, fps, fps))
+            // A prévia parada bem no fim mostra o último quadro, não uma figurinha vazia.
+            assertEquals(fps - 1, TempoDaCamada.indice(1.025, 1.025, fps, fps, ultimoNaBorda = true))
             assertEquals(fps - 1, TempoDaCamada.indice(1.025, 1.025, fps, fps, inspecionar = true))
             assertEquals(fps - 1, TempoDaCamada.indice(4.0, 1.025, fps, fps, inspecionar = true))
             assertNull(TempoDaCamada.indice(4.0, 1.025, fps, fps))

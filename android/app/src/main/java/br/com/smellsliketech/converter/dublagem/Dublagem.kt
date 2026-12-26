@@ -55,7 +55,8 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
     private val modelos = ModelosDaDublagem(this.contexto, catalogo)
     private val relogio = RelogioDaDublagem(this.contexto, catalogo, avisar)
 
-    class Pronta(val arquivo: File, val nota: String)
+    /** [falas] é o texto traduzido, nos tempos do arquivo. */
+    class Pronta(val arquivo: File, val nota: String, val falas: List<FalaDublada> = emptyList())
 
     /** O que já ficou pronto deste vídeo, num JSON trocado de uma vez só. */
     private class Trabalho(val pasta: File) {
@@ -158,8 +159,9 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
         falar(t, opcoes, modelo)
         val saida = terminar(t, video, opcoes, formato, soAudio, segundos)
         val nota = traduz("{0} fala(s) · {1} voz(es) · {2} · vozes criadas por IA", t.falas.size, t.elenco.pessoas.size, modelo.tecnico)
+        val ditas = t.falas.mapIndexedNotNull { i, f -> t.textos[i]?.takeIf { it.isNotBlank() && t.tomadas[i] > 0 }?.let { FalaDublada(f.inicio, maxOf(f.fim, f.inicio + t.tomadas[i]), it) } }
         t.pasta.deleteRecursively()
-        return Pronta(saida, nota)
+        return Pronta(saida, nota, ditas)
     }
 
     private fun resumo(falas: List<FalaDublada>?) = if (falas == null) "asr"

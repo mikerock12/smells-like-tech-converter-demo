@@ -41,12 +41,14 @@ data class CamadaSalva(
     val texto: Boolean = false,
     val inicio: Double = 0.0,
     val fim: Double? = null,
+    val falas: List<FalaDaFigurinha> = emptyList(),
+    val fonteDasFalas: String? = null,
 )
 
 object Projetos {
     const val ARQUIVO = "projeto.json"
-    /** 4: texto como objeto (textura justa), disposição do texto e recorte. 5: efeitos animados. 6: som. */
-    private const val VERSAO = 6
+    /** 4: texto como objeto (textura justa), disposição do texto e recorte. 5: efeitos animados. 6: som. 7: legendas e dublagem. */
+    private const val VERSAO = 7
 
     fun gravar(pasta: File, projeto: ProjetoSalvo) {
         val objeto = JSONObject()
@@ -106,6 +108,7 @@ object Projetos {
         .put("duracao", s.duracao)
         .put("credito", s.credito ?: JSONObject.NULL)
         .put("camada", s.camada ?: JSONObject.NULL)
+        .put("desde", s.desde)
         .put("efeitos", JSONObject()
             .put("reduzirRuido", s.efeitos.reduzirRuido).put("tom", s.efeitos.tom).put("velocidade", s.efeitos.velocidade)
             .put("timbre", s.efeitos.timbre.name).put("reverb", s.efeitos.reverb).put("eco", s.efeitos.eco)
@@ -120,6 +123,7 @@ object Projetos {
             duracao = o.optDouble("duracao", SomDaFigurinha.DURACAO_PADRAO),
             credito = if (o.isNull("credito")) null else o.optString("credito"),
             camada = if (o.isNull("camada")) null else o.optString("camada").takeIf { it.isNotBlank() && it.length <= 64 },
+            desde = o.optDouble("desde", 0.0).takeIf { it.isFinite() && it >= 0 } ?: 0.0,
             efeitos = EfeitosDoSom(
                 reduzirRuido = e.optBoolean("reduzirRuido"), tom = e.optDouble("tom", 0.0), velocidade = e.optDouble("velocidade", 1.0),
                 timbre = runCatching { Timbre.valueOf(e.optString("timbre", "NORMAL")) }.getOrDefault(Timbre.NORMAL),
@@ -144,6 +148,8 @@ object Projetos {
         .put("texto", c.texto)
         .put("inicio", c.inicio)
         .put("fim", c.fim ?: JSONObject.NULL)
+        .put("falas", JSONArray(c.falas.map { JSONObject().put("inicio", it.inicio).put("fim", it.fim).put("texto", it.texto) }))
+        .put("fonteDasFalas", c.fonteDasFalas ?: JSONObject.NULL)
 
     private fun camadaDeJson(o: JSONObject) = CamadaSalva(
         id = o.getString("id"),
@@ -157,7 +163,16 @@ object Projetos {
         texto = o.optBoolean("texto"),
         inicio = o.optDouble("inicio", 0.0).takeIf { it.isFinite() && it >= 0 } ?: 0.0,
         fim = o.optDouble("fim", Double.NaN).takeIf { it.isFinite() && it > o.optDouble("inicio", 0.0) },
+        falas = if (o.optBoolean("texto")) o.optJSONArray("falas")?.let(::falasDeJson).orEmpty() else emptyList(),
+        fonteDasFalas = if (o.isNull("fonteDasFalas")) null else o.optString("fonteDasFalas").takeIf { it.isNotBlank() && it.length <= 64 },
     )
+
+    private fun falasDeJson(lista: JSONArray) = (0 until minOf(lista.length(), LegendaDaFigurinha.MAX_FALAS)).mapNotNull { i ->
+        val f = lista.optJSONObject(i) ?: return@mapNotNull null
+        val inicio = f.optDouble("inicio", Double.NaN)
+        val fim = f.optDouble("fim", Double.NaN)
+        FalaDaFigurinha(inicio, fim, f.optString("texto").take(LegendaDaFigurinha.MAX_LETRAS)).takeIf { inicio.isFinite() && fim.isFinite() && fim > inicio }
+    }
 
     fun edicaoParaJson(e: Edicao): JSONObject = JSONObject()
         .put("zoom", e.zoom.toDouble())

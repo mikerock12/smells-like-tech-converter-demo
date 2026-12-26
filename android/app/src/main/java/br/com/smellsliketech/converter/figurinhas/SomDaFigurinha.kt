@@ -25,11 +25,14 @@ data class SomDaFigurinha(
      * sempre nas mesmas minutagens da cena.
      */
     val camada: String? = null,
+    /** Com [Origem.DUBLAGEM] de um vídeo, o segundo do vídeo em que o arquivo dublado começa. */
+    val desde: Double = 0.0,
 ) {
-    enum class Origem { GALERIA, CATALOGO_LIVRE, GRAVACAO, VIDEO }
+    enum class Origem { GALERIA, CATALOGO_LIVRE, GRAVACAO, VIDEO, DUBLAGEM }
 
-    /** O som acompanha o trecho de uma camada de vídeo. */
-    val doVideo: Boolean get() = origem == Origem.VIDEO
+    /** O som acompanha o trecho de uma camada de vídeo (o áudio dela ou a dublagem dele). */
+    val doVideo: Boolean get() = origem == Origem.VIDEO || (origem == Origem.DUBLAGEM && camada != null)
+    val dublado: Boolean get() = origem == Origem.DUBLAGEM
 
     companion object {
         const val DURACAO_MAX = 10.0

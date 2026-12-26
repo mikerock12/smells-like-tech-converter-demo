@@ -1,7 +1,8 @@
 # Dublagem de vídeos e de áudio nos três apps
 
 Troca as falas de um vídeo ou de um áudio por falas em outro idioma, com a música e os efeitos originais. Funciona no
-Converter (`video.dublar` e `audio.dublar`), no SLT Player, no Estúdio de Vídeo e, como experimental, no Estúdio Musical.
+Converter (`video.dublar` e `audio.dublar`), no SLT Player, no Estúdio de Vídeo e, como experimental, no Estúdio Musical. No Android, também nas figurinhas
+([figurinhas-legendas-e-dublagem.md](figurinhas-legendas-e-dublagem.md)).
 Idiomas: português, inglês, espanhol, chinês, hindi e árabe.
 
 O catálogo é um só: `packages/converter-core/dublagem/dublagem-modelos.json` (arquivos, tamanho, SHA-256, memória, ritmo).
