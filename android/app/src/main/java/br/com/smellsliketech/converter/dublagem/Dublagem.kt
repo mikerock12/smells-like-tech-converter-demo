@@ -33,6 +33,8 @@ import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.MessageDigest
+import kotlin.math.abs
+import kotlin.math.ln
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlinx.coroutines.Dispatchers
@@ -72,6 +74,10 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
         var tentativas = DoubleArray(0)
         var notas = DoubleArray(0)
         var esperando = DoubleArray(0)
+        /** Duração natural das que esperam sobre a da voz original. */
+        var razoes = DoubleArray(0)
+        /** As frases traduzidas. Com elas, [falas] já são as partes que as vozes dizem. */
+        var legendas: List<FalaDublada>? = null
         val elenco by lazy { RegrasDaDublagem.elenco(elencoJson) }
 
         init {
@@ -80,7 +86,8 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
             runCatching {
                 val o = JSONObject(arquivo.readText())
                 fun numeros(nome: String) = o.optJSONArray(nome)?.let { a -> DoubleArray(a.length()) { a.getDouble(it) } } ?: DoubleArray(0)
-                falas = o.getJSONArray("falas").let { a -> List(a.length()) { FalaDublada.ler(a.getJSONObject(it)) } }
+                falas = FalaDublada.ler(o.getJSONArray("falas"))
+                legendas = o.optJSONArray("legendas")?.let(FalaDublada::ler)
                 volumes = numeros("volumes")
                 elencoJson = o.optString("elenco")
                 textos = o.optJSONArray("textos")?.let { a -> Array(a.length()) { if (a.isNull(it)) null else a.getString(it) } } ?: arrayOfNulls(0)
@@ -88,15 +95,16 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
                 tentativas = numeros("tentativas")
                 notas = numeros("notas")
                 esperando = numeros("esperando")
-            }.onFailure { falas = emptyList(); elencoJson = "" }
+                razoes = numeros("razoes")
+            }.onFailure { falas = emptyList(); elencoJson = ""; legendas = null }
         }
 
         fun tomada(i: Int) = File(pasta, "tomada-$i.f32")
         fun nova(i: Int) = File(pasta, "nova-$i.f32")
         fun salvar() {
-            val o = JSONObject().put("falas", JSONArray().apply { falas.forEach { put(it.paraJson()) } }).put("elenco", elencoJson)
+            val o = JSONObject().put("falas", FalaDublada.lista(falas)).put("legendas", legendas?.let(FalaDublada::lista)).put("elenco", elencoJson)
                 .put("volumes", JSONArray(volumes.toList())).put("tomadas", JSONArray(tomadas.toList()))
-                .put("tentativas", JSONArray(tentativas.toList())).put("notas", JSONArray(notas.toList())).put("esperando", JSONArray(esperando.toList()))
+                .put("tentativas", JSONArray(tentativas.toList())).put("notas", JSONArray(notas.toList())).put("esperando", JSONArray(esperando.toList())).put("razoes", JSONArray(razoes.toList()))
                 .put("textos", JSONArray().apply { textos.forEach { put(it ?: JSONObject.NULL) } })
             val novo = File(pasta, "trabalho.json.parcial")
             novo.writeText(o.toString())
@@ -134,7 +142,7 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
         val trabalhos = File(contexto.filesDir, "dublagem/trabalhos").apply { mkdirs() }
         trabalhos.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > VALIDADE }?.forEach { it.deleteRecursively() }
         val chave = withContext(Dispatchers.IO) {
-            LegendaAutomatica.impressao(video.length(), "dublagem-2:${modelo.id}:${opcoes.pessoas}:${resumo(salvas)}", "${opcoes.origem}>${opcoes.idioma}") { video.inputStream() }
+            LegendaAutomatica.impressao(video.length(), "dublagem-3:${modelo.id}:${opcoes.pessoas}:${resumo(salvas)}", "${opcoes.origem}>${opcoes.idioma}") { video.inputStream() }
         }
         val t = Trabalho(File(trabalhos, chave))
         val chaves = catalogo.chavesDe(modelo, opcoes.idioma, escutar = salvas == null || modelo.clona)
@@ -155,11 +163,22 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
         descobrirPessoas(t, opcoes, modelo)
         relogio.planejar("traducao", t.textos.count { it == null } * relogio.ritmo("traducao") + 3)
         relogio.planejar("vozes", t.falas.sumOf { it.segundos } * relogio.ritmo(modelo.id) + 3)
-        traduzir(t, opcoes)
+        if (t.legendas == null) {
+            traduzir(t, opcoes)
+            // Daqui em diante cada parte da voz original tem a sua tomada.
+            val partes = RegrasDaDublagem.partes(t.falas, t.textos, t.volumes, t.elencoJson)
+            t.falas = partes.falas
+            t.textos = partes.textos.toTypedArray()
+            t.volumes = partes.volumes
+            t.elencoJson = partes.elenco
+            t.tomadas = DoubleArray(t.falas.size)
+            t.legendas = partes.legendas
+            t.salvar()
+        }
         falar(t, opcoes, modelo)
         val saida = terminar(t, video, opcoes, formato, soAudio, segundos)
-        val nota = traduz("{0} fala(s) · {1} voz(es) · {2} · vozes criadas por IA", t.falas.size, t.elenco.pessoas.size, modelo.tecnico)
-        val ditas = t.falas.mapIndexedNotNull { i, f -> t.textos[i]?.takeIf { it.isNotBlank() && t.tomadas[i] > 0 }?.let { FalaDublada(f.inicio, maxOf(f.fim, f.inicio + t.tomadas[i]), it) } }
+        val ditas = t.legendas.orEmpty()
+        val nota = traduz("{0} fala(s) · {1} voz(es) · {2} · vozes criadas por IA", ditas.size, t.elenco.pessoas.size, modelo.tecnico)
         t.pasta.deleteRecursively()
         return Pronta(saida, nota, ditas)
     }
@@ -176,7 +195,8 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
         // O som original, a voz e o instrumental ocupam 350 KB por segundo cada um.
         if (t.pasta.usableSpace < (segundos * 1_500_000).toLong() + (200L shl 20)) throw ErroDeConversao("Falta espaço no aparelho para dublar este arquivo.")
         val bruto = File(t.pasta, "audio.parcial.wav")
-        ffmpeg("-i", video.absolutePath, "-vn", "-map", "0:a:0", "-ac", "2", "-ar", "$TAXA", "-c:a", "pcm_f32le", bruto.absolutePath)
+        // O som começa no zero do vídeo, mesmo quando a trilha começa depois ou tem falhas.
+        ffmpeg("-i", video.absolutePath, "-vn", "-map", "0:a:0", "-af", "aresample=async=1:first_pts=0", "-ac", "2", "-ar", "$TAXA", "-c:a", "pcm_f32le", bruto.absolutePath)
         val biblioteca = BibliotecaDaMusica(contexto)
         biblioteca.garantirModelo { f -> relogio.relatar(f * 0.1, "Baixando o modelo de separação") }
         val pasta = File(t.pasta, "faixas").apply { mkdirs() }
@@ -217,7 +237,7 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
             val duracao = fonte.quadros / 16_000.0
             val partes = generateSequence(0.0) { it + 60 }.takeWhile { it < duracao }.map { RegrasDaDublagem.volume(mono(fonte, 16_000, it, it + 60)) }.toList()
             val volume = FloatArray(partes.sumOf { it.size }).also { tudo -> var em = 0; for (p in partes) { p.copyInto(tudo, em); em += p.size } }
-            var falas = RegrasDaDublagem.alinhar(volume, salvas.orEmpty(), manter = salvas != null)
+            var falas = salvas ?: RegrasDaDublagem.trechos(volume)
             if (salvas == null && falas.isNotEmpty()) {
                 val total = falas.sumOf { it.segundos }
                 var feito = 0.0
@@ -230,9 +250,9 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
                     }
                 }
                 relogio.medir("escuta", total)
-                falas = RegrasDaDublagem.alinhar(volume, falas.filter { it.texto.isNotEmpty() }, dividir = true)
             }
-            t.falas = RegrasDaDublagem.falas(falas.filter { it.texto.isNotEmpty() })
+            // Os tempos recebidos são aproximados: valem os da própria voz separada.
+            t.falas = RegrasDaDublagem.frases(volume, falas.filter { it.texto.isNotEmpty() }, if (salvas != null) 0.5 else FOLGA, manter = salvas != null)
         }
         if (t.falas.isEmpty()) throw ErroDeConversao("Nenhuma fala foi reconhecida neste arquivo.")
         t.salvar()
@@ -280,9 +300,9 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
         ServidorLlama.abrir(contexto, modelos.caminho("traducao")).use { motor ->
             suspend fun pedir(i: Int, longa: String): Triple<String, Double, Boolean>? {
                 val fala = t.falas[i]
-                val mensagem = JSONObject().put("role", "user").put("content", RegrasDaDublagem.pedido(opcoes.idioma, fala.texto, fala.segundos, longa))
+                val mensagem = JSONObject().put("role", "user").put("content", RegrasDaDublagem.pedido(opcoes.idioma, fala, longa))
                 return motor.conversar(JSONObject().put("messages", JSONArray().put(mensagem)).put("temperature", 0).put("max_tokens", 400))
-                    ?.let { RegrasDaDublagem.resposta(opcoes.idioma, it, fala.texto, fala.segundos) }
+                    ?.let { RegrasDaDublagem.resposta(opcoes.idioma, it, fala) }
             }
             faltam.forEachIndexed { k, i ->
                 val primeira = pedir(i, "")
@@ -313,10 +333,10 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
         mostrar()
         FonteWav(t.voz).use { voz ->
             val fim = voz.quadros / TAXA.toDouble()
-            fun encaixar(i: Int, pcm: FloatArray, taxa: Int): FloatArray {
+            fun encaixar(i: Int, pcm: FloatArray, taxa: Int): Encaixe {
                 val fala = t.falas[i]
                 val proxima = t.falas.getOrNull(i + 1)?.inicio ?: fim
-                return RegrasDaDublagem.encaixar(pcm, taxa, TAXA, opcoes.idioma, t.textos[i]!!, fala.segundos, maxOf(fala.segundos, proxima - fala.inicio - 0.05), t.volumes[i]).pcm
+                return RegrasDaDublagem.encaixar(pcm, taxa, TAXA, opcoes.idioma, t.textos[i]!!, fala.segundos, maxOf(fala.segundos, proxima - fala.inicio - 0.05), t.volumes[i])
             }
             fun concluir(i: Int) { prontas++; feito += t.falas[i].segundos; mostrar() }
 
@@ -326,10 +346,16 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
                     val vigia = KokoroCallback(currentCoroutineContext())
                     for (i in faltam) {
                         val quem = t.elenco.pessoas[t.elenco.falas[i]].voz ?: 0
-                        val som = vozes.generateWithConfigAndCallback(t.textos[i]!!,
-                            GenerationConfig(silenceScale = 0.2f, speed = 1f, sid = quem, numSteps = modelo.passos, extra = mapOf("lang" to opcoes.idioma)), vigia)
-                        currentCoroutineContext().ensureActive()
-                        val pcm = encaixar(i, som.samples, som.sampleRate)
+                        suspend fun dizer(ritmo: Double): Encaixe {
+                            val som = vozes.generateWithConfigAndCallback(t.textos[i]!!,
+                                GenerationConfig(silenceScale = 0.2f, speed = ritmo.toFloat(), sid = quem, numSteps = modelo.passos, extra = mapOf("lang" to opcoes.idioma)), vigia)
+                            currentCoroutineContext().ensureActive()
+                            return encaixar(i, som.samples, som.sampleRate)
+                        }
+                        var tomada = dizer(1.0)
+                        // Falar mais rápido ou mais devagar soa melhor que esticar o som pronto.
+                        if (tomada.ritmo != 1.0) tomada = listOf(tomada, dizer(tomada.ritmo)).minBy { abs(ln(it.razao + 1e-3)) }
+                        val pcm = tomada.pcm
                         if (pcm.isNotEmpty()) {
                             gravar(t.tomada(i), pcm)
                             t.tomadas[i] = pcm.size / TAXA.toDouble()
@@ -339,13 +365,13 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
                     }
                 } finally { vozes.release() }
             } else {
-                val referencias = t.elenco.pessoas.map { pessoa ->
-                    val partes = pessoa.referencia.flatMap { listOf(mono(voz, TAXA, t.falas[it].inicio, t.falas[it].fim), FloatArray(TAXA / 5)) }
-                    val tudo = FloatArray(partes.sumOf { it.size }).also { saida -> var em = 0; for (p in partes) { p.copyInto(saida, em); em += p.size } }
+                val amostra = { i: Int ->
+                    val fala = t.falas[i]
+                    val (a, b) = fala.amostras.ifEmpty { listOf(fala.inicio to fala.fim) }.let { it[t.tentativas[i].toInt() % it.size] }
                     // Doze segundos bastam para imitar uma voz; mais que isso só gasta memória.
-                    android.util.Base64.encodeToString(wav(tudo.copyOf(minOf(tudo.size, TAXA * 12)), TAXA), android.util.Base64.NO_WRAP)
+                    android.util.Base64.encodeToString(wav(mono(voz, TAXA, a, minOf(b, a + 12)), TAXA), android.util.Base64.NO_WRAP)
                 }
-                tentarAteFicarClaro(t, opcoes, modelo, faltam, referencias, ::encaixar) { f, texto -> relogio.relatar(de + (1 - de) * f, texto) }
+                tentarAteFicarClaro(t, opcoes, modelo, faltam, amostra, ::encaixar) { f, texto -> relogio.relatar(de + (1 - de) * f, texto) }
             }
         }
         if (t.tomadas.all { it <= 0 }) throw ErroDeConversao("Nenhuma fala pôde ser dublada.")
@@ -362,10 +388,10 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
      * Vozes imitadas às vezes saem ininteligíveis: cada tomada é ouvida pelo reconhecedor, e as ruins ganham
      * outra chance. Um modelo por vez na memória; o que ficou pronto sobrevive a uma interrupção.
      */
-    private suspend fun tentarAteFicarClaro(t: Trabalho, opcoes: OpcoesDaDublagem, modelo: ModeloDeDublagem, faltam: List<Int>, referencias: List<String>,
-        encaixar: (Int, FloatArray, Int) -> FloatArray, avisar: (Double, String) -> Unit) {
+    private suspend fun tentarAteFicarClaro(t: Trabalho, opcoes: OpcoesDaDublagem, modelo: ModeloDeDublagem, faltam: List<Int>, amostra: (Int) -> String,
+        encaixar: (Int, FloatArray, Int) -> Encaixe, avisar: (Double, String) -> Unit) {
         val quantas = t.falas.size
-        if (t.tentativas.size != quantas) { t.tentativas = DoubleArray(quantas); t.notas = DoubleArray(quantas) { -1.0 }; t.esperando = DoubleArray(quantas) }
+        if (t.tentativas.size != quantas) { t.tentativas = DoubleArray(quantas); t.notas = DoubleArray(quantas) { -1.0 }; t.esperando = DoubleArray(quantas); t.razoes = DoubleArray(quantas) }
         var base = 0.0
         while (true) {
             val abertas = faltam.filter { t.tentativas[it] < TENTATIVAS }
@@ -378,9 +404,9 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
                 gerar.forEachIndexed { k, i ->
                     avisar(base + parte * feito / total * 0.85, if (base > 0) traduz("Refazendo as falas que não ficaram claras") else traduz("Criando as vozes · fala {0} de {1}", quantas - gerar.size + k + 1, quantas))
                     val som = motor.pedir("/tts", JSONObject().put("input", t.textos[i]).put("lang", opcoes.idioma).put("seed", 7 + t.tentativas[i].toInt()).put("temperature", 0.5)
-                        .put("speaker_ref_b64", referencias[t.elenco.falas[i]]).put("response_format", "wav").toString().toByteArray())?.let(::lerWav)
-                    val pcm = som?.let { encaixar(i, it.first, it.second) }
-                    if (pcm != null && pcm.isNotEmpty()) { gravar(t.nova(i), pcm); t.esperando[i] = pcm.size / TAXA.toDouble() } else t.tentativas[i]++
+                        .put("speaker_ref_b64", amostra(i)).put("response_format", "wav").toString().toByteArray())?.let(::lerWav)
+                    val nova = som?.let { encaixar(i, it.first, it.second) }
+                    if (nova != null && nova.pcm.isNotEmpty()) { gravar(t.nova(i), nova.pcm); t.esperando[i] = nova.pcm.size / TAXA.toDouble(); t.razoes[i] = nova.razao } else t.tentativas[i]++
                     t.salvar()
                     feito += t.falas[i].segundos
                 }
@@ -390,7 +416,7 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
                 conferir.forEachIndexed { k, i ->
                     avisar(base + parte * (0.85 + 0.15 * k / conferir.size), traduz("Conferindo se as vozes ficaram claras"))
                     val pcm = FloatArray((t.nova(i).length() / 4).toInt()).also { ByteBuffer.wrap(t.nova(i).readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(it) }
-                    val (nota, clara) = RegrasDaDublagem.conferir(t.textos[i]!!, motor.transcrever(wav(pcm, TAXA), opcoes.idioma).orEmpty())
+                    val (nota, clara) = RegrasDaDublagem.conferir(t.textos[i]!!, motor.transcrever(wav(pcm, TAXA), opcoes.idioma).orEmpty(), t.razoes[i])
                     if (nota > t.notas[i]) {
                         t.tomada(i).delete()
                         check(t.nova(i).renameTo(t.tomada(i))) { "Não foi possível guardar a fala dublada." }
@@ -436,7 +462,7 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
         else {
             val legenda = File(t.pasta, "traducao.srt")
             if (opcoes.legenda) {
-                val falas = t.falas.mapIndexedNotNull { i, f -> t.textos[i]?.takeIf { it.isNotBlank() }?.let { Fala((f.inicio * 1e6).toLong(), (f.fim * 1e6).toLong(), it) } }
+                val falas = t.legendas.orEmpty().map { Fala((it.inicio * 1e6).toLong(), (it.fim * 1e6).toLong(), it.texto) }
                 legenda.writeText(FerramentasDeTexto().escreverLegendas(falas, FerramentasDeTexto.SRT) ?: throw ErroDeConversao("Não foi possível gravar a legenda da tradução."))
                 argumentos += listOf("-i", legenda.absolutePath)
             }
@@ -460,10 +486,10 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
         return saida
     }
 
-    /** O fundo é o som original menos a voz separada: fora das falas, nada muda. */
+    /** O fundo é o som original menos a voz separada: fora das frases dubladas, nada muda. */
     private suspend fun misturar(t: Trabalho, fundo: Double, destino: File, andamento: (Double) -> Unit) {
         class Nova(val i: Int, val inicio: Long, val quadros: Long, val trecho: Pair<Double, Double>)
-        val novas = t.falas.mapIndexed { i, f -> Nova(i, (f.inicio * TAXA).toLong(), (t.tomadas[i] * TAXA).roundToLong(), f.inicio to maxOf(f.fim, f.inicio + t.tomadas[i])) }.filter { it.quadros > 0 }
+        val novas = t.falas.mapIndexed { i, f -> Nova(i, (f.inicio * TAXA).toLong(), (t.tomadas[i] * TAXA).roundToLong(), f.inicioDaFrase to maxOf(f.fimDaFrase, f.inicio + t.tomadas[i])) }.filter { it.quadros > 0 }
         val bloco = TAXA * 5
         val a = FloatArray(bloco)
         val v = FloatArray(bloco)

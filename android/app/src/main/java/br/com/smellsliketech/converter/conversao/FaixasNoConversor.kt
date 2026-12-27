@@ -131,7 +131,7 @@ object FaixasNoConversor {
             try {
                 aoAvancar(pct("lendo", 0.0))
                 val audio = File(biblioteca.pasta(projeto), "audio-do-video.wav").apply { parentFile?.mkdirs() }
-                Ffmpeg.executar(context, listOf("-hide_banner", "-nostdin", "-y", "-i", copia.absolutePath, "-vn", "-ac", "2", "-ar", "$TAXA", "-c:a", "pcm_f32le", audio.absolutePath), null)
+                Ffmpeg.executar(context, listOf("-hide_banner", "-nostdin", "-y", "-i", copia.absolutePath, "-vn", "-af", "aresample=async=1:first_pts=0", "-ac", "2", "-ar", "$TAXA", "-c:a", "pcm_f32le", audio.absolutePath), null)
                 val (_, quadros) = separar(context, biblioteca, audio, pedido, projeto, aoAvancar)
                 val mistura = misturar(biblioteca, pedido, projeto, 0, 1, quadros, "wav-32f", false, File(biblioteca.pasta(projeto), "saida"), aoAvancar)
                 // MP4/MOV/3GP continuam MP4; o resto vira MKV, que aceita qualquer vídeo copiado com AAC.

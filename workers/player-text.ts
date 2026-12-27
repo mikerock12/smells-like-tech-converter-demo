@@ -4,7 +4,7 @@ let engine: Promise<TextToolWasm> | undefined;
 function load() {
   return engine ??= (async () => {
     let response = await fetch(TEXT_WASM).catch(() => undefined);
-    if (!response?.ok && typeof caches !== "undefined") response = await caches.match(TEXT_WASM).catch(() => undefined);
+    if (!response?.ok && typeof caches !== "undefined") response = await caches.match(TEXT_WASM, { ignoreSearch: true }).catch(() => undefined);
     if (!response?.ok) throw new Error("Ferramentas de texto indisponíveis.");
     const { instance } = await WebAssembly.instantiate(await response.arrayBuffer());
     const exports = instance.exports as TextToolWasm;

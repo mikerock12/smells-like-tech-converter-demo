@@ -11,6 +11,8 @@ pub mod document;
 pub mod dsp;
 #[cfg(feature = "text-tools")]
 pub mod dubbing;
+#[cfg(feature = "text-tools")]
+mod dubbing_sync;
 pub mod encoding;
 mod ffi;
 #[cfg(test)]

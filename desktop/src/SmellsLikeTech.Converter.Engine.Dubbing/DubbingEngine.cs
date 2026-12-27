@@ -69,6 +69,10 @@ public sealed partial class DubbingEngine(
         [JsonPropertyName("notas")] public List<double>? Scores { get; set; }
         /// <summary>Tomadas geradas que ainda não foram ouvidas (segundos).</summary>
         [JsonPropertyName("esperando")] public List<double>? Waiting { get; set; }
+        /// <summary>Duração natural de cada uma delas sobre a da voz original.</summary>
+        [JsonPropertyName("razoes")] public List<double>? Ratios { get; set; }
+        /// <summary>As frases traduzidas. Com elas, <see cref="Lines"/> já são as partes que as vozes dizem.</summary>
+        [JsonPropertyName("legendas")] public List<DubbingLine>? Subtitles { get; set; }
         /// <summary>A letra traduzida de uma música cantada.</summary>
         [JsonPropertyName("letra")] public string? Lyrics { get; set; }
     }
@@ -102,7 +106,7 @@ public sealed partial class DubbingEngine(
         try
         {
             CleanOld();
-            var key = PlayerAsrCache.Fingerprint(input, $"dublagem-2:{model.Id}:{choice.SpeechModel}:{choice.People}:{choice.Remote}:{Digest(own)}{(singing ? $":{choice.Lyrics}:{choice.Style}" : "")}", $"{choice.SourceLanguage}>{choice.Language}");
+            var key = PlayerAsrCache.Fingerprint(input, $"dublagem-3:{model.Id}:{choice.SpeechModel}:{choice.People}:{choice.Remote}:{Digest(own)}{(singing ? $":{choice.Lyrics}:{choice.Style}" : "")}", $"{choice.SourceLanguage}>{choice.Language}");
             var work = Path.Combine(folder, "trabalhos", key);
             Directory.CreateDirectory(work);
             Directory.SetLastWriteTimeUtc(work, DateTime.UtcNow);
@@ -148,14 +152,23 @@ public sealed partial class DubbingEngine(
             var spoken = state.Lines!.Sum(l => l.Seconds);
             clock.Plan("traducao", state.Texts.Count(t => t is null) * clock.Pace("traducao") + 3);
             clock.Plan("vozes", spoken * clock.Pace(model.Id) + 3);
-            await TranslateAsync(choice, work, state, statePath, clock, cancellationToken);
+            var phrases = state.Subtitles?.Count ?? state.Lines!.Count;
+            if (state.Subtitles is null)
+            {
+                await TranslateAsync(choice, work, state, statePath, clock, cancellationToken);
+                // Daqui em diante cada parte da voz original tem a sua tomada.
+                var parts = DubbingRules.Parts(state.Lines!, state.Texts, state.Levels!, state.Cast!);
+                (state.Lines, state.Texts, state.Levels, state.Cast, state.Subtitles) = ([.. parts.Lines], [.. parts.Texts], [.. parts.Levels], parts.Cast, [.. parts.Subtitles]);
+                state.Takes = [.. parts.Lines.Select(_ => 0.0)];
+                Save(statePath, state);
+            }
             await SpeakAsync(choice, model, work, state, statePath, clock, cancellationToken);
             var output = await FinishAsync(context, choice, info, input, work, state, clock, cancellationToken);
 
-            log.Write(LogChannel.Speech, $"{context.Job.Id:N} · dublagem concluída · {state.Lines!.Count} fala(s) · {state.Cast!.People.Count} voz(es) · {model.Id}{(choice.Remote ? $" · {remote!.Name}" : "")}");
+            log.Write(LogChannel.Speech, $"{context.Job.Id:N} · dublagem concluída · {phrases} fala(s) · {state.Cast!.People.Count} voz(es) · {model.Id}{(choice.Remote ? $" · {remote!.Name}" : "")}");
             try { Directory.Delete(work, true); } catch (IOException) { }
             var unclear = state.Scores?.Count(s => s is >= 0 and < 0.6) ?? 0;
-            return new EngineResult([output], $"{state.Lines.Count} fala(s) · {state.Cast.People.Count} voz(es) · {model.Technical}{(choice.Remote ? $" · {remote!.Name}" : "")} · vozes criadas por IA{(unclear > 0 ? $" · {unclear} fala(s) pouco clara(s)" : "")}");
+            return new EngineResult([output], $"{phrases} fala(s) · {state.Cast!.People.Count} voz(es) · {model.Technical}{(choice.Remote ? $" · {remote!.Name}" : "")} · vozes criadas por IA{(unclear > 0 ? $" · {unclear} fala(s) pouco clara(s)" : "")}");
         }
         finally { OneAtATime.Release(); }
     }
@@ -183,7 +196,15 @@ public sealed partial class DubbingEngine(
     private static void Save(string path, State state)
     {
         File.WriteAllText(path + ".parcial", JsonSerializer.Serialize(state));
-        File.Move(path + ".parcial", path, overwrite: true);
+        Replace(path + ".parcial", path);
+    }
+
+    /// <summary>Um antivírus ou a busca do Windows pode segurar o arquivo por um instante: isso não derruba a dublagem.</summary>
+    private static void Replace(string from, string to)
+    {
+        for (var tries = 0; ; tries++)
+            try { File.Move(from, to, overwrite: true); return; }
+            catch (Exception e) when (tries < 20 && e is (IOException or UnauthorizedAccessException)) { Thread.Sleep(100); }
     }
 
     /// <summary>Trabalhos parados há mais de uma semana saem do disco.</summary>
@@ -201,7 +222,7 @@ public sealed partial class DubbingEngine(
         if (File.Exists(voice) && File.Exists(audio)) return;
         clock.Begin("separacao");
         clock.Report(0, "Lendo o som do arquivo");
-        await music.ImportAsync(input, audio + ".parcial.wav", Rate, token);
+        await music.ImportAsync(input, audio + ".parcial.wav", Rate, token, inTime: true);
         // O RoFormer separa melhor, mas num processador levaria horas: ele só roda na máquina remota.
         var strong = choice.Remote && (model.Id is "maxima" or Singing) && music.UsesRemote;
         if (!strong) await music.EnsureModelAsync(http(), null, token);
@@ -233,7 +254,7 @@ public sealed partial class DubbingEngine(
             using var source = new MappedWavSource(low);
             var loud = new List<float>();
             for (double at = 0; at < source.Frames / 16_000.0; at += 60) loud.AddRange(DubbingRules.Envelope(Mono(source, 16_000, at, at + 60)));
-            return DubbingRules.Lines(DubbingRules.Align(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(loud), cues, keep: own is not null));
+            return DubbingRules.Phrases(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(loud), cues, own is null ? 1.5 : 0.5, keep: own is not null);
         }, token);
         if (lines.Count == 0) throw new ConversionException("no_speech_detected", "Nenhuma fala foi reconhecida neste arquivo.");
         state.Lines = [.. lines];
@@ -411,7 +432,7 @@ public sealed partial class DubbingEngine(
             ["messages"] = new JsonArray(new JsonObject
             {
                 ["role"] = "user",
-                ["content"] = DubbingRules.Prompt(choice.Language, lines[i].Text, lines[i].Seconds, tooLong),
+                ["content"] = DubbingRules.Prompt(choice.Language, lines[i], tooLong),
             }),
             ["temperature"] = 0, ["max_tokens"] = 400,
         }, 1);
@@ -419,7 +440,7 @@ public sealed partial class DubbingEngine(
         {
             if (answer is null) return null;
             using var body = JsonDocument.Parse(answer);
-            return DubbingRules.Reply(choice.Language, body.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() ?? "", lines[i].Text, lines[i].Seconds);
+            return DubbingRules.Reply(choice.Language, body.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() ?? "", lines[i]);
         }
         var shorten = new List<(int Index, string Text, double Expected)>();
         var first = new Dictionary<int, string>();
@@ -471,11 +492,11 @@ public sealed partial class DubbingEngine(
         void Report(double f, string detail) => clock.Report(ready + (1 - ready) * f, $"Criando as vozes · fala {Math.Min(count + 1, lines.Count)} de {lines.Count}{detail}");
         Report(0, "");
 
-        float[] Fitted(int i, float[] pcm, int rate)
+        (DubbingTake Take, float[] Pcm) Fitted(int i, float[] pcm, int rate)
         {
             var next = i + 1 < lines.Count ? lines[i + 1].Start : end;
             var room = Math.Max(lines[i].Seconds, next - lines[i].Start - 0.05);
-            return DubbingRules.Fit(pcm, rate, Rate, choice.Language, state.Texts[i]!, lines[i].Seconds, room, state.Levels![i]).Pcm;
+            return DubbingRules.Fit(pcm, rate, Rate, choice.Language, state.Texts[i]!, lines[i].Seconds, room, state.Levels![i]);
         }
 
         if (!model.Clones)
@@ -486,8 +507,16 @@ public sealed partial class DubbingEngine(
                 double done = 0, total = pending.Sum(i => lines[i].Seconds);
                 foreach (var i in pending)
                 {
-                    var (pcm, rate) = voices.Speak(state.Texts[i]!, state.Cast!.People[state.Cast.Lines[i]].Voice ?? 0, token);
-                    var fitted = Fitted(i, pcm, rate);
+                    var voice = state.Cast!.People[state.Cast.Lines[i]].Voice ?? 0;
+                    var (pcm, rate) = voices.Speak(state.Texts[i]!, voice, 1, token);
+                    var (take, fitted) = Fitted(i, pcm, rate);
+                    // Falar mais rápido ou mais devagar soa melhor que esticar o som pronto.
+                    if (take.Pace != 1)
+                    {
+                        (pcm, rate) = voices.Speak(state.Texts[i]!, voice, take.Pace, token);
+                        var (again, better) = Fitted(i, pcm, rate);
+                        if (Math.Abs(Math.Log(again.Ratio + 1e-3)) < Math.Abs(Math.Log(take.Ratio + 1e-3))) fitted = better;
+                    }
                     if (fitted.Length > 0)
                     {
                         File.WriteAllBytes(TakePath(work, i), System.Runtime.InteropServices.MemoryMarshal.AsBytes(fitted.AsSpan()).ToArray());
@@ -502,9 +531,13 @@ public sealed partial class DubbingEngine(
         }
         else
         {
-            var references = state.Cast!.People.Select(p => Wave([.. p.Reference.SelectMany(i => Mono(source, Rate, lines[i].Start, lines[i].End).Concat(new float[Rate / 5]))])).ToList();
             // Na Qualidade máxima a amostra é a própria fala, pela emoção; se não ficou clara, a tentativa seguinte usa a amostra da pessoa.
-            byte[] ReferenceOf(int i) => model.Reference == "fala" && state.Tries![i] is 0 or 2 && lines[i].Seconds >= 2.5 ? Wave(Mono(source, Rate, lines[i].Start, lines[i].End)) : references[state.Cast.Lines[i]];
+            byte[] ReferenceOf(int i) => model.Reference == "fala" && state.Tries![i] is 0 or 2 && lines[i].PhraseEnd - lines[i].PhraseStart >= 2.5 ? Wave(Mono(source, Rate, lines[i].PhraseStart, lines[i].PhraseEnd)) : Sample(i);
+            byte[] Sample(int i)
+            {
+                var stretch = lines[i].Samples is { Length: > 0 } all ? all[state.Tries![i] % all.Length] : [lines[i].Start, lines[i].End];
+                return Wave(Mono(source, Rate, stretch[0], stretch[1]));
+            }
             await PerformAsync(i =>
             {
                 var body = new JsonObject { ["input"] = state.Texts[i], ["lang"] = choice.Language, ["seed"] = 7 + state.Tries![i] };
@@ -523,6 +556,7 @@ public sealed partial class DubbingEngine(
             state.Tries ??= [.. lines.Select(_ => 0)];
             state.Scores ??= [.. lines.Select(_ => -1.0)];
             state.Waiting ??= [.. lines.Select(_ => 0.0)];
+            state.Ratios ??= [.. lines.Select(_ => 0.0)];
             string FreshPath(int i) => Path.Combine(work, $"nova-{i}.f32");
             for (double from = 0; ;)
             {
@@ -543,10 +577,11 @@ public sealed partial class DubbingEngine(
                     {
                         var i = make[k];
                         made++;
-                        if (answer is not null && ReadWave(answer) is { } wave && Fitted(i, wave.Pcm, wave.Rate) is { Length: > 0 } pcm)
+                        if (answer is not null && ReadWave(answer) is { } wave && Fitted(i, wave.Pcm, wave.Rate) is { Pcm: { Length: > 0 } pcm } fitted)
                         {
                             File.WriteAllBytes(FreshPath(i), System.Runtime.InteropServices.MemoryMarshal.AsBytes(pcm.AsSpan()).ToArray());
                             state.Waiting[i] = pcm.Length / (double)Rate;
+                            state.Ratios[i] = fitted.Take.Ratio;
                         }
                         else state.Tries[i]++;
                         Save(statePath, state);
@@ -564,11 +599,11 @@ public sealed partial class DubbingEngine(
                     {
                         var i = check[k];
                         var heard = answer is null ? "" : Prefix().Replace(JsonDocument.Parse(answer).RootElement.GetProperty("text").GetString() ?? "", "");
-                        var result = DubbingRules.Check(state.Texts[i]!, heard);
-                        log.Write(LogChannel.Speech, $"dublagem · fala {i + 1} · tentativa {state.Tries[i] + 1} · {voices.Technical} · clareza {result.Score:0.00}");
+                        var result = DubbingRules.Check(state.Texts[i]!, heard, state.Ratios[i]);
+                        log.Write(LogChannel.Speech, $"dublagem · fala {i + 1} · tentativa {state.Tries[i] + 1} · {voices.Technical} · clareza {result.Score:0.00} · duração {state.Ratios[i]:0.00}");
                         if (result.Score > state.Scores[i])
                         {
-                            File.Move(FreshPath(i), TakePath(work, i), overwrite: true);
+                            Replace(FreshPath(i), TakePath(work, i));
                             state.Takes[i] = state.Waiting[i];
                             state.Scores[i] = result.Score;
                         }
@@ -646,8 +681,7 @@ public sealed partial class DubbingEngine(
             var subtitles = context.Workspace.WorkPath("traducao.srt");
             if (choice.Subtitles)
             {
-                await File.WriteAllTextAsync(subtitles, PlayerSubtitles.Write(state.Lines!.Select((l, i) => (l, state.Texts[i])).Where(t => !string.IsNullOrWhiteSpace(t.Item2))
-                    .Select(t => new SubtitleCue((long)(t.l.Start * 1e6), (long)(t.l.End * 1e6), t.Item2!)), SubtitleTiming.None, PlayerSubtitles.Srt), new UTF8Encoding(false), token);
+                await File.WriteAllTextAsync(subtitles, PlayerSubtitles.Write(state.Subtitles!.Select(l => new SubtitleCue((long)(l.Start * 1e6), (long)(l.End * 1e6), l.Text)), SubtitleTiming.None, PlayerSubtitles.Srt), new UTF8Encoding(false), token);
                 arguments.AddRange(["-i", subtitles]);
             }
             arguments.AddRange(["-map", "0:v:0", "-map", "1:a:0"]);
@@ -680,8 +714,8 @@ public sealed partial class DubbingEngine(
         using var writer = new StreamingWavWriter(output, 2, Rate);
         const int Block = Rate * 5;
         var dubbed = state.Lines!.Select((line, i) => (line, i, frames: (long)Math.Round(state.Takes[i] * Rate), start: (long)(line.Start * Rate))).Where(t => t.frames > 0).ToList();
-        // A voz original some durante a fala nova inteira, mesmo quando ela passa um pouco da original.
-        var silenced = dubbed.Select(t => t.line with { End = Math.Max(t.line.End, t.line.Start + state.Takes[t.i]) }).ToList();
+        // A voz original some durante a frase inteira, também entre as partes e quando a nova passa um pouco dela.
+        var silenced = dubbed.Select(t => t.line with { Start = t.line.PhraseStart, End = Math.Max(t.line.PhraseEnd, t.line.Start + state.Takes[t.i]) }).ToList();
         float[] a = new float[Block], v = new float[Block];
         float[][] channels = [new float[Block], new float[Block]];
         for (long at = 0; at < audio.Frames; at += Block)

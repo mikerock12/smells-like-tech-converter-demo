@@ -19,19 +19,20 @@ import org.junit.runner.RunWith
 /**
  * A dublagem inteira no aparelho, com os modelos de verdade em /data/local/tmp/dublagem/ (avd.ps1 -Dados).
  * Um vídeo curto de teste vai junto como entrada.mp4. O teste interrompe a dublagem no meio e confere que
- * ela continua de onde parou.
+ * ela continua de onde parou. Um idioma.txt ao lado troca o idioma da dublagem (sem ele, português).
  */
 @RunWith(AndroidJUnit4::class)
 class DublagemNoAparelhoTest {
     private val contexto = InstrumentationRegistry.getInstrumentation().targetContext
     private val dados = File("/data/local/tmp/dublagem")
+    private val idioma = File(dados, "idioma.txt").takeIf { it.exists() }?.readText()?.trim() ?: "pt"
 
     private fun preparar(modelo: String): Pair<CatalogoDaDublagem, OpcoesDaDublagem> {
         val catalogo = CatalogoDaDublagem.obter(contexto)
         assumeTrue("motor de dublagem neste processador", CatalogoDaDublagem.suportado(contexto))
-        val opcoes = OpcoesDaDublagem.ler("""{"idioma":"pt","modelo":"$modelo"}""", catalogo)
+        val opcoes = OpcoesDaDublagem.ler("""{"idioma":"$idioma","modelo":"$modelo"}""", catalogo)
         val pasta = File(contexto.filesDir, "modelos/dublagem").apply { mkdirs() }
-        for (chave in catalogo.chavesDe(catalogo.modelo(modelo), "pt")) {
+        for (chave in catalogo.chavesDe(catalogo.modelo(modelo), idioma)) {
             val a = catalogo.arquivos.getValue(chave)
             val origem = File(dados, a.nome)
             assumeTrue("${a.nome} em $dados", origem.length() == a.bytes)
@@ -68,6 +69,9 @@ class DublagemNoAparelhoTest {
         val sondagem = Ffmpeg.sondar(contexto, pronta.arquivo)
         assertTrue(sondagem.temVideo && sondagem.temAudio)
         assertEquals(Ffmpeg.sondar(contexto, video).duracaoSegundos!!, sondagem.duracaoSegundos!!, 0.3)
+        // As falas saem dentro do vídeo, em ordem e sem as marcas das partes.
+        assertTrue(pronta.falas.isNotEmpty() && pronta.falas.zipWithNext().all { (a, b) -> b.inicio >= a.fim - 0.01 } && pronta.falas.none { '|' in it.texto })
+        pronta.falas.forEach { Log.i("DublagemTeste", "%.2f-%.2f %s".format(it.inicio, it.fim, it.texto)) }
         pronta.arquivo.copyTo(File(contexto.getExternalFilesDir(null), "dublado.mp4"), true)
         Unit
     }

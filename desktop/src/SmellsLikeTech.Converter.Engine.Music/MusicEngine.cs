@@ -145,7 +145,7 @@ public sealed class MusicEngine(MusicTools tools, Func<HttpClient> http) : IConv
         var model = MusicStemPackage.Model(request.Model)!;
         Report(context, "lendo", 0, "Tirando o áudio do vídeo", JobStage.PreparingInput);
         var audio = Path.Combine(context.Workspace.WorkDirectory, "audio-do-video.wav");
-        await tools.ImportAsync(context.Job.InputPath!, audio, PackageRate, token);
+        await tools.ImportAsync(context.Job.InputPath!, audio, PackageRate, token, inTime: true);
         var stems = await StemsAsync(context, audio, model, token, request.Treatment);
         var mixed = await MixAsync(context, request, request.Groups[0], stems, FramesOf(audio), "wav-32f", tail: false, 0, 1, token);
         Report(context, "juntando", 0.2, "Juntando o áudio novo ao vídeo (a imagem é copiada)", JobStage.WritingOutput);

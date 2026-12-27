@@ -42,7 +42,7 @@ export class VozesNoNavegador {
     if (chines) await prepararKokoro();
     const arquivos: [string, ArrayBuffer][] = chines ? await arquivosKokoro() : [];
     for (const chave of vozesDe(modelo, idioma)!.arquivos) arquivos.push([chave, await (await lerModelo(chave)).arrayBuffer()]);
-    const worker = new Worker("/motores/dublagem/vozes.js");
+    const worker = new Worker("/motores/dublagem/vozes.js?v=2");
     const vozes = new VozesNoNavegador(worker, modelo.passos ?? 8, idioma);
     try { await vozes.pedir({ tipo: "preparar", chines, arquivos }, arquivos.map(([, b]) => b)); } catch (erro) { worker.terminate(); throw erro; }
     return vozes;
@@ -55,7 +55,7 @@ export class VozesNoNavegador {
       this.worker.postMessage(mensagem, transferir);
     });
   }
-  falar(texto: string, voz: number) { return this.pedir<{ pcm: Float32Array; taxa: number }>({ tipo: "falar", texto, voz, idioma: this.idioma, passos: this.passos }); }
+  falar(texto: string, voz: number, ritmo = 1) { return this.pedir<{ pcm: Float32Array; taxa: number }>({ tipo: "falar", texto, voz, ritmo, idioma: this.idioma, passos: this.passos }); }
   fechar() { this.worker.terminate(); }
 }
 
