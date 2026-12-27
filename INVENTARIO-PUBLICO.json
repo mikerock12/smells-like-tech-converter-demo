@@ -1,5 +1,5 @@
 {
-  "commit": "a30e6c204ad595fb71d4c91aa45de129668703b1",
+  "commit": "2bcd013dfa18ac8021e577515168b22899af6918",
   "repository": "https://github.com/mikerock12/smells-like-tech-converter-demo",
   "originals": [
     {
@@ -9024,8 +9024,8 @@
     },
     {
       "path": "scripts/kokoro.py",
-      "sha256": "84a7e2f5639ccf45b04fba716833f6b4cafb449b338c9113e2ef8a948d6eed54",
-      "bytes": 10814
+      "sha256": "0a4f46a09d0e4a43d73553c929c9f33e52d0bd60c7a18a755e464dd2ec4f7bf0",
+      "bytes": 11009
     },
     {
       "path": "scripts/libjxl-windows.ps1",

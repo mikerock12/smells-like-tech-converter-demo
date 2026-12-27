@@ -11,7 +11,7 @@ Marcas não são concedidas pela licença do código.
 
 ## O que está aqui — e o que não está
 
-Snapshot dos clientes do commit `a30e6c204ad595fb71d4c91aa45de129668703b1`, sem histórico do repositório privado.
+Snapshot dos clientes do commit `2bcd013dfa18ac8021e577515168b22899af6918`, sem histórico do repositório privado.
 Não inclui servidor de cobrança, contas, administração, banco, dados de clientes,
 configuração Cloudflare, chaves de assinatura ou segredos.
 Os catálogos públicos e verificadores locais de licença fazem parte dos clientes.
