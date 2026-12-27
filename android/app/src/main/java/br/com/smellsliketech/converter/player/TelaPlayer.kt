@@ -1,5 +1,9 @@
 package br.com.smellsliketech.converter.player
 
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import android.media.MediaPlayer
 import br.com.smellsliketech.converter.documento.EditorDeDocumentoActivity
 import android.app.PictureInPictureParams
 import android.content.ComponentName
@@ -171,6 +175,8 @@ internal fun TelaPlayer(uri: Uri?, selecionar: (Uri?) -> Unit, voltar: () -> Uni
     var telaCheiaPedida by remember { mutableStateOf(true) }
     var controlesVisiveis by remember(uri) { mutableStateOf(true) }
     var toquesNosControles by remember { mutableIntStateOf(0) }
+    // Com um menu da barra aberto, os controles não somem debaixo dele.
+    var menuDaBarra by remember(uri) { mutableStateOf(false) }
     var emPip by remember(activity) { mutableStateOf(activity?.isInPictureInPictureMode == true) }
     DisposableEffect(activity) {
         activity?.let { ServicoDoPlayer.telaDoPlayer = it.javaClass }
@@ -268,9 +274,9 @@ internal fun TelaPlayer(uri: Uri?, selecionar: (Uri?) -> Unit, voltar: () -> Uni
     val telaCheia = telaCheiaPedida && fonte != null && !emPip
     // No vídeo tocando em tela cheia, os controles somem sozinhos; um toque os traz de volta.
     val videoTocando = telaCheia && (fonte?.formato?.shr(8) == 2) && estadoDaFila.tocando && !estadoDaFila.soAudio
-    LaunchedEffect(controlesVisiveis, toquesNosControles, videoTocando) {
+    LaunchedEffect(controlesVisiveis, toquesNosControles, videoTocando, menuDaBarra) {
         if (!videoTocando) { controlesVisiveis = true; return@LaunchedEffect }
-        if (controlesVisiveis) {
+        if (controlesVisiveis && !menuDaBarra) {
             delay(4000)
             controlesVisiveis = false
         }
@@ -542,9 +548,14 @@ internal fun TelaPlayer(uri: Uri?, selecionar: (Uri?) -> Unit, voltar: () -> Uni
     val alternarControles = { controlesVisiveis = !controlesVisiveis }
     when (tipo) {
         1, 2 -> key(ativo) {
-            Reproducao(ativo, servico, emPip, entrarEmPip, telaCheia, alternarControles,
+            Reproducao(ativo, servico, emPip, entrarEmPip, telaCheia, telaCheia && controlesVisiveis, alternarControles,
                 alternarTelaCheia = { telaCheiaPedida = !telaCheia; controlesVisiveis = true },
-                abrirNoEstudio = { enviar(if (tipo == 2) DestinoDoPlayer.VIDEO else DestinoDoPlayer.MUSICA) }, montar = montar)
+                abrirNoEstudio = { enviar(if (tipo == 2) DestinoDoPlayer.VIDEO else DestinoDoPlayer.MUSICA) },
+                aoAbrirMenu = { menuDaBarra = it },
+                escolherAudio = { faixa ->
+                    servico?.selecionarFaixa(faixa)
+                    if (servico?.estado?.value?.nucleo == false) { trilhaAudio = "track-audio-${faixa.indice}"; salvarSessaoLocal() }
+                }, montar = montar)
         }
         3 -> VisualizadorDeImagem(ativo,
             aoEditar = { enviar(DestinoDoPlayer.IMAGEM) },
@@ -697,9 +708,11 @@ private fun lembrarServicoDoPlayer(ativo: Boolean): ServicoDoPlayer? {
     return servico
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun Reproducao(fonte: Fonte, servico: ServicoDoPlayer?, pip: Boolean, entrarEmPip: ((Float) -> Unit)?,
-    telaCheia: Boolean, aoTocarNoVisor: () -> Unit, alternarTelaCheia: () -> Unit, abrirNoEstudio: () -> Unit,
+    telaCheia: Boolean, controlesPorCima: Boolean, aoTocarNoVisor: () -> Unit, alternarTelaCheia: () -> Unit, abrirNoEstudio: () -> Unit,
+    aoAbrirMenu: (Boolean) -> Unit, escolherAudio: (FaixaDeReproducao) -> Unit,
     montar: @Composable (PartesDoPlayer) -> Unit) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val activity = LocalActivity.current
@@ -743,6 +756,11 @@ private fun Reproducao(fonte: Fonte, servico: ServicoDoPlayer?, pip: Boolean, en
     val contexto = LocalContext.current
     val legendas = remember(fonte.uri) { TarefasDeLegenda.sessao(contexto, fonte.uri) }
     LaunchedEffect(legendas) { if (video) LegendasSalvas.abrir(contexto, fonte.uri, legendas) }
+    val acoesDeLegenda = lembrarAcoesDeLegenda(fonte, legendas, video)
+    // "Mais opções de legenda" sai da tela cheia e rola até o painel.
+    val painelDeLegendas = remember { BringIntoViewRequester() }
+    var alturaDosControles by remember { mutableIntStateOf(0) }
+    var irAoPainel by remember(fonte) { mutableStateOf(false) }
     var gestosHabilitados by remember { mutableStateOf(true) }
     var zoomVideo by remember(fonte) { mutableStateOf(1f) }
     LaunchedEffect(pip, atual.tocando, atual.proporcao, servico) {
@@ -776,9 +794,16 @@ private fun Reproducao(fonte: Fonte, servico: ServicoDoPlayer?, pip: Boolean, en
         antes = { if (!comImagem) BotaoDoPlayer("−", claro, atual.pronto && semitonsAtuais > -12f, traduz("Baixar um semitom")) { tom(-1) } },
         depois = {
             if (!comImagem) BotaoDoPlayer("+", claro, atual.pronto && semitonsAtuais < 12f, traduz("Subir um semitom")) { tom(1) }
+            // Áudio e legendas também: ao lado da barra, dentro e fora da tela cheia.
+            if (!pip && (video || atual.faixas.count { it.tipo == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO } > 1))
+                BotaoDeAudio(atual, claro, aoAbrirMenu, escolherAudio)
+            if (!pip && comImagem) BotaoDeLegendas(fonte, legendas, acoesDeLegenda, claro, aoAbrirMenu) {
+                irAoPainel = true
+                if (telaCheia) alternarTelaCheia()
+            }
             // A tela cheia fica ao lado da barra, como nos tocadores comuns.
             if (!pip) BotaoDeIcone(if (telaCheia) IconeDoPlayer.SAIR_DA_TELA_CHEIA else IconeDoPlayer.TELA_CHEIA,
-                traduz(if (telaCheia) "Sair da tela cheia" else "Tela cheia"), claro, aoTocar = alternarTelaCheia)
+                traduz(if (telaCheia) "Sair da tela cheia" else "Tela cheia"), claro, tamanho = 40.dp, aoTocar = alternarTelaCheia)
         },
     )
 
@@ -794,7 +819,7 @@ private fun Reproducao(fonte: Fonte, servico: ServicoDoPlayer?, pip: Boolean, en
         BotaoDeIcone(IconeDoPlayer.AVANCAR_SEGUNDOS, traduz("Avançar 10 segundos"), claro, atual.pronto, rotulo = "10") { avancar10() }
         BotaoDeIcone(IconeDoPlayer.REPETIR, traduz(if (atual.repetir) "Desativar repetição" else "Repetir"), claro, atual.pronto,
             destaque = atual.repetir) { servico?.alternarRepeticao() }
-        SeletorDeVelocidade(atual.velocidade, atual.pronto, claro) { servico?.ajustar(velocidade = it) }
+        SeletorDeVelocidade(atual.velocidade, atual.pronto, claro, aoAbrirMenu) { servico?.ajustar(velocidade = it) }
         if (!comImagem) Text(rotuloDoTom(semitonsAtuais), color = if (claro) Color.White else Color.Unspecified,
             style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 6.dp))
     }
@@ -833,7 +858,10 @@ private fun Reproducao(fonte: Fonte, servico: ServicoDoPlayer?, pip: Boolean, en
                 aoTocar = aoTocarNoVisor,
             ) {
                 VisorDoPlayer(pip, true, atual.proporcao, atual.alturaDoVideo, geometria, { servico?.anexar(it) }) {
-                    SobreposicaoDeLegendas(legendas, atual.posicao, Modifier.fillMaxSize())
+                    // Com os controles à vista, as legendas saem de baixo deles.
+                    SobreposicaoDeLegendas(legendas, atual.posicao, Modifier.fillMaxSize(),
+                        acimaDe = if (controlesPorCima) with(LocalDensity.current) { alturaDosControles.toDp() } + 28.dp else 0.dp,
+                        abaixoDe = if (controlesPorCima) 56.dp else 0.dp)
                 }
             } else Column(
                 Modifier.fillMaxSize().background(if (cheio) Color.Black else MaterialTheme.colorScheme.surfaceVariant)
@@ -850,7 +878,7 @@ private fun Reproducao(fonte: Fonte, servico: ServicoDoPlayer?, pip: Boolean, en
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 72.dp).background(Color.Black.copy(alpha = .6f)).padding(8.dp)) }
         },
         sobreposicao = {
-            PainelInferior {
+            PainelInferior({ alturaDosControles = it }) {
                 Busca(claro = true)
                 Transporte(claro = true)
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -912,7 +940,16 @@ private fun Reproducao(fonte: Fonte, servico: ServicoDoPlayer?, pip: Boolean, en
             if (atual.velocidade == .25f || atual.velocidade == 4f) {
                 Text(traduz("A qualidade do áudio pode cair nesta velocidade."))
             }
-            if (video) PainelDeLegendas(fonte, legendas, atual.posicao) { servico?.buscar(it) }
+            if (video) {
+                PainelDeLegendas(fonte, legendas, acoesDeLegenda, atual.posicao, Modifier.bringIntoViewRequester(painelDeLegendas)) { servico?.buscar(it) }
+                LaunchedEffect(irAoPainel) {
+                    if (!irAoPainel) return@LaunchedEffect
+                    withFrameNanos { }
+                    withFrameNanos { }
+                    painelDeLegendas.bringIntoView()
+                    irAoPainel = false
+                }
+            }
             PainelDeAudio(atual, servico, video)
             ControlesDeReproducao(fonte, atual, servico, comImagem)
             if (comImagem) AjustesDeVideo(fonte, atual, geometria) { geometria = it }

@@ -10,10 +10,15 @@ using Windows.Media.MediaProperties;
 
 namespace SmellsLikeTech.Converter.Desktop.Services;
 
+/// <summary>Uma faixa de áudio, com o idioma e o título que o arquivo traz.</summary>
+internal sealed record PlayerFfmpegTrack(string? Language, string? Title, int Channels);
+
 /// <summary>O que o ffprobe encontrou num arquivo: a primeira trilha de vídeo e a de áudio escolhida.</summary>
 internal sealed record PlayerFfmpegInfo(TimeSpan Duration, int Width, int Height, double FrameRate, bool Interlaced,
     int AudioTracks, int AudioChannels, int AudioRate, string? VideoCodec, string? AudioCodec)
 {
+    /// <summary>As faixas de áudio, na ordem do arquivo.</summary>
+    public IReadOnlyList<PlayerFfmpegTrack> Tracks { get; init; } = [];
     public bool HasVideo => Width > 0 && Height > 0;
     public bool HasAudio => AudioTracks > 0;
 }
@@ -86,6 +91,7 @@ internal sealed partial class PlayerFfmpegMedia : IDisposable
 
     public MediaStreamSource Source { get; }
     public PlayerFfmpegInfo Info { get; }
+    public int AudioTrack => audioTrack;
     public Exception? Failure => Volatile.Read(ref failure);
 
     /// <summary>O FFmpeg e o ffprobe que o Converter usa, ou nulo quando não estão instalados.</summary>
@@ -156,6 +162,7 @@ internal sealed partial class PlayerFfmpegMedia : IDisposable
             double fps = 0;
             var interlaced = false;
             string? videoCodec = null, audioCodec = null;
+            var tracks = new List<PlayerFfmpegTrack>();
             if (root.TryGetProperty("streams", out var streams))
             {
                 foreach (var stream in streams.EnumerateArray())
@@ -185,12 +192,14 @@ internal sealed partial class PlayerFfmpegMedia : IDisposable
                             audioCodec = codec;
                             if (seconds <= 0) seconds = Number(stream, "duration");
                         }
+                        string? Tag(string key) => stream.TryGetProperty("tags", out var tags) && tags.TryGetProperty(key, out var text) ? text.GetString() : null;
+                        tracks.Add(new(Tag("language"), Tag("title"), (int)Number(stream, "channels")));
                         audios++;
                     }
                 }
             }
             return new PlayerFfmpegInfo(seconds > 0 ? TimeSpan.FromSeconds(seconds) : TimeSpan.Zero, width, height, fps, interlaced,
-                audios, channels, rate, videoCodec, audioCodec);
+                audios, channels, rate, videoCodec, audioCodec) { Tracks = tracks };
         }
         catch (JsonException) { return null; }
     }

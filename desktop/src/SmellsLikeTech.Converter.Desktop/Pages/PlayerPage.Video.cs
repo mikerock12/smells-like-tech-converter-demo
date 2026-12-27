@@ -57,8 +57,7 @@ public sealed partial class PlayerPage
 
     private void ApplyVideoOptions()
     {
-        var fullscreen = Media.IsFullWindow;
-        var original = compareVideo || fullscreen;
+        var original = compareVideo;
         var host = VideoViewport;
         Media.RenderTransformOrigin = new Windows.Foundation.Point(.5, .5);
         Media.RenderTransform = original ? null : videoTransform;
@@ -120,10 +119,6 @@ public sealed partial class PlayerPage
             }
         }
         videoFilters?.Update(videoLook);
-        if (videoFilters is null) return;
-        Media.AreTransportControlsEnabled = false;
-        VideoFilterPlay.Visibility = videoFilters is not null && advancedAudio is null ? Visibility.Visible : Visibility.Collapsed;
-        UpdateVideoFilterPlay();
     }
 
     private void DetachVideoFilters()
@@ -131,28 +126,7 @@ public sealed partial class PlayerPage
         var filters = videoFilters;
         videoFilters = null;
         filterPlayer = null;
-        if (filters is null) return;
-        filters.Dispose();
-        Media.AreTransportControlsEnabled = advancedAudio is null;
-        VideoFilterPlay.Visibility = Visibility.Collapsed;
-    }
-
-    private void UpdateVideoFilterPlay()
-    {
-        if (VideoFilterPlay.Visibility == Visibility.Visible && player is { } current)
-        {
-            var tocando = current.PlaybackSession.PlaybackState == MediaPlaybackState.Playing;
-            VideoFilterGlyph.Glyph = tocando ? "\uE769" : "\uE768";
-            AutomationProperties.SetName(VideoFilterPlay, Linguagem.T(tocando ? "Pausar" : "Reproduzir"));
-        }
-    }
-
-    private void OnVideoFilterPlay(object sender, RoutedEventArgs args)
-    {
-        if (player is not { } current || advancedAudio is not null) return;
-        if (current.PlaybackSession.PlaybackState == MediaPlaybackState.Playing) current.Pause();
-        else current.Play();
-        UpdateVideoFilterPlay();
+        filters?.Dispose();
     }
 
     private void OnVideoViewportSizeChanged(object sender, SizeChangedEventArgs args) => ApplyVideoOptions();

@@ -32,6 +32,21 @@ namespace SmellsLikeTech.Converter.Tests
         }
 
         [Fact]
+        public void Probe_Lists_Audio_Tracks_With_Language_And_Title()
+        {
+            const string json = """
+            {"streams":[{"codec_type":"video","width":128,"height":72,"avg_frame_rate":"24/1"},
+                        {"codec_type":"audio","sample_rate":"48000","channels":6,"codec_name":"ac3","tags":{"language":"por","title":"Dublado"}},
+                        {"codec_type":"audio","sample_rate":"44100","channels":2,"codec_name":"aac"}],
+             "format":{"duration":"5"}}
+            """;
+            var info = PlayerFfmpegMedia.Parse(json, 1);
+            Assert.NotNull(info);
+            Assert.Equal([new("por", "Dublado", 6), new(null, null, 2)], info!.Tracks);
+            Assert.Equal(("aac", 44100, 2), (info.AudioCodec, info.AudioRate, info.AudioChannels));
+        }
+
+        [Fact]
         public void Probe_Rejects_Garbage() => Assert.Null(PlayerFfmpegMedia.Parse("não é json"));
     }
 }

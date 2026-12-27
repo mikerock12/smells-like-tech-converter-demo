@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { listEmbeddedSubtitles, readEmbeddedSubtitle, type EmbeddedSubtitle } from "@/lib/player/embedded-subtitles";
+import { readEmbeddedSubtitle, type EmbeddedSubtitle } from "@/lib/player/embedded-subtitles";
 import type { Cue } from "@/lib/player/subtitles";
 import { Texto, useTexto } from "../IdiomaDoSite";
 
@@ -61,19 +61,18 @@ export function SubtitleAppearance({ style, change }: { style: SubtitleStyle; ch
  * Legendas de texto guardadas dentro do vídeo (MKV, WebM, MP4). A leitura acontece neste
  * navegador; o arquivo não sai do aparelho nem é alterado.
  */
-export function EmbeddedSubtitles({ file, load }: { file: File; load: (index: number, name: string, cues: Cue[]) => void }) {
+export function embeddedLabel(track: EmbeddedSubtitle, t: (message: string) => string) {
+  return [`#${track.order + 1}`, track.name, track.language, track.codec, track.text ? "" : t("imagem, sem OCR")].filter(Boolean).join(" · ");
+}
+
+export function EmbeddedSubtitles({ file, tracks, load }: { file: File; tracks: EmbeddedSubtitle[] | null; load: (index: number, name: string, cues: Cue[]) => void }) {
   const t = useTexto();
-  const [tracks, setTracks] = useState<EmbeddedSubtitle[] | null>(null);
   const [slot, setSlot] = useState(0);
   const [busy, setBusy] = useState<{ order: number; progress: number; controller: AbortController } | null>(null);
   const [message, setMessage] = useState("");
   const reading = useRef<AbortController>(null);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    listEmbeddedSubtitles(file, controller.signal).then(setTracks, () => { if (!controller.signal.aborted) setTracks([]); });
-    return () => { controller.abort(); reading.current?.abort(); setTracks(null); setBusy(null); setMessage(""); };
-  }, [file]);
+  useEffect(() => () => { reading.current?.abort(); }, [file]);
 
   async function use(track: EmbeddedSubtitle) {
     const controller = new AbortController();
@@ -94,8 +93,7 @@ export function EmbeddedSubtitles({ file, load }: { file: File; load: (index: nu
     }
   }
 
-  const label = (track: EmbeddedSubtitle) => [`#${track.order + 1}`, track.name, track.language, track.codec,
-    track.text ? "" : t("imagem, sem OCR")].filter(Boolean).join(" · ");
+  const label = (track: EmbeddedSubtitle) => embeddedLabel(track, t);
   if (tracks === null) return <p className="slt-embedded" role="status"><Texto mensagem="Procurando legendas…" /></p>;
   if (!tracks.length) return null;
   return <fieldset className="slt-embedded">

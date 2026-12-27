@@ -19,3 +19,6 @@ q = [Image.new("P", (2, 2), i) for i in (0, 1)]
 for im in q: im.putpalette([255, 0, 0, 0, 0, 255] + [0] * 762)
 q[0].save("animado-2-quadros.gif", save_all=True, append_images=q[1:], duration=100, loop=0, optimize=False, disposal=1)
 ```
+
+`duas-faixas.mkv` é um padrão de vídeo sintético com duas faixas de áudio mudas (português e
+inglês) e duas legendas SRT, para os menus de áudio e legendas do SLT Player.

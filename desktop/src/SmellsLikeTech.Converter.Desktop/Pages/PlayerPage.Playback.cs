@@ -29,6 +29,7 @@ public sealed partial class PlayerPage
     private bool playbackEnded;
     private long nextPlaybackSave;
     private int skipSeconds = 10;
+    private Flyout? playbackFlyout;
     private sealed record PlaybackMemory(double Position, double[] Marks, long Touched);
 
     private PlaybackMemory Memory
@@ -66,9 +67,11 @@ public sealed partial class PlayerPage
         catch (Exception) { /* O dispositivo pode limitar as velocidades permitidas. */ }
         if (session.CanSeek && double.IsFinite(position) && position > 0 && position < session.NaturalDuration.TotalSeconds)
             session.Position = TimeSpan.FromSeconds(position);
-        PlaybackOptions.IsEnabled = true;
         playbackTicker.Start();
-        if (playAfterOpen) current.Play();
+        RefreshStage();
+        if (resumeAfterReopen ?? playAfterOpen) current.Play();
+        resumeAfterReopen = null;
+        UpdateTransportBar();
     }
 
     private static void PreferAudioLanguage(MediaPlaybackItem item)
@@ -123,16 +126,17 @@ public sealed partial class PlayerPage
         playbackEnded = false;
         loopStart = loopEnd = null;
         nextPlaybackSave = 0;
-        PlaybackOptions.IsEnabled = false;
-        PlaybackOptions.Visibility = Visibility.Collapsed;
-        PlaybackOptions.Flyout?.Hide();
+        resumeAfterReopen = null;
+        playbackFlyout?.Hide();
+        TransportBar.Reset();
     }
 
     private void UpdatePlayback()
     {
-        if (player is not { } media || audioOpen is not null) return;
+        if (player is not { } media) return;
+        UpdateTransportBar();
+        if (audioOpen is not null) return;
         var playback = media.PlaybackSession;
-        UpdateVideoFilterPlay();
         if (advancedAudio is null && playback.PlaybackState == MediaPlaybackState.Playing)
         {
             playbackEnded = false;
@@ -233,6 +237,7 @@ public sealed partial class PlayerPage
         {
             if (interval.SelectedItem is not int seconds) return;
             skipSeconds = seconds;
+            TransportBar.SetSkip(seconds);
             back.Content = $"−{seconds} s";
             forward.Content = $"+{seconds} s";
         };
@@ -299,9 +304,10 @@ public sealed partial class PlayerPage
             }
         }
         var flyout = new Flyout { Content = new ScrollViewer { MaxHeight = 520, Content = content } };
-        PlaybackOptions.Flyout = flyout;
-        flyout.Closed += (_, _) => { if (PlaybackOptions.Flyout == flyout) PlaybackOptions.Flyout = null; };
-        flyout.ShowAt(PlaybackOptions);
+        playbackFlyout = flyout;
+        TransportBar.Track(flyout);
+        flyout.Closed += (_, _) => { if (playbackFlyout == flyout) playbackFlyout = null; };
+        flyout.ShowAt(TransportBar.More, new FlyoutShowOptions { Placement = FlyoutPlacementMode.TopEdgeAlignedRight });
     }
 
     private void AddPlaybackTracks(StackPanel content, MediaPlaybackItem item, MediaPlayer media)
@@ -352,7 +358,7 @@ public sealed partial class PlayerPage
                 var properties = audio[audio.SelectedIndex].GetEncodingProperties();
                 parts.Add($"{properties.Subtype} · {properties.SampleRate} Hz");
             }
-            parts.Add($"{Linguagem.T("Buffer")} {media.PlaybackSession.BufferingProgress:P0}");
+            parts.Add($"{Linguagem.T("Buffer")} {Buffered(media.PlaybackSession):P0}");
             stats.Text = string.Join(" · ", parts);
         }
         void Tracks(string title, int count, int selected, Func<int, string> language, Func<int, Task> select)
@@ -384,12 +390,6 @@ public sealed partial class PlayerPage
                     await LoadColor();
                 }
             });
-        Tracks("Trilha de áudio", audio.Count, audio.SelectedIndex, index => audio[index].Language, async index =>
-        {
-            if (advancedAudio is { } processed)
-                await OpenAdvancedAudioAsync(processed.Position, processed.IsPlaying, audioSettings with { AudioTrack = index });
-            if (ReferenceEquals(player, media) && (advancedAudio is null || audioSettings.AudioTrack == index)) audio.SelectedIndex = index;
-        });
         Stats();
         content.Children.Add(stats);
         _ = LoadColor();

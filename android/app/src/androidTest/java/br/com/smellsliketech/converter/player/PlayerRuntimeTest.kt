@@ -78,7 +78,7 @@ class PlayerRuntimeTest {
             tocar(inst, "SLT Player")
             esperar {
                 val tela = raiz(inst) ?: return@esperar false
-                nos(tela).any { it.isVisibleToUser && it.text?.toString() == traduz("Abrir arquivo") }
+                nos(tela).any { it.isVisibleToUser && nome(it) == traduz("Abrir arquivo") }
             }
         }
     }
@@ -98,7 +98,7 @@ class PlayerRuntimeTest {
             requireNotNull(resolver.openOutputStream(uri)).use { it.write("conteúdo recente\n".toByteArray()) }
             val abrir = Intent(contexto, MainActivity::class.java).setAction(Intent.ACTION_VIEW)
                 .setDataAndType(uri, "text/plain").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            val textos = { raiz(inst)?.let { r -> nos(r).filter { it.isVisibleToUser }.mapNotNull { it.text?.toString() }.toList() }.orEmpty() }
+            val textos = { raiz(inst)?.let { r -> nos(r).filter { it.isVisibleToUser }.mapNotNull { (it.text ?: it.contentDescription)?.toString() }.toList() }.orEmpty() }
             ActivityScenario.launch<MainActivity>(abrir).use {
                 // Abre em tela cheia, com o texto selecionável.
                 esperar { textos().any { it == "conteúdo recente\n" } }
@@ -140,7 +140,7 @@ class PlayerRuntimeTest {
             // O "Abrir com" chega por um apelido por tipo (Música, Vídeo, Imagem, Documento) que aponta à PlayerActivity.
             assertEquals(PlayerActivity::class.java.name, destino.targetActivity ?: destino.name)
             assertEquals("${contexto.packageName}.player", destino.taskAffinity)
-            val textos = { raiz(inst)?.let { r -> nos(r).filter { it.isVisibleToUser }.mapNotNull { it.text?.toString() }.toList() }.orEmpty() }
+            val textos = { raiz(inst)?.let { r -> nos(r).filter { it.isVisibleToUser }.mapNotNull { (it.text ?: it.contentDescription)?.toString() }.toList() }.orEmpty() }
             ActivityScenario.launch<PlayerActivity>(Intent(implicito).setClassName(contexto, PlayerActivity::class.java.name)).use { cenario ->
                 esperar { textos().any { it == "aberto por fora\n" } }
                 // A tela inicial do Converter não foi montada.
@@ -445,7 +445,7 @@ class PlayerRuntimeTest {
                 try {
                     esperar {
                         val raiz = raiz(instrumentacao) ?: return@esperar false
-                        nos(raiz).any { it.text?.toString() == traduz("Salvar") }
+                        nos(raiz).any { nome(it) == traduz("Salvar") }
                     }
                 } catch (erro: AssertionError) {
                     val tela = raiz(instrumentacao)?.let { raiz ->
@@ -709,11 +709,14 @@ class PlayerRuntimeTest {
         }
     }
 
+    /** Os botões do Player são ícones com descrição: o rótulo é o texto ou, sem ele, a descrição. */
+    private fun nome(no: AccessibilityNodeInfo) = (no.text ?: no.contentDescription)?.toString()
+
     private fun tocar(instrumentacao: Instrumentation, rotulo: String) {
         try {
             esperar {
                 val raiz = raiz(instrumentacao) ?: return@esperar false
-                val achado = nos(raiz).firstOrNull { it.text?.startsWith(rotulo) == true }
+                val achado = nos(raiz).firstOrNull { nome(it) == rotulo } ?: nos(raiz).firstOrNull { nome(it)?.startsWith(rotulo) == true }
                 // O primeiro ancestral clicável é o próprio botão; um botão ainda
                 // desabilitado não pode delegar o toque a um contêiner acima dele.
                 val botao = generateSequence(achado) { it.parent }.firstOrNull { it.isClickable }

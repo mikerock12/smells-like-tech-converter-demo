@@ -391,8 +391,8 @@ class PlayerAvRuntimeTest {
                     if (Build.VERSION.SDK_INT >= 34) automacao.clearCache()
                     val raiz = automacao.rootInActiveWindow ?: return@esperar false
                     val elementos = nos(raiz).toList()
-                    visiveis = elementos.mapNotNull { it.text?.toString() }
-                    val no = elementos.firstOrNull { it.text?.toString() == texto && it.isVisibleToUser }
+                    visiveis = elementos.mapNotNull { (it.text ?: it.contentDescription)?.toString() }
+                    val no = elementos.firstOrNull { (it.text ?: it.contentDescription)?.toString() == texto && it.isVisibleToUser }
                     val botao = generateSequence(no) { it.parent }.firstOrNull { it.isClickable }
                     if (botao != null && !botao.isEnabled) return@esperar false
                     if (botao?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return@esperar true

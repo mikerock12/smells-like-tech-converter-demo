@@ -108,14 +108,8 @@ public sealed partial class PlayerPage
     {
         if (!ReferenceEquals(activePlaybackItem, item)) return;
         var audioList = new List<(string Id, string Label)>();
-        for (var i = 0; i < item.AudioTracks.Count; i++)
-        {
-            var tr = item.AudioTracks[i];
-            var label = string.IsNullOrWhiteSpace(tr.Name)
-                ? (string.IsNullOrWhiteSpace(tr.Language) ? $"{Linguagem.T("Áudio")} {i + 1}" : $"{Linguagem.T("Áudio")} {i + 1} · {tr.Language}")
-                : tr.Name;
-            audioList.Add(($"track-audio-{i}", label));
-        }
+        var labels = AudioTrackLabels();
+        for (var i = 0; i < item.AudioTracks.Count; i++) audioList.Add(($"track-audio-{i}", i < labels.Count ? labels[i] : ""));
         var videoList = new List<(string Id, string Label)>();
         for (var i = 0; i < item.VideoTracks.Count; i++)
         {
@@ -129,6 +123,7 @@ public sealed partial class PlayerPage
             ApplyTracksToPlaybackItem(pendingRestoreTracks);
             pendingRestoreTracks = null;
         }
+        else HandoffBar.SelectAudio(SelectedAudioTrack);
     }
 
     private void ApplyTracksToPlaybackItem(IReadOnlyDictionary<string, string> tracks)
@@ -139,6 +134,7 @@ public sealed partial class PlayerPage
             audioIdx >= 0 && audioIdx < item.AudioTracks.Count)
         {
             item.AudioTracks.SelectedIndex = audioIdx;
+            HandoffBar.SelectAudio(audioIdx);
         }
         if (tracks.TryGetValue("video", out var videoId) && videoId.StartsWith("track-video-", StringComparison.Ordinal) &&
             int.TryParse(videoId["track-video-".Length..], out var videoIdx) &&

@@ -8,20 +8,12 @@ public sealed partial class PlayerPage
 {
     private PlayerSoundSettings soundSettings = new();
     private bool soundMeters = true;
-    private bool showAudioVisual;
     private readonly Dictionary<string, float[]> waveforms = [];
     private readonly float[] transientWaveform = new float[Controls.PlayerAudioVisual.WaveBins];
 
-    private void VisualizeAudio(object sender, RoutedEventArgs args)
+    /// <summary>A forma de onda do que já foi ouvido neste arquivo, guardada ao trocar de aba.</summary>
+    private float[] WaveformOf(bool playing)
     {
-        showAudioVisual = sender is CheckBox { IsChecked: true };
-        AudioVisual.Visibility = showAudioVisual ? Visibility.Visible : Visibility.Collapsed;
-        if (advancedAudio is { } audio) audio.Analyze = showAudioVisual;
-    }
-
-    private void UpdateAudioVisual(IPlayerProcessedAudio audio, TimeSpan position)
-    {
-        if (!showAudioVisual) return;
         var waveform = transientWaveform;
         if (playbackKey is { } key)
         {
@@ -32,12 +24,13 @@ public sealed partial class PlayerPage
             }
             waveform = cached;
         }
-        if (audio.IsPlaying && audio.Duration > TimeSpan.Zero)
+        var duration = advancedAudio?.Duration ?? player?.PlaybackSession.NaturalDuration ?? TimeSpan.Zero;
+        if (playing && duration > TimeSpan.Zero && spectrum is { } heard)
         {
-            var cursor = Math.Clamp((int)(position / audio.Duration * waveform.Length), 0, waveform.Length - 1);
-            waveform[cursor] = Math.Max(waveform[cursor], audio.Peak);
+            var cursor = Math.Clamp((int)(CurrentPlaybackPosition / duration * waveform.Length), 0, waveform.Length - 1);
+            waveform[cursor] = Math.Max(waveform[cursor], heard.Peak);
         }
-        AudioVisual.Update(audio.IsPlaying ? audio.Spectrum : null, waveform);
+        return waveform;
     }
 
     private void OnSoundSettings(object sender, RoutedEventArgs args)

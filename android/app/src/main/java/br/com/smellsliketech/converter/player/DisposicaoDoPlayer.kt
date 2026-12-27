@@ -55,6 +55,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -142,14 +143,15 @@ internal fun BarraDeBusca(posicaoMs: Long, duracaoMs: Long, habilitada: Boolean,
 
 /** Velocidade com um toque: abre a lista 0,25× a 4×. */
 @Composable
-internal fun SeletorDeVelocidade(velocidade: Float, habilitado: Boolean, claro: Boolean, mudar: (Float) -> Unit) {
+internal fun SeletorDeVelocidade(velocidade: Float, habilitado: Boolean, claro: Boolean, aoAbrirMenu: (Boolean) -> Unit = {}, mudar: (Float) -> Unit) {
     var aberto by remember { mutableStateOf(false) }
+    fun abrir(novo: Boolean) { aberto = novo; aoAbrirMenu(novo) }
     Box {
-        BotaoDoPlayer(rotuloDaVelocidade(velocidade), claro, habilitado, descricao = traduz("Velocidade")) { aberto = true }
-        DropdownMenu(expanded = aberto, onDismissRequest = { aberto = false }) {
+        BotaoDoPlayer(rotuloDaVelocidade(velocidade), claro, habilitado, descricao = traduz("Velocidade")) { abrir(true) }
+        DropdownMenu(expanded = aberto, onDismissRequest = { abrir(false) }) {
             for (v in velocidadesDaLista) DropdownMenuItem(
                 text = { Text(rotuloDaVelocidade(v), fontWeight = if (abs(v - velocidade) < .001f) FontWeight.Bold else FontWeight.Normal) },
-                onClick = { aberto = false; mudar(v) },
+                onClick = { abrir(false); mudar(v) },
             )
         }
     }
@@ -180,9 +182,9 @@ internal fun BotaoRedondo(texto: String, descricao: String, aoTocar: () -> Unit)
 
 /** Faixa escura com degradê para os controles por cima do vídeo ou da música. */
 @Composable
-internal fun BoxScope.PainelInferior(conteudo: @Composable ColumnScope.() -> Unit) {
+internal fun BoxScope.PainelInferior(aoMedir: (Int) -> Unit = {}, conteudo: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+        Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { aoMedir(it.height) }
             .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .78f))))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),

@@ -19,10 +19,15 @@ ASSETS = {
     'android': (f'https://github.com/k2-fsa/sherpa-onnx/releases/download/v{VERSION}/sherpa-onnx-{VERSION}.aar', '633c24321e06b1fe79feafa03ea16cbc0f8a286641e2da3559bac91bdb13bd96'),
 }
 # O fornecedor reempacotou o mesmo conteúdo em 26/10/2026: os 377 arquivos,
-# inclusive os pesos fp32, foram comparados byte a byte. Aceitar apenas os dois
-# arquivos conhecidos conserva o cache verificado e permite downloads novos.
+# inclusive os pesos fp32, foram comparados byte a byte. Em 26/12/2026 trocou de
+# novo o pacote e só o lexicon-zh.txt mudou (este preparo não usa esse arquivo).
+# Aceitar apenas os arquivos conhecidos conserva o cache verificado e permite
+# downloads novos.
 ARCHIVES_EQUIVALENTES = {
-    'webmodel': {'60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4'},
+    'webmodel': {
+        '60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4',
+        '554078e536e7f426be00f3bda601307dbc26b3baa3607af962abe61fe167c25c',
+    },
 }
 LICENSES = {
     'GPL-3.0.txt': ('https://raw.githubusercontent.com/csukuangfj/espeak-ng/ed530aa113046142eb5115cf2fc9157854d0ffe1/COPYING', '8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903'),

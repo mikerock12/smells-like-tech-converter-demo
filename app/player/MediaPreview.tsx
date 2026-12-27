@@ -7,6 +7,8 @@ import { legacyEncodings, playerEngine, type PlayerWasm } from "@/lib/player/nat
 import type { AdvancedPlayback } from "@/lib/player/advanced";
 import type { PitchMode, TrackOption, TrackSelection, TrackKind } from "@/lib/player/advanced-protocol";
 import type { PlayerRange } from "@/lib/player/handoff";
+import { listEmbeddedSubtitles, readEmbeddedSubtitle, type EmbeddedSubtitle } from "@/lib/player/embedded-subtitles";
+import { languageName } from "@/lib/player/language-name";
 import { activeCues, adjustedCues, readSubtitles } from "@/lib/player/subtitles";
 import { DEFAULT_SHORTCUTS, matchShortcut, type PlayerShortcutMap } from "@/lib/player/shortcuts";
 import {
@@ -25,10 +27,12 @@ import { AudioPanel, getPcmEffects, setWorkletControls, soundDefaults, tempoPres
 import { AudioVisualizer } from "./AudioVisualizer";
 import TimelinePreview from "./TimelinePreview";
 import { BotaoDeIcone } from "./icones";
+import MenuDaBarra from "./MenuDaBarra";
+import MusicStage from "./MusicStage";
 import SubtitleEditor, { type SubtitleTrack } from "./SubtitleEditor";
 import SavedSubtitles from "./SavedSubtitles";
 import type { SavedTracks } from "@/lib/player/saved-subtitles";
-import { EmbeddedSubtitles, loadSubtitleStyle, SubtitleAppearance, subtitleStyleVars, DEFAULT_STYLE } from "./SubtitleSources";
+import { embeddedLabel, EmbeddedSubtitles, loadSubtitleStyle, SubtitleAppearance, subtitleStyleVars, DEFAULT_STYLE } from "./SubtitleSources";
 
 const SUBTITLE_ACCEPT = ".srt,.vtt,.ass,.ssa,.ttml,.dfxp,.xml";
 
@@ -126,6 +130,26 @@ export default function MediaPreview({ file, url, audio, title, startAt, playAft
   const [advancedPeak, setAdvancedPeak] = useState(0);
   const [trackOptions, setTrackOptions] = useState<TrackOption[]>([]);
   const [selection, setSelection] = useState<TrackSelection>({ audio: null, video: null });
+  // Para os menus da barra: as faixas de áudio e as legendas do arquivo, lidas à parte da reprodução.
+  const [fileAudio, setFileAudio] = useState<TrackOption[]>([]);
+  const [embedded, setEmbedded] = useState<EmbeddedSubtitle[] | null>(null);
+  const [library, setLibrary] = useState<Record<string, SubtitleTrack>>({});
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [secondSubtitle, setSecondSubtitle] = useState(false);
+  const [reading, setReading] = useState<number | null>(null);
+  const subtitleFile = useRef<HTMLInputElement>(null);
+  const subtitleSlot = useRef(0);
+  const settings = useRef<HTMLDetailsElement>(null);
+  const subtitleSettings = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    void import("@/lib/player/audio-tracks").then(({ listAudioTracks }) => listAudioTracks(file))
+      .then((found) => { if (!signal.aborted) setFileAudio(found); }, () => undefined);
+    if (!audio) listEmbeddedSubtitles(file, signal)
+      .then((found) => { if (!signal.aborted) setEmbedded(found); }, () => { if (!signal.aborted) setEmbedded([]); });
+    return () => controller.abort();
+  }, [file, audio]);
   const audioOnly = mode === "advanced" ? selection.video === null : soSom;
   const filterVideo = !audioOnly && !protectedVideo && usesVideoShader(videoSettings);
   const filterVisible = filterVideo && shaderReady;
@@ -325,7 +349,7 @@ export default function MediaPreview({ file, url, audio, title, startAt, playAft
     setRate(browserRate);
   }
 
-  async function changeMode(requested?: { speed: number; pitchMode: PitchMode; semitones: number }) {
+  async function changeMode(requested?: { speed: number; pitchMode: PitchMode; semitones: number }, audioTrack?: number) {
     if (advanced.current) { restoreBrowser(playing); return; }
     const player = media.current;
     const target = canvas.current;
@@ -376,7 +400,8 @@ export default function MediaPreview({ file, url, audio, title, startAt, playAft
       setError("");
       setDuration(info.duration);
       setTrackOptions(info.tracks);
-      setSelection(info.selection);
+      const chosen = audioTrack !== undefined && audioTrack !== info.selection.audio && engine.selectTrack("audio", audioTrack);
+      setSelection(chosen ? { ...info.selection, audio: audioTrack } : info.selection);
       engine.setPcmEffects(getPcmEffects(sound));
       engine.setTempo(requested ?? { speed: rate, pitchMode, semitones: semitones + cents / 100 });
       if (requested) {
@@ -401,6 +426,15 @@ export default function MediaPreview({ file, url, audio, title, startAt, playAft
 
   function changeTrackSelection(kind: TrackKind, id: number) {
     if (advanced.current?.selectTrack(kind, id)) setSelection({ ...selection, [kind]: id });
+  }
+
+  // Fora do modo avançado o navegador toca a primeira faixa; as outras passam por ele.
+  const audioTracks = mode === "advanced" ? trackOptions.filter((track) => track.kind === "audio") : fileAudio;
+  const currentAudio = mode === "advanced" ? selection.audio : fileAudio[0]?.id ?? null;
+  function chooseAudio(id: number) {
+    if (id === currentAudio) return;
+    if (advanced.current) changeTrackSelection("audio", id);
+    else void changeMode(undefined, id);
   }
 
   useEffect(() => {
@@ -529,6 +563,8 @@ export default function MediaPreview({ file, url, audio, title, startAt, playAft
   useEffect(() => { queueMicrotask(() => setSubtitleStyle(loadSubtitleStyle())); }, []);
   const changeTrack = useCallback((index: number, track: SubtitleTrack | null) => {
     setTracks((previous) => index === 0 ? [track, previous[1]] : [previous[0], track]);
+    // Uma legenda já aberta continua no menu depois de trocada ou desativada.
+    if (track) setLibrary((known) => ({ ...known, [track.name]: track }));
   }, []);
 
   // A legenda salva só entra com as duas trilhas vazias; uma transcrição recém-chegada tem preferência.
@@ -536,6 +572,7 @@ export default function MediaPreview({ file, url, audio, title, startAt, playAft
     const open = saved.map((track) => track && { id: crypto.randomUUID(), name: track.name, cues: track.cues, timing: track.timing,
       ...(track.translated && { exportName: `${track.name.split(" · ")[0].replace(/\.[^.]+$/, "")}-traduzida` }) });
     setTracks((previous) => previous.some(Boolean) ? previous : [open[0], open[1]]);
+    setLibrary((known) => ({ ...known, ...Object.fromEntries(open.flatMap((track) => track ? [[track.name, track]] : [])) }));
   }, []);
 
   const readTrack = useCallback(async (file: File, index: number) => {
@@ -570,14 +607,63 @@ export default function MediaPreview({ file, url, audio, title, startAt, playAft
   }, []);
   // Em tela cheia, tocando, os controles somem depois de 3 s; tocar ou mexer o mouse os traz de volta.
   useEffect(() => {
-    if (!fullscreen || !playing || !controlsShown) return;
+    if (!fullscreen || !playing || !controlsShown || menuOpen) return;
     const timer = setTimeout(() => setControlsShown(false), 3000);
     return () => clearTimeout(timer);
-  }, [fullscreen, playing, controlsShown, touches]);
+  }, [fullscreen, playing, controlsShown, menuOpen, touches]);
   const wake = () => { setControlsShown(true); setTouches((n) => n + 1); };
   const goFullscreen = () => void toggleFullscreen(shell.current).then((outcome) => {
     if (outcome === "error" || outcome === "unsupported") setError("Tela cheia indisponível neste navegador.");
   });
+
+  async function loadEmbedded(track: EmbeddedSubtitle, index: number) {
+    const name = `${file.name} · ${embeddedLabel(track, t)}`;
+    if (library[name]) { ++subtitleGeneration.current[index]; changeTrack(index, library[name]); return; }
+    const revision = ++subtitleGeneration.current[index];
+    setReading(track.order);
+    try {
+      const cues = await readEmbeddedSubtitle(file, track, {});
+      if (revision !== subtitleGeneration.current[index]) return;
+      changeTrack(index, { id: crypto.randomUUID(), name, cues, timing: { offsetUs: 0, scale: 1 } });
+      setError("");
+    } catch (failure) {
+      if (revision === subtitleGeneration.current[index]) setError(failure instanceof Error ? failure.message : "Não foi possível ler a legenda.");
+    } finally { setReading(null); }
+  }
+
+  function moreSubtitleOptions() {
+    const show = () => {
+      if (settings.current) settings.current.open = true;
+      subtitleSettings.current?.scrollIntoView({ block: "center" });
+    };
+    if (document.fullscreenElement) void document.exitFullscreen().then(show, show);
+    else show();
+  }
+
+  const page = typeof document === "undefined" ? "pt-BR" : document.documentElement.lang || "pt-BR";
+  const channelName = (count?: number) => count === 1 ? t("Mono") : count === 2 ? t("Estéreo") : count ? `${count - 1}.1` : "";
+  const audioItems = audioTracks.length ? audioTracks.map((track, index) => ({
+    rotulo: [t("Faixa {0}", index + 1), languageName(track.language, page), track.name, channelName(track.channels)].filter(Boolean).join(" · "),
+    marcado: track.id === currentAudio, desligado: !track.supported && track.id !== currentAudio || track.id !== currentAudio && mode !== "advanced" && !advancedAvailable,
+    aoEscolher: () => chooseAudio(track.id),
+  })) : [{ rotulo: t("Sem faixas de áudio"), desligado: true }];
+  const slot = secondSubtitle ? 1 : 0;
+  const embeddedNames = (embedded ?? []).map((track) => `${file.name} · ${embeddedLabel(track, t)}`);
+  const subtitleItems = [
+    { rotulo: t("Desativada"), marcado: !tracks[slot], aoEscolher: () => { ++subtitleGeneration.current[slot]; changeTrack(slot, null); } },
+    ...(embedded === null ? [{ rotulo: t("Procurando legendas…"), desligado: true }] : embedded.map((track, index) => ({
+      rotulo: [t("Legenda {0}", index + 1), languageName(track.language, page), track.name].filter(Boolean).join(" · "),
+      detalhe: track.text ? undefined : t("imagem, sem OCR"), desligado: !track.text || reading !== null,
+      marcado: tracks[slot]?.name === embeddedNames[index], aoEscolher: () => void loadEmbedded(track, slot),
+    }))),
+    ...Object.values(library).filter((track) => !embeddedNames.includes(track.name)).map((track) => ({
+      rotulo: track.name, marcado: tracks[slot]?.name === track.name,
+      aoEscolher: () => { ++subtitleGeneration.current[slot]; changeTrack(slot, track); },
+    })),
+    ...(secondSubtitle ? [] : [{ rotulo: t("Segunda legenda"), separar: true, mantem: true, aoEscolher: () => setSecondSubtitle(true) }]),
+    { rotulo: t("Abrir legenda…"), separar: secondSubtitle, aoEscolher: () => { subtitleSlot.current = slot; subtitleFile.current?.click(); } },
+    { rotulo: t("Mais opções de legenda"), detalhe: t("Sincronia, edição, tradução e aparência"), aoEscolher: moreSubtitleOptions },
+  ];
 
   const timelines = useMemo(() => tracks.map((track) => track ? adjustedCues(track.cues, track.timing) : []), [tracks]);
   const captions = timelines.map((cues) => activeCues(cues, Math.round(time * 1_000_000)));
@@ -587,7 +673,7 @@ export default function MediaPreview({ file, url, audio, title, startAt, playAft
       // Em tela cheia, um toque na imagem mostra (ou esconde) os controles; pelo teclado, qualquer tecla os mostra.
       if (fullscreen && event.button === 0) { if (controlsShown) setControlsShown(false); else wake(); }
     }}>
-      {audioOnly && <div className="slt-album" aria-hidden="true"><span>♫</span></div>}
+      {audioOnly && <MusicStage file={file} title={title} track={mode === "advanced" ? selection.audio ?? undefined : undefined} playing={playing && !waiting} position={position} />}
       {/* Cue renderer below supports two user-provided caption tracks and timing offsets. */}
       {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
       <video ref={media} src={mode === "advanced" ? undefined : urlTocada} preload="metadata" playsInline hidden={soSom || mode === "advanced"} aria-label={title}
@@ -705,8 +791,21 @@ export default function MediaPreview({ file, url, audio, title, startAt, playAft
     </div>
     <div className="slt-transport" role="group" aria-label="Playback" onPointerDown={() => { if (fullscreen) wake(); }}>
       <div className="slt-timeline"><output>{clock(time)}</output><input aria-label="Timeline" type="range" min={0} max={duration || 1} step="0.05" disabled={!duration} value={Math.min(time, duration)} onChange={(e) => seek(e.target.valueAsNumber)} /><output>{clock(duration)}</output>
-        {/* A tela cheia fica ao lado da barra, como nos tocadores comuns. */}
+        {/* Áudio, legendas, velocidade e tela cheia ficam ao lado da barra, como nos tocadores comuns. */}
+        <span className="slt-barra-opcoes">
+          {(!audioOnly || audioTracks.length > 1) && <MenuDaBarra icone="audio" rotulo={t("Faixa de áudio")} titulo={t("Faixa de áudio")} desligado={!duration || mode === "opening"}
+            itens={audioItems} aoAbrir={setMenuOpen} />}
+          {!audioOnly && <MenuDaBarra icone="legendas" rotulo={t("Legendas")} titulo={t(secondSubtitle ? "Segunda legenda" : "Legendas")} ativo={tracks.some(Boolean)}
+            itens={subtitleItems} aoAbrir={(open) => { setMenuOpen(open); if (!open) setSecondSubtitle(false); }} />}
+          <MenuDaBarra texto={`${String(rate).replace(".", ",")}×`} rotulo={t("Velocidade")} titulo={t("Velocidade")} desligado={mode === "opening"} aoAbrir={setMenuOpen}
+            itens={playbackRates.map((value) => ({ rotulo: `${String(value).replace(".", ",")}×`, marcado: value === rate, aoEscolher: () => changeRate(value) }))} />
         <BotaoDeIcone nome={fullscreen ? "sairDaTelaCheia" : "telaCheia"} rotulo={t(fullscreen ? "Sair da tela cheia" : "Tela cheia")} onClick={goFullscreen} />
+        </span>
+        <input ref={subtitleFile} type="file" hidden accept={SUBTITLE_ACCEPT} aria-label={t("Abrir legenda…")} onChange={(event) => {
+          const chosen = event.target.files?.[0];
+          if (chosen) void readTrack(chosen, subtitleSlot.current);
+          event.target.value = "";
+        }} />
       </div>
       <div className="slt-player-toolbar slt-player-icons">
         <BotaoDeIcone nome="parar" rotulo={t("Parar")} onClick={() => { advanced.current?.pause(); media.current?.pause(); seek(0); }} />
@@ -725,7 +824,7 @@ export default function MediaPreview({ file, url, audio, title, startAt, playAft
       {waiting && <p role="status"><Texto mensagem="Carregando mídia…" /></p>}
       {preparo && <p role="status">{preparo}</p>}
       {error && <p role="alert"><Texto mensagem={error} /></p>}
-      <details className="slt-advanced">
+      <details className="slt-advanced" ref={settings}>
         <summary><Texto mensagem="Controles avançados" /></summary>
         <div className="slt-player-toolbar">
           <label><Texto mensagem="Velocidade" /><select value={rate} disabled={mode === "opening"} onChange={(e) => changeRate(Number(e.target.value))}>
@@ -819,10 +918,10 @@ export default function MediaPreview({ file, url, audio, title, startAt, playAft
             const updated = advanced.current?.audioOnly(event.target.checked);
             if (updated) setSelection(updated);
           }} /><Texto mensagem="Ouvir só o áudio" /></label>}
-          {(["audio", "video"] as const).map((kind) => {
+          {(["video"] as const).map((kind) => {
             const options = trackOptions.filter((track) => track.kind === kind);
-            if (options.length < 2 || kind === "video" && audioOnly) return null;
-            return <label key={kind}><Texto mensagem={kind === "audio" ? "Trilha de áudio" : "Trilha de vídeo"} />
+            if (options.length < 2 || audioOnly) return null;
+            return <label key={kind}><Texto mensagem="Trilha de vídeo" />
               <select value={selection[kind] ?? ""} onChange={(event) => changeTrackSelection(kind, Number(event.target.value))}>
                 {options.map((track) => <option key={track.id} value={track.id} disabled={!track.supported}>
                   {track.number} · {[track.name, track.language === "und" ? "" : track.language, track.codec].filter(Boolean).join(" · ")}
@@ -831,14 +930,14 @@ export default function MediaPreview({ file, url, audio, title, startAt, playAft
             </label>;
           })}
         </div>}
-        <div className="slt-player-toolbar">
+        <div className="slt-player-toolbar" ref={subtitleSettings}>
           <label><Texto mensagem="Codificação da legenda" /> <select value={subtitleEncoding} onChange={(e) => setSubtitleEncoding(Number(e.target.value))}>
             <option value={0}>{t("Automática (UTF-8/UTF-16)")}</option>
             {legacyEncodings.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
           </select></label>
           {[0, 1].map((index) => <label key={index}><Texto mensagem="Legenda" /> {index + 1}<input type="file" accept={SUBTITLE_ACCEPT} onChange={(e) => { const file = e.target.files?.[0]; if (file) void readTrack(file, index); e.target.value = ""; }} /></label>)}
         </div>
-        {!audio && <EmbeddedSubtitles file={file} load={(index, name, cues) => {
+        {!audio && <EmbeddedSubtitles file={file} tracks={embedded} load={(index, name, cues) => {
           ++subtitleGeneration.current[index];
           changeTrack(index, { id: crypto.randomUUID(), name, cues, timing: { offsetUs: 0, scale: 1 } });
         }} />}

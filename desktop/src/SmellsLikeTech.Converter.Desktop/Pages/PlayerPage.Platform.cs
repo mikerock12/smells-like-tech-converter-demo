@@ -39,6 +39,7 @@ public sealed partial class PlayerPage
         RootGrid.ColumnSpacing = palette.GapPx;
 
         StageBorder.Background = PlayerThemes.ToBrush(palette.Stage);
+        TransportBar.Background = PlayerThemes.ToBrush(palette.Surface);
         StageBorder.BorderBrush = PlayerThemes.ToBrush(palette.Border);
         StageBorder.BorderThickness = new Thickness(palette.HighContrast ? 2 : 1);
         StageBorder.CornerRadius = new CornerRadius(palette.RadiusPx);
@@ -50,6 +51,8 @@ public sealed partial class PlayerPage
 
     private void OnPageKeyDown(object sender, KeyRoutedEventArgs e)
     {
+        // Quem usa o teclado também traz a barra de volta na tela cheia.
+        if (fullScreen) ShowControls();
         if (e.Key == Windows.System.VirtualKey.F11)
         {
             e.Handled = true;
@@ -75,7 +78,6 @@ public sealed partial class PlayerPage
             case PlayerShortcutAction.Escape:
                 e.Handled = true;
                 ThemePanel.CollapsePanel();
-                if (Media.IsFullWindow) Media.IsFullWindow = false;
                 if (fullScreen) SetFullScreen(false);
                 break;
             case PlayerShortcutAction.PlayPause:
@@ -83,41 +85,32 @@ public sealed partial class PlayerPage
                 if (player is not null)
                 {
                     e.Handled = true;
-                    if (player.PlaybackSession.PlaybackState == MediaPlaybackState.Playing) player.Pause();
-                    else player.Play();
+                    _ = TogglePlaybackAsync();
                 }
                 break;
-            case PlayerShortcutAction.SeekBack:
-            case PlayerShortcutAction.Rewind:
-                if (player is not null)
-                {
-                    e.Handled = true;
-                    var back = player.PlaybackSession.Position - TimeSpan.FromSeconds(10);
-                    player.PlaybackSession.Position = back < TimeSpan.Zero ? TimeSpan.Zero : back;
-                }
+            // Com o foco na linha do tempo ou no volume, as setas são do próprio controle.
+            case PlayerShortcutAction.SeekBack or PlayerShortcutAction.SeekForward when e.OriginalSource is Microsoft.UI.Xaml.Controls.Slider:
                 break;
-            case PlayerShortcutAction.SeekForward:
-            case PlayerShortcutAction.FastForward:
-                if (player is not null)
-                {
-                    e.Handled = true;
-                    var next = player.PlaybackSession.Position + TimeSpan.FromSeconds(10);
-                    var max = player.PlaybackSession.NaturalDuration;
-                    player.PlaybackSession.Position = max > TimeSpan.Zero && next > max ? max : next;
-                }
+            case PlayerShortcutAction.SeekBack or PlayerShortcutAction.Rewind when player is not null:
+                e.Handled = true;
+                _ = SkipAsync(-skipSeconds);
+                break;
+            case PlayerShortcutAction.SeekForward or PlayerShortcutAction.FastForward when player is not null:
+                e.Handled = true;
+                _ = SkipAsync(skipSeconds);
                 break;
             case PlayerShortcutAction.Mute:
                 if (player is not null)
                 {
                     e.Handled = true;
-                    player.IsMuted = !player.IsMuted;
+                    ToggleMute();
                 }
                 break;
             case PlayerShortcutAction.Fullscreen:
-                if (Media.Visibility == Visibility.Visible)
+                if (player is not null)
                 {
                     e.Handled = true;
-                    Media.IsFullWindow = !Media.IsFullWindow;
+                    SetFullScreen(!fullScreen);
                 }
                 break;
         }

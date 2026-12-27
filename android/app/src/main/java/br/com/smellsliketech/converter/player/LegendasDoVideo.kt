@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.com.smellsliketech.converter.traduz
@@ -90,6 +92,8 @@ internal data class EstiloDaLegenda(
 /** As duas trilhas do vídeo aberto: a 1 aparece embaixo, a 2 em cima. */
 internal class SessaoDeLegendas(context: Context) {
     val trilhas = mutableStateListOf<TrilhaDeLegenda?>(null, null)
+    /** Legendas já abertas neste vídeo, pelo nome: trocar de uma para outra não exige abrir de novo. */
+    val biblioteca = mutableStateMapOf<String, TrilhaDeLegenda>()
     var estilo by mutableStateOf(EstiloDaLegenda.ler(context))
     /** Trilha mostrada no painel. */
     var selecionada by mutableIntStateOf(0)
@@ -99,7 +103,7 @@ internal class SessaoDeLegendas(context: Context) {
 }
 
 @Composable
-internal fun SobreposicaoDeLegendas(sessao: SessaoDeLegendas, tempoMs: Int, modifier: Modifier = Modifier) {
+internal fun SobreposicaoDeLegendas(sessao: SessaoDeLegendas, tempoMs: Int, modifier: Modifier = Modifier, acimaDe: Dp = 0.dp, abaixoDe: Dp = 0.dp) {
     val tempo = tempoMs.toLong() * 1000
     val estilo = sessao.estilo
     Box(modifier) {
@@ -111,9 +115,9 @@ internal fun SobreposicaoDeLegendas(sessao: SessaoDeLegendas, tempoMs: Int, modi
                 texto,
                 modifier = Modifier.align(alinhamento)
                     .padding(horizontal = 16.dp)
-                    .padding(top = if (indice == 1) 12.dp else 0.dp)
+                    .padding(top = if (indice == 1) abaixoDe + 12.dp else 0.dp)
                     .fillMaxWidth(0.92f)
-                    .padding(bottom = if (indice == 0) (estilo.altura * 400).dp else 0.dp)
+                    .padding(bottom = if (indice == 0) maxOf((estilo.altura * 400).dp, acimaDe) else 0.dp)
                     .background(Color.Black.copy(alpha = estilo.fundo), RoundedCornerShape(6.dp))
                     .padding(horizontal = 10.dp, vertical = 4.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
@@ -132,45 +136,15 @@ internal fun SobreposicaoDeLegendas(sessao: SessaoDeLegendas, tempoMs: Int, modi
  * O vídeo nunca é alterado; exportar grava uma cópia onde o usuário escolher.
  */
 @Composable
-internal fun PainelDeLegendas(fonte: Fonte, sessao: SessaoDeLegendas, tempoMs: Int, buscar: (Long) -> Unit) {
+internal fun PainelDeLegendas(fonte: Fonte, sessao: SessaoDeLegendas, acoes: AcoesDeLegenda, tempoMs: Int,
+    modifier: Modifier = Modifier, buscar: (Long) -> Unit) {
     val context = LocalContext.current
     val escopo = rememberCoroutineScope()
     val ferramentas = remember { FerramentasDeTexto() }
-    var codificacao by remember { mutableIntStateOf(0) }
-    var embutidas by remember(fonte) { mutableStateOf<List<LegendaEmbutida>?>(null) }
-    var trabalhando by remember(fonte) { mutableStateOf(false) }
+    val trabalhando = acoes.trabalhando
     var formatoDeExportacao by remember { mutableIntStateOf(FerramentasDeTexto.SRT) }
     val trilha = sessao.selecionada
     val atual = sessao.trilhas[trilha]
-
-    fun carregar(nova: TrilhaDeLegenda) {
-        sessao.trilhas[sessao.selecionada] = nova
-        sessao.aviso = "${nova.nome} · ${nova.falas.size} ${traduz("trechos")}"
-    }
-
-    LaunchedEffect(fonte) {
-        TarefasDeLegenda.visto(context)
-        embutidas = try { LegendasEmbutidas.listar(context, fonte.uri, fonte.nome) }
-        catch (cancelado: CancellationException) { throw cancelado }
-        catch (_: Exception) { emptyList() }
-    }
-
-    val abrir = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        escopo.launch {
-            try {
-                val nome = uri.lastPathSegment?.substringAfterLast('/') ?: "legenda"
-                val nova = withContext(Dispatchers.IO) {
-                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readNBytesAte(Legendas.LIMITE_BYTES + 1) }
-                        ?: throw ErroDeLegenda("Não foi possível ler a legenda.")
-                    Legendas.ler(ferramentas, nome, bytes, codificacao)
-                }
-                carregar(nova)
-            } catch (cancelado: CancellationException) { throw cancelado }
-            catch (erro: ErroDeLegenda) { sessao.aviso = erro.message }
-            catch (_: Exception) { sessao.aviso = "Não foi possível ler a legenda." }
-        }
-    }
 
     val exportar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri: Uri? ->
         val trilhaAtual = sessao.trilhas[trilha]
@@ -189,7 +163,7 @@ internal fun PainelDeLegendas(fonte: Fonte, sessao: SessaoDeLegendas, tempoMs: I
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         HorizontalDivider()
         Text(traduz("Legendas"), style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -201,21 +175,21 @@ internal fun PainelDeLegendas(fonte: Fonte, sessao: SessaoDeLegendas, tempoMs: I
         }
         var menuDeCodificacao by remember { mutableStateOf(false) }
         Box {
-            val nome = if (codificacao == 0) traduz("Automática (UTF-8/UTF-16)")
-            else DocumentoDeTextoDoPlayer.CODIFICACOES.firstOrNull { it.first == codificacao }?.second.orEmpty()
+            val nome = if (acoes.codificacao == 0) traduz("Automática (UTF-8/UTF-16)")
+            else DocumentoDeTextoDoPlayer.CODIFICACOES.firstOrNull { it.first == acoes.codificacao }?.second.orEmpty()
             OutlinedButton(onClick = { menuDeCodificacao = true }) { Text("${traduz("Codificação da legenda")} · $nome") }
             DropdownMenu(expanded = menuDeCodificacao, onDismissRequest = { menuDeCodificacao = false }) {
-                DropdownMenuItem(text = { Text(traduz("Automática (UTF-8/UTF-16)")) }, onClick = { codificacao = 0; menuDeCodificacao = false })
+                DropdownMenuItem(text = { Text(traduz("Automática (UTF-8/UTF-16)")) }, onClick = { acoes.codificacao = 0; menuDeCodificacao = false })
                 for ((id, rotulo) in DocumentoDeTextoDoPlayer.CODIFICACOES) {
-                    DropdownMenuItem(text = { Text(rotulo) }, onClick = { codificacao = id; menuDeCodificacao = false })
+                    DropdownMenuItem(text = { Text(rotulo) }, onClick = { acoes.codificacao = id; menuDeCodificacao = false })
                 }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { abrir.launch(arrayOf("*/*")) }) { Text(traduz("Abrir legenda")) }
-            if (atual != null) OutlinedButton(onClick = { sessao.trilhas[trilha] = null; sessao.aviso = null }) { Text(traduz("Remover legenda")) }
+            Button(onClick = { acoes.abrirArquivo(trilha) }) { Text(traduz("Abrir legenda")) }
+            if (atual != null) OutlinedButton(onClick = { sessao.biblioteca.remove(atual.nome); acoes.mostrar(trilha, null) }) { Text(traduz("Remover legenda")) }
         }
-        val lista = embutidas
+        val lista = acoes.embutidas
         when {
             lista == null -> Text(traduz("Procurando legendas…"))
             lista.isEmpty() -> Text(traduz("Sem legendas no arquivo"))
@@ -224,17 +198,9 @@ internal fun PainelDeLegendas(fonte: Fonte, sessao: SessaoDeLegendas, tempoMs: I
                 for (embutida in lista) {
                     val rotulo = listOfNotNull("#${embutida.ordem + 1}", embutida.idioma?.takeIf { it != "und" }, embutida.codec,
                         if (embutida.texto) null else traduz("imagem, sem OCR")).joinToString(" · ")
-                    OutlinedButton(enabled = embutida.texto && !trabalhando, onClick = {
-                        trabalhando = true
-                        sessao.aviso = "Extraindo a legenda do arquivo…"
-                        escopo.launch {
-                            try { carregar(LegendasEmbutidas.extrair(context, fonte.uri, embutida, ferramentas, "${fonte.nome} · $rotulo")) }
-                            catch (cancelado: CancellationException) { throw cancelado }
-                            catch (erro: ErroDeLegenda) { sessao.aviso = erro.message }
-                            catch (_: Exception) { sessao.aviso = "O FFmpeg não conseguiu extrair esta legenda." }
-                            finally { trabalhando = false }
-                        }
-                    }) { Text("${traduz("Usar esta legenda")} · $rotulo") }
+                    OutlinedButton(enabled = embutida.texto && !trabalhando, onClick = { acoes.usar(embutida, trilha) }) {
+                        Text("${traduz("Usar esta legenda")} · $rotulo")
+                    }
                 }
             }
         }
@@ -389,7 +355,7 @@ private fun EstiloDasLegendas(estilo: EstiloDaLegenda, mudar: (EstiloDaLegenda) 
     }
 }
 
-private fun java.io.InputStream.readNBytesAte(limite: Int): ByteArray {
+internal fun java.io.InputStream.readNBytesAte(limite: Int): ByteArray {
     val saida = java.io.ByteArrayOutputStream()
     val bloco = ByteArray(1 shl 14)
     while (saida.size() < limite) {

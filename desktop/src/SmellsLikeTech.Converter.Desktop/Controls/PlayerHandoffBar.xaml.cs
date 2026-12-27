@@ -9,6 +9,7 @@ public sealed partial class PlayerHandoffBar : UserControl
     private long? pointAUs;
     private long? pointBUs;
     private bool updatingTracks;
+    private int audioTrack;
     private readonly List<string> audioTrackIds = [];
     private readonly List<string> videoTrackIds = [];
 
@@ -29,12 +30,14 @@ public sealed partial class PlayerHandoffBar : UserControl
     public IReadOnlyDictionary<string, string> SelectedTracks()
     {
         var tracks = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (AudioTrackBox.SelectedIndex >= 0 && AudioTrackBox.SelectedIndex < audioTrackIds.Count)
-            tracks["audio"] = audioTrackIds[AudioTrackBox.SelectedIndex];
+        if (audioTrack < audioTrackIds.Count) tracks["audio"] = audioTrackIds[audioTrack];
         if (VideoTrackBox.SelectedIndex >= 0 && VideoTrackBox.SelectedIndex < videoTrackIds.Count)
             tracks["video"] = videoTrackIds[VideoTrackBox.SelectedIndex];
         return tracks;
     }
+
+    /// <summary>A faixa de áudio se escolhe na barra de controles; aqui ela só acompanha a sessão e a passagem aos estúdios.</summary>
+    public void SelectAudio(int index) => audioTrack = Math.Max(0, index);
 
     public void SetMediaMode(bool isMedia)
     {
@@ -57,15 +60,7 @@ public sealed partial class PlayerHandoffBar : UserControl
         {
             audioTrackIds.Clear();
             audioTrackIds.AddRange(audioTracks.Select(t => t.Id));
-            AudioTrackBox.ItemsSource = audioTracks.Select(t => t.Label).ToList();
-            AudioTrackBox.Visibility = audioTracks.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
-            if (audioTracks.Count > 0)
-            {
-                var idx = preferred is not null && preferred.TryGetValue("audio", out var prefAudio)
-                    ? audioTrackIds.IndexOf(prefAudio)
-                    : 0;
-                AudioTrackBox.SelectedIndex = idx >= 0 ? idx : 0;
-            }
+            audioTrack = preferred is not null && preferred.TryGetValue("audio", out var prefAudio) ? Math.Max(0, audioTrackIds.IndexOf(prefAudio)) : 0;
 
             videoTrackIds.Clear();
             videoTrackIds.AddRange(videoTracks.Select(t => t.Id));

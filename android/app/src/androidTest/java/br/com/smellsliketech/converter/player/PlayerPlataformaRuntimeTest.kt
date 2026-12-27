@@ -236,9 +236,9 @@ class PlayerPlataformaRuntimeTest {
         }
     }
 
-    private fun textos() = raiz()?.let { raiz -> nos(raiz).mapNotNull { it.text?.toString() }.toList() }.orEmpty()
+    private fun textos() = raiz()?.let { raiz -> nos(raiz).mapNotNull { (it.text ?: it.contentDescription)?.toString() }.toList() }.orEmpty()
 
-    private fun tocar(rotulo: String) = clicar { it.text?.toString() == rotulo || it.text?.toString()?.startsWith(rotulo) == true }
+    private fun tocar(rotulo: String) = clicar { (it.text ?: it.contentDescription)?.toString()?.startsWith(rotulo) == true }
 
     private fun clicar(filtro: (AccessibilityNodeInfo) -> Boolean) = esperar {
         val raiz = raiz() ?: return@esperar false

@@ -8,7 +8,7 @@ if (base.protocol !== "http:" || base.hostname !== "127.0.0.1" || !Number.isInte
   throw new Error("Use uma origem local IPv4 e de 1 a 1000 ciclos.");
 }
 const fixture = await readFile(new URL("../../fixtures/player/vp8-opus.webm", import.meta.url));
-const browser = await chromium.launch({ headless: true, chromiumSandbox: true, channel: process.env.SLT_PLAYER_CHROMIUM_CHANNEL ?? "chromium" });
+const browser = await chromium.launch({ headless: true, chromiumSandbox: true, args: ["--mute-audio"], channel: process.env.SLT_PLAYER_CHROMIUM_CHANNEL ?? "chromium" });
 try {
   const page = await browser.newPage({ locale: "pt-BR" });
   const cdp = await page.context().newCDPSession(page);
@@ -30,7 +30,7 @@ try {
     assert.ok(chooser, "O seletor não respondeu.");
     const start = performance.now();
     await chooser.setFiles({ name: "reabertura.webm", mimeType: "video/webm", buffer: fixture });
-    await page.getByRole("button", { name: "Reproduzir", exact: true }).click();
+    // A mídia começa sozinha ao abrir.
     await page.waitForFunction(() => {
       const video = document.querySelector(".slt-viewer video");
       return video?.videoWidth === 128 && video.currentTime > 0.08;

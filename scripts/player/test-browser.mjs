@@ -38,8 +38,8 @@ function wave(rate = 44100, seconds = 14) {
 const report = [];
 for (const driver of [chromium, firefox].filter((entry) => !process.env.SLT_PLAYER_BROWSER || entry.name() === process.env.SLT_PLAYER_BROWSER)) {
   const browser = await driver.launch({ headless: true, ...(driver.name() === "chromium" ? {
-    channel: process.env.SLT_PLAYER_CHROMIUM_CHANNEL ?? "chromium", chromiumSandbox: true,
-  } : {}) });
+    channel: process.env.SLT_PLAYER_CHROMIUM_CHANNEL ?? "chromium", chromiumSandbox: true, args: ["--mute-audio"],
+  } : { firefoxUserPrefs: { "media.volume_scale": "0.0", "media.autoplay.default": 0 } }) });
   try {
     const page = await browser.newPage({ locale: "pt-BR", viewport: { width: 1280, height: 860 }, acceptDownloads: true });
     // Sem janela não há seletor de arquivos do sistema: o "Salvar como" cai no download, que o teste confere.
@@ -109,6 +109,12 @@ for (const driver of [chromium, firefox].filter((entry) => !process.env.SLT_PLAY
       await page.getByText("Esta codificação não representa todos os caracteres do texto.", { exact: true }).waitFor();
       await editor.fill("Preço €\n");
     };
+    // Ao abrir, a mídia começa sozinha; sem isso (o navegador recusou), o teste toca pelo botão.
+    const tocar = async () => {
+      try { await page.getByRole("button", { name: "Pausar", exact: true }).waitFor({ timeout: 3000 }); }
+      catch { await page.getByRole("button", { name: "Reproduzir", exact: true }).click(); }
+    };
+    const pausar = async () => { await tocar(); await page.getByRole("button", { name: "Pausar", exact: true }).click(); };
     await page.goto(new URL("/", base).href);
     const playerLink = page.locator('header a[href="/player"]');
     await playerLink.waitFor();
@@ -118,14 +124,14 @@ for (const driver of [chromium, firefox].filter((entry) => !process.env.SLT_PLAY
     const navigationMs = Math.round(performance.now() - start);
     const firstMedia = performance.now();
     await open("A4.wav", "audio/wav", wave());
-    await page.getByRole("button", { name: "Reproduzir" }).click();
+    await tocar();
     await page.waitForFunction(() => document.querySelector("video")?.currentTime > .1);
     const playingMs = Math.round(performance.now() - firstMedia);
     await page.getByText("Controles avançados", { exact: true }).click();
     await page.getByRole("button", { name: "Ativar equalizador estéreo" }).click();
     await page.waitForFunction(() => document.querySelector("meter")?.value > .03);
     await page.getByRole("button", { name: "Pausar" }).click();
-    await page.getByRole("button", { name: "+10 s" }).click();
+    await page.getByRole("button", { name: "Avançar 10 s" }).click();
     await page.waitForFunction(() => {
       const media = document.querySelector("video");
       return media?.currentTime > 10 && !media.seeking;
@@ -179,7 +185,7 @@ for (const driver of [chromium, firefox].filter((entry) => !process.env.SLT_PLAY
 
     const videoStart = performance.now();
     await open("vp8-opus.webm", "video/webm", video);
-    await page.getByRole("button", { name: "Reproduzir" }).click();
+    await tocar();
     await page.waitForFunction(() => {
       const media = document.querySelector("video");
       return media?.videoWidth === 128 && media.videoHeight === 72 && media.currentTime > 0.1;
@@ -189,6 +195,7 @@ for (const driver of [chromium, firefox].filter((entry) => !process.env.SLT_PLAY
     let advancedPlayback = false;
     if (await page.evaluate(() => typeof VideoDecoder === "function" && typeof AudioDecoder === "function")) {
       await open("duas-trilhas.webm", "video/webm", multitrack);
+      await pausar();
       await page.getByText("Controles avançados", { exact: true }).click();
       await page.getByRole("button", { name: "Usar decodificação avançada" }).click();
       await page.locator(".slt-viewer canvas").waitFor();
@@ -226,10 +233,9 @@ for (const driver of [chromium, firefox].filter((entry) => !process.env.SLT_PLAY
       await band.fill("12");
       await page.waitForFunction((baseline) => document.querySelector(".slt-level meter")?.value > baseline * 1.5, originalPeak);
       await band.fill("0");
-      const tracks = page.getByRole("combobox", { name: "Trilha de áudio" });
-      const second = await tracks.locator("option").nth(1).getAttribute("value");
-      assert.ok(second);
-      await tracks.selectOption(second);
+      // A faixa se escolhe no menu ao lado da barra de busca.
+      await page.locator(".slt-timeline").getByRole("button", { name: "Faixa de áudio", exact: true }).click();
+      await page.getByRole("menuitemradio").nth(1).click();
       await page.waitForFunction(() => {
         const level = document.querySelector(".slt-level meter");
         const timeline = document.querySelector('[aria-label="Timeline"]');
@@ -511,7 +517,7 @@ for (const driver of [chromium, firefox].filter((entry) => !process.env.SLT_PLAY
       await page.locator(".slt-player-title strong", { hasText: "recorte.webm" }).waitFor();
       await close();
       await open("recorte-musica.wav", "audio/wav", wave());
-      await page.getByRole("button", { name: "Abrir na Criação Musical" }).click();
+      await page.getByRole("button", { name: "Abrir no Estúdio Musical" }).click();
       await page.waitForURL("**/estudio/musica");
       await page.getByRole("status").filter({ hasText: "recorte-musica.wav" }).waitFor();
       await page.getByRole("button", { name: /^Em branco/ }).click();

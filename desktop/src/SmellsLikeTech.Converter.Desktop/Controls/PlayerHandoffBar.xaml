@@ -9,8 +9,6 @@
             <Button x:Name="MarkBButton" Content="{i:Traducao Original='Marcar B'}" Click="OnMarkB" Visibility="Collapsed" />
             <Button x:Name="ClearRangeButton" Content="{i:Traducao Original='Limpar intervalo'}" Click="OnClearRange" Visibility="Collapsed" />
             <TextBlock x:Name="RangeText" VerticalAlignment="Center" Visibility="Collapsed" />
-            <ComboBox x:Name="AudioTrackBox" PlaceholderText="{i:Traducao Original='Trilha de áudio'}"
-                      SelectionChanged="OnTrackChanged" Visibility="Collapsed" MinWidth="150" />
             <ComboBox x:Name="VideoTrackBox" PlaceholderText="{i:Traducao Original='Trilha de vídeo'}"
                       SelectionChanged="OnTrackChanged" Visibility="Collapsed" MinWidth="150" />
             <CheckBox x:Name="CloudBackupBox" Content="{i:Traducao Original='Backup no SLT Cloud (sem mídia)'}"

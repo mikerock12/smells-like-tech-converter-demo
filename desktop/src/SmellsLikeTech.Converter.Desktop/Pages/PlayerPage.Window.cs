@@ -29,18 +29,9 @@ public sealed partial class PlayerPage
         ApplyChrome();
     }
 
-    private bool syncingFullWindow;
-
     private void InitializeWindowChrome()
     {
         normalPadding = RootGrid.Padding;
-        // O botão de tela cheia dos controles (ao lado da barra) leva a janela inteira à tela cheia;
-        // nela, um toque ou o mouse sobre o vídeo traz os controles de volta.
-        Media.RegisterPropertyChangedCallback(MediaPlayerElement.IsFullWindowProperty, (_, _) =>
-        {
-            if (syncingFullWindow) return;
-            if (Media.IsFullWindow != fullScreen) SetFullScreen(Media.IsFullWindow);
-        });
         RootGrid.SizeChanged += (_, _) => ApplyChrome();
         RootGrid.LayoutUpdated += (_, _) => FitSettings();
         ShowRecents();
@@ -62,7 +53,10 @@ public sealed partial class PlayerPage
         {
             fullScreen = false;
         }
+        // No aplicativo completo, a navegação e a barra de título também saem da frente.
+        (window as MainWindow)?.SetPlayerFullScreen(fullScreen);
         ApplyChrome();
+        ShowControls();
     }
 
     private void ApplyChrome()
@@ -78,14 +72,24 @@ public sealed partial class PlayerPage
         RootGrid.RowSpacing = fullScreen ? 0 : 12;
         RootGrid.Padding = fullScreen ? new Thickness(0) : normalPadding;
         StageBorder.CornerRadius = new CornerRadius(fullScreen ? 0 : 12);
+        // Com os ajustes escondidos, o palco também ocupa o espaço que sobrava entre as linhas vazias.
+        StageBorder.Margin = new Thickness(0, 0, 0, settings || fullScreen ? 0 : -RootGrid.RowSpacing * (RootGrid.RowDefinitions.Count - 3));
         // Na tela cheia a imagem ocupa a tela toda e é reenquadrada para caber inteira.
         ImageView.SetFullScreen(fullScreen);
         ExitFullScreen.Visibility = fullScreen ? Visibility.Visible : Visibility.Collapsed;
+        var media = player is not null;
+        // Na tela cheia a barra fica sobre o vídeo, que ocupa a tela inteira.
+        Grid.SetRow(TransportBar, fullScreen ? 0 : 1);
+        TransportBar.VerticalAlignment = fullScreen ? VerticalAlignment.Bottom : VerticalAlignment.Stretch;
+        TransportBar.Opacity = fullScreen ? .92 : 1;
+        TransportBar.SetFullScreen(fullScreen);
+        AudioVisual.Margin = new Thickness(0, 0, 0, fullScreen ? 96 : 0);
+        AdvancedAudioPanel.Visibility = advancedAudio is not null && !fullScreen ? Visibility.Visible : Visibility.Collapsed;
+        PlaceSubtitles();
         FullScreenGlyph.Glyph = fullScreen ? "\uE73F" : "\uE740";
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(FullScreenButton, Linguagem.T(fullScreen ? "Sair da tela cheia" : "Tela cheia"));
         // Música e vídeo têm a tela cheia nos controles, ao lado da barra; a do cabeçalho fica para os demais.
-        FullScreenButton.Visibility = Media.Visibility == Visibility.Visible && !fullScreen ? Visibility.Collapsed : Visibility.Visible;
-        if (Media.IsFullWindow != fullScreen && Media.Visibility == Visibility.Visible) { syncingFullWindow = true; Media.IsFullWindow = fullScreen; syncingFullWindow = false; }
+        FullScreenButton.Visibility = media && !fullScreen ? Visibility.Collapsed : Visibility.Visible;
         ShowSettings.Content = Linguagem.T(ShowSettings.IsChecked == true ? "Esconder configurações" : "Mostrar configurações");
     }
 
@@ -104,13 +108,18 @@ public sealed partial class PlayerPage
             for (var row = 0; row < rows.Count; row++)
                 if (row != 2 && row != 6) free -= rows[row].ActualHeight;
             var subtitles = SubtitlePanel.Visibility == Visibility.Visible ? 150 : 0;
-            stage = Math.Clamp(free - subtitles, 120, Math.Clamp(visible * .4, 120, 320));
+            // O palco inclui a barra de controles e os ajustes do áudio avançado.
+            var bars = Shown(TransportBar) + Shown(AdvancedAudioPanel);
+            stage = Math.Clamp(free - subtitles, 120 + bars, Math.Clamp(visible * .4, 120, 320) + bars);
             panel = Math.Clamp(free - stage, 120, 420);
         }
         // Só muda o que saiu do lugar: este aviso chega a cada passada de layout.
         if (Math.Abs(rows[2].MinHeight - stage) > 1) rows[2].MinHeight = stage;
         if (Math.Abs(SubtitlePanel.MaxHeight - panel) > 1) SubtitlePanel.MaxHeight = panel;
     }
+
+    // Um elemento escondido guarda a última altura que teve.
+    private static double Shown(FrameworkElement element) => element.Visibility == Visibility.Visible ? element.ActualHeight : 0;
 
     /// <summary>"Editar no estúdio" leva o arquivo ao estúdio do seu tipo.</summary>
     private string? StudioKind()
