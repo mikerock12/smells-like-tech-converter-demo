@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readdirSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,6 +29,11 @@ if (platform === "web") {
   build("wasm32-unknown-unknown", "slt_player.wasm", destination);
   build("wasm32-unknown-unknown", "slt_player.wasm", join(dirname(destination), "slt_player_document.wasm"), [], ["--features", "documents"]);
   build("wasm32-unknown-unknown", "slt_player.wasm", join(dirname(destination), "slt_player_text.wasm"), [], ["--features", "text-tools"]);
+  if (!directory) {
+    const versao = createHash("sha256").update(readFileSync(join(root, "public/motores/player/slt_player_text.wasm"))).digest("hex").slice(0, 16);
+    const codigo = join(root, "lib/player/text-tools.ts");
+    writeFileSync(codigo, readFileSync(codigo, "utf8").replace(/slt_player_text\.wasm\?v=[0-9a-f]+/, `slt_player_text.wasm?v=${versao}`));
+  }
 } else if (platform === "windows" && directory) {
   build("x86_64-pc-windows-msvc", "slt_player.dll", resolve(directory, "slt_player.dll"), [], ["--features", "documents,text-tools"]);
 } else if (platform === "android" && directory && ndk) {

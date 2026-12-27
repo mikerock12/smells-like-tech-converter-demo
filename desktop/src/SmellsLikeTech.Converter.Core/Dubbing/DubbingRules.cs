@@ -13,7 +13,29 @@ public sealed record DubbingLine(
     [property: JsonPropertyName("texto")] string Text)
 {
     [JsonIgnore] public double Seconds => End - Start;
+
+    /// <summary>Os trechos entre as pausas da voz original, cada um com as suas palavras.</summary>
+    [JsonPropertyName("partes"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public IReadOnlyList<DubbingLine>? Parts { get; init; }
+
+    /// <summary>Início e fim da frase a que esta parte pertence.</summary>
+    [JsonPropertyName("frase"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double[]? Phrase { get; init; }
+
+    /// <summary>Trechos da pessoa que servem de amostra para imitar a voz, um por tentativa.</summary>
+    [JsonPropertyName("amostras"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double[][]? Samples { get; init; }
+
+    [JsonIgnore] public double PhraseStart => Phrase?[0] ?? Start;
+    [JsonIgnore] public double PhraseEnd => Phrase?[1] ?? End;
+    /// <summary>Segundos com voz, sem as pausas.</summary>
+    [JsonIgnore] public double Voiced => Parts is { Count: > 0 } parts ? parts.Sum(p => p.Seconds) : Seconds;
 }
+
+/// <summary>As frases traduzidas abertas em partes: uma tomada para cada trecho da voz original.</summary>
+public sealed record DubbingParts(
+    [property: JsonPropertyName("falas")] IReadOnlyList<DubbingLine> Lines,
+    [property: JsonPropertyName("textos")] IReadOnlyList<string> Texts,
+    [property: JsonPropertyName("volumes")] IReadOnlyList<float> Levels,
+    [property: JsonPropertyName("elenco")] DubbingCast Cast,
+    [property: JsonPropertyName("legendas")] IReadOnlyList<DubbingLine> Subtitles);
 
 public sealed record DubbingTone([property: JsonPropertyName("f0")] float Pitch, [property: JsonPropertyName("rms")] float Rms, [property: JsonPropertyName("sonoro")] float Voiced);
 
@@ -30,7 +52,10 @@ public sealed record DubbingText([property: JsonPropertyName("texto")] string Te
 
 public sealed record DubbingCheck([property: JsonPropertyName("nota")] double Score, [property: JsonPropertyName("clara")] bool Clear);
 
-public sealed record DubbingTake([property: JsonPropertyName("velocidade")] double Speed, [property: JsonPropertyName("segundos")] double Seconds, [property: JsonPropertyName("refazer")] bool Retry);
+/// <param name="Ratio">Duração natural da tomada sobre a da voz original.</param>
+/// <param name="Pace">Ritmo a pedir a uma voz que aceita ritmo; 1 quando a tomada já está perto.</param>
+public sealed record DubbingTake([property: JsonPropertyName("velocidade")] double Speed, [property: JsonPropertyName("segundos")] double Seconds, [property: JsonPropertyName("refazer")] bool Retry,
+    [property: JsonPropertyName("razao")] double Ratio, [property: JsonPropertyName("ritmo")] double Pace);
 
 /// <summary>
 /// As regras da dublagem no núcleo Rust (<c>native/slt-player/src/dubbing.rs</c>), iguais nos três
@@ -38,17 +63,22 @@ public sealed record DubbingTake([property: JsonPropertyName("velocidade")] doub
 /// </summary>
 public static class DubbingRules
 {
-    private const uint LinesOp = 30, PitchOp = 32, SpeakersOp = 33, PromptOp = 34, ReplyOp = 35, FitOp = 36, MixOp = 37, EnvelopeOp = 38, AlignOp = 39, CheckOp = 40;
+    private const uint PitchOp = 32, SpeakersOp = 33, PromptOp = 34, ReplyOp = 35, FitOp = 36, MixOp = 37, EnvelopeOp = 38, CheckOp = 40, PhrasesOp = 41, PartsOp = 42;
     private static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
-
-    public static IReadOnlyList<DubbingLine> Lines(IEnumerable<DubbingLine> cues) => Read<List<DubbingLine>>(LinesOp, Bytes(cues), []);
 
     /// <summary>Volume a cada 20 ms (mono, 16 kHz, blocos de minutos inteiros).</summary>
     public static float[] Envelope(ReadOnlySpan<float> pcm) => MemoryMarshal.Cast<byte, float>(Call(EnvelopeOp, MemoryMarshal.AsBytes(pcm).ToArray(), []).AsSpan(1)).ToArray();
 
-    /// <summary>Leva cada fala ao instante em que a voz separada realmente soa e descarta as inventadas no silêncio.</summary>
-    public static IReadOnlyList<DubbingLine> Align(ReadOnlySpan<float> envelope, IEnumerable<DubbingLine> cues, bool keep) =>
-        Read<List<DubbingLine>>(AlignOp, MemoryMarshal.AsBytes(envelope).ToArray(), Bytes(new { falas = cues, manter = keep }));
+    /// <summary>
+    /// Leva o texto reconhecido ao instante em que a voz separada realmente soa: uma fala por frase, com as partes entre as pausas.
+    /// <paramref name="slack"/> é o quanto, em segundos, os tempos recebidos podem estar errados.
+    /// </summary>
+    public static IReadOnlyList<DubbingLine> Phrases(ReadOnlySpan<float> envelope, IEnumerable<DubbingLine> cues, double slack, bool keep) =>
+        Read<List<DubbingLine>>(PhrasesOp, MemoryMarshal.AsBytes(envelope).ToArray(), Bytes(new { falas = cues, folga = slack, manter = keep }));
+
+    /// <summary>Abre as frases traduzidas nas partes que as vozes vão dizer.</summary>
+    public static DubbingParts Parts(IReadOnlyList<DubbingLine> lines, IEnumerable<string?> texts, IReadOnlyList<float> levels, DubbingCast cast) =>
+        Read<DubbingParts>(PartsOp, Bytes(new { falas = lines, textos = texts, volumes = levels, elenco = cast }), []);
 
     /// <summary>Altura e volume de uma fala (mono, 16 kHz).</summary>
     public static DubbingTone Pitch(ReadOnlySpan<float> pcm) => Read<DubbingTone>(PitchOp, MemoryMarshal.AsBytes(pcm).ToArray(), []);
@@ -68,17 +98,18 @@ public static class DubbingRules
         }));
     }
 
-    public static string Prompt(string language, string text, double seconds, string tooLong = "")
+    public static string Prompt(string language, DubbingLine line, string tooLong = "")
     {
-        using var body = JsonDocument.Parse(Call(PromptOp, Bytes(new { idioma = language, texto = text, segundos = seconds, longa = tooLong }), []).AsMemory(1));
+        using var body = JsonDocument.Parse(Call(PromptOp, Bytes(new { idioma = language, texto = line.Text, segundos = line.Voiced, longa = tooLong, partes = line.Parts ?? [] }), []).AsMemory(1));
         return body.RootElement.GetProperty("pedido").GetString()!;
     }
 
-    public static DubbingText Reply(string language, string answer, string original, double seconds) =>
-        Read<DubbingText>(ReplyOp, Bytes(new { idioma = language, resposta = answer, original, segundos = seconds }), []);
+    /// <summary>A tradução limpa. Com várias partes, as palavras de cada uma vêm separadas por " | ".</summary>
+    public static DubbingText Reply(string language, string answer, DubbingLine line) =>
+        Read<DubbingText>(ReplyOp, Bytes(new { idioma = language, resposta = answer, original = line.Text, segundos = line.Voiced, partes = line.Parts ?? [] }), []);
 
     /// <summary>Quanto da fala se entende na tomada, comparando o texto com o que o reconhecedor ouviu.</summary>
-    public static DubbingCheck Check(string text, string heard) => Read<DubbingCheck>(CheckOp, Bytes(new { texto = text, ouvido = heard }), []);
+    public static DubbingCheck Check(string text, string heard, double ratio = 0) => Read<DubbingCheck>(CheckOp, Bytes(new { texto = text, ouvido = heard, razao = ratio }), []);
 
     /// <summary>Apara, ajusta a duração e o volume e leva a tomada à taxa final.</summary>
     public static (DubbingTake Take, float[] Pcm) Fit(ReadOnlySpan<float> pcm, int rate, int output, string language, string text, double target, double maximum, float rms)

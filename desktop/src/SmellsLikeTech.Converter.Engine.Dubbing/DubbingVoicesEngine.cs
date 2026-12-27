@@ -38,9 +38,9 @@ public sealed class DubbingVoicesEngine(DubbingModels models, DubbingModel model
         return new OfflineTts(config);
     }
 
-    public (float[] Pcm, int Rate) Speak(string text, int voice, CancellationToken token)
+    public (float[] Pcm, int Rate) Speak(string text, int voice, double pace, CancellationToken token)
     {
-        var generation = new OfflineTtsGenerationConfig { Sid = voice, Speed = 1, NumSteps = model.Steps, Extra = new Hashtable { ["lang"] = language } };
+        var generation = new OfflineTtsGenerationConfig { Sid = voice, Speed = (float)pace, NumSteps = model.Steps, Extra = new Hashtable { ["lang"] = language } };
         var audio = tts.GenerateWithConfig(text, generation, (_, _, _, _) => token.IsCancellationRequested ? 0 : 1);
         try
         {

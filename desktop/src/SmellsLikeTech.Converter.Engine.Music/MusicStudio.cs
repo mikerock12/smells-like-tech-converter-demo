@@ -105,11 +105,14 @@ public sealed partial class MusicTools(Func<string> ffmpegPath, ProcessRunner ru
         }
     }
 
-    /// <summary>Decodifica qualquer audio para WAV float32 na taxa do projeto (mono continua mono; mais de 2 canais vira estereo).</summary>
-    public async Task<(long Frames, int Channels)> ImportAsync(string input, string output, int rate, CancellationToken token)
+    /// <summary>
+    /// Decodifica qualquer audio para WAV float32 na taxa do projeto (mono continua mono; mais de 2 canais vira estereo).
+    /// Com <paramref name="inTime"/>, o som começa no zero do vídeo, mesmo quando a trilha começa depois ou tem falhas.
+    /// </summary>
+    public async Task<(long Frames, int Channels)> ImportAsync(string input, string output, int rate, CancellationToken token, bool inTime = false)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
-        await FfmpegAsync(["-hide_banner", "-nostdin", "-y", "-i", input, "-vn", "-af", "aformat=channel_layouts=mono|stereo", "-ar", rate.ToString(System.Globalization.CultureInfo.InvariantCulture), "-c:a", "pcm_f32le", output], token);
+        await FfmpegAsync(["-hide_banner", "-nostdin", "-y", "-i", input, "-vn", "-af", (inTime ? "aresample=async=1:first_pts=0," : "") + "aformat=channel_layouts=mono|stereo", "-ar", rate.ToString(System.Globalization.CultureInfo.InvariantCulture), "-c:a", "pcm_f32le", output], token);
         using var source = new MappedWavSource(output);
         if (source.Frames > (long)rate * 7200) throw new ConversionException("too_long", "O áudio passa de 2 horas.");
         return (source.Frames, source.Channels);

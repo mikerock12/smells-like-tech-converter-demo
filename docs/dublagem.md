@@ -6,7 +6,7 @@ Converter (`video.dublar` e `audio.dublar`), no SLT Player, no Estúdio de Víde
 Idiomas: português, inglês, espanhol, chinês, hindi e árabe.
 
 O catálogo é um só: `packages/converter-core/dublagem/dublagem-modelos.json` (arquivos, tamanho, SHA-256, memória, ritmo).
-As regras são do núcleo Rust, iguais nos três (`native/slt-player/src/dubbing.rs`, operações 30 a 40).
+As regras são do núcleo Rust, iguais nos três (`native/slt-player/src/dubbing.rs`, operações 31 a 40, e `dubbing_sync.rs`, 41 e 42).
 
 ## Qualidades
 
@@ -36,6 +36,41 @@ Mudou o catálogo ou o ritmo medido? Mude a tabela também.
 
 Cada etapa pronta fica guardada por arquivo e opções: cancelar, fechar ou reiniciar não perde o trabalho. O andamento tem
 porcentagem e tempo restante (`DubbingClock`, `RelogioDaDublagem`, `Relogio`), que aprendem o ritmo da máquina.
+
+## Sincronia com a voz original
+
+Cada **parte** da voz nova começa e termina junto com a parte correspondente da voz original. Uma parte é o que se fala entre duas
+pausas audíveis; uma **frase** (até 10 s e seis partes) é o que se traduz e o que vira legenda.
+
+1. **Onde a voz soa** vem do volume da voz separada, a cada 20 ms, e não dos tempos do reconhecedor (o Whisper arredonda e erra por
+   até 3 s; o Qwen3-ASR não dá tempo nenhum). Pausa a partir de 0,28 s; em trechos com mais de 2,8 s, também as micropausas de 0,12 s.
+2. **O que foi dito em cada parte** (`share`, operação 41): programação dinâmica que casa a duração das palavras com a de cada
+   trecho, prefere cortar na pontuação e evita terminar numa palavrinha ("o", "e"). O que nenhuma voz explica é descartado.
+3. **A tradução** leva as marcas `|` nos mesmos pontos da frase e o Hy-MT3 as devolve no lugar certo. Sem elas, ou se uma parte
+   ficar impossível de dizer no tempo, `allot` redistribui as palavras. Continua o pedido de uma versão mais curta quando não cabe.
+4. **Cada parte tem a sua tomada** (operação 42 abre as frases em partes). O Supertonic e o Kokoro são chamados de novo no ritmo
+   certo, porque falar mais rápido soa melhor que esticar; o resto é acertado por `fit`, que tira as pausas que o original não tem
+   e o sopro antes da primeira palavra e estica entre 0,75× e 1,6×. A voz imitada não aceita ritmo: a tentativa muito longa ou muito curta perde nota e é refeita.
+   Ela também copia o ritmo e as pausas da amostra, e se perde com vários pedaços colados: a amostra é **um trecho só** da
+   pessoa (`amostras`, uma frase inteira ou, nas falas curtas, uma parte sem pausa), trocado a cada tentativa.
+5. **O som começa no zero do vídeo** mesmo quando a trilha começa depois (`aresample=async=1:first_pts=0`; no site, o início da trilha).
+   Vale também para "Tirar ou isolar a voz" de vídeo.
+
+Para medir: `scripts/medir-sincronia-dublagem.py <original> <dublado>` (Python com `sherpa-onnx` e o Spleeter dele) separa a voz dos dois arquivos e compara os trechos.
+Medições de 27/12/2026 no arquivo entregue, comparando onde cada voz soa (começo e fim de cada trecho falado):
+
+| Onde | Material | Começo: mediana / pior | Fim: mediana / pior |
+| --- | --- | --- | --- |
+| Antes (0.9.57, Rápida) | narração pt→en | — / 3,13 s | — / 1,94 s |
+| Plugin por HTTP, Rápida | narração pt→en | 0,02 / 0,10 s | 0,02 / 0,08 s |
+| Windows, Mantém a voz | narração pt→en | 0,02 / 0,06 s | 0,07 / 0,22 s |
+| Android (emulador), Rápida, som 0,5 s atrasado | narração pt→en | 0,02 / 0,04 s | 0,02 / 0,14 s |
+| Android (emulador), Rápida | cena de filme en→pt, com risos e ruídos | 0,02 / 0,60 s | 0,08 / 0,82 s |
+| Navegador, Rápida | a mesma cena | 0,02 / 2,16 s | 0,10 / 2,30 s |
+
+Os piores casos da cena vêm de risos e ruídos, que não são falas e não são dublados. Limites: fala muito mais curta que a tradução
+(menos de 1 s) pode invadir um pouco do silêncio seguinte, e a voz imitada ainda erra algumas palavras soltas em cenas ruidosas.
+Na mesma cena, a troca da amostra levou as falas pouco claras de 3 para 1 e o tempo de 24 para 7 minutos.
 
 ## Música cantada
 

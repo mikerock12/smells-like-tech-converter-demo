@@ -43,7 +43,7 @@ self.onmessage = async ({ data }) => {
       self.postMessage({ tipo: 'pronto' });
       return;
     }
-    const som = motor.generateWithConfig(data.texto, { sid: data.voz, speed: 1, numSteps: data.passos, silenceScale: 0.2, extra: { lang: data.idioma } });
+    const som = motor.generateWithConfig(data.texto, { sid: data.voz, speed: data.ritmo, numSteps: data.passos, silenceScale: 0.2, extra: { lang: data.idioma } });
     self.postMessage({ tipo: 'som', pcm: som.samples, taxa: som.sampleRate }, [som.samples.buffer]);
   } catch (erro) {
     self.postMessage({ tipo: 'erro', mensagem: `${erro instanceof Error ? erro.message : `A voz pronta falhou: ${erro?.name ? `${erro.name} ${erro.errno ?? erro.status ?? ""}` : String(erro).slice(0, 200)}`}${ultima ? ` (${ultima})` : ''}` });

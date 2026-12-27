@@ -94,10 +94,20 @@ public sealed class DubbingTests(ITestOutputHelper output)
     [Fact]
     public void Rules_JoinFitAndMixThroughTheSharedCore()
     {
-        var lines = DubbingRules.Lines([new(0, 1.2, "Hello there,"), new(1.3, 2.4, "my friend."), new(4, 5, "[Music]"), new(6, 8, "Come with me.")]);
-        Assert.Equal(2, lines.Count);
-        Assert.Contains("Brazilian Portuguese", DubbingRules.Prompt("pt", "Hi", 2));
-        Assert.Equal("Olá, amigo.", DubbingRules.Reply("pt", "\"Olá, amigo.\"", "Hello, friend.", 3).Text);
+        // Voz de 0,1 a 1,2 s, de 1,7 a 2,8 s e de 6 a 8 s: a primeira frase tem uma pausa no meio.
+        var loud = Enumerable.Range(0, 500).Select(i => i / 50.0 is (>= 0.1 and < 1.2) or (>= 1.7 and < 2.8) or (>= 6 and < 8) ? 0.2f : 0f).ToArray();
+        var lines = DubbingRules.Phrases(loud, [new(0, 1.2, "Hello there,"), new(1.3, 2.4, "my dear friend."), new(4, 5, "[Music]"), new(6, 8, "Come with me right now.")], 1.5, keep: false);
+        Assert.Equal(["Hello there,", "my dear friend."], lines[0].Parts!.Select(p => p.Text));
+        Assert.Equal((2, 1.7), (lines.Count, Math.Round(lines[0].Parts![1].Start, 2)));
+        Assert.EndsWith("Hello there, | my dear friend.", DubbingRules.Prompt("pt", lines[0]));
+        var text = DubbingRules.Reply("pt", "\"Olá, | meu querido amigo.\"", lines[0]).Text;
+        Assert.Equal("Olá, | meu querido amigo.", text);
+        var cast = new DubbingCast([0, 0], [new(120, false, 5, 4, [0, 1])]);
+        var parts = DubbingRules.Parts(lines, [text, "Venha comigo agora."], [0.1f, 0.2f], cast);
+        Assert.Equal(["Olá,", "meu querido amigo.", "Venha comigo agora."], parts.Texts);
+        Assert.Equal((0.1, 2.8), (Math.Round(parts.Lines[1].PhraseStart, 2), Math.Round(parts.Lines[1].PhraseEnd, 2)));
+        Assert.Equal([0, 1, 2], parts.Cast.People[0].Reference);
+        Assert.Equal(["Olá, meu querido amigo.", "Venha comigo agora."], parts.Subtitles.Select(s => s.Text));
         var tone = Enumerable.Range(0, 24000 * 2).Select(i => MathF.Sin(i * MathF.Tau * 180 / 24000) * 0.3f).ToArray();
         Assert.Equal("La noche es joven, el viento llama;\nmi corazón vuela como un cohete.", DubbingEngine.Verses("La noche es joven, el viento llama; mi corazón vuela como un cohete."));
         var (take, pcm) = DubbingRules.Fit(tone, 24000, 44100, "pt", "Uma frase de teste normal.", 1.8, 2.5, 0.1f);
@@ -105,7 +115,8 @@ public sealed class DubbingTests(ITestOutputHelper output)
         var endless = Enumerable.Range(0, 48000 * 60).Select(i => MathF.Sin(i * 0.05f) * 0.3f).ToArray();
         Assert.InRange(DubbingRules.Fit(endless, 48000, 44100, "zh", "你好", 1.8, 2.5, 0.1f).Pcm.Length, 1, (int)(2.6 * 44100));
         Assert.False(take.Retry);
-        Assert.InRange(pcm.Length / 44100.0, 1.6, 2.5);
+        Assert.InRange(pcm.Length / 44100.0, 1.8, 1.9);
+        Assert.InRange(take.Ratio, 1.05, 1.15);
         var mixed = DubbingRules.Mix(new float[1000 * 5], 44100, 0, [], 1);
         Assert.Equal(2000, mixed.Length);
     }

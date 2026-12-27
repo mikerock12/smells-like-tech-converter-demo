@@ -124,7 +124,8 @@ async function guardarQueFaltam(cache, caminhos, aoGuardar = () => {}) {
   for (let inicio = 0; inicio < faltam.length; inicio += 6) {
     await Promise.all(
       faltam.slice(inicio, inicio + 6).map(async (caminho) => {
-        const resposta = await fetch(caminho);
+        // /motores não tem hash no nome: sem revalidar, uma cópia antiga entraria na versão nova.
+        const resposta = await fetch(caminho, caminho.startsWith("/motores/") ? { cache: "no-cache" } : undefined);
         if (!guardavel(resposta)) throw new Error(`Recurso indisponível: ${caminho}`);
         await cache.put(caminho, resposta);
       }),
@@ -185,7 +186,8 @@ function prepararParaOffline(instalando = false) {
 /** Arquivo com hash no nome nunca muda: se está guardado, é ele. */
 async function primeiroDoCache(nome, pedido) {
   const cache = await caches.open(nome);
-  const guardada = await cache.match(pedido);
+  // O ?v= de /motores só fura cópias antigas: o que está guardado aqui já é desta versão.
+  const guardada = await cache.match(pedido, { ignoreSearch: new URL(pedido.url).pathname.startsWith("/motores/") });
   if (guardada) return guardada;
   if (new URL(pedido.url).pathname.startsWith("/_next/static/")) {
     for (const anterior of (await caches.keys()).filter((chave) => chave.startsWith("slt-build-") && chave !== nome)) {

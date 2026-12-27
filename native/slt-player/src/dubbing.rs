@@ -7,13 +7,12 @@
 //! through `text_tools::run`. Results are `[status][payload]`; payloads with
 //! audio are `[u32 json length][json][f32 little-endian samples]`.
 
-use alloc_json::{from, to};
+pub(crate) use alloc_json::{from, to};
 use serde::{Deserialize, Serialize};
 
 use crate::tempo::{BLOCK, Pitch, Tempo};
 use crate::text_tools::{STATUS_LIMIT, STATUS_OK, status};
 
-pub const OP_LINES: u32 = 30;
 pub const OP_FBANK: u32 = 31;
 pub const OP_PITCH: u32 = 32;
 pub const OP_SPEAKERS: u32 = 33;
@@ -24,19 +23,24 @@ pub const OP_MIX: u32 = 37;
 pub const OP_ENVELOPE: u32 = 38;
 pub const OP_ALIGN: u32 = 39;
 pub const OP_CHECK: u32 = 40;
+pub const OP_PHRASES: u32 = 41;
+pub const OP_PARTS: u32 = 42;
 
 const STATUS_INVALID: u8 = 6;
 /// Longest line sent to a voice model: longer ones lose rhythm and memory.
-const MAX_LINE: f64 = 10.;
-const MAX_LINES: usize = 4000;
-/// Fastest stretch that still sounds like natural speech.
-const MAX_SPEED: f64 = 1.35;
-const MIN_SPEED: f64 = 0.9;
+pub(crate) const MAX_LINE: f64 = 10.;
+pub(crate) const MAX_LINES: usize = 4000;
+/// Fastest and slowest stretch that still sound like speech: a take has to
+/// start and end with the original, so the pace gives way before the timing.
+const MAX_SPEED: f64 = 1.6;
+const MIN_SPEED: f64 = 0.75;
+/// A text expected to need more than this asks the translator for a shorter one.
+const TIGHT: f64 = 1.3;
 /// Cosine similarity of the CAM++ embeddings above which two groups are one person.
 const SAME_VOICE: f32 = 0.30;
 const FEMALE_PITCH: f32 = 165.;
 
-mod alloc_json {
+pub(crate) mod alloc_json {
     pub fn from<'a, T: serde::Deserialize<'a>>(bytes: &'a [u8]) -> Option<T> {
         serde_json::from_slice(bytes).ok()
     }
@@ -45,7 +49,7 @@ mod alloc_json {
     }
 }
 
-fn ok(payload: &[u8]) -> Vec<u8> {
+pub(crate) fn ok(payload: &[u8]) -> Vec<u8> {
     let mut out = status(STATUS_OK);
     out.extend_from_slice(payload);
     out
@@ -59,7 +63,7 @@ fn with_audio(header: &[u8], pcm: impl Iterator<Item = f32>) -> Vec<u8> {
     out
 }
 
-fn samples(bytes: &[u8]) -> Option<Vec<f32>> {
+pub(crate) fn samples(bytes: &[u8]) -> Option<Vec<f32>> {
     if !bytes.len().is_multiple_of(4) {
         return None;
     }
@@ -73,7 +77,6 @@ fn samples(bytes: &[u8]) -> Option<Vec<f32>> {
 pub fn run(op: u32, data: &[u8], arg: &[u8]) -> Option<Vec<u8>> {
     Some(
         match op {
-            OP_LINES => lines(data),
             OP_FBANK => fbank(data),
             OP_PITCH => pitch(data),
             OP_SPEAKERS => speakers(data, arg),
@@ -82,8 +85,10 @@ pub fn run(op: u32, data: &[u8], arg: &[u8]) -> Option<Vec<u8>> {
             OP_FIT => fit(data, arg),
             OP_MIX => mix(data, arg),
             OP_ENVELOPE => envelope(data),
-            OP_ALIGN => align(data, arg),
+            OP_ALIGN => align(data),
             OP_CHECK => check(data),
+            OP_PHRASES => crate::dubbing_sync::phrases(data, arg),
+            OP_PARTS => crate::dubbing_sync::parts(data),
             _ => return None,
         }
         .unwrap_or_else(|| status(STATUS_INVALID)),
@@ -93,54 +98,16 @@ pub fn run(op: u32, data: &[u8], arg: &[u8]) -> Option<Vec<u8>> {
 // ------------------------------------------------------------------ lines
 
 #[derive(Clone, Serialize, Deserialize)]
-struct Line {
-    inicio: f64,
-    fim: f64,
-    texto: String,
+pub(crate) struct Line {
+    pub(crate) inicio: f64,
+    pub(crate) fim: f64,
+    pub(crate) texto: String,
 }
 
-/// Recognized cues to spoken lines: joins pieces of one sentence, splits the
-/// long ones at punctuation and drops what is not speech (`[música]`, `♪`).
-fn lines(data: &[u8]) -> Option<Vec<u8>> {
-    let cues: Vec<Line> = from(data)?;
-    if cues.len() > MAX_LINES {
-        return Some(status(STATUS_LIMIT));
-    }
-    let mut out: Vec<Line> = Vec::new();
-    for mut cue in cues {
-        cue.texto = spoken(&cue.texto);
-        if cue.texto.is_empty() || !(cue.fim > cue.inicio && cue.inicio >= 0.) {
-            continue;
-        }
-        if let Some(last) = out.last_mut() {
-            cue.inicio = cue.inicio.max(last.fim);
-            if cue.fim - cue.inicio < 0.05 {
-                last.texto.push(' ');
-                last.texto.push_str(&cue.texto);
-                last.fim = last.fim.max(cue.fim);
-                continue;
-            }
-            let open = !last.texto.ends_with(ENDS);
-            if open && cue.inicio - last.fim < 0.35 && cue.fim - last.inicio <= MAX_LINE {
-                last.texto.push(' ');
-                last.texto.push_str(&cue.texto);
-                last.fim = cue.fim;
-                continue;
-            }
-        }
-        out.push(cue);
-    }
-    let out: Vec<Line> = out.into_iter().flat_map(split).collect();
-    if out.len() > MAX_LINES {
-        return Some(status(STATUS_LIMIT));
-    }
-    Some(ok(&to(&out)))
-}
+pub(crate) const ENDS: [char; 9] = ['.', '!', '?', '…', '。', '！', '？', '।', '؟'];
+pub(crate) const PAUSES: [char; 7] = [',', ';', ':', '，', '、', '；', '،'];
 
-const ENDS: [char; 9] = ['.', '!', '?', '…', '。', '！', '？', '।', '؟'];
-const PAUSES: [char; 7] = [',', ';', ':', '，', '、', '；', '،'];
-
-fn spoken(text: &str) -> String {
+pub(crate) fn spoken(text: &str) -> String {
     let mut depth = 0_u32;
     let mut clean = String::with_capacity(text.len());
     let mut tag = false;
@@ -150,7 +117,7 @@ fn spoken(text: &str) -> String {
             ']' | ')' | '）' | '】' => depth = depth.saturating_sub(1),
             '<' => tag = true,
             '>' if tag => tag = false,
-            '♪' | '♫' | '#' | '*' | '_' => {}
+            '♪' | '♫' | '#' | '*' | '_' | '|' => {}
             _ if depth > 0 || tag => {}
             c if c.is_control() || c.is_whitespace() => clean.push(' '),
             c => clean.push(c),
@@ -165,7 +132,7 @@ fn spoken(text: &str) -> String {
     }
 }
 
-fn split(line: Line) -> Vec<Line> {
+pub(crate) fn split(line: Line) -> Vec<Line> {
     let length = line.fim - line.inicio;
     if length <= MAX_LINE {
         return vec![line];
@@ -556,7 +523,7 @@ fn sample(mine: &[usize], lines: &[Spoken], likeness: impl Fn(usize, usize) -> f
 
 /// Envelope step: 20 ms at 16 kHz.
 const STEP: usize = RATE / 50;
-const STEPS: f64 = 50.;
+pub(crate) const STEPS: f64 = 50.;
 
 /// Loudness every 20 ms of a mono 16 kHz block, to be joined by the client.
 fn envelope(data: &[u8]) -> Option<Vec<u8>> {
@@ -568,26 +535,22 @@ fn envelope(data: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
-#[derive(Deserialize)]
-struct Align {
-    falas: Vec<Line>,
-    /// Lines written by a person stay even where the separated voice is silent.
-    #[serde(default)]
-    manter: bool,
-    /// Breaks a stretch with several sentences, because each may be of another person.
-    #[serde(default)]
-    dividir: bool,
+/// Loudness above which the separated voice is speaking, not leaking.
+pub(crate) fn floor_of(loud: &[f32]) -> Option<f32> {
+    let mut sorted: Vec<f32> = loud.iter().copied().filter(|v| *v > 1e-4).collect();
+    if sorted.is_empty() {
+        return None;
+    }
+    sorted.sort_by(f32::total_cmp);
+    let level = sorted[(sorted.len() - 1) * 95 / 100];
+    Some((level * 0.1).max(1.5e-3))
 }
 
 /// Stretches with speech in the separated voice, in steps.
 fn stretches(loud: &[f32]) -> Vec<(usize, usize)> {
-    let mut sorted: Vec<f32> = loud.iter().copied().filter(|v| *v > 1e-4).collect();
-    if sorted.is_empty() {
+    let Some(floor) = floor_of(loud) else {
         return Vec::new();
-    }
-    sorted.sort_by(f32::total_cmp);
-    let level = sorted[(sorted.len() - 1) * 95 / 100];
-    let floor = (level * 0.1).max(1.5e-3);
+    };
     let mut found: Vec<(usize, usize)> = Vec::new();
     let mut at = 0;
     while at < loud.len() {
@@ -609,54 +572,22 @@ fn stretches(loud: &[f32]) -> Vec<(usize, usize)> {
     found
 }
 
-/// Moves recognized lines to where the voice really is. Without lines, returns
-/// the stretches of speech (up to 12 s) with an empty text, ready to be recognized.
-fn align(data: &[u8], arg: &[u8]) -> Option<Vec<u8>> {
-    let ask: Align = from(arg)?;
+/// The stretches of speech (up to 12 s) with an empty text, ready to be recognized.
+fn align(data: &[u8]) -> Option<Vec<u8>> {
     let loud = samples(data)?;
-    if ask.dividir {
-        return Some(ok(&to(&familiar(ask.falas).into_iter().flat_map(|line| sentences(line, &loud)).collect::<Vec<_>>())));
-    }
-    let speech = stretches(&loud);
     let second = |step: usize| step as f64 / STEPS;
-    if ask.falas.is_empty() {
-        let mut out: Vec<Line> = Vec::new();
-        for (mut a, b) in speech {
-            while b - a > 600 {
-                // The quietest instant between 4 and 12 seconds is the best place to cut.
-                let cut = (a + 200..a + 600).min_by(|x, y| loud[*x].total_cmp(&loud[*y]))?;
-                out.push(Line { inicio: second(a), fim: second(cut), texto: String::new() });
-                a = cut;
-            }
-            // Short pieces are easier to understand together with their neighbour.
-            match out.last_mut() {
-                Some(last) if second(a) - last.fim < 0.8 && second(b) - last.inicio < 8. => last.fim = second(b),
-                _ => out.push(Line { inicio: second(a), fim: second(b), texto: String::new() }),
-            }
-        }
-        return Some(ok(&to(&out)));
-    }
     let mut out: Vec<Line> = Vec::new();
-    let mut waiting = String::new();
-    for mut line in ask.falas {
-        let (from, until) = ((line.inicio * STEPS) as usize, (line.fim * STEPS).ceil() as usize);
-        let inside: Vec<(usize, usize)> = speech
-            .iter()
-            .map(|(a, b)| ((*a).max(from), (*b).min(until)))
-            .filter(|(a, b)| *b >= a + 6)
-            .collect();
-        if let (Some(first), Some(last)) = (inside.first(), inside.last()) {
-            line.inicio = second(first.0).max(line.inicio);
-            line.fim = second(last.1).min(line.fim);
-            if !waiting.is_empty() {
-                line.texto = format!("{} {}", std::mem::take(&mut waiting), line.texto.trim());
-            }
-            out.push(line);
-        } else if ask.manter {
-            out.push(line);
-        } else if !line.texto.trim_end().ends_with(ENDS) {
-            // The start of a sentence recognized over the silence before it.
-            waiting = format!("{waiting} {}", line.texto.trim()).trim().to_owned();
+    for (mut a, b) in stretches(&loud) {
+        while b - a > 600 {
+            // The quietest instant between 4 and 12 seconds is the best place to cut.
+            let cut = (a + 200..a + 600).min_by(|x, y| loud[*x].total_cmp(&loud[*y]))?;
+            out.push(Line { inicio: second(a), fim: second(cut), texto: String::new() });
+            a = cut;
+        }
+        // Short pieces are easier to understand together with their neighbour.
+        match out.last_mut() {
+            Some(last) if second(a) - last.fim < 0.8 && second(b) - last.inicio < 8. => last.fim = second(b),
+            _ => out.push(Line { inicio: second(a), fim: second(b), texto: String::new() }),
         }
     }
     Some(ok(&to(&out)))
@@ -675,68 +606,20 @@ fn alphabet(c: char) -> Option<usize> {
     })
 }
 
+/// What was said and in how many seconds.
+pub(crate) trait Said {
+    fn said(&self) -> (&str, f64);
+}
+
 /// Drops the short grunts recognized as another language: they stay in the original voice.
-fn familiar(lines: Vec<Line>) -> Vec<Line> {
+pub(crate) fn familiar<T: Said>(lines: Vec<T>) -> Vec<T> {
     let mut letters = [0_usize; 6];
-    lines.iter().flat_map(|l| l.texto.chars()).filter_map(alphabet).for_each(|a| letters[a] += 1);
+    lines.iter().flat_map(|l| l.said().0.chars()).filter_map(alphabet).for_each(|a| letters[a] += 1);
     let main = (0..6).max_by_key(|a| letters[*a]).unwrap_or(0);
     lines
         .into_iter()
-        .filter(|l| l.fim - l.inicio >= 1.5 || l.texto.chars().any(|c| alphabet(c) == Some(main)))
+        .filter(|l| l.said().1 >= 1.5 || l.said().0.chars().any(|c| alphabet(c) == Some(main)))
         .collect()
-}
-
-/// One line per sentence, cut at the quietest instant near where each one should end.
-fn sentences(line: Line, loud: &[f32]) -> Vec<Line> {
-    let letters: Vec<char> = line.texto.trim().chars().collect();
-    let mut parts: Vec<String> = Vec::new();
-    let mut part = String::new();
-    for (i, c) in letters.iter().enumerate() {
-        part.push(*c);
-        let next = letters.get(i + 1);
-        let wide = matches!(c, '。' | '！' | '？');
-        if ENDS.contains(c) && next.is_some_and(|n| wide && !ENDS.contains(n) || n.is_whitespace()) {
-            // "Oh." or "Mr." alone goes with the next sentence.
-            if part.trim().chars().count() >= if wide { 4 } else { 9 } {
-                parts.push(std::mem::take(&mut part).trim().to_owned());
-            }
-        }
-    }
-    match parts.last_mut() {
-        Some(last) if part.trim().chars().count() < 4 => last.push_str(&part),
-        _ => parts.push(part.trim().to_owned()),
-    }
-    let total: usize = parts.iter().map(|p| p.chars().count()).sum();
-    let length = line.fim - line.inicio;
-    if parts.len() < 2 || length < 1.2 {
-        return vec![line];
-    }
-    let mut out = Vec::new();
-    let (mut start, mut said) = (line.inicio, 0);
-    let last = parts.len() - 1;
-    for (i, texto) in parts.into_iter().enumerate() {
-        let share = texto.chars().count() as f64 / total as f64 * length;
-        said += texto.chars().count();
-        let fim = if i == last {
-            line.fim
-        } else {
-            let guess = line.inicio + length * said as f64 / total as f64;
-            let reach = (share * 0.45).clamp(0.3, 1.2);
-            let (a, b) = ((start + 0.3).max(guess - reach), (line.fim - 0.3).min(guess + reach));
-            let (a, b) = ((a * STEPS) as usize + 2, ((b * STEPS) as usize).min(loud.len().saturating_sub(3)));
-            (a..b)
-                .min_by(|x, y| {
-                    let around = |s: usize| loud[s - 2..=s + 2].iter().sum::<f32>();
-                    around(*x).total_cmp(&around(*y))
-                })
-                .map_or(guess, |s| s as f64 / STEPS)
-        };
-        if fim > start {
-            out.push(Line { inicio: start, fim, texto });
-            start = fim;
-        }
-    }
-    out
 }
 
 // ------------------------------------------------------------------ text
@@ -751,6 +634,9 @@ struct Ask {
     /// Previous translation that did not fit.
     #[serde(default)]
     longa: String,
+    /// The parts between the pauses of the original.
+    #[serde(default)]
+    partes: Vec<Line>,
 }
 
 #[derive(Serialize)]
@@ -769,6 +655,11 @@ fn language(code: &str) -> Option<(&'static str, f64)> {
         "ar" => ("Modern Standard Arabic", 13.),
         _ => return None,
     })
+}
+
+/// Characters per second of natural speech.
+pub(crate) fn speed_of(code: &str) -> Option<f64> {
+    Some(language(code)?.1)
 }
 
 /// Expected length of a text in natural speech.
@@ -831,6 +722,7 @@ fn keep_addresses(text: &str, original: &str) -> String {
 fn prompt(data: &[u8]) -> Option<Vec<u8>> {
     let ask: Ask = from(data)?;
     let (name, _) = language(&ask.idioma)?;
+    let paused = ask.partes.len() > 1;
     let mut text = format!(
         "Translate the following text into {name}. Note that you should **only output the translated result without any additional explanation**. It is spoken dialogue for dubbing: keep it natural"
     );
@@ -841,10 +733,18 @@ fn prompt(data: &[u8]) -> Option<Vec<u8>> {
             ask.longa
         ));
     }
+    if paused {
+        text.push_str(", and keep the marks | at the same points of the sentence");
+    }
     if matches!(ask.idioma.as_str(), "hi" | "ar") {
         text.push_str(", and write every number in words");
     }
-    text.push_str(&format!(":\n\n{}", written(&ask.texto)));
+    let original = if paused {
+        ask.partes.iter().map(|p| written(&p.texto)).collect::<Vec<_>>().join(" | ")
+    } else {
+        written(&ask.texto)
+    };
+    text.push_str(&format!(":\n\n{original}"));
     Some(ok(&to(&Asked { pedido: text })))
 }
 
@@ -856,10 +756,13 @@ struct Answer {
     /// The line that was translated.
     #[serde(default)]
     original: String,
+    #[serde(default)]
+    partes: Vec<Line>,
 }
 
 #[derive(Serialize)]
 struct Translation {
+    /// With several parts, the words of each one, separated by ` | `.
     texto: String,
     previsto: f64,
     /// The text would need more than the fastest natural speech.
@@ -870,7 +773,15 @@ struct Translation {
 fn reply(data: &[u8]) -> Option<Vec<u8>> {
     let answer: Answer = from(data)?;
     let body = answer.resposta.rsplit("</think>").next()?.trim();
-    let text = spoken(body.lines().find(|l| !l.trim().is_empty()).unwrap_or(""));
+    let paused = answer.partes.len() > 1;
+    let lines: Vec<&str> = body.lines().filter(|l| !l.trim().is_empty()).collect();
+    // Marks answered as line breaks are still marks.
+    let body = if paused && lines.len() == answer.partes.len() && !body.contains('|') {
+        lines.join("|")
+    } else {
+        lines.first().copied().unwrap_or("").to_owned()
+    };
+    let text = body.split('|').map(spoken).collect::<Vec<_>>().join(" | ");
     let pairs = [('"', '"'), ('“', '”'), ('«', '»'), ('「', '」'), ('\'', '\'')];
     let mut text = text.as_str();
     for (open, close) in pairs {
@@ -881,12 +792,19 @@ fn reply(data: &[u8]) -> Option<Vec<u8>> {
         }
     }
     let texto = keep_addresses(text, &written(&answer.original));
-    let previsto = expected(&texto, &answer.idioma)?;
-    Some(ok(&to(&Translation {
-        texto,
-        previsto,
-        longa: previsto > answer.segundos * MAX_SPEED + 0.2,
-    })))
+    let texto = crate::dubbing_sync::allot(&texto, &answer.partes, &answer.idioma)?;
+    let length = |text: &str| expected(text, &answer.idioma).filter(|_| !text.is_empty()).unwrap_or(0.);
+    let (previsto, longa) = if paused {
+        let said: Vec<f64> = texto.split('|').map(|t| length(t.trim())).collect();
+        let time: Vec<f64> = answer.partes.iter().map(|p| p.fim - p.inicio).collect();
+        let (all, room): (f64, f64) = (said.iter().sum(), time.iter().sum());
+        let worst = said.iter().zip(&time).map(|(s, t)| (s - 0.15) / t.max(0.1)).fold(0., f64::max);
+        (all, all > room * TIGHT + 0.2 || worst > MAX_SPEED)
+    } else {
+        let previsto = expected(&texto, &answer.idioma)?;
+        (previsto, previsto > answer.segundos * TIGHT + 0.2)
+    };
+    Some(ok(&to(&Translation { texto, previsto, longa })))
 }
 
 // ------------------------------------------------------------------ takes
@@ -910,8 +828,38 @@ struct Fit {
 struct Fitted {
     velocidade: f64,
     segundos: f64,
+    /// Natural length of the take over the length of the original.
+    razao: f64,
+    /// Pace to ask a voice model that has one, 1 when the take is already close.
+    ritmo: f64,
     /// The voice model stumbled (silence, repetition or cut): try another seed.
     refazer: bool,
+}
+
+/// First and last 10 ms of the words. A breath or a click before a silence is not
+/// the beginning; the soft consonant right next to the voice is.
+fn speech(loud: &[f32], floor: f32, voice: f32) -> Option<(usize, usize)> {
+    const NEAR: usize = 14;
+    const GAP: usize = 6;
+    let edge = |from: usize, step: &dyn Fn(usize) -> Option<usize>| {
+        let (mut kept, mut at, mut quiet) = (from, from, 0);
+        for _ in 0..NEAR {
+            let Some(next) = step(at).filter(|i| *i < loud.len()) else { break };
+            at = next;
+            if loud[at] > floor {
+                (kept, quiet) = (at, 0);
+            } else {
+                quiet += 1;
+                if quiet > GAP {
+                    break;
+                }
+            }
+        }
+        kept
+    };
+    let heard = |v: &f32| *v > floor.max(voice);
+    let (first, last) = (loud.iter().position(heard)?, loud.iter().rposition(heard)?);
+    Some((edge(first, &|i| i.checked_sub(1)), edge(last, &|i| Some(i + 1))))
 }
 
 /// Trims, times, resamples and levels one synthesized line.
@@ -928,39 +876,43 @@ fn fit(data: &[u8], arg: &[u8]) -> Option<Vec<u8>> {
     let window = (fit.taxa / 100) as usize;
     let peak = pcm.chunks(window).map(rms).fold(0., f32::max);
     let floor = (peak * 0.02).max(2e-4);
-    let spoken = |chunk: &[f32]| rms(chunk) > floor;
-    let first = pcm.chunks(window).position(spoken);
-    let last = pcm.chunks(window).rposition(spoken);
-    let (Some(first), Some(last)) = (first, last) else {
+    let loud: Vec<f32> = pcm.chunks(window).map(rms).collect();
+    let Some((first, last)) = speech(&loud, floor, peak * 0.09) else {
         return Some(with_audio(
-            &to(&Fitted { velocidade: 1., segundos: 0., refazer: true }),
+            &to(&Fitted { velocidade: 1., segundos: 0., razao: 0., ritmo: 1., refazer: true }),
             std::iter::empty(),
         ));
     };
     let start = (first * window).saturating_sub(window * 2);
     let end = ((last + 1) * window + window * 5).min(pcm.len());
-    let take = &pcm[start..end];
-    let length = take.len() as f64 / rate;
+    let mut audio = pcm[start..end].to_vec();
+    // The breath before and after the words is outside of the original's time.
+    let around = (end - start).saturating_sub((last + 1 - first) * window) as f64 / rate;
+    let length = audio.len() as f64 / rate - around;
     let expected = expected(&fit.texto, &fit.idioma)?;
-    // Lines may run a little past the original, never over the next one.
-    let room = fit.maximo.min(fit.alvo * 1.25 + 0.4).max(fit.alvo.min(fit.maximo));
-    let speed = if length > room {
-        (length / room).min(MAX_SPEED.max(length / fit.maximo).min(2.))
-    } else if length < fit.alvo * 0.85 {
-        (length / fit.alvo).max(MIN_SPEED)
+    let razao = length / fit.alvo;
+    if razao > 1.05 {
+        // The original has no pause here: the ones of the take are the first to go.
+        audio = without_pauses(&audio, window, peak * 0.05, fit.alvo + around);
+    }
+    let voiced = (audio.len() as f64 / rate - around).max(0.02);
+    // The take starts and ends with the original. When even the fastest speech
+    // does not fit, it runs into the silence that follows, never over the next part.
+    let speed = if voiced > fit.alvo * MAX_SPEED {
+        MAX_SPEED.max(voiced / fit.maximo).min(2.2)
     } else {
-        1.
+        (voiced / fit.alvo).max(MIN_SPEED)
     };
-    let mut audio = take.to_vec();
     if (speed - 1.).abs() > 0.01 {
-        audio = stretch(Tempo::new(fit.taxa, 1, speed, Pitch::Preserve)?, &audio, length / speed * rate);
+        let frames = audio.len() as f64 / speed;
+        audio = stretch(Tempo::new(fit.taxa, 1, speed, Pitch::Preserve)?, &audio, frames);
     }
     if fit.taxa != fit.saida {
         let frames = audio.len() as f64 * f64::from(fit.saida) / rate;
         audio = stretch(Tempo::output_resampler(fit.taxa, fit.saida, 1), &audio, frames);
     }
     let out = f64::from(fit.saida);
-    audio.truncate((fit.maximo * out) as usize);
+    audio.truncate(((fit.maximo + 0.05) * out) as usize);
     let fade = ((out * 0.012) as usize).min(audio.len() / 2);
     let total = audio.len();
     for i in 0..fade {
@@ -979,15 +931,63 @@ fn fit(data: &[u8], arg: &[u8]) -> Option<Vec<u8>> {
     let header = to(&Fitted {
         velocidade: speed,
         segundos: total as f64 / out,
+        razao,
+        ritmo: if (0.94..=1.06).contains(&razao) { 1. } else { razao.clamp(0.7, 1.6) },
         refazer: length > expected * 2.4 + 1.5 || length < expected * 0.3,
     });
     Some(with_audio(&header, audio.into_iter().map(|v| v * gain)))
+}
+
+/// Shortens the silences inside a take, the longest first, until it has `target` seconds.
+fn without_pauses(take: &[f32], window: usize, floor: f32, target: f64) -> Vec<f32> {
+    const KEEP: usize = 6;
+    let quiet: Vec<bool> = take.chunks(window).map(|c| rms(c) <= floor).collect();
+    let mut gaps: Vec<(usize, usize)> = Vec::new();
+    for (i, q) in quiet.iter().enumerate() {
+        match gaps.last_mut() {
+            Some(last) if *q && last.1 == i => last.1 = i + 1,
+            _ if *q => gaps.push((i, i + 1)),
+            _ => {}
+        }
+    }
+    gaps.retain(|(a, b)| b - a > KEEP && *a > 2 && *b < quiet.len());
+    let spare = take.len() / window;
+    let mut extra = spare.saturating_sub((target * 100.) as usize);
+    gaps.sort_by_key(|(a, b)| a.abs_diff(*b));
+    let mut cuts: Vec<(usize, usize)> = Vec::new();
+    for (a, b) in gaps.into_iter().rev() {
+        let drop = (b - a - KEEP).min(extra);
+        extra -= drop;
+        if drop > 0 {
+            cuts.push((a + KEEP / 2, a + KEEP / 2 + drop));
+        }
+    }
+    cuts.sort_unstable();
+    let mut out = Vec::with_capacity(take.len());
+    let mut at = 0;
+    for (a, b) in cuts {
+        out.extend_from_slice(&take[at..a * window]);
+        at = b * window;
+        // What is left of the silence before the cut fades into the one after it.
+        let fade = window.min(out.len()).min(take.len() - at);
+        let start = out.len() - fade;
+        for i in 0..fade {
+            let mix = (i as f32 + 0.5) / fade as f32;
+            out[start + i] = out[start + i] * (1. - mix) + take[at + i] * mix;
+        }
+        at += fade;
+    }
+    out.extend_from_slice(&take[at..]);
+    out
 }
 
 #[derive(Deserialize)]
 struct Heard {
     texto: String,
     ouvido: String,
+    /// Natural length of the take over the length of the original, from [`fit`].
+    #[serde(default)]
+    razao: f64,
 }
 
 #[derive(Serialize)]
@@ -1022,8 +1022,11 @@ fn check(data: &[u8]) -> Option<Vec<u8>> {
         }
     }
     let nota = 1. - row[got.len()] as f64 / want.len().max(got.len()) as f64;
+    // A clear take that has to be crushed or dragged into place is still a bad one.
+    let far = if heard.razao > 0. { (heard.razao / 1.55).max(0.65 / heard.razao) } else { 1. };
     // Very short lines ("Oi!") are easily misheard.
-    Some(ok(&to(&Checked { nota, clara: nota >= if want.len() < 8 { 0.5 } else { 0.75 } })))
+    let clara = nota >= if want.len() < 8 { 0.5 } else { 0.75 } && far <= 1.;
+    Some(ok(&to(&Checked { nota: nota - (far - 1.).clamp(0., 0.4), clara })))
 }
 
 /// Letters and digits only, without case nor Latin accents.
@@ -1145,7 +1148,7 @@ fn soft(x: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn lines_move_to_where_the_voice_is() {
+    fn stretches_of_voice_are_found_for_the_recognizer() {
         // Speech at 5–6.5 s and 8–9 s, silence elsewhere.
         let mut pcm = vec![0_f32; RATE * 12];
         for (a, b) in [(5., 6.5), (8., 9.)] {
@@ -1155,50 +1158,14 @@ mod tests {
         }
         let loud = run(OP_ENVELOPE, &bytes(&pcm), &[]).unwrap();
         assert_eq!(loud.len(), 1 + 600 * 4);
-        let ask = json!({"falas": [
-            {"inicio": 0.5, "fim": 4., "texto": "I heard you"},
-            {"inicio": 4., "fim": 7.5, "texto": "talking last night."},
-            {"inicio": 7.5, "fim": 11., "texto": "Really?"},
-            {"inicio": 11., "fim": 12., "texto": "Thank you."}]});
-        let out: Value = serde_json::from_slice(&run(OP_ALIGN, &loud[1..], &to(&ask)).unwrap()[1..]).unwrap();
-        assert_eq!(out.as_array().unwrap().len(), 2);
-        assert_eq!(out[0]["texto"], "I heard you talking last night.");
-        assert!((out[0]["inicio"].as_f64().unwrap() - 5.).abs() < 0.05);
-        assert!((out[0]["fim"].as_f64().unwrap() - 6.5).abs() < 0.05);
-        assert!((out[1]["inicio"].as_f64().unwrap() - 8.).abs() < 0.05);
-        let found: Value = serde_json::from_slice(&run(OP_ALIGN, &loud[1..], br#"{"falas":[]}"#).unwrap()[1..]).unwrap();
+        let found: Value = serde_json::from_slice(&run(OP_ALIGN, &loud[1..], b"").unwrap()[1..]).unwrap();
         assert_eq!(found.as_array().unwrap().len(), 2);
-        let kept: Value = serde_json::from_slice(
-            &run(OP_ALIGN, &loud[1..], &to(&json!({"manter": true, "falas": [{"inicio": 1., "fim": 2., "texto": "Oi"}]}))).unwrap()[1..],
-        )
-        .unwrap();
-        assert_eq!(kept[0]["inicio"], 1.);
+        assert!((found[0]["inicio"].as_f64().unwrap() - 5.).abs() < 0.05);
+        assert!((found[1]["fim"].as_f64().unwrap() - 9.).abs() < 0.05);
     }
 
     use super::*;
     use serde_json::{Value, json};
-
-    #[test]
-    fn a_stretch_is_split_at_the_pause_between_sentences() {
-        // One stretch of 1–5 s with a short pause at 2.9 s.
-        let mut loud = vec![0_f32; 300];
-        loud[50..250].fill(0.2);
-        loud[142..149].fill(0.01);
-        let bytes: Vec<u8> = loud.iter().flat_map(|v| v.to_le_bytes()).collect();
-        let ask = |texto: &str| json!({"dividir": true, "falas": [{"inicio": 1., "fim": 5., "texto": texto}]});
-        let split = |texto: &str| -> Value { serde_json::from_slice(&run(OP_ALIGN, &bytes, &to(&ask(texto))).unwrap()[1..]).unwrap() };
-        let out = split("You are a jerk, Tom. Look, Celia, we have to go.");
-        assert_eq!(out.as_array().unwrap().len(), 2);
-        assert_eq!(out[0]["texto"], "You are a jerk, Tom.");
-        assert!((out[0]["fim"].as_f64().unwrap() - 2.9).abs() < 0.1);
-        assert_eq!(out[1]["fim"], 5.);
-        assert_eq!(split("Mr. Smith is here, isn't he?").as_array().unwrap().len(), 1);
-        assert_eq!(split("你好，很高兴见到你。你叫什么名字？").as_array().unwrap().len(), 2);
-        let line = |inicio: f64, texto: &str| json!({"inicio": inicio, "fim": inicio + 0.4, "texto": texto});
-        let mixed = json!({"dividir": true, "falas": [line(1., "This is pretty freaky."), line(2., "嗯。")]});
-        let out: Value = serde_json::from_slice(&run(OP_ALIGN, &bytes, &to(&mixed)).unwrap()[1..]).unwrap();
-        assert_eq!(out.as_array().unwrap().len(), 1);
-    }
 
     fn bytes(x: &[f32]) -> Vec<u8> {
         x.iter().flat_map(|v| v.to_le_bytes()).collect()
@@ -1228,21 +1195,15 @@ mod tests {
     }
 
     #[test]
-    fn lines_join_sentences_split_long_ones_and_drop_sounds() {
-        let input = json!([
-            {"inicio": 0.0, "fim": 1.0, "texto": "- Eu não"},
-            {"inicio": 1.1, "fim": 2.0, "texto": "acredito."},
-            {"inicio": 3.0, "fim": 4.0, "texto": "[música]"},
-            {"inicio": 4.0, "fim": 5.0, "texto": "♪ ♪"},
-            {"inicio": 6.0, "fim": 20.0, "texto": "Uma frase muito longa que passa do limite. Outra frase também longa que continua depois."},
-        ]);
-        let out = value(&call(OP_LINES, input.to_string().as_bytes(), &json!({})));
-        let out = out.as_array().unwrap();
-        assert_eq!(out.len(), 3);
-        assert_eq!(out[0]["texto"], "Eu não acredito.");
-        assert_eq!(out[1]["texto"], "Uma frase muito longa que passa do limite.");
-        assert_eq!(out[1]["fim"], out[2]["inicio"]);
-        assert_eq!(out[2]["fim"], 20.0);
+    fn a_breath_before_the_words_is_not_their_beginning() {
+        // 0.1 s of breath, 0.4 s of silence, 1 s of voice with a soft start, a click after it.
+        let mut loud = vec![0_f32; 200];
+        loud[2..12].fill(0.005);
+        loud[48..52].fill(0.008);
+        loud[55..155].fill(0.15);
+        loud[190] = 0.006;
+        assert_eq!(speech(&loud, 0.003, 0.0135), Some((48, 154)));
+        assert_eq!(speech(&[0.; 10], 0.003, 0.0135), None);
     }
 
     #[test]
@@ -1306,13 +1267,25 @@ mod tests {
         let arg = json!({"taxa": 44100, "saida": 48000, "idioma": "pt", "texto": "Uma frase com tamanho de três segundos falada.",
             "alvo": 2.0, "maximo": 2.6, "rms": 0.1});
         let (head, pcm) = audio(&call(OP_FIT, &bytes(&take), &arg));
-        assert!(head["segundos"].as_f64().unwrap() <= 2.6);
-        assert!((1.1..1.4).contains(&head["velocidade"].as_f64().unwrap()), "{head}");
+        // Three seconds of speech start and end with the two of the original.
+        assert!((head["segundos"].as_f64().unwrap() - 2.05).abs() < 0.05, "{head}");
+        assert!((head["razao"].as_f64().unwrap() - 1.5).abs() < 0.03, "{head}");
+        assert!((head["ritmo"].as_f64().unwrap() - 1.5).abs() < 0.03, "{head}");
         assert_eq!(head["refazer"], false);
         assert!((active(&pcm, 48000) - 0.1).abs() < 0.015);
-        let middle: Vec<f32> = pcm[20_000..90_000].chunks_exact(3).map(|c| c.iter().sum::<f32>() / 3.).collect();
+        let middle: Vec<f32> = pcm[20_000..80_000].chunks_exact(3).map(|c| c.iter().sum::<f32>() / 3.).collect();
         let f0 = value(&call(OP_PITCH, &bytes(&middle), &json!({})))["f0"].as_f64().unwrap();
         assert!((f0 - 200.).abs() < 8., "{f0}");
+        // A pause the original does not have goes away before the voice is hurried.
+        let mut paused = tone(44_100, 200., 1.1, 0.4);
+        paused.extend(vec![0.; 22_050]);
+        paused.extend(tone(44_100, 200., 0.9, 0.4));
+        let (head, _) = audio(&call(OP_FIT, &bytes(&paused), &arg));
+        assert!(head["velocidade"].as_f64().unwrap() < 1.05, "{head}");
+        assert!((head["segundos"].as_f64().unwrap() - 2.05).abs() < 0.06, "{head}");
+        // Too much text runs into the silence after the line, and never past it.
+        let (head, _) = audio(&call(OP_FIT, &bytes(&tone(44_100, 200., 6., 0.4)), &arg));
+        assert!((2.4..2.7).contains(&head["segundos"].as_f64().unwrap()), "{head}");
         let (head, pcm) = audio(&call(OP_FIT, &bytes(&[0.; 5000]), &arg));
         assert!(head["refazer"].as_bool().unwrap() && pcm.is_empty());
     }
@@ -1352,16 +1325,19 @@ mod tests {
         assert_eq!(check("Por que você não admite?", "Nur shredum cor")["clara"], false);
         assert_eq!(check("我们必须追随自己的热情。", "我们必须追随自己的热情")["nota"], 1.);
         assert_eq!(check("Tudo bem.", "")["nota"], 0.);
+        let rushed = json!({"texto": "Olha, Celia, temos que ir.", "ouvido": "olha celia temos que ir", "razao": 2.2});
+        let rushed = value(&call(OP_CHECK, rushed.to_string().as_bytes(), &json!({})));
+        assert!(rushed["clara"] == false && rushed["nota"].as_f64().unwrap() < 0.7);
         assert_eq!(check("Não.", &"não ".repeat(500))["clara"], false);
         // Every operation has to pass through the shared entry point of the three apps.
-        for op in OP_LINES..=OP_CHECK {
+        for op in OP_FBANK..=OP_PARTS {
             assert!(crate::text_tools::run(op, b"{}", b"{}").is_some(), "op {op}");
         }
     }
 
     #[test]
     fn hostile_calls_are_refused_without_panics() {
-        for op in OP_LINES..=OP_CHECK {
+        for op in OP_FBANK..=OP_PARTS {
             for data in [&b""[..], b"{}", b"[1]", &[255; 7], &[0; 4096]] {
                 for arg in [&b""[..], b"{}", br#"{"taxa":0,"inicio":0,"falas":[],"fundo":1}"#,
                     br#"{"dimensao":1024,"falas":[]}"#, br#"{"taxa":44100,"saida":44100,"idioma":"pt","texto":"","alvo":1e-9,"maximo":1e-9}"#] {
