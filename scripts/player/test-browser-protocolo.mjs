@@ -24,8 +24,13 @@ for (const driver of [chromium, firefox].filter((entry) => !process.env.SLT_PLAY
       await route.fulfill({ status: 200, contentType: "image/jxl", headers: { "access-control-allow-origin": "*" }, body: jxl });
     });
     await page.goto(new URL("/player", base).href);
-    await page.getByRole("button", { name: "Informações técnicas", exact: true }).click();
-    await page.getByText("Web · HTMLMediaElement", { exact: true }).waitFor();
+    // Um clique antes de a página ficar interativa se perde: tenta de novo.
+    const technical = page.getByText("Web · HTMLMediaElement", { exact: true });
+    for (let attempt = 0; attempt < 10 && !await technical.isVisible(); attempt++) {
+      await page.getByRole("button", { name: "Informações técnicas", exact: true }).click();
+      await technical.waitFor({ timeout: 3000 }).catch(() => undefined);
+    }
+    await technical.waitFor();
     await page.getByLabel("Abrir URL HTTP(S) pública", { exact: true }).fill("http://127.0.0.1/privado");
     await page.getByRole("button", { name: "Abrir URL", exact: true }).click();
     await page.getByText("PermissionDenied", { exact: true }).waitFor();

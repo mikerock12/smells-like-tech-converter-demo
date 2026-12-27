@@ -386,6 +386,9 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, abrirModelos: () -> U
     var apagar by remember { mutableStateOf(true) }
     var tamanhoDoPincel by remember { mutableStateOf(0.05f) }
     var salvando by remember { mutableStateOf(false) }
+    // Reeditando, salvar pergunta antes: trocar a antiga ou criar outra.
+    var perguntandoComoSalvar by remember { mutableStateOf(false) }
+    val pedirParaSalvar = { if (modelo.editando != null) perguntandoComoSalvar = true else salvando = true }
     var importarComoFundo by remember { mutableStateOf(false) }
     val rolagemDosAjustes = rememberScrollState()
     LaunchedEffect(aba) {
@@ -727,9 +730,7 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, abrirModelos: () -> U
                 AcaoDoEditor(AcaoEditor.REFAZER, "Refazer alteração", habilitada = modelo.podeRefazer) { modelo.refazer() }
                 AcaoDoEditor(AcaoEditor.TOCAR, "Ver como vai ficar", habilitada = modelo.previa != null) { modelo.verComoFica() }
                 AcaoDoEditor(AcaoEditor.CANCELAR, "Cancelar edição", executar = pedirSaida)
-                AcaoDoEditor(AcaoEditor.SALVAR, if (modelo.editando != null) "Salvar alterações" else "Salvar no pacote", habilitada = modelo.previa != null) {
-                    if (modelo.editando != null) modelo.salvar(null, "") else salvando = true
-                }
+                AcaoDoEditor(AcaoEditor.SALVAR, if (modelo.editando != null) "Salvar alterações" else "Salvar no pacote", habilitada = modelo.previa != null) { pedirParaSalvar() }
             }
         }
     }
@@ -737,8 +738,14 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, abrirModelos: () -> U
     if (salvando) EscolherPacote(modelo) { salvando = false }
     if (modelo.exibindoPreviaFinal) PreviaFinal(modelo) {
         modelo.exibindoPreviaFinal = false
-        if (modelo.editando != null) modelo.salvar(null, "") else salvando = true
+        pedirParaSalvar()
     }
+    if (perguntandoComoSalvar) ComoSalvar(
+        pacote = modelo.pacoteEmEdicao,
+        substituir = { perguntandoComoSalvar = false; modelo.salvar(null, "") },
+        nova = { perguntandoComoSalvar = false; salvando = true },
+        fechar = { perguntandoComoSalvar = false },
+    )
 }
 
 /**
@@ -865,22 +872,54 @@ private fun PreviaFinal(modelo: FigurinhasViewModel, salvar: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = salvar) { Text(if (modelo.editando != null) "Salvar alterações" else "Salvar no pacote") } },
+        confirmButton = { TextButton(onClick = salvar) { Text(traduz(if (modelo.editando != null) "Salvar alterações" else "Salvar no pacote")) } },
         dismissButton = { TextButton(onClick = { modelo.exibindoPreviaFinal = false }) { Text(traduz("Ajustar mais")) } },
     )
+}
+
+/** Ao salvar uma figurinha reaberta: trocar a que está no pacote ou guardar outra, sem mexer na antiga. */
+@Composable
+private fun ComoSalvar(pacote: PacoteDeFigurinhas?, substituir: () -> Unit, nova: () -> Unit, fechar: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = fechar,
+        title = { Text(traduz("Como quer salvar?")) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OpcaoDeSalvar("Salvar como nova figurinha", traduz("A antiga continua como está."), nova)
+                OpcaoDeSalvar("Salvar em cima da antiga",
+                    if (pacote != null) traduz("Troca a figurinha em “{0}”. A versão antiga não volta.", pacote.nome)
+                    else traduz("Troca a figurinha no pacote. A versão antiga não volta."), substituir)
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = fechar) { Text(traduz("Cancelar")) } },
+    )
+}
+
+@Composable
+private fun OpcaoDeSalvar(titulo: String, detalhe: String, escolher: () -> Unit) {
+    OutlinedButton(onClick = escolher, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Text(traduz(titulo))
+            Text(detalhe, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 /** Para qual pacote vai a figurinha: um que já existe (do mesmo tipo e com espaço) ou um novo. */
 @Composable
 private fun EscolherPacote(modelo: FigurinhasViewModel, fechar: () -> Unit) {
     val compativeis = remember { modelo.pacotesCompativeis() }
-    var escolhido by remember { mutableStateOf(compativeis.firstOrNull()) }
+    // Reeditando, a nova começa no mesmo pacote da antiga (se ainda couber).
+    val atual = remember { modelo.pacoteEmEdicao }
+    var escolhido by remember { mutableStateOf(compativeis.firstOrNull { it.id == atual?.id } ?: compativeis.firstOrNull()) }
     var nome by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = fechar,
-        title = { Text(traduz("Salvar no pacote")) },
+        title = { Text(traduz(if (atual != null) "Salvar como nova figurinha" else "Salvar no pacote")) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (atual?.cheio == true) Dica(traduz("“{0}” já tem {1} figurinhas, o máximo do WhatsApp. Escolha outro pacote.", atual.nome, Regras.MAXIMO.toString()))
                 compativeis.forEach { pacote ->
                     Row(Modifier.fillMaxWidth().clickable { escolhido = pacote }, verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = escolhido?.id == pacote.id, onClick = { escolhido = pacote })
@@ -897,7 +936,7 @@ private fun EscolherPacote(modelo: FigurinhasViewModel, fechar: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = { modelo.salvar(escolhido, nome); fechar() }, enabled = escolhido != null || nome.isNotBlank()) { Text(traduz("Salvar")) }
+            TextButton(onClick = { modelo.salvar(escolhido, nome, comoNova = atual != null); fechar() }, enabled = escolhido != null || nome.isNotBlank()) { Text(traduz("Salvar")) }
         },
         dismissButton = { TextButton(onClick = fechar) { Text(traduz("Cancelar")) } },
     )

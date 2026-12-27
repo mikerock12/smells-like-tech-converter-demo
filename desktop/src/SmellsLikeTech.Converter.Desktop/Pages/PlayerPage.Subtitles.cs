@@ -22,6 +22,8 @@ public sealed partial class PlayerPage
         public SubtitleTiming Timing = SubtitleTiming.None;
         /// <summary>Tradução local: exporta como "-traduzida".</summary>
         public bool Translated;
+        /// <summary>Ordem da legenda dentro do arquivo de vídeo, quando veio dele.</summary>
+        public int? Embedded;
     }
 
     private readonly SubtitleState?[] subtitles = new SubtitleState?[2];
@@ -74,6 +76,11 @@ public sealed partial class PlayerPage
         StopTranslation();
         subtitleTicker?.Stop();
         subtitles[0] = subtitles[1] = null;
+        subtitleLibrary.Clear();
+        subtitlesShown = true;
+        lastNotice = "";
+        noticeUntil = 0;
+        StageNotice.Visibility = Visibility.Collapsed;
         embedded = [];
         visibleCues = [];
         SubtitlePanel.Visibility = SubtitleTop.Visibility = SubtitleBottom.Visibility = Visibility.Collapsed;
@@ -154,14 +161,19 @@ public sealed partial class PlayerPage
     private async void OnUseEmbedded(object sender, RoutedEventArgs args)
     {
         var index = EmbeddedTracks.SelectedIndex;
-        if (activeFile is not { Path.Length: > 0 } file || index < 0 || index >= embedded.Count) return;
-        var track = embedded[index];
+        if (index < 0 || index >= embedded.Count) return;
+        await ExtractEmbeddedAsync(embedded[index], Slot);
+    }
+
+    private async Task ExtractEmbeddedAsync(EmbeddedSubtitle track, int slot)
+    {
+        if (activeFile is not { Path.Length: > 0 } file) return;
         if (!track.Text)
         {
             SubtitleStatus.Text = Linguagem.T("Legendas em imagem (PGS/VobSub) não viram texto sem OCR.");
             return;
         }
-        var (slot, selected) = (Slot, generation);
+        var selected = generation;
         subtitleWork?.Cancel();
         var work = subtitleWork = new CancellationTokenSource();
         UseEmbedded.IsEnabled = false;
@@ -171,8 +183,8 @@ public sealed partial class PlayerPage
             var bytes = await App.Services.EmbeddedSubtitles.ExtractAsync(file.Path, track,
                 Path.Combine(App.Services.Paths.Temp, "player-legendas"), work.Token);
             if (selected != generation) return;
-            var name = $"{file.DisplayName} · {EmbeddedTracks.SelectedItem}";
-            LoadSubtitle(slot, await Task.Run(() => PlayerSubtitles.Read(name, bytes)));
+            var name = $"{file.DisplayName} · {EmbeddedLabel(track)}";
+            LoadSubtitle(slot, await Task.Run(() => PlayerSubtitles.Read(name, bytes)), track.Order);
         }
         catch (OperationCanceledException) { }
         catch (Exception error) when (error is not OutOfMemoryException)
@@ -210,9 +222,11 @@ public sealed partial class PlayerPage
         }
     }
 
-    private void LoadSubtitle(int slot, PlayerSubtitles.Track track)
+    private void LoadSubtitle(int slot, PlayerSubtitles.Track track, int? order = null)
     {
-        subtitles[slot] = new SubtitleState { Name = track.Name, Cues = [.. track.Cues] };
+        RememberSubtitles();
+        subtitles[slot] = new SubtitleState { Name = track.Name, Cues = [.. track.Cues], Embedded = order };
+        subtitlesShown = true;
         SubtitleSlot.SelectedIndex = slot;
         SubtitleStatus.Text = $"{track.Name} · {track.Cues.Count} {Linguagem.T("trechos")}";
         RefreshSubtitleEditor();
@@ -221,6 +235,7 @@ public sealed partial class PlayerPage
 
     private void OnRemoveSubtitle(object sender, RoutedEventArgs args)
     {
+        if (subtitles[Slot] is { } removed) subtitleLibrary.Remove(removed);
         subtitles[Slot] = null;
         SubtitleStatus.Text = "";
         RefreshSubtitleEditor();
@@ -387,7 +402,7 @@ public sealed partial class PlayerPage
 
         void Show(SubtitleState? state, Border border, TextBlock text)
         {
-            var visible = state is null ? [] : PlayerSubtitles.Active(state.Cues, state.Timing, time);
+            var visible = state is null || !subtitlesShown ? [] : PlayerSubtitles.Active(state.Cues, state.Timing, time);
             var value = string.Join("\n", visible.Select(cue => cue.Text));
             if (text.Text != value) text.Text = value;
             border.Visibility = value.Length == 0 ? Visibility.Collapsed : Visibility.Visible;

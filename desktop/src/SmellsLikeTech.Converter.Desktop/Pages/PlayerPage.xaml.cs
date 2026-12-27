@@ -90,6 +90,7 @@ public sealed partial class PlayerPage : Page
         Technical.LocalMetrics = localMetrics;
         Technical.OpenFile = async file => { Add([file]); Queue.SelectedItem = file; await Task.CompletedTask; };
         InitializePlatformUx();
+        InitializeTransport();
         InitializeWindowChrome();
         Status.Text = Linguagem.T("Abra ou arraste seus arquivos");
     }
@@ -224,6 +225,8 @@ public sealed partial class PlayerPage : Page
         Status.Text = file.Name;
         try
         {
+            await PreviewMedia.SettledAsync();
+            if (selected != generation) return;
             using var stream = await file.OpenReadAsync();
             if (slt_player_abi() != 1) throw new InvalidOperationException("Player ABI");
             var bytes = new byte[(int)Math.Min((ulong)ProbeLimit, stream.Size)];
@@ -342,7 +345,7 @@ public sealed partial class PlayerPage : Page
     private void OpenMedia(StorageFile file, int selected, bool audioOnly, bool playAfterOpen, PlayerFfmpegMedia? reserve = null)
     {
         standardIsVideo = !audioOnly;
-        Media.Visibility = PlaybackOptions.Visibility = Visibility.Visible;
+        Media.Visibility = Visibility.Visible;
         AudioMode.Visibility = file.Path.Length != 0 ? Visibility.Visible : Visibility.Collapsed;
         OnlyAudioMode.Visibility = !audioOnly && file.Path.Length != 0 ? Visibility.Visible : Visibility.Collapsed;
         AudioMode.Content = Linguagem.T("Usar áudio avançado");
@@ -387,6 +390,7 @@ public sealed partial class PlayerPage : Page
                 standardIsVideo = false;
                 EditVideo.Visibility = Visibility.Collapsed;
                 if (file.Path.Length != 0) EditMusic.Visibility = Visibility.Visible;
+                HideSubtitles();
             }
             session.Command(PlaybackEvent.Ready, playback.NaturalDuration.Ticks / 10);
             AudioMode.IsEnabled = OnlyAudioMode.IsEnabled = file.Path.Length != 0 && !playback.IsProtected &&
@@ -405,7 +409,7 @@ public sealed partial class PlayerPage : Page
             localMetrics.FinishSeek();
             session.Command(PlaybackEvent.Clock, playback.Position.Ticks / 10);
             var size = file.Path.Length > 0 && File.Exists(file.Path) ? (ulong)new FileInfo(file.Path).Length : 0;
-            localMetrics.Update(0, (ulong)Math.Max(0, (1 - playback.BufferingProgress) * size), (ulong)GC.GetTotalMemory(false), false);
+            localMetrics.Update(0, (ulong)Math.Max(0, (1 - Buffered(playback)) * size), (ulong)GC.GetTotalMemory(false), false);
         });
         player.MediaFailed += (_, _) => Ui(() =>
         {
@@ -428,6 +432,7 @@ public sealed partial class PlayerPage : Page
         player.Source = item;
         AttachPlaybackItemForHandoff(item);
         if (!audioOnly) ShowSubtitles(file, selected);
+        RefreshStage();
         // Um decodificador do Windows que não responde não prende o Player: passa ao FFmpeg.
         if (reserve is null && file.Path.Length != 0) _ = WatchOpenAsync();
         async Task WatchOpenAsync()
@@ -438,12 +443,12 @@ public sealed partial class PlayerPage : Page
     }
 
     /// <summary>Troca a mídia aberta pelo núcleo de reserva do FFmpeg, mantendo a fila e a aba.</summary>
-    private async Task OpenWithFfmpegAsync(StorageFile file, int selected, bool playAfterOpen)
+    private async Task OpenWithFfmpegAsync(StorageFile file, int selected, bool playAfterOpen, int audioTrack = 0)
     {
         if (ffmpegMedia is not null || selected != generation) return;
         Status.Text = Linguagem.T("Abrindo com o FFmpeg…");
         PlayerFfmpegMedia? reserve = null;
-        try { reserve = await PlayerFfmpegMedia.OpenAsync(file.Path, 0, CancellationToken.None); }
+        try { reserve = await PlayerFfmpegMedia.OpenAsync(file.Path, audioTrack, CancellationToken.None); }
         catch (Exception error) when (error is not OutOfMemoryException) { App.Services.Log.Error("player_ffmpeg", file.Name, error); }
         if (selected != generation || ffmpegMedia is not null)
         {
@@ -458,7 +463,11 @@ public sealed partial class PlayerPage : Page
             return;
         }
         ClosePlayback();
-        if (player is { } previous) PreviewMedia.Close(Media, previous);
+        if (player is { } previous)
+        {
+            PreviewMedia.Close(Media, previous, mediaSource);
+            mediaSource = null;
+        }
         player = null;
         activePlaybackItem = null;
         transport?.Command(PlaybackEvent.Close);
@@ -466,6 +475,12 @@ public sealed partial class PlayerPage : Page
         transport = null;
         mediaSource?.Dispose();
         mediaSource = null;
+        await PreviewMedia.SettledAsync();
+        if (selected != generation || player is not null)
+        {
+            reserve.Dispose();
+            return;
+        }
         OpenMedia(file, selected, !reserve.Info.HasVideo, playAfterOpen, reserve);
         EditVideo.Visibility = reserve.Info.HasVideo ? Visibility.Visible : Visibility.Collapsed;
         EditMusic.Visibility = reserve.Info.HasVideo ? Visibility.Collapsed : Visibility.Visible;
@@ -476,6 +491,13 @@ public sealed partial class PlayerPage : Page
     /// encerrava o processo sem passar por Application.UnhandledException (0xc000027b).
     /// </summary>
     private bool Ui(Action action) => DispatcherQueue.TryEnqueue(() => Guard(action));
+
+    /// <summary>Quanto já foi lido, de 0 a 1. Alguns formatos locais (FLAC, por exemplo) não têm essa medida e o Windows lança uma exceção.</summary>
+    private static double Buffered(MediaPlaybackSession session)
+    {
+        try { return session.BufferingProgress; }
+        catch (Exception error) when (error is InvalidCastException or COMException) { return 1; }
+    }
 
     /// <summary>O mesmo para os tiques dos relógios da página.</summary>
     private static void Guard(Action action)
@@ -879,6 +901,8 @@ public sealed partial class PlayerPage : Page
     private void OnUnload(object sender, RoutedEventArgs args)
     {
         SavePlayerSession();
+        if (fullScreen) SetFullScreen(false);
+        ShowControls();
         Close();
         if (printManager is not null) printManager.PrintTaskRequested -= OnPrintTaskRequested;
         printManager = null;
@@ -903,9 +927,14 @@ public sealed partial class PlayerPage : Page
         ClosePlayback();
         CloseAdvancedAudio();
         HideSubtitles();
-        if (player is { } previous) PreviewMedia.Close(Media, previous);
+        if (player is { } previous)
+        {
+            PreviewMedia.Close(Media, previous, mediaSource);
+            mediaSource = null;
+        }
         player = null;
         activePlaybackItem = null;
+        RefreshStage();
         HandoffBar.SetMediaMode(false);
         transport?.Command(PlaybackEvent.Close);
         transport?.Dispose();

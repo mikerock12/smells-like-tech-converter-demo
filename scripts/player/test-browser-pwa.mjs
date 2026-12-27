@@ -86,6 +86,12 @@ async function runSuite(name, launcher, launchOpts, runAxe) {
     const bodyBgBefore = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     await page.locator("summary", { hasText: "Aparência e atalhos" }).click();
     const presetSelect = page.getByRole("combobox", { name: "Predefinição de tema" });
+    // Uma escolha feita antes de a página ficar interativa se perde: a primeira espera isso acontecer.
+    const theme = page.locator("main.slt-player");
+    for (let attempt = 0; attempt < 20 && await theme.getAttribute("data-player-theme") !== "cinema"; attempt++) {
+      await presetSelect.selectOption("cinema");
+      await page.waitForTimeout(500);
+    }
     for (const preset of ["obsidian", "cinema", "light", "high-contrast"]) {
       await presetSelect.selectOption(preset);
       const attr = await page.locator("main.slt-player").getAttribute("data-player-theme");

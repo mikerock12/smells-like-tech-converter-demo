@@ -1,5 +1,6 @@
 package br.com.smellsliketech.converter.figurinhas
 
+import br.com.smellsliketech.converter.traduz
 import br.com.smellsliketech.converter.conversao.Repeticoes
 import android.app.Application
 import android.graphics.Bitmap
@@ -513,7 +514,7 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
         }
     var emojis by mutableStateOf(listOf(Pacotes.EMOJI_PADRAO))
 
-    /** A figurinha do pacote reaberta no editor (pacote, arquivo): salvar troca essa em vez de acrescentar. */
+    /** A figurinha do pacote reaberta no editor (pacote, arquivo): salvar pode trocar essa ou criar outra. */
     var editando by mutableStateOf<Pair<String, String>?>(null)
         private set
 
@@ -1260,11 +1261,15 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
 
     fun pacotesCompativeis(): List<PacoteDeFigurinhas> = lista.filter { it.animado == saiAnimada && !it.cheio }
 
+    /** O pacote da figurinha reaberta no editor. */
+    val pacoteEmEdicao: PacoteDeFigurinhas? get() = editando?.let { (id, _) -> lista.firstOrNull { it.id == id } }
+
     /**
      * Gera a figurinha (estática ou animada) e põe no pacote escolhido, ou num novo com
-     * `nomeDoNovo`. No fim abre o pacote, pronto para ir ao WhatsApp.
+     * `nomeDoNovo`. No fim abre o pacote, pronto para ir ao WhatsApp. Reeditando, troca a
+     * figurinha aberta; com `comoNova`, acrescenta outra e a aberta fica como estava.
      */
-    fun salvar(destino: PacoteDeFigurinhas?, nomeDoNovo: String) {
+    fun salvar(destino: PacoteDeFigurinhas?, nomeDoNovo: String, comoNova: Boolean = false) {
         if (origem == null) return
         if (gravandoSom || trabalhandoNoSom != null) {
             aviso = "Termine a gravação ou aguarde o áudio antes de salvar."
@@ -1300,7 +1305,8 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
                         ?: throw ErroDeConversao("Escolha o som de novo.")
                     editorDeSom.exportar(bruto, trecho, if (saiAnimada) laco else null)
                 }
-                val alvo = editando
+                val alvo = editando.takeUnless { comoNova }
+                val copiaDeOutra = comoNova && editando != null
                 val (atualizado, arquivo) = if (alvo != null) {
                     val pacote = pacotes.ler(alvo.first) ?: throw ErroDeConversao("O pacote desta figurinha não existe mais.")
                     val figurinha = pacote.figurinhas.firstOrNull { it.arquivo == alvo.second } ?: throw ErroDeConversao("A figurinha saiu do pacote.")
@@ -1322,7 +1328,8 @@ class FigurinhasViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) 
                 pacoteAberto = atualizado
                 fecharEditor()
                 aviso = (if (projeto.isFailure) "Figurinha salva, mas não foi possível guardar a edição para reabrir."
-                else if (alvo != null) "Figurinha atualizada em “${atualizado.nome}”."
+                else if (alvo != null) traduz("Figurinha atualizada em “{0}”.", atualizado.nome)
+                else if (copiaDeOutra) traduz("Figurinha nova salva em “{0}”. A antiga continua como estava.", atualizado.nome)
                 else if (atualizado.prontoParaWhatsApp) "Figurinha salva em “${atualizado.nome}”."
                 else "Figurinha salva. ${if (atualizado.faltam == 1) "Falta" else "Faltam"} ${atualizado.faltam} para o WhatsApp aceitar o pacote (mínimo ${Regras.MINIMO}).") +
                     (encurtada?.let {

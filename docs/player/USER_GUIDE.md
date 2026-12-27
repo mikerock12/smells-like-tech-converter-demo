@@ -19,6 +19,12 @@ do arquivo. Permite trocar a trilha e ajustar a velocidade de 0,25× a 4×.
 decodificador, tente o modo padrão ou converta uma cópia. A reprodução offline exige
 que os recursos tenham sido carregados antes de desconectar.
 
+## Barra de reprodução
+
+Os botões **Faixa de áudio**, **Legendas**, **Velocidade** e **Tela cheia** ficam ao lado da barra de busca,
+também em tela cheia. Em **Legendas** você liga a legenda do arquivo, acrescenta uma segunda, abre um arquivo
+ou vai a **Mais opções de legenda**. Ao tocar música, o espectro aparece sozinho.
+
 ## Legendas
 
 Abra uma legenda externa ou selecione uma trilha de texto disponível no arquivo.

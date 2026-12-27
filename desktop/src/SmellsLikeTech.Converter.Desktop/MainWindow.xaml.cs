@@ -921,4 +921,12 @@ public sealed partial class MainWindow : Window
 
         await App.ShutdownAsync();
     }
+
+    /// <summary>Tela cheia do Player: a navegação e a barra de título saem da frente do vídeo.</summary>
+    internal void SetPlayerFullScreen(bool value)
+    {
+        Navigation.IsPaneVisible = !value;
+        AppTitleBar.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+        RootGrid.RowDefinitions[0].Height = new GridLength(value ? 0 : 52);
+    }
 }

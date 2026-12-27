@@ -26,17 +26,22 @@ internal object ReservaDoFfmpegNoPlayer {
         .firstOrNull { "Stream #" in it && "$tipo:" in it && "attached pic" !in it }
         ?.substringAfter("$tipo:")?.trim()?.split(' ', ',', '(')?.firstOrNull()?.lowercase()?.takeIf { it.isNotEmpty() }
 
+    /** Os codecs de todas as trilhas de áudio, na ordem do arquivo. */
+    internal fun codecsDeAudio(saida: String): List<String?> = saida.lines().filter { "Stream #" in it && "Audio:" in it }.map { codec(it, "Audio") }
+
     /** Os argumentos do FFmpeg para a cópia tocável. `recodificar` ignora o que o aparelho diz decodificar. */
     internal fun argumentos(entrada: String, saida: String, descricao: String, recodificar: Boolean): List<String> {
         val sondagem = Sondagem.ler(descricao)
         val video = codec(descricao, "Video")
-        val audio = codec(descricao, "Audio")
+        // Todas as faixas vão para a cópia, para o menu de áudio continuar completo.
+        val audios = codecsDeAudio(descricao).flatMapIndexed { i, codec ->
+            if (!recodificar && codec in AUDIO_DO_ANDROID) listOf("-c:a:$i", "copy") else listOf("-c:a:$i", "aac", "-b:a:$i", "192k")
+        }
         val base = listOf("-hide_banner", "-nostdin", "-y", "-progress", "pipe:1", "-nostats", "-i", entrada)
         val trilhas = if (sondagem.temVideo) {
-            listOf("-map", "0:V:0", "-map", "0:a:0?", "-sn", "-dn") +
+            listOf("-map", "0:V:0", "-map", "0:a?", "-sn", "-dn") +
                 (if (!recodificar && video in VIDEO_DO_ANDROID) listOf("-c:v", "copy")
-                else listOf("-c:v", "mpeg4", "-q:v", "2", "-pix_fmt", "yuv420p")) +
-                (if (!recodificar && audio in AUDIO_DO_ANDROID) listOf("-c:a", "copy") else listOf("-c:a", "aac", "-b:a", "192k"))
+                else listOf("-c:v", "mpeg4", "-q:v", "2", "-pix_fmt", "yuv420p")) + audios
         } else {
             listOf("-map", "0:a:0", "-vn", "-sn", "-dn", "-c:a", "flac")
         }

@@ -111,13 +111,9 @@ internal fun ControlesDeReproducao(fonte: Fonte, atual: EstadoDoPlayer, servico:
         OutlinedButton(enabled = pronta, onClick = { servico?.quadro(-1) }) { Text(traduz("Quadro anterior")) }
         OutlinedButton(enabled = pronta, onClick = { servico?.quadro(1) }) { Text(traduz("Próximo quadro")) }
     }
-    for ((tipo, nome) in listOf(MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO to "Trilha de áudio",
-        MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_VIDEO to "Trilha de vídeo")) {
-        val faixas = atual.faixas.filter { it.tipo == tipo }
-        if (faixas.size > 1) EscolherNoPlayer(traduz(nome), pronta, faixas, {
-            "${it.indice + 1} · ${it.idioma}"
-        }) { servico?.selecionarFaixa(it) }
-    }
+    // A faixa de áudio e as legendas se escolhem ao lado da barra de busca (MenusDoPlayer.kt).
+    val faixas = atual.faixas.filter { it.tipo == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_VIDEO }
+    if (faixas.size > 1) EscolherNoPlayer(traduz("Trilha de vídeo"), pronta, faixas, { "${it.indice + 1} · ${it.idioma}" }) { servico?.selecionarFaixa(it) }
     if (atual.tecnica.isNotEmpty()) Text(atual.tecnica)
 }
 

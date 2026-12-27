@@ -104,9 +104,9 @@ class PlayerAbasRuntimeTest {
         campo(traduz("Texto"))?.performAction(AccessibilityNodeInfo.ACTION_CLEAR_FOCUS)
     }
 
-    private fun textos() = raiz()?.let { raiz -> nos(raiz).mapNotNull { it.text?.toString() }.toList() }.orEmpty()
+    private fun textos() = raiz()?.let { raiz -> nos(raiz).mapNotNull { (it.text ?: it.contentDescription)?.toString() }.toList() }.orEmpty()
 
-    private fun tocar(rotulo: String) = clicar { it.text?.toString()?.startsWith(rotulo) == true }
+    private fun tocar(rotulo: String) = clicar { (it.text ?: it.contentDescription)?.toString()?.startsWith(rotulo) == true }
 
     /** Toca um item da fileira de abas, que rola na horizontal: percorre a fileira até o alvo aparecer. */
     private fun tocarNaFileira(filtro: (AccessibilityNodeInfo) -> Boolean) {

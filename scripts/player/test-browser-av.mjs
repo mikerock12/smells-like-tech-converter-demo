@@ -11,8 +11,8 @@ const originalBytes = await readFile(mediaPath);
 
 for (const driver of [chromium, firefox].filter((kind) => !process.env.SLT_PLAYER_BROWSER || kind.name() === process.env.SLT_PLAYER_BROWSER)) {
   const browser = await driver.launch({ headless: true, ...(driver.name() === "chromium" ? {
-    channel: process.env.SLT_PLAYER_CHROMIUM_CHANNEL ?? "chromium", chromiumSandbox: true,
-  } : {}) });
+    channel: process.env.SLT_PLAYER_CHROMIUM_CHANNEL ?? "chromium", chromiumSandbox: true, args: ["--mute-audio"],
+  } : { firefoxUserPrefs: { "media.volume_scale": "0.0", "media.autoplay.default": 0 } }) });
   try {
     const page = await browser.newPage({ locale: "pt-BR", acceptDownloads: true, viewport: { width: 1280, height: 860 } });
     const errors = [];
@@ -28,6 +28,10 @@ for (const driver of [chromium, firefox].filter((kind) => !process.env.SLT_PLAYE
       assert.ok(chooser, "O seletor de arquivos não respondeu.");
       await chooser.setFiles(path);
       await page.waitForFunction((seconds) => document.querySelector("video")?.duration >= seconds, minimumDuration);
+      // A mídia começa sozinha ao abrir; o ensaio parte sempre dela pausada.
+      const pausar = page.getByRole("button", { name: "Pausar", exact: true });
+      if (await pausar.waitFor({ timeout: 3000 }).then(() => true, () => false)) await pausar.click();
+      await page.getByRole("button", { name: "Reproduzir", exact: true }).waitFor();
     }
     await open();
     const details = page.getByText("Controles avançados", { exact: true });
@@ -44,7 +48,7 @@ for (const driver of [chromium, firefox].filter((kind) => !process.env.SLT_PLAYE
     });
     await page.getByRole("button", { name: "Adicionar marcador" }).click();
     await page.getByLabel("Intervalo de avanço e retrocesso").selectOption("5");
-    await page.getByRole("button", { name: "−5 s" }).click();
+    await page.getByRole("button", { name: "Voltar 5 s" }).click();
     await page.getByRole("button", { name: "Ir ao marcador 0:02" }).click();
     await page.waitForFunction(() => document.querySelector("video")?.currentTime === 2);
     await page.getByRole("button", { name: "Prévia da posição" }).click();
@@ -79,12 +83,13 @@ for (const driver of [chromium, firefox].filter((kind) => !process.env.SLT_PLAYE
     await page.getByLabel("Ocultar cursor").check();
     assert.equal(await page.locator(".slt-viewer").evaluate((viewer) => getComputedStyle(viewer).cursor), "none");
     await page.getByRole("button", { name: "Tela cheia", exact: true }).click();
-    await page.waitForFunction(() => document.fullscreenElement?.classList.contains("slt-viewer"));
+    await page.waitForFunction(() => document.fullscreenElement?.classList.contains("slt-playback"));
     await page.evaluate(() => document.exitFullscreen());
 
     await page.getByRole("button", { name: "Fechar arquivo" }).click();
     await open();
-    await page.waitForFunction(() => document.querySelector("video")?.currentTime === 2);
+    // Retomou do segundo 2, onde estava ao fechar, e andou um pouco até a pausa.
+    await page.waitForFunction(() => { const at = document.querySelector("video")?.currentTime; return at >= 2 && at < 4.5; });
     await details.click();
     await page.getByRole("button", { name: "Ir ao marcador 0:02" }).waitFor();
 
@@ -149,16 +154,16 @@ for (const driver of [chromium, firefox].filter((kind) => !process.env.SLT_PLAYE
     await chapters.selectOption("2");
     await page.waitForFunction(() => document.querySelector("video")?.currentTime === 2);
     await page.getByRole("button", { name: "Usar decodificação avançada" }).click();
-    const display = page.locator(".slt-viewer canvas");
+    const display = page.locator(".slt-viewer canvas[data-frames]");
     await display.waitFor({ state: "visible" });
     await page.waitForFunction(() => {
-      const frame = document.querySelector(".slt-viewer canvas");
+      const frame = document.querySelector(".slt-viewer canvas[data-frames]");
       return frame?.width === 320 && frame.height === 180;
     });
     for (const name of ["Próximo quadro", "Quadro anterior"]) {
       const before = Number(await display.getAttribute("data-frames"));
       await page.getByRole("button", { name, exact: true }).click();
-      await page.waitForFunction((count) => Number(document.querySelector(".slt-viewer canvas")?.dataset.frames) > count, before);
+      await page.waitForFunction((count) => Number(document.querySelector(".slt-viewer canvas[data-frames]")?.dataset.frames) > count, before);
     }
     await page.getByLabel("Ouvir só o áudio", { exact: true }).check();
     await display.waitFor({ state: "hidden" });
@@ -204,8 +209,8 @@ for (const driver of [chromium, firefox].filter((kind) => !process.env.SLT_PLAYE
       assert.match(fields, /bt2020/i);
       assert.match(fields, /Faixa limitada/i);
       await page.getByRole("button", { name: "Reproduzir", exact: true }).click();
-      await page.waitForFunction(() => Number(document.querySelector(".slt-viewer canvas")?.dataset.frames) >= 3);
-      const ramp = await page.locator(".slt-viewer canvas").evaluate((rendered) => {
+      await page.waitForFunction(() => Number(document.querySelector(".slt-viewer canvas[data-frames]")?.dataset.frames) >= 3);
+      const ramp = await page.locator(".slt-viewer canvas[data-frames]").evaluate((rendered) => {
         const context = rendered.getContext("2d");
         return [.05, .3, .6, .9].map((part) => context.getImageData(Math.floor(part * rendered.width), Math.floor(rendered.height / 2), 1, 1).data[0]);
       });

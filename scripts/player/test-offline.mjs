@@ -21,7 +21,7 @@ await new Promise((resolve, reject) => { proxy.once("error", reject); proxy.list
 const address = `http://127.0.0.1:${proxy.address().port}`;
 const stopProxy = () => new Promise((resolve) => { proxy.close(resolve); proxy.closeAllConnections(); });
 try {
-  const browser = await chromium.launch({ headless: true, chromiumSandbox: true, channel: process.env.SLT_PLAYER_CHROMIUM_CHANNEL ?? "chromium" });
+  const browser = await chromium.launch({ headless: true, chromiumSandbox: true, args: ["--mute-audio"], channel: process.env.SLT_PLAYER_CHROMIUM_CHANNEL ?? "chromium" });
   try {
     const page = await browser.newPage({ locale: "pt-BR" });
     await page.goto(`${address}/player`);
@@ -43,7 +43,9 @@ try {
     const play = async (picker) => {
       await picker.setFiles({ name: "offline.webm", mimeType: "video/webm", buffer: file });
       try {
-        await page.getByRole("button", { name: "Reproduzir" }).click({ timeout: 10000 });
+        // A mídia começa sozinha ao abrir; sem isso, toca pelo botão.
+        if (!await page.getByRole("button", { name: "Pausar", exact: true }).waitFor({ timeout: 4000 }).then(() => true, () => false))
+          await page.getByRole("button", { name: "Reproduzir", exact: true }).click({ timeout: 10000 });
         await page.waitForFunction(() => document.querySelector("video")?.currentTime > .1);
       } catch (error) {
         console.error(await page.locator("main.slt-player").innerText());

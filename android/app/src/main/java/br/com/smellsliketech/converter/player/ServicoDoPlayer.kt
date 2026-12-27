@@ -86,6 +86,8 @@ internal data class EstadoDoPlayer(
     val fimAb: Int? = null,
     val marcadores: List<Int> = emptyList(),
     val faixas: List<FaixaDeReproducao> = emptyList(),
+    /** O `indice` da faixa de áudio que está tocando; −1 enquanto o motor não disse. */
+    val faixaDeAudio: Int = -1,
     val fps: Int = 0,
     val tecnica: String = "",
     val terminou: Boolean = false,
@@ -296,7 +298,7 @@ internal class ServicoDoPlayer : Service() {
                 metadados?.getString(MediaPlayer.MetricsConstants.MIME_TYPE_AUDIO),
             ).distinct().ifEmpty { mime }
             estadoAtual.value = estadoAtual.value.copy(carregando = false, bytesPreparados = null, pronto = true,
-                duracao = duracao.coerceAtLeast(0), faixas = faixas, fps = fps, alturaDoVideo = altura, marcadores = memoria.marcadores(fonte.uri),
+                duracao = duracao.coerceAtLeast(0), faixas = faixas, faixaDeAudio = faixaTocando(it), fps = fps, alturaDoVideo = altura, marcadores = memoria.marcadores(fonte.uri),
                 tecnica = (listOfNotNull(if (largura > 0 && altura > 0) "$largura × $altura" else null) + codecs + listOfNotNull(if (fps > 0) "$fps fps" else null)).joinToString(" · "))
             val posicao = memoria.posicao(fonte.uri)
             if (posicao in 1 until duracao) buscar(posicao.toLong())
@@ -402,6 +404,9 @@ internal class ServicoDoPlayer : Service() {
         runCatching { motor?.setSurface(superficie); nucleo?.player?.setVideoSurface(superficie) }
     }
 
+    private fun faixaTocando(media: MediaPlayer) =
+        runCatching { media.getSelectedTrack(MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO) }.getOrDefault(-1)
+
     fun trilhasDeAudio(): List<Pair<String, String>> = runCatching {
         val infos = motor?.trackInfo.orEmpty()
         infos.mapIndexedNotNull { indice, info ->
@@ -414,7 +419,7 @@ internal class ServicoDoPlayer : Service() {
 
     fun selecionarTrilhaDeAudio(id: String) {
         val indice = id.removePrefix("track-audio-").toIntOrNull() ?: return
-        runCatching { motor?.selectTrack(indice) }
+        runCatching { motor?.let { it.selectTrack(indice); estadoAtual.value = estadoAtual.value.copy(faixaDeAudio = indice) } }
     }
 
     fun reproduzir() {
@@ -652,8 +657,11 @@ internal class ServicoDoPlayer : Service() {
     fun selecionarFaixa(faixa: FaixaDeReproducao) {
         runCatching {
             val avancado = nucleo?.player
-            if (avancado == null) motor?.selectTrack(faixa.indice)
-            else {
+            if (avancado == null) {
+                motor?.selectTrack(faixa.indice) ?: return
+                if (faixa.tipo == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO)
+                    estadoAtual.value = estadoAtual.value.copy(faixaDeAudio = motor?.let(::faixaTocando)?.takeIf { it >= 0 } ?: faixa.indice)
+            } else {
                 val escolha = trilhasDoNucleo(avancado.currentTracks).getOrNull(faixa.indice) ?: return
                 avancado.trackSelectionParameters = avancado.trackSelectionParameters.buildUpon()
                     .setOverrideForType(TrackSelectionOverride(escolha.first.mediaTrackGroup, escolha.second)).build()
@@ -811,6 +819,7 @@ internal class ServicoDoPlayer : Service() {
             val formato = grupo.getTrackFormat(posicao)
             FaixaDeReproducao(indice, tipo, formato.language ?: "und", formato.sampleMimeType)
         }
+        val audio = opcoes.indexOfFirst { (grupo, posicao) -> grupo.type == C.TRACK_TYPE_AUDIO && grupo.isTrackSelected(posicao) }
         val video = opcoes.firstOrNull { (grupo, posicao) -> grupo.type == C.TRACK_TYPE_VIDEO && grupo.isTrackSelected(posicao) }
             ?.let { (grupo, posicao) -> grupo.getTrackFormat(posicao) }
         val tecnica = opcoes.filter { (grupo, posicao) -> grupo.isTrackSelected(posicao) }
@@ -839,7 +848,7 @@ internal class ServicoDoPlayer : Service() {
             }?.let(tecnica::add)
             if (transferencia != null && Build.VERSION.SDK_INT >= 33) tecnica.add(traduz("Saída TextureView em SDR"))
         }
-        estadoAtual.value = estadoAtual.value.copy(faixas = faixas, tecnica = tecnica.joinToString(" · "),
+        estadoAtual.value = estadoAtual.value.copy(faixas = faixas, faixaDeAudio = audio, tecnica = tecnica.joinToString(" · "),
             fps = video?.frameRate?.toInt()?.coerceAtLeast(0) ?: estadoAtual.value.fps)
     }
 

@@ -108,7 +108,7 @@ internal sealed class PlayerPcmSource : IDisposable
     /// A Media Foundation primeiro, por ser leve e ter os decodificadores do Windows; o que ela
     /// recusa, ou entrega num formato que o processador não aceita, vai pelo FFmpeg.
     /// </summary>
-    private static WaveStream OpenReader(string path, int track)
+    internal static WaveStream OpenReader(string path, int track)
     {
         WaveStream? windows = null;
         try
@@ -280,6 +280,7 @@ internal sealed class PlayerAdvancedAudio : IPlayerProcessedAudio
     private readonly PcmQueue queue;
     private readonly CancellationTokenSource stop;
     private readonly PlayerTempoSettings settings;
+    private readonly Timer clock;
     private long renderedPosition;
     private Exception? failure;
     private int closed;
@@ -305,6 +306,8 @@ internal sealed class PlayerAdvancedAudio : IPlayerProcessedAudio
         {
             if (args.Exception is { } error) Volatile.Write(ref failure, error);
         };
+        // Os objetos do WASAPI são da thread que os criou: lidos pela tela, eles falham. O relógio lê fora dela.
+        clock = new Timer(_ => ReadClock(), null, 30, 30);
     }
 
     public static Task<PlayerAdvancedAudio> OpenAsync(string path, TimeSpan start, PlayerTempoSettings settings,
@@ -356,7 +359,8 @@ internal sealed class PlayerAdvancedAudio : IPlayerProcessedAudio
     public bool IsPlaying => output.PlaybackState == PlaybackState.Playing;
     public bool IsEnded => queue.Completed && queue.Available == 0 && output.PlaybackState == PlaybackState.Stopped;
     public Exception? Failure => Volatile.Read(ref failure);
-    public float Volume { get => output.Volume; set => output.Volume = value; }
+    /// <summary>Volume só do Player, aplicado ao PCM: o do WasapiOut mexe no volume geral do Windows.</summary>
+    public float Volume { get => queue.Gain; set => queue.Gain = Math.Clamp(value, 0, 1); }
     public PlayerSoundSettings Sound { set => Volatile.Write(ref sound, value); }
     public bool StereoEffectsAvailable { get; }
     public int ProcessRate => queue.WaveFormat.SampleRate;
@@ -372,24 +376,29 @@ internal sealed class PlayerAdvancedAudio : IPlayerProcessedAudio
         get
         {
             if (IsEnded && Failure is null) return Duration;
-            if (IsPlaying)
-            {
-                var seconds = output.GetPosition() / (double)output.OutputWaveFormat.AverageBytesPerSecond;
-                var silence = queue.Silence / (double)queue.WaveFormat.AverageBytesPerSecond;
-                var submitted = queue.Consumed / (double)queue.WaveFormat.AverageBytesPerSecond;
-                var time = Math.Clamp(seconds - silence, 0.0, submitted) * settings.Speed;
-                renderedPosition = Math.Max(renderedPosition, TimeSpan.FromSeconds(time).Ticks);
-            }
-            return TimeSpan.FromTicks(Math.Min(Duration.Ticks, Start.Ticks + renderedPosition));
+            return TimeSpan.FromTicks(Math.Min(Duration.Ticks, Start.Ticks + Interlocked.Read(ref renderedPosition)));
+        }
+    }
+
+    private void ReadClock()
+    {
+        if (Volatile.Read(ref closed) != 0 || !IsPlaying) return;
+        try
+        {
+            var seconds = output.GetPosition() / (double)output.OutputWaveFormat.AverageBytesPerSecond;
+            var silence = queue.Silence / (double)queue.WaveFormat.AverageBytesPerSecond;
+            var submitted = queue.Consumed / (double)queue.WaveFormat.AverageBytesPerSecond;
+            var ticks = TimeSpan.FromSeconds(Math.Clamp(seconds - silence, 0.0, submitted) * settings.Speed).Ticks;
+            if (ticks > Interlocked.Read(ref renderedPosition)) Interlocked.Exchange(ref renderedPosition, ticks);
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            if (Volatile.Read(ref closed) == 0) Volatile.Write(ref failure, error);
         }
     }
 
     public void Play() => output.Play();
-    public void Pause()
-    {
-        _ = Position;
-        output.Pause();
-    }
+    public void Pause() => output.Pause();
 
     private async Task ProduceAsync(PlayerPcmSource source, byte[] block, CancellationToken token)
     {
@@ -427,8 +436,16 @@ internal sealed class PlayerAdvancedAudio : IPlayerProcessedAudio
     {
         if (Interlocked.Exchange(ref closed, 1) != 0) return;
         stop.Cancel();
-        output.Dispose();
-        stop.Dispose();
+        queue.Gain = 0;
+        // Fechar a saída espera a thread do som: fora da tela, e depois da última leitura do relógio.
+        _ = Task.Run(() =>
+        {
+            using (var quiet = new ManualResetEvent(false))
+                if (clock.Dispose(quiet)) quiet.WaitOne(1000);
+            try { output.Dispose(); }
+            catch (Exception error) when (error is not OutOfMemoryException) { System.Diagnostics.Debug.WriteLine(error); }
+            stop.Dispose();
+        });
     }
 
     /// Only the decoder task writes. Only the WASAPI render callback reads.
@@ -439,7 +456,10 @@ internal sealed class PlayerAdvancedAudio : IPlayerProcessedAudio
         private long consumed;
         private long silence;
         private int completed;
+        private float gain = 1;
+        private float applied = 1;
         public WaveFormat WaveFormat { get; } = format;
+        public float Gain { get => Volatile.Read(ref gain); set => Volatile.Write(ref gain, value); }
         public long Available => Volatile.Read(ref written) - Volatile.Read(ref consumed);
         public long Space => ring.Length - Available;
         public long Consumed => Volatile.Read(ref consumed);
@@ -465,10 +485,21 @@ internal sealed class PlayerAdvancedAudio : IPlayerProcessedAudio
             Buffer.BlockCopy(ring, start, buffer, offset, first);
             if (first < bytes) Buffer.BlockCopy(ring, 0, buffer, offset + first, bytes - first);
             Volatile.Write(ref consumed, consumed + bytes);
+            ApplyGain(System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(buffer.AsSpan(offset, bytes)));
             if (atEnd || bytes == count) return bytes;
             Array.Clear(buffer, offset + bytes, count - bytes);
             Volatile.Write(ref silence, silence + count - bytes);
             return count;
+        }
+
+        /// O volume novo entra em rampa ao longo do bloco, sem estalo.
+        private void ApplyGain(Span<float> samples)
+        {
+            var target = Gain;
+            if (samples.Length == 0 || applied == 1 && target == 1) return;
+            var step = (target - applied) / samples.Length;
+            for (var i = 0; i < samples.Length; i++) samples[i] *= applied += step;
+            applied = target;
         }
     }
 }

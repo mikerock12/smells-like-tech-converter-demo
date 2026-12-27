@@ -19,8 +19,6 @@
             <ToggleButton x:Name="ShowSettings" Content="{i:Traducao Original='Mostrar configurações'}" IsChecked="True" Click="OnShowSettings" />
             <Button x:Name="ToStudio" Content="{i:Traducao Original='Editar no estúdio'}" Click="OnToStudio" Visibility="Collapsed" />
             <Button Content="{i:Traducao Original='Formatos do SLT Player'}" Click="OnDefaultApps" />
-            <Button x:Name="PlaybackOptions" Content="{i:Traducao Original='Controles avançados'}" Click="OnPlaybackOptions"
-                    Visibility="Collapsed" IsEnabled="False" />
             <Button x:Name="AudioMode" Content="{i:Traducao Original='Usar áudio avançado'}" Click="OnAudioMode"
                     Visibility="Collapsed" IsEnabled="False" />
             <Button x:Name="OnlyAudioMode" Content="{i:Traducao Original='Ouvir só o áudio'}" Click="OnOnlyAudioMode"
@@ -31,24 +29,13 @@
         <controls:PlayerTechnicalView x:Name="Technical" Grid.Row="1" Grid.Column="1" />
         <Border x:Name="StageBorder" Grid.Row="2" Background="#121217" CornerRadius="12">
             <Grid>
-                <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                <controls:PlayerVideoViewport x:Name="VideoViewport" SizeChanged="OnVideoViewportSizeChanged">
-                <MediaPlayerElement x:Name="Media" AreTransportControlsEnabled="True" Visibility="Collapsed" Stretch="Uniform">
-                    <MediaPlayerElement.TransportControls>
-                        <!-- Compacto: play, barra, volume e tela cheia na mesma linha, a tela cheia ao lado da barra. -->
-                        <MediaTransportControls IsCompact="True" IsPlaybackRateButtonVisible="True" IsPlaybackRateEnabled="True"
-                                                IsStopButtonVisible="True" IsStopEnabled="True"
-                                                IsSkipBackwardButtonVisible="True" IsSkipBackwardEnabled="True"
-                                                IsSkipForwardButtonVisible="True" IsSkipForwardEnabled="True"
-                                                IsZoomButtonVisible="False" />
-                    </MediaPlayerElement.TransportControls>
-                </MediaPlayerElement>
+                <!-- O palco, a barra de controles e os ajustes do áudio avançado. Na tela cheia a barra fica sobre o palco. -->
+                <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                <controls:PlayerVideoViewport x:Name="VideoViewport" Background="Transparent" SizeChanged="OnVideoViewportSizeChanged">
+                <MediaPlayerElement x:Name="Media" AreTransportControlsEnabled="False" Visibility="Collapsed" Stretch="Uniform" />
                 <Image x:Name="VideoFiltered" Visibility="Collapsed" IsHitTestVisible="False" />
                 </controls:PlayerVideoViewport>
-                <Button x:Name="VideoFilterPlay" Visibility="Collapsed" AutomationProperties.Name="{i:Traducao Original='Reproduzir'}"
-                        HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="16" Click="OnVideoFilterPlay">
-                    <FontIcon x:Name="VideoFilterGlyph" Glyph="&#xE768;" />
-                </Button>
+                <controls:PlayerAudioVisual x:Name="AudioVisual" Visibility="Collapsed" />
                 <Border x:Name="SubtitleTop" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="24,16,24,0" Padding="12,4"
                         Background="#C0000000" CornerRadius="6" Visibility="Collapsed" IsHitTestVisible="False">
                     <TextBlock x:Name="SubtitleTopText" Foreground="White" FontSize="20" TextAlignment="Center" TextWrapping="Wrap"
@@ -59,6 +46,12 @@
                     <TextBlock x:Name="SubtitleBottomText" Foreground="White" FontSize="22" TextAlignment="Center" TextWrapping="Wrap"
                                AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{i:Traducao Original='Legenda 1'}" />
                 </Border>
+                <Border x:Name="StageNotice" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="16" Padding="12,6" MaxWidth="460"
+                        Background="#C0000000" CornerRadius="6" Visibility="Collapsed" IsHitTestVisible="False">
+                    <TextBlock x:Name="StageNoticeText" Foreground="White" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                </Border>
+                <controls:PlayerTransportBar x:Name="TransportBar" Grid.Row="1" Background="#1A1A21" Visibility="Collapsed" Canvas.ZIndex="9"
+                        AutomationProperties.Name="{i:Traducao Original='Controles de reprodução'}" />
                 <Button x:Name="ExitFullScreen" Click="OnFullScreen" AutomationProperties.Name="{i:Traducao Original='Sair da tela cheia'}"
                         ToolTipService.ToolTip="{i:Traducao Original='Sair da tela cheia'}"
                         Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="16" Canvas.ZIndex="10"
@@ -118,57 +111,42 @@
                 </Grid>
                 <TextBox x:Name="PdfText" Visibility="Collapsed" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
                          AutomationProperties.Name="{i:Traducao Original='Texto da página'}" ScrollViewer.VerticalScrollBarVisibility="Auto" />
-                <ScrollViewer x:Name="AdvancedAudioPanel" Visibility="Collapsed" Padding="24">
-                    <StackPanel Spacing="16" MaxWidth="576" HorizontalAlignment="Left">
-                        <TextBlock x:Name="AudioClock" AutomationProperties.Name="{i:Traducao Original='Posição da reprodução'}" />
-                        <Button x:Name="SoundOptions" Content="{i:Traducao Original='Ajustes de áudio'}" Click="OnSoundSettings" />
-                        <TextBlock x:Name="AudioMeters" />
-                        <CheckBox Content="{i:Traducao Original='Visualizar áudio'}" Checked="VisualizeAudio" Unchecked="VisualizeAudio" />
-                        <controls:PlayerAudioVisual x:Name="AudioVisual" Visibility="Collapsed" />
-                        <ComboBox x:Name="AudioOutputRate" Header="{i:Traducao Original='Taxa PCM de saída'}" SelectedIndex="0">
-                            <ComboBoxItem Content="{i:Traducao Original='Taxa da fonte'}" />
-                            <ComboBoxItem Content="44,1 kHz" />
-                            <ComboBoxItem Content="48 kHz" />
-                            <ComboBoxItem Content="96 kHz" />
-                            <ComboBoxItem Content="192 kHz" />
-                        </ComboBox>
-                        <TextBlock x:Name="AudioRateInfo" />
-                        <ComboBox Header="{i:Traducao Original='Predefinição de reprodução'}" SelectionChanged="ChangeTempoPreset">
-                            <ComboBoxItem Content="{i:Traducao Original='Estudo musical'}" />
-                            <ComboBoxItem Content="{i:Traducao Original='Vocal'}" />
-                            <ComboBoxItem Content="{i:Traducao Original='Câmera lenta'}" />
-                            <ComboBoxItem Content="{i:Traducao Original='Podcast'}" />
-                            <ComboBoxItem Content="{i:Traducao Original='Fita'}" />
-                        </ComboBox>
-                        <NumberBox x:Name="AudioCents" Header="{i:Traducao Original='Centésimos de semitom'}"
-                                   Minimum="-50" Maximum="50" Value="0" SmallChange="1" SpinButtonPlacementMode="Inline" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Click="OnAudioStop" AutomationProperties.Name="{i:Traducao Original='Parar'}"
-                                    ToolTipService.ToolTip="{i:Traducao Original='Parar'}"><FontIcon Glyph="&#xE71A;" /></Button>
-                            <Button x:Name="AudioPlay" Click="OnAudioPlay" AutomationProperties.Name="{i:Traducao Original='Reproduzir'}"
-                                    Style="{StaticResource AccentButtonStyle}"><FontIcon x:Name="AudioPlayGlyph" Glyph="&#xE768;" /></Button>
-                            <Slider x:Name="AudioVolume" AutomationProperties.Name="{i:Traducao Original='Volume'}"
-                                    Width="140" Minimum="0" Maximum="1" Value="1" StepFrequency="0.01"
-                                    ValueChanged="OnAudioVolumeChanged" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <NumberBox x:Name="AudioPosition" Header="{i:Traducao Original='Posição (s)'}"
-                                       Minimum="0" Value="0" SmallChange="1" SpinButtonPlacementMode="Inline" />
-                            <Button Content="{i:Traducao Original='Ir para posição'}" Click="OnAudioSeek" VerticalAlignment="Bottom" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <NumberBox x:Name="AudioSpeed" Header="{i:Traducao Original='Velocidade'}" Minimum="0.25" Maximum="4"
+                <ScrollViewer x:Name="AdvancedAudioPanel" Grid.Row="2" Visibility="Collapsed" Padding="16" MaxHeight="240">
+                    <StackPanel Spacing="8">
+                        <controls:WrapRow Spacing="8">
+                            <Button x:Name="SoundOptions" Content="{i:Traducao Original='Ajustes de áudio'}" Click="OnSoundSettings" VerticalAlignment="Bottom" />
+                            <ComboBox Header="{i:Traducao Original='Predefinição de reprodução'}" SelectionChanged="ChangeTempoPreset" MinWidth="170" VerticalAlignment="Bottom">
+                                <ComboBoxItem Content="{i:Traducao Original='Estudo musical'}" />
+                                <ComboBoxItem Content="{i:Traducao Original='Vocal'}" />
+                                <ComboBoxItem Content="{i:Traducao Original='Câmera lenta'}" />
+                                <ComboBoxItem Content="{i:Traducao Original='Podcast'}" />
+                                <ComboBoxItem Content="{i:Traducao Original='Fita'}" />
+                            </ComboBox>
+                            <NumberBox x:Name="AudioSpeed" Header="{i:Traducao Original='Velocidade'}" Minimum="0.25" Maximum="4" VerticalAlignment="Bottom"
                                        Value="1" SmallChange="0.05" SpinButtonPlacementMode="Inline" />
-                            <ComboBox x:Name="AudioPitchMode" Header="{i:Traducao Original='Tonalidade'}" SelectedIndex="0"
+                            <ComboBox x:Name="AudioPitchMode" Header="{i:Traducao Original='Tonalidade'}" SelectedIndex="0" VerticalAlignment="Bottom"
                                       SelectionChanged="OnAudioPitchModeChanged">
                                 <ComboBoxItem Content="{i:Traducao Original='Manter tonalidade'}" />
                                 <ComboBoxItem Content="{i:Traducao Original='Acompanhar velocidade'}" />
                                 <ComboBoxItem Content="{i:Traducao Original='Independente'}" />
                             </ComboBox>
-                            <NumberBox x:Name="AudioPitch" Header="{i:Traducao Original='Semitons'}" IsEnabled="False"
+                            <NumberBox x:Name="AudioPitch" Header="{i:Traducao Original='Semitons'}" IsEnabled="False" VerticalAlignment="Bottom"
                                        Minimum="-12" Maximum="12" Value="0" SmallChange="0.1" SpinButtonPlacementMode="Inline" />
-                        </StackPanel>
-                        <Button Content="{i:Traducao Original='Aplicar ajustes de áudio'}" Click="OnApplyAudioSettings" />
+                            <NumberBox x:Name="AudioCents" Header="{i:Traducao Original='Centésimos de semitom'}" VerticalAlignment="Bottom"
+                                       Minimum="-50" Maximum="50" Value="0" SmallChange="1" SpinButtonPlacementMode="Inline" />
+                            <ComboBox x:Name="AudioOutputRate" Header="{i:Traducao Original='Taxa PCM de saída'}" SelectedIndex="0" VerticalAlignment="Bottom">
+                                <ComboBoxItem Content="{i:Traducao Original='Taxa da fonte'}" />
+                                <ComboBoxItem Content="44,1 kHz" />
+                                <ComboBoxItem Content="48 kHz" />
+                                <ComboBoxItem Content="96 kHz" />
+                                <ComboBoxItem Content="192 kHz" />
+                            </ComboBox>
+                            <Button Content="{i:Traducao Original='Aplicar ajustes de áudio'}" Click="OnApplyAudioSettings" VerticalAlignment="Bottom" />
+                        </controls:WrapRow>
+                        <controls:WrapRow Spacing="16">
+                            <TextBlock x:Name="AudioRateInfo" Opacity="0.75" />
+                            <TextBlock x:Name="AudioMeters" Opacity="0.75" />
+                        </controls:WrapRow>
                     </StackPanel>
                 </ScrollViewer>
                 <ScrollViewer x:Name="RecentsPanel" Padding="24">

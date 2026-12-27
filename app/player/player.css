@@ -39,7 +39,7 @@
 .slt-player-toolbar input[type=file] { font-size: .8rem; max-inline-size: 180px; }
 .slt-player-toolbar input[type=range] { width: min(24vw, 105px); }
 .slt-player .slt-empty { width: 100%; min-height: min(57vh, 480px); display: grid; grid-auto-rows: min-content; place-content: center; justify-items: center; text-align: center; gap: 13px; background: radial-gradient(ellipse at 50% 30%, #352818, #17171e 60%); border: 0; border-radius: 0; padding: 28px; }
-.slt-empty span, .slt-album span { display: grid; place-items: center; width: 58px; height: 58px; color: var(--player-accent); border: 1px solid #bd7c3d; border-radius: 50%; }
+.slt-empty span { display: grid; place-items: center; width: 58px; height: 58px; color: var(--player-accent); border: 1px solid #bd7c3d; border-radius: 50%; }
 .slt-empty strong { font-size: clamp(1.2rem, 3vw, 1.7rem); }
 .slt-empty small, .slt-player-queue p, .slt-player-toolbar output { color: var(--player-muted); }
 .slt-player-queue { padding: 14px; }
@@ -56,8 +56,9 @@
 .slt-sound-visualizers { display: flex; flex-wrap: wrap; gap: .75rem; }
 .slt-sound-visualizers > div { display: grid; gap: .25rem; }
 .slt-sound-visualizers canvas { width: min(100%, 384px); background: #101015; color: #92d9ff; }
-.slt-album { min-height: 240px; display: grid; place-items: center; width: 100%; background: radial-gradient(ellipse at center, #442e1b, #101015 70%); }
-.slt-album span { width: 110px; height: 110px; font-size: 3rem; }
+.slt-album { min-height: min(46vh, 380px); display: grid; grid-template-rows: auto minmax(0, 1fr); justify-items: center; gap: 12px; width: 100%; padding: 24px; background: radial-gradient(ellipse at center, #2c2016, #101015 70%); }
+.slt-album strong { color: #f8f7fb; font-size: clamp(1rem, 2.4vw, 1.4rem); text-align: center; overflow-wrap: anywhere; }
+.slt-viewer .slt-album canvas { width: 100%; height: 100%; max-height: none; min-height: 0; }
 .slt-transport, .slt-text, .slt-gallery-tools, .slt-pdf { padding: 16px; }
 .slt-timeline { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 10px; align-items: center; padding: 6px 0 14px; font-variant-numeric: tabular-nums; }
 .slt-timeline input, .slt-eq input { width: 100%; }
@@ -244,15 +245,35 @@
 .slt-player-icons { align-items: center; }
 .slt-volume { display: inline-flex; align-items: center; gap: 4px; }
 .slt-timeline { grid-template-columns: auto minmax(0,1fr) auto auto; }
+.slt-barra-opcoes { display: inline-flex; align-items: center; gap: 4px; }
+.slt-icone-texto { padding-inline: 6px; line-height: 1; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.slt-menu-area { position: relative; display: inline-flex; }
+/* Abre para cima, sobre o vídeo, e nunca passa da altura da tela. */
+.slt-menu { position: absolute; z-index: 5; inset: auto 0 calc(100% + 8px) auto; width: max-content; min-width: 210px; max-width: min(78vw, 340px); max-height: min(44vh, 330px); overflow: auto; padding: 6px; background: var(--player-surface); color: var(--player-fg); border: 1px solid var(--player-border); border-radius: 12px; box-shadow: 0 10px 30px rgb(0 0 0 / 45%); }
+.slt-menu > p { padding: 6px 10px; font-size: .85rem; color: var(--player-muted); }
+.slt-player .slt-menu button { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; align-items: center; width: 100%; min-block-size: 40px; padding: 6px 10px; border-color: transparent; background: transparent; text-align: start; }
+.slt-player .slt-menu button:hover:not(:disabled), .slt-player .slt-menu button:focus-visible { background: var(--player-border); outline-offset: -2px; }
+.slt-menu button > span { overflow-wrap: anywhere; }
+.slt-menu button > span:first-child { color: var(--player-accent); }
+.slt-menu small { display: block; color: var(--player-muted); }
+.slt-player .slt-menu .slt-menu-separa { border-top-color: var(--player-border); border-radius: 0 0 var(--player-control-radius) var(--player-control-radius); }
+@media (max-width: 640px) {
+  /* No celular a barra fica com a linha inteira e as opções vêm logo abaixo dela. */
+  .slt-timeline { grid-template-columns: auto minmax(0,1fr) auto; }
+  .slt-barra-opcoes { grid-column: 1 / -1; justify-content: flex-end; }
+}
 /* Tela cheia: o vídeo ocupa tudo e os controles ficam por cima, sumindo sozinhos enquanto toca. */
 .slt-playback:fullscreen { background: #000; position: relative; overflow: hidden; }
 .slt-playback:fullscreen .slt-viewer { height: 100vh; min-height: 100vh; }
 .slt-playback:fullscreen .slt-viewer :is(video, canvas) { max-height: 100vh; height: 100vh; }
+.slt-playback:fullscreen .slt-album { height: 100%; padding: 48px 32px 170px; background: #000; }
 .slt-playback:fullscreen .slt-transport { position: absolute; inset: auto 0 0; color: #fff; padding: 24px 20px 14px;
   background: linear-gradient(transparent, rgba(0, 0, 0, .82)); transition: opacity .25s; }
 .slt-playback:fullscreen .slt-transport output { color: #ddd; }
 .slt-playback:fullscreen .slt-advanced { display: none; }
 .slt-playback:fullscreen .slt-icone:not(.slt-icone-destaque) { color: #fff; border-color: transparent; background: transparent; }
+/* Com os controles à vista, a legenda sobe para não ficar debaixo deles. */
+.slt-playback:fullscreen[data-controls=shown] .slt-captions:not(.slt-captions-top) { bottom: max(var(--slt-sub-lift, 7%), 165px); }
 .slt-playback[data-controls=hidden] .slt-transport { opacity: 0; pointer-events: none; }
 .slt-playback[data-controls=hidden] { cursor: none; }
 

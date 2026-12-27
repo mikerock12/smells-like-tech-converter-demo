@@ -52,7 +52,17 @@
     "Tocar na prévia": "Play in the preview",
     "Use até 12 camadas adicionais por figurinha.": "Use up to 12 additional layers per sticker.",
     "Voltar ao som original": "Go back to the original sound",
-    "{0} s a {1} s": "{0} s to {1} s"
+    "{0} s a {1} s": "{0} s to {1} s",
+    "Salvar alterações": "Save changes",
+    "Como quer salvar?": "How do you want to save?",
+    "Salvar como nova figurinha": "Save as a new sticker",
+    "A antiga continua como está.": "The old one stays as it is.",
+    "Salvar em cima da antiga": "Replace the old one",
+    "Troca a figurinha em “{0}”. A versão antiga não volta.": "Replaces the sticker in “{0}”. The old version can't be recovered.",
+    "Troca a figurinha no pacote. A versão antiga não volta.": "Replaces the sticker in the pack. The old version can't be recovered.",
+    "“{0}” já tem {1} figurinhas, o máximo do WhatsApp. Escolha outro pacote.": "“{0}” already has {1} stickers, the WhatsApp maximum. Choose another pack.",
+    "Figurinha atualizada em “{0}”.": "Sticker updated in “{0}”.",
+    "Figurinha nova salva em “{0}”. A antiga continua como estava.": "New sticker saved in “{0}”. The old one is unchanged."
   },
   "zh-CN": {
     "Escolha ou grave até 10 s de áudio. Adicione o pacote ao WhatsApp e toque na figurinha na conversa para ouvir.": "选择或录制最长 10 秒的音频。将贴纸包添加到 WhatsApp 后，在聊天中轻触贴纸即可收听。",
@@ -107,7 +117,17 @@
     "Tocar na prévia": "在预览中播放",
     "Use até 12 camadas adicionais por figurinha.": "每个贴纸最多使用 12 个附加图层。",
     "Voltar ao som original": "恢复原声",
-    "{0} s a {1} s": "{0} 秒至 {1} 秒"
+    "{0} s a {1} s": "{0} 秒至 {1} 秒",
+    "Salvar alterações": "保存更改",
+    "Como quer salvar?": "您想如何保存？",
+    "Salvar como nova figurinha": "另存为新贴纸",
+    "A antiga continua como está.": "原贴纸保持不变。",
+    "Salvar em cima da antiga": "替换原贴纸",
+    "Troca a figurinha em “{0}”. A versão antiga não volta.": "将替换“{0}”中的贴纸，旧版本无法恢复。",
+    "Troca a figurinha no pacote. A versão antiga não volta.": "将替换贴纸包中的贴纸，旧版本无法恢复。",
+    "“{0}” já tem {1} figurinhas, o máximo do WhatsApp. Escolha outro pacote.": "“{0}”已有 {1} 个贴纸，达到 WhatsApp 上限。请选择其他贴纸包。",
+    "Figurinha atualizada em “{0}”.": "已更新“{0}”中的贴纸。",
+    "Figurinha nova salva em “{0}”. A antiga continua como estava.": "新贴纸已保存到“{0}”，原贴纸保持不变。"
   },
   "hi-IN": {
     "Escolha ou grave até 10 s de áudio. Adicione o pacote ao WhatsApp e toque na figurinha na conversa para ouvir.": "10 सेकंड तक का ऑडियो चुनें या रिकॉर्ड करें। पैक को WhatsApp में जोड़ें और सुनने के लिए चैट में स्टिकर पर टैप करें।",
@@ -162,7 +182,17 @@
     "Tocar na prévia": "प्रीव्यू में चलाएँ",
     "Use até 12 camadas adicionais por figurinha.": "हर स्टिकर में 12 तक अतिरिक्त लेयर इस्तेमाल करें।",
     "Voltar ao som original": "मूल आवाज़ पर लौटें",
-    "{0} s a {1} s": "{0} से {1} से॰ तक"
+    "{0} s a {1} s": "{0} से {1} से॰ तक",
+    "Salvar alterações": "बदलाव सेव करें",
+    "Como quer salvar?": "कैसे सेव करना चाहते हैं?",
+    "Salvar como nova figurinha": "नए स्टिकर के रूप में सेव करें",
+    "A antiga continua como está.": "पुराना स्टिकर वैसा ही रहेगा।",
+    "Salvar em cima da antiga": "पुराने स्टिकर को बदलें",
+    "Troca a figurinha em “{0}”. A versão antiga não volta.": "“{0}” में स्टिकर बदल जाएगा। पुराना रूप वापस नहीं आएगा।",
+    "Troca a figurinha no pacote. A versão antiga não volta.": "पैक में स्टिकर बदल जाएगा। पुराना रूप वापस नहीं आएगा।",
+    "“{0}” já tem {1} figurinhas, o máximo do WhatsApp. Escolha outro pacote.": "“{0}” में पहले से {1} स्टिकर हैं, जो WhatsApp की सीमा है। दूसरा पैक चुनें।",
+    "Figurinha atualizada em “{0}”.": "“{0}” में स्टिकर अपडेट हुआ।",
+    "Figurinha nova salva em “{0}”. A antiga continua como estava.": "नया स्टिकर “{0}” में सेव हुआ। पुराना वैसा ही है।"
   },
   "es-419": {
     "Escolha ou grave até 10 s de áudio. Adicione o pacote ao WhatsApp e toque na figurinha na conversa para ouvir.": "Elige o graba hasta 10 segundos de audio. Agrega el paquete a WhatsApp y toca el sticker en el chat para escucharlo.",
@@ -217,7 +247,17 @@
     "Tocar na prévia": "Reproducir en la vista previa",
     "Use até 12 camadas adicionais por figurinha.": "Usa hasta 12 capas adicionales por sticker.",
     "Voltar ao som original": "Volver al sonido original",
-    "{0} s a {1} s": "{0} s a {1} s"
+    "{0} s a {1} s": "{0} s a {1} s",
+    "Salvar alterações": "Guardar cambios",
+    "Como quer salvar?": "¿Cómo quieres guardar?",
+    "Salvar como nova figurinha": "Guardar como sticker nuevo",
+    "A antiga continua como está.": "El anterior queda como está.",
+    "Salvar em cima da antiga": "Reemplazar el anterior",
+    "Troca a figurinha em “{0}”. A versão antiga não volta.": "Reemplaza el sticker en “{0}”. La versión anterior no se puede recuperar.",
+    "Troca a figurinha no pacote. A versão antiga não volta.": "Reemplaza el sticker en el paquete. La versión anterior no se puede recuperar.",
+    "“{0}” já tem {1} figurinhas, o máximo do WhatsApp. Escolha outro pacote.": "“{0}” ya tiene {1} stickers, el máximo de WhatsApp. Elige otro paquete.",
+    "Figurinha atualizada em “{0}”.": "Sticker actualizado en “{0}”.",
+    "Figurinha nova salva em “{0}”. A antiga continua como estava.": "Sticker nuevo guardado en “{0}”. El anterior no cambió."
   },
   "ar": {
     "Escolha ou grave até 10 s de áudio. Adicione o pacote ao WhatsApp e toque na figurinha na conversa para ouvir.": "اختر أو سجّل مقطعًا صوتيًا مدته 10 ثوانٍ كحد أقصى. أضف الحزمة إلى واتساب واضغط على الملصق في المحادثة لسماع الصوت.",
@@ -272,6 +312,16 @@
     "Tocar na prévia": "تشغيل في المعاينة",
     "Use até 12 camadas adicionais por figurinha.": "استخدم حتى 12 طبقة إضافية لكل ملصق.",
     "Voltar ao som original": "العودة إلى الصوت الأصلي",
-    "{0} s a {1} s": "من {0} إلى {1} ث"
+    "{0} s a {1} s": "من {0} إلى {1} ث",
+    "Salvar alterações": "حفظ التغييرات",
+    "Como quer salvar?": "كيف تريد الحفظ؟",
+    "Salvar como nova figurinha": "حفظ كملصق جديد",
+    "A antiga continua como está.": "يبقى الملصق القديم كما هو.",
+    "Salvar em cima da antiga": "استبدال الملصق القديم",
+    "Troca a figurinha em “{0}”. A versão antiga não volta.": "يستبدل الملصق في “{0}”. لا يمكن استعادة النسخة القديمة.",
+    "Troca a figurinha no pacote. A versão antiga não volta.": "يستبدل الملصق في الحزمة. لا يمكن استعادة النسخة القديمة.",
+    "“{0}” já tem {1} figurinhas, o máximo do WhatsApp. Escolha outro pacote.": "تحتوي “{0}” على {1} ملصقًا، وهو الحد الأقصى في واتساب. اختر حزمة أخرى.",
+    "Figurinha atualizada em “{0}”.": "تم تحديث الملصق في “{0}”.",
+    "Figurinha nova salva em “{0}”. A antiga continua como estava.": "تم حفظ الملصق الجديد في “{0}”. بقي القديم كما كان."
   }
 }

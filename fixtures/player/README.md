@@ -38,3 +38,8 @@ da fixture são dados sintéticos para confirmar o isolamento da prévia.
 python scripts/player/make-document-fixtures.py
 cargo test --manifest-path native/slt-player/Cargo.toml --features documents --locked
 ```
+
+`faixas-e-legendas.webm` tem 40 s de padrão de vídeo, duas faixas de áudio mudas
+(português e inglês) e duas legendas WebVTT, para os menus ao lado da barra de busca.
+`musica-de-teste.flac` tem 20 s de tom sintético, para o espectro da música: o ensaio
+abre o navegador sempre sem som. Os dois não têm conteúdo de terceiros.

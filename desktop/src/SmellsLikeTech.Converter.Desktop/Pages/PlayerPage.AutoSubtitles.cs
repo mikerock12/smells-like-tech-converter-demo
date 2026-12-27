@@ -282,6 +282,10 @@ public sealed partial class PlayerPage
         SubtitleTopText.FontSize = Math.Max(12, look.Size - 2);
         SubtitleBottomText.Foreground = SubtitleTopText.Foreground = foreground;
         SubtitleBottom.Background = SubtitleTop.Background = background;
-        SubtitleBottom.Margin = new Thickness(24, 0, 24, look.Lift);
+        PlaceSubtitles();
     }
+
+    /// <summary>A distância escolhida vale na tela cheia, onde a barra fica sobre o vídeo; na janela ela já está fora do palco.</summary>
+    private void PlaceSubtitles() =>
+        SubtitleBottom.Margin = new Thickness(24, 0, 24, fullScreen ? CurrentLook().Lift : Math.Max(12, CurrentLook().Lift - 72));
 }
