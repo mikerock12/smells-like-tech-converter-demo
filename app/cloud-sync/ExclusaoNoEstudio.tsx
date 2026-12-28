@@ -1,12 +1,13 @@
 "use client";
 
+import { Texto, AtributosTraduzidos, useTexto } from "@/app/IdiomaDoSite";
 import { useEffect, useState } from "react";
 import { matchesProjectSearch } from "@/packages/cloud-sync-contracts/index.mjs";
 
 /** Pesquisa de projetos dos estúdios: sem acentos nem maiúsculas, todas as palavras (a mesma regra do SLT Cloud). */
 export function PesquisaDeProjetos({ valor, mudar }: { valor: string; mudar: (v: string) => void }) {
   return (
-    <input
+    <AtributosTraduzidos atributos={["placeholder","aria-label"]}><input
       type="search"
       className="estudio__pesquisa"
       placeholder="Pesquisar projetos"
@@ -14,7 +15,7 @@ export function PesquisaDeProjetos({ valor, mudar }: { valor: string; mudar: (v:
       value={valor}
       onChange={(e) => mudar(e.target.value)}
       style={{ inlineSize: "100%", maxInlineSize: 420, marginBlockEnd: 8 }}
-    />
+    /></AtributosTraduzidos>
   );
 }
 
@@ -33,6 +34,7 @@ export function DialogoDeExclusaoNoEstudio({ alvo, apagarLocal, aoConcluir, canc
   aoConcluir: (mensagem: string) => void;
   cancelar: () => void;
 }) {
+  const t = useTexto();
   const [estado, setEstado] = useState<{ naNuvem: boolean; conhecido: boolean; conectado: boolean } | null>(null);
   const [ocupado, setOcupado] = useState(false);
 
@@ -78,7 +80,7 @@ export function DialogoDeExclusaoNoEstudio({ alvo, apagarLocal, aoConcluir, canc
         aoConcluir(`“${alvo.titulo}” foi apagado deste navegador.`);
       }
     } catch (e) {
-      aoConcluir(`Não foi possível excluir: ${e instanceof Error ? e.message : String(e)}`);
+      aoConcluir(t("Não foi possível excluir: {0}", t(e instanceof Error ? e.message : String(e))));
     } finally {
       setOcupado(false);
     }
@@ -89,24 +91,24 @@ export function DialogoDeExclusaoNoEstudio({ alvo, apagarLocal, aoConcluir, canc
       <div role="presentation" onClick={cancelar} style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.6)" }} />
       <div role="dialog" aria-modal="true" aria-labelledby="slt-excluir-estudio"
         style={{ position: "relative", background: "#1c1c22", color: "inherit", borderRadius: 12, padding: "1.25rem", maxWidth: 460, width: "100%", display: "grid", gap: "0.75rem", border: "1px solid rgba(255,255,255,0.15)" }}>
-        <h3 id="slt-excluir-estudio" style={{ margin: 0 }}>Excluir “{alvo.titulo}”?</h3>
+        <h3 id="slt-excluir-estudio" style={{ margin: 0 }}><Texto mensagem={"Excluir “"} />{alvo.titulo}”?</h3>
         {estado.naNuvem ? (
           <>
-            <p style={{ margin: 0 }}><strong>Só deste navegador:</strong> apaga a cópia salva aqui. O projeto continua no SLT Cloud e nos seus outros aparelhos.</p>
-            <p style={{ margin: 0 }}><strong>Do SLT Cloud também:</strong> vai para a Lixeira por 90 dias e sai de todos os aparelhos.</p>
+            <p style={{ margin: 0 }}><strong><Texto mensagem={"Só deste navegador:"} /></strong><Texto mensagem={" apaga a cópia salva aqui. O projeto continua no SLT Cloud e nos seus outros aparelhos."} /></p>
+            <p style={{ margin: 0 }}><strong><Texto mensagem={"Do SLT Cloud também:"} /></strong><Texto mensagem={" vai para a Lixeira por 90 dias e sai de todos os aparelhos."} /></p>
           </>
         ) : (
-          <p style={{ margin: 0 }}>Este projeto ainda não está no SLT Cloud. Ele será apagado deste navegador, com as gravações dele.</p>
+          <p style={{ margin: 0 }}><Texto mensagem={"Este projeto ainda não está no SLT Cloud. Ele será apagado deste navegador, com as gravações dele."} /></p>
         )}
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "flex-end" }}>
-          <button type="button" className="button" onClick={cancelar} disabled={ocupado}>Cancelar</button>
+          <button type="button" className="button" onClick={cancelar} disabled={ocupado}><Texto mensagem={"Cancelar"} /></button>
           {estado.naNuvem ? (
             <>
-              <button type="button" className="button" disabled={ocupado} onClick={() => void agir("aqui")}>Só deste navegador</button>
-              <button type="button" className="button button--primary" disabled={ocupado} onClick={() => void agir("nuvem")}>Do SLT Cloud também</button>
+              <button type="button" className="button" disabled={ocupado} onClick={() => void agir("aqui")}><Texto mensagem={"Só deste navegador"} /></button>
+              <button type="button" className="button button--primary" disabled={ocupado} onClick={() => void agir("nuvem")}><Texto mensagem={"Do SLT Cloud também"} /></button>
             </>
           ) : (
-            <button type="button" className="button button--primary" disabled={ocupado} onClick={() => void agir("local")}>Excluir deste navegador</button>
+            <button type="button" className="button button--primary" disabled={ocupado} onClick={() => void agir("local")}><Texto mensagem={"Excluir deste navegador"} /></button>
           )}
         </div>
       </div>

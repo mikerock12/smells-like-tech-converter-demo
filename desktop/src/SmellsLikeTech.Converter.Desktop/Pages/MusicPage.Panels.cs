@@ -34,12 +34,12 @@ public sealed partial class MusicPage
 
     private static TabViewItem Tab(string header, UIElement content)
     {
-        var item = new TabViewItem { Header = header, IsClosable = false, Content = new ScrollViewer { Content = content, Padding = new Thickness(10), HorizontalScrollBarVisibility = ScrollBarVisibility.Auto } };
+        var item = new TabViewItem { Header = Linguagem.T(header), IsClosable = false, Content = new ScrollViewer { Content = content, Padding = new Thickness(10), HorizontalScrollBarVisibility = ScrollBarVisibility.Auto } };
         AutomationProperties.SetName(item, header);
         return item;
     }
 
-    private static TextBlock Label(string text) => new() { Text = text, FontSize = 12, Foreground = (Brush)Application.Current.Resources["BrandTextMutedBrush"], TextWrapping = TextWrapping.Wrap };
+    private static TextBlock Label(string text) => new() { Text = Linguagem.T(text), FontSize = 12, Foreground = (Brush)Application.Current.Resources["BrandTextMutedBrush"], TextWrapping = TextWrapping.Wrap };
 
     // ==================== mixer ====================
 
@@ -160,7 +160,7 @@ public sealed partial class MusicPage
         var targets = project!.Tracks.Select(t => (Id: t.Id, Name: $"Faixa: {t.Name}")).Concat(project.Buses.Select(b => (Id: b.Id, Name: $"Barramento: {b.Name}"))).Append((Id: "master", Name: "Master")).ToList();
         var target = new ComboBox { Header = Linguagem.T("Cadeia de"), ItemsSource = targets.Select(t => t.Name).ToList(), SelectedIndex = Math.Max(0, targets.FindIndex(t => t.Id == effectsTarget)), HorizontalAlignment = HorizontalAlignment.Stretch, MaxWidth = 560 };
         target.SelectionChanged += (_, _) => { effectsTarget = targets[target.SelectedIndex].Id; BuildPanels(); };
-        var add = new ComboBox { Header = Linguagem.T("Acrescentar"), PlaceholderText = Linguagem.T("Escolha um efeito…"), ItemsSource = MusicDsp.Catalog.Select(d => $"{d.Group}: {d.Label}").ToList(), HorizontalAlignment = HorizontalAlignment.Stretch, MaxWidth = 560 };
+        var add = new ComboBox { Header = Linguagem.T("Acrescentar"), PlaceholderText = Linguagem.T("Escolha um efeito…"), ItemsSource = MusicDsp.Catalog.Select(d => $"{Linguagem.T(d.Group)}: {Linguagem.T(d.Label)}").ToList(), HorizontalAlignment = HorizontalAlignment.Stretch, MaxWidth = 560 };
         AutomationProperties.SetName(add, Linguagem.T("Acrescentar efeito"));
         add.SelectionChanged += (_, _) =>
         {
@@ -212,7 +212,7 @@ public sealed partial class MusicPage
                 var grid = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 280 };
                 foreach (var parameter in definition?.Parameters ?? [])
                 {
-                    var slider = new Slider { Header = $"{parameter.Label}{(parameter.Unit.Length > 0 ? $" ({parameter.Unit})" : "")}", Minimum = parameter.Min, Maximum = parameter.Max, StepFrequency = parameter.Max - parameter.Min > 100 ? 1 : parameter.Max - parameter.Min > 10 ? 0.1 : 0.01, Value = MusicDsp.Param(effect, parameter.Id), Margin = new Thickness(0, 0, 12, 0) };
+                    var slider = new Slider { Header = $"{Linguagem.T(parameter.Label)}{(parameter.Unit.Length > 0 ? $" ({parameter.Unit})" : "")}", Minimum = parameter.Min, Maximum = parameter.Max, StepFrequency = parameter.Max - parameter.Min > 100 ? 1 : parameter.Max - parameter.Min > 10 ? 0.1 : 0.01, Value = MusicDsp.Param(effect, parameter.Id), Margin = new Thickness(0, 0, 12, 0) };
                     AutomationProperties.SetName(slider, $"{nomeDoEfeito}: {parameter.Label}");
                     slider.ValueChanged += (_, e) => Edit(p => ChainOf(p, effectsTarget)[index].Set(parameter.Id, e.NewValue), $"{effect.Id}-{parameter.Id}", false);
                     var (step, relative) = MusicRules.StepFor(parameter.Min, parameter.Max, parameter.Unit);
@@ -239,7 +239,7 @@ public sealed partial class MusicPage
                 ["nome"] = JsonSerializer.SerializeToElement(item.Name),
             },
         }));
-        Status($"{item.Name} adicionado à cadeia.", InfoBarSeverity.Success);
+        Status(Linguagem.T("{0} adicionado à cadeia.", item.Name), InfoBarSeverity.Success);
     }
 
     /// <summary>
@@ -255,7 +255,7 @@ public sealed partial class MusicPage
         {
             var linha = new StackPanel { Spacing = 2 };
             linha.Children.Add(new TextBlock { Text = $"{entrada.Name} · {entrada.Group}", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-            linha.Children.Add(Label($"{entrada.Use} ({entrada.License}, versão {entrada.Version})"));
+            linha.Children.Add(Label(Linguagem.T("{0} ({1}, versão {2})", Linguagem.T(entrada.Use), entrada.License, entrada.Version)));
             var estado = Label("");
             var usar = new Button { Content = Linguagem.T("Usar na faixa") };
             var acao = new Button();
@@ -280,7 +280,7 @@ public sealed partial class MusicPage
                         ?? encontrados.FirstOrDefault();
                     if (escolhido is null)
                     {
-                        Status($"Não foi possível carregar {entrada.Name}. Clique em “Buscar plugins instalados”.", InfoBarSeverity.Warning);
+                        Status(Linguagem.T("Não foi possível carregar {0}. Clique em “Buscar plugins instalados”.", entrada.Name), InfoBarSeverity.Warning);
                         return;
                     }
                     AddVst3ToChain(escolhido);
@@ -305,7 +305,7 @@ public sealed partial class MusicPage
                         await biblioteca.InstallAsync(App.Services.Http, entrada, new Progress<double>(f => andamento.Value = f), CancellationToken.None);
                         cachedVstPlugins = null;
                         aoAtualizarLista?.Invoke();
-                        Status($"{entrada.Name} baixado e conferido. Clique em “Usar na faixa” ou escolha em “Efeitos instalados”.", InfoBarSeverity.Success);
+                        Status(Linguagem.T("{0} baixado e conferido. Clique em “Usar na faixa” ou escolha em “Efeitos instalados”.", entrada.Name), InfoBarSeverity.Success);
                     }
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Net.Http.HttpRequestException or Core.ConversionException or InvalidDataException)
@@ -496,7 +496,7 @@ public sealed partial class MusicPage
         }
 
         Edit(p => p.Latency = new MusicLatency { Input = measured.Value, Output = 0, Measured = true, Adjust = p.Latency.Adjust });
-        Status($"Latência de ida e volta medida: {measured.Value * 1000.0 / Rate:0.0} ms. As próximas tomadas entram compensadas.", InfoBarSeverity.Success);
+        Status(Linguagem.T("Latência de ida e volta medida: {0} ms. As próximas tomadas entram compensadas.", $"{measured.Value * 1000.0 / Rate:0.0}"), InfoBarSeverity.Success);
     }
 
     // ==================== separação ====================
@@ -584,10 +584,10 @@ public sealed partial class MusicPage
             baixar.Content = Linguagem.T("Baixar modelo");
             var premium = modelo.SelectedIndex == 1;
             detalhes.Text = premium
-                ? "357 MB no disco. Separa guitarra e piano, além de voz, bateria, baixo e resíduo. Pode melhorar voz e baixo, com qualidade variável em guitarra. Em CPU i5-6500, 8 s de áudio levaram 5 min e atingiram cerca de 3,9 GiB de RAM. Músicas inteiras podem levar muito mais."
-                : "78 MB no disco. Voz e instrumental ou quatro faixas, com guitarra e piano em Outros. Na bancada do PC, 8 s levaram cerca de 5 s e usaram cerca de 0,5 GiB de RAM. Tempos e memória variam.";
+                ? Linguagem.T("357 MB no disco. Separa guitarra e piano, além de voz, bateria, baixo e resíduo. Pode melhorar voz e baixo, com qualidade variável em guitarra. Em CPU i5-6500, 8 s de áudio levaram 5 min e atingiram cerca de 3,9 GiB de RAM. Músicas inteiras podem levar muito mais.")
+                : Linguagem.T("78 MB no disco. Voz e instrumental ou quatro faixas, com guitarra e piano em Outros. Na bancada do PC, 8 s levaram cerca de 5 s e usaram cerca de 0,5 GiB de RAM. Tempos e memória variam.");
             var pronto = Tools.ModelInstalled(premium);
-            instalado.Text = pronto ? "Baixado neste computador" : "Disponível para baixar";
+            instalado.Text = Linguagem.T(pronto ? "Baixado neste computador" : "Disponível para baixar");
             baixar.IsEnabled = !operando && !pronto;
             apagar.IsEnabled = !operando && pronto;
             modelo.IsEnabled = !operando;
@@ -751,7 +751,7 @@ public sealed partial class MusicPage
             refineHelp.Text = selected.Id == "6"
                 ? "No RoFormer, refaz os agudos (acima de 8 kHz) de cada faixa pela energia de todas: menos pratos e chiado vazando na voz. A soma das faixas continua a música original."
                 : "No Spleeter, divide a oitava de cima pela energia da mistura, em vez de repetir a média.";
-            names.Text = "As faixas novas entram com o nome do que são: " + string.Join(", ", selected.Stems.Select(st => MusicRules.SeparatedTrackName(st.Label, "…"))) + ".";
+            names.Text = Linguagem.T("As faixas novas entram com o nome do que são: ") + string.Join(", ", selected.Stems.Select(st => MusicRules.SeparatedTrackName(st.Label, "…"))) + ".";
             if (selected.Id == "6") names.Text += Linguagem.T(" A separação pode demorar e usar vários gigabytes de RAM.");
             warning.Text = duality
                 ? (isolarVozes.IsOn ? "Use Solo na voz principal ou no backing para ouvir cada pista." : "As vozes ficam juntas em uma única faixa vocal.")
@@ -974,7 +974,7 @@ public sealed partial class MusicPage
         Controls.SliderValue.InHeader(slider);
         Button Step(string text, int direction, string verb)
         {
-            var button = new Button { Content = text, Padding = new Thickness(8, 0, 8, 2), MinWidth = 30, VerticalAlignment = vertical ? VerticalAlignment.Center : VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center };
+            var button = new Button { Content = Linguagem.T(text), Padding = new Thickness(8, 0, 8, 2), MinWidth = 30, VerticalAlignment = vertical ? VerticalAlignment.Center : VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center };
             AutomationProperties.SetName(button, $"{verb} {name}");
             button.Click += (_, _) => slider.Value = MusicRules.FineStep(slider.Value, direction, step, slider.Minimum, slider.Maximum, relative);
             return button;
@@ -1039,11 +1039,11 @@ public sealed partial class MusicPage
                 result.Text = string.Join(Environment.NewLine, files.Select(f => $"{f.Path}{(f.Measures is { } m ? $" · {(double.IsFinite(m.Lufs) ? $"{m.Lufs:0.0} LUFS" : "silêncio")} · pico real {m.TruePeakDb:0.0} dBTP" : "")}"));
                 lastExportPath = files.FirstOrDefault()?.Path;
                 openInPlayer.Visibility = !string.IsNullOrWhiteSpace(lastExportPath) ? Visibility.Visible : Visibility.Collapsed;
-                Status($"Exportado em {folder}", InfoBarSeverity.Success);
+                Status(Linguagem.T("Exportado em {0}", folder), InfoBarSeverity.Success);
             }
             catch (Exception e) when (e is Core.ConversionException or IOException)
             {
-                result.Text = e.Message;
+                result.Text = Linguagem.Andamento(e.Message);
             }
             finally
             {

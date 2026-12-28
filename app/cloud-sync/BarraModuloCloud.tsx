@@ -1,5 +1,6 @@
 "use client";
 
+import { Texto } from "@/app/IdiomaDoSite";
 import { useState } from "react";
 import { getWebCloudSyncEngine } from "@/lib/cloud-sync/engine";
 
@@ -54,16 +55,16 @@ export function BarraModuloCloud({ moduleId, moduleLabel, onSaveProject }: Barra
       aria-label={`SLT Cloud — ${moduleLabel}`}
       style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, padding: "0.45rem 0.75rem", borderRadius: 8, border: "1px solid rgba(255,255,255,0.12)", fontSize: "0.85rem" }}
     >
-      <strong>SLT Cloud</strong>
-      <a className="button" href={`/cloud-sync?aba=projetos&modulo=${encodeURIComponent(moduleId)}`}>Meus projetos</a>
+      <strong><Texto mensagem={"SLT Cloud"} /></strong>
+      <a className="button" href={`/cloud-sync?aba=projetos&modulo=${encodeURIComponent(moduleId)}`}><Texto mensagem={"Meus projetos"} /></a>
       {onSaveProject && (
         <button type="button" className="button" disabled={salvando} onClick={salvar}>
-          {salvando ? "Salvando…" : "Salvar no SLT Cloud"}
+          {(salvando ? <Texto mensagem={"Salvando…"} /> : <Texto mensagem={"Salvar no SLT Cloud"} />)}
         </button>
       )}
-      <a className="button" href={`/cloud-sync?aba=backup&modulo=${encodeURIComponent(moduleId)}`}>Exportar backup</a>
-      <a className="button" href={`/cloud-sync?aba=lixeira&modulo=${encodeURIComponent(moduleId)}`}>Lixeira (90d)</a>
-      {status && <span role="status" style={{ opacity: 0.9 }}>{status}</span>}
+      <a className="button" href={`/cloud-sync?aba=backup&modulo=${encodeURIComponent(moduleId)}`}><Texto mensagem={"Exportar backup"} /></a>
+      <a className="button" href={`/cloud-sync?aba=lixeira&modulo=${encodeURIComponent(moduleId)}`}><Texto mensagem={"Lixeira (90d)"} /></a>
+      {status && <span role="status" style={{ opacity: 0.9 }}><Texto mensagem={status} /></span>}
     </div>
   );
 }

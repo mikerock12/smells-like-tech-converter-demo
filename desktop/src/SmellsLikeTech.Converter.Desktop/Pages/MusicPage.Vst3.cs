@@ -43,7 +43,7 @@ public sealed partial class MusicPage
             };
             AutomationProperties.SetName(nativeEditor, Linguagem.T("Abrir interface de {0}", name));
             var reset = new Button { Content = Linguagem.T("Restaurar padrões") };
-            var status = Label($"{plugin.Parameters().Count} parâmetros · latência {plugin.Latency} amostras");
+            var status = Label(Linguagem.T("{0} parâmetros · latência {1} amostras", plugin.Parameters().Count, plugin.Latency));
             var dialog = new ContentDialog
             {
                 Title = name,
@@ -226,7 +226,7 @@ public sealed partial class MusicPage
         }
         catch (Exception exception) when (exception is InvalidOperationException or InvalidDataException or PlatformNotSupportedException)
         {
-            Status($"Não foi possível configurar o VST3: {exception.Message}", InfoBarSeverity.Error);
+            Status(Linguagem.T("Não foi possível configurar o VST3: {0}", Linguagem.Andamento(exception.Message)), InfoBarSeverity.Error);
             plugin?.Dispose();
         }
         finally
@@ -251,14 +251,14 @@ public sealed partial class MusicPage
         }
         catch (Exception exception) when (exception is InvalidOperationException or InvalidDataException)
         {
-            Status($"Não foi possível guardar a configuração do VST3: {exception.Message}", InfoBarSeverity.Warning);
+            Status(Linguagem.T("Não foi possível guardar a configuração do VST3: {0}", Linguagem.Andamento(exception.Message)), InfoBarSeverity.Warning);
         }
         finally
         {
             try { plugin.Dispose(); }
             catch (InvalidOperationException exception)
             {
-                Status($"Não foi possível fechar a interface do VST3: {exception.Message}", InfoBarSeverity.Warning);
+                Status(Linguagem.T("Não foi possível fechar a interface do VST3: {0}", Linguagem.Andamento(exception.Message)), InfoBarSeverity.Warning);
             }
             activeVstTarget = activeVstEffect = null;
             activeVstChanged = activeVstEditorUsed = false;

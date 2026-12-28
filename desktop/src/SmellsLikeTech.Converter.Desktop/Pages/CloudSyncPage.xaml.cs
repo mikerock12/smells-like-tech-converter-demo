@@ -29,11 +29,11 @@ public sealed partial class CloudSyncPage : Page
     private static string FormatEta(double? seconds)
     {
         if (seconds is null || double.IsNaN(seconds.Value) || double.IsInfinity(seconds.Value) || seconds.Value <= 0)
-            return "Calculando tempo restante…";
+            return Linguagem.T("Calculando tempo restante…");
         var ts = TimeSpan.FromSeconds(Math.Ceiling(seconds.Value));
-        if (ts.TotalHours >= 1) return $"~{(int)ts.TotalHours}h {ts.Minutes} min restantes";
-        if (ts.TotalMinutes >= 1) return $"~{(int)ts.TotalMinutes} min {ts.Seconds} s restantes";
-        return $"~{Math.Max(1, ts.Seconds)} s restantes";
+        if (ts.TotalHours >= 1) return Linguagem.T("~{0}h {1} min restantes", (int)ts.TotalHours, ts.Minutes);
+        if (ts.TotalMinutes >= 1) return Linguagem.T("~{0} min {1} s restantes", (int)ts.TotalMinutes, ts.Seconds);
+        return Linguagem.T("~{0} s restantes", Math.Max(1, ts.Seconds));
     }
 
     private static readonly (string Id, string Label)[] BackupSchedules =
@@ -46,7 +46,7 @@ public sealed partial class CloudSyncPage : Page
     ];
 
     private static string FormatTimestamp(long ms) =>
-        ms <= 0 ? "Nunca" : DateTimeOffset.FromUnixTimeMilliseconds(ms).ToLocalTime().ToString("dd/MM/yyyy HH:mm");
+        ms <= 0 ? Linguagem.T("Nunca") : DateTimeOffset.FromUnixTimeMilliseconds(ms).ToLocalTime().ToString("dd/MM/yyyy HH:mm");
 
     private static string FormatDatePtBr(long? ms) =>
         ms is long v && v > 0
@@ -151,9 +151,9 @@ public sealed partial class CloudSyncPage : Page
         progressBar.IsIndeterminate = !hasBytes && p.Percent <= 0;
         progressBar.Value = Math.Clamp(p.Percent, 0, 100);
         progressPhaseText.Text = hasBytes || p.Percent > 0
-            ? $"{p.Phase} — {p.Percent:0}%"
-            : p.Phase;
-        progressDetailText.Text = p.Detail;
+            ? $"{Linguagem.Andamento(p.Phase)} — {p.Percent:0}%"
+            : Linguagem.Andamento(p.Phase);
+        progressDetailText.Text = Linguagem.Andamento(p.Detail);
         if (hasBytes)
         {
             var speed = p.BytesPerSecond is double bps && bps > 0 ? $" · {MediaInfo.FormatBytes((long)bps)}/s" : "";
@@ -161,14 +161,14 @@ public sealed partial class CloudSyncPage : Page
         }
         else
         {
-            progressStatsText.Text = "Continua em segundo plano na bandeja do sistema mesmo minimizando ou trocando de aba.";
+            progressStatsText.Text = Linguagem.T("Continua em segundo plano na bandeja do sistema mesmo minimizando ou trocando de aba.");
         }
         cancelSyncBtn.Visibility = App.Services.CloudSync.IsSyncRunning ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void Notify(string message, InfoBarSeverity severity)
     {
-        statusBar.Message = message;
+        statusBar.Message = Linguagem.Andamento(message);
         statusBar.Severity = severity;
         statusBar.IsOpen = true;
     }
@@ -246,15 +246,15 @@ public sealed partial class CloudSyncPage : Page
 
         var warnDlg = new ContentDialog
         {
-            Title = "Tem certeza?",
+            Title = Linguagem.T("Tem certeza?"),
             Content = new TextBlock
             {
-                Text = "Sua conta do SLT Cloud Sync e todos os dados sincronizados serão apagados. Você tem 30 dias para desfazer a exclusão. Depois desse prazo, tudo será apagado definitivamente e não poderá ser recuperado.",
+                Text = Linguagem.T("Sua conta do SLT Cloud Sync e todos os dados sincronizados serão apagados. Você tem 30 dias para desfazer a exclusão. Depois desse prazo, tudo será apagado definitivamente e não poderá ser recuperado."),
                 TextWrapping = TextWrapping.Wrap,
                 MaxWidth = 440,
             },
-            PrimaryButtonText = "Continuar",
-            CloseButtonText = "Cancelar",
+            PrimaryButtonText = Linguagem.T("Continuar"),
+            CloseButtonText = Linguagem.T("Cancelar"),
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
@@ -279,12 +279,12 @@ public sealed partial class CloudSyncPage : Page
             var box = new StackPanel { Spacing = 10, MaxWidth = 440 };
             box.Children.Add(new TextBlock
             {
-                Text = $"Enviamos um código de 8 caracteres para o e-mail da sua conta Google ({emailMasked}). Ele vale por 15 minutos.",
+                Text = Linguagem.T("Enviamos um código de 8 caracteres para o e-mail da sua conta Google ({0}). Ele vale por 15 minutos.", emailMasked),
                 TextWrapping = TextWrapping.Wrap,
             });
             var codeBox = new TextBox
             {
-                Header = "Código de 8 caracteres",
+                Header = Linguagem.T("Código de 8 caracteres"),
                 PlaceholderText = "Ex.: A7K9M2P4",
                 MaxLength = 12,
             };
@@ -293,7 +293,7 @@ public sealed partial class CloudSyncPage : Page
             {
                 box.Children.Add(new TextBlock
                 {
-                    Text = errorMsg,
+                    Text = Linguagem.T(errorMsg),
                     Foreground = new SolidColorBrush(Microsoft.UI.Colors.IndianRed),
                     TextWrapping = TextWrapping.Wrap,
                 });
@@ -301,11 +301,11 @@ public sealed partial class CloudSyncPage : Page
 
             var codeDlg = new ContentDialog
             {
-                Title = "Digite o código de confirmação",
+                Title = Linguagem.T("Digite o código de confirmação"),
                 Content = box,
-                PrimaryButtonText = "Confirmar exclusão",
-                SecondaryButtonText = "Pedir novo código",
-                CloseButtonText = "Cancelar",
+                PrimaryButtonText = Linguagem.T("Confirmar exclusão"),
+                SecondaryButtonText = Linguagem.T("Pedir novo código"),
+                CloseButtonText = Linguagem.T("Cancelar"),
                 DefaultButton = ContentDialogButton.Primary,
                 XamlRoot = XamlRoot,
             };
@@ -335,7 +335,7 @@ public sealed partial class CloudSyncPage : Page
                     : confirmed.ScheduledDateLabel;
                 cachedQuota = null;
                 Notify(
-                    $"Sua conta do SLT Cloud Sync será apagada definitivamente em {dataFinal}. Até lá, você pode desfazer a exclusão em /cloud-sync ou no app.",
+                    Linguagem.T("Sua conta do SLT Cloud Sync será apagada definitivamente em {0}. Até lá, você pode desfazer a exclusão em /cloud-sync ou no app.", dataFinal),
                     InfoBarSeverity.Warning);
                 if (IsLoaded) Rebuild();
                 return;
@@ -378,8 +378,8 @@ public sealed partial class CloudSyncPage : Page
             accStack.Children.Add(new TextBlock
             {
                 Text = session.DeletionPending
-                    ? $"Exclusão pendente ({session.EmailMasked}) · Sincronização pausada"
-                    : $"Conectado ({session.EmailMasked}) · Manutenção de lixeira 90 dias: {(session.MaintenanceEnabled ? "Ativa" : "Pendente")}",
+                    ? Linguagem.T("Exclusão pendente ({0}) · Sincronização pausada", session.EmailMasked)
+                    : Linguagem.T("Conectado ({0}) · Manutenção de lixeira 90 dias: {1}", session.EmailMasked, Linguagem.T(session.MaintenanceEnabled ? "Ativa" : "Pendente")),
                 TextWrapping = TextWrapping.Wrap,
             });
             if (session.DeletionPending)
@@ -394,12 +394,12 @@ public sealed partial class CloudSyncPage : Page
                 var pendingStack = new StackPanel { Spacing = 8 };
                 pendingStack.Children.Add(new TextBlock
                 {
-                    Text = $"Sua conta do SLT Cloud Sync será apagada definitivamente em {FormatDatePtBr(session.DeletionScheduledFor)}. Até lá, você pode desfazer a exclusão em /cloud-sync ou no app.",
+                    Text = Linguagem.T("Sua conta do SLT Cloud Sync será apagada definitivamente em {0}. Até lá, você pode desfazer a exclusão em /cloud-sync ou no app.", FormatDatePtBr(session.DeletionScheduledFor)),
                     TextWrapping = TextWrapping.Wrap,
                 });
                 var undoBtn = new Button
                 {
-                    Content = "Desfazer exclusão",
+                    Content = Linguagem.T("Desfazer exclusão"),
                     Style = (Style)Application.Current.Resources["BrandActionButtonStyle"],
                 };
                 undoBtn.Click += async (_, _) =>
@@ -430,13 +430,13 @@ public sealed partial class CloudSyncPage : Page
                 var free = q.LimitBytes is long l2 && q.UsageBytes is long u2 ? MediaInfo.FormatBytes(Math.Max(0, l2 - u2)) : "—";
                 accStack.Children.Add(new TextBlock
                 {
-                    Text = $"Google Drive: {used} usados / {limit} total ({free} livres)",
+                    Text = Linguagem.T("Google Drive: {0} usados / {1} total ({2} livres)", used, limit, free),
                     Foreground = (Brush)Application.Current.Resources["BrandTextMutedBrush"],
                 });
             }
             accStack.Children.Add(new TextBlock
             {
-                Text = $"Última sincronização: {FormatTimestamp(autoCfg.LastSyncAtMs)} · Último backup na nuvem: {FormatTimestamp(autoCfg.LastBackupAtMs)}",
+                Text = Linguagem.T("Última sincronização: {0} · Último backup na nuvem: {1}", FormatTimestamp(autoCfg.LastSyncAtMs), FormatTimestamp(autoCfg.LastBackupAtMs)),
                 Foreground = (Brush)Application.Current.Resources["BrandTextMutedBrush"],
             });
             var btns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -489,7 +489,7 @@ public sealed partial class CloudSyncPage : Page
             {
                 var deleteAccountBtn = new Button
                 {
-                    Content = "Apagar minha conta do Cloud Sync",
+                    Content = Linguagem.T("Apagar minha conta do Cloud Sync"),
                     HorizontalAlignment = HorizontalAlignment.Left,
                 };
                 deleteAccountBtn.Click += async (_, _) => await StartAccountDeletionFlowAsync();
@@ -542,7 +542,7 @@ public sealed partial class CloudSyncPage : Page
             var chosen = BackupSchedules[scheduleCombo.SelectedIndex];
             var updated = svc.LoadAutoBackupConfig() with { Schedule = chosen.Id };
             svc.SaveAutoBackupConfig(updated);
-            Notify($"Backup automático configurado para: {chosen.Label}.", InfoBarSeverity.Success);
+            Notify(Linguagem.T("Backup automático configurado para: {0}.", Linguagem.T(chosen.Label)), InfoBarSeverity.Success);
         };
         autoStack.Children.Add(scheduleCombo);
         autoCard.Child = autoStack;
@@ -569,7 +569,7 @@ public sealed partial class CloudSyncPage : Page
             try
             {
                 var (_, sha, count) = await Task.Run(() => svc.ExportPortableBackupToFile(target, "full", pwd));
-                Notify($"Backup exportado ({count} projeto(s), SHA-256 {sha[..16]}…).", InfoBarSeverity.Success);
+                Notify(Linguagem.T("Backup exportado ({0} projeto(s), SHA-256 {1}…).", count, sha[..16]), InfoBarSeverity.Success);
             }
             catch (Exception ex) { Notify(ex.Message, InfoBarSeverity.Error); }
             finally { exportBtn.IsEnabled = true; }
@@ -585,7 +585,7 @@ public sealed partial class CloudSyncPage : Page
             try
             {
                 var rep = await Task.Run(() => svc.VerifyBackupFile(file, pwd));
-                Notify($"Backup íntegro · Modo: {rep.Kind} · Projetos: {rep.ProjectsCount} · Ativos: {rep.AssetsCount} · Criptografado: {(rep.Encrypted ? "Sim" : "Não")}", InfoBarSeverity.Success);
+                Notify(Linguagem.T("Backup íntegro · Modo: {0} · Projetos: {1} · Ativos: {2} · Criptografado: {3}", rep.Kind, rep.ProjectsCount, rep.AssetsCount, Linguagem.T(rep.Encrypted ? "Sim" : "Não")), InfoBarSeverity.Success);
             }
             catch (Exception ex) { Notify(ex.Message, InfoBarSeverity.Error); }
             finally { verifyBtn.IsEnabled = true; }
@@ -602,7 +602,7 @@ public sealed partial class CloudSyncPage : Page
             try
             {
                 var imported = await Task.Run(() => svc.ImportPortableBackupFile(file, pwd, copyOnConflict: true));
-                Notify($"Importação concluída: {imported} projeto(s) adicionado(s) sem sobrescrever existentes.", InfoBarSeverity.Success);
+                Notify(Linguagem.T("Importação concluída: {0} projeto(s) adicionado(s) sem sobrescrever existentes.", imported), InfoBarSeverity.Success);
                 if (IsLoaded) Rebuild();
             }
             catch (Exception ex) { Notify(ex.Message, InfoBarSeverity.Error); }
@@ -622,11 +622,12 @@ public sealed partial class CloudSyncPage : Page
         var filterItems = new List<string> { "todos" };
         // Figurinhas são exclusivas do Android (WhatsApp no Android) e não aparecem no Windows.
         filterItems.AddRange(CloudSyncConstants.RegisteredModules.Keys.Where(k => k != "stickers"));
-        filterCombo.ItemsSource = filterItems;
-        filterCombo.SelectedItem = moduleFilter;
+        filterCombo.ItemsSource = filterItems.Select(id => Linguagem.T(id)).ToList();
+        filterCombo.SelectedIndex = filterItems.IndexOf(moduleFilter);
         filterCombo.SelectionChanged += (_, _) =>
         {
-            if (filterCombo.SelectedItem is string s && s != moduleFilter) { moduleFilter = s; Rebuild(); }
+            var index = filterCombo.SelectedIndex;
+            if (index >= 0 && filterItems[index] != moduleFilter) { moduleFilter = filterItems[index]; Rebuild(); }
         };
         pStack.Children.Add(new TextBlock { Text = Linguagem.T("Meus projetos (SLT Cloud)"), FontSize = 16, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         var searchBox = new TextBox
@@ -754,7 +755,7 @@ public sealed partial class CloudSyncPage : Page
             {
                 var row = new Grid { ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } } };
                 var remaining = TimeSpan.FromMilliseconds(Math.Max(0, item.PurgeAfterMs - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
-                row.Children.Add(new TextBlock { Text = $"{item.Title} · {item.ModuleId} · {(int)remaining.TotalDays}d restantes · {MediaInfo.FormatBytes(item.EstimatedBytes)}", VerticalAlignment = VerticalAlignment.Center });
+                row.Children.Add(new TextBlock { Text = Linguagem.T("{0} · {1} · {2}d restantes · {3}", item.Title, item.ModuleId, (int)remaining.TotalDays, MediaInfo.FormatBytes(item.EstimatedBytes)), VerticalAlignment = VerticalAlignment.Center });
                 var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
                 var restoreBtn = new Button { Content = Linguagem.T("Restaurar") };
                 restoreBtn.Click += (_, _) => { svc.RestoreFromTrash([item.ProjectId]); Rebuild(); };

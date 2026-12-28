@@ -1,6 +1,6 @@
 "use client";
 
-import { Texto, AtributosTraduzidos } from "@/app/IdiomaDoSite";
+import { Texto, AtributosTraduzidos, useTexto } from "@/app/IdiomaDoSite";
 import { AJUSTE_MAXIMO_DB, AJUSTE_MINIMO_DB, PASSOS_DA_MUSICA, passoDoParametro, percentualParaVolume, textoDoPan, volumeParaPercentual, type EfeitoDaMusica, type ProjetoMusical } from "@/packages/converter-core/musica.mjs";
 import { EFEITOS_DA_MUSICA, definicaoDoEfeito, novoEfeito, parametro } from "@/packages/converter-core/musica-dsp.mjs";
 import catalogo from "@/packages/converter-core/musica-catalogo/efeitos.json";
@@ -29,6 +29,7 @@ function Medidor({ valores }: { valores?: number[] }) {
 }
 
 export function MixerMusical({ projeto, estado, mudar, abrirEfeitos }: { projeto: ProjetoMusical; estado: EstadoDoMotor; mudar: Mudar; abrirEfeitos: (id: string) => void }) {
+  const t = useTexto();
   const mudarFaixa = (id: string, f: (x: ProjetoMusical["faixas"][number]) => ProjetoMusical["faixas"][number], juntar?: string) => mudar((p) => ({ ...p, faixas: p.faixas.map((x) => (x.id === id ? f(x) : x)) }), juntar);
   const mudarBus = (id: string, f: (x: ProjetoMusical["barramentos"][number]) => ProjetoMusical["barramentos"][number], juntar?: string) => mudar((p) => ({ ...p, barramentos: p.barramentos.map((x) => (x.id === id ? f(x) : x)) }), juntar);
   return (
@@ -80,7 +81,7 @@ export function MixerMusical({ projeto, estado, mudar, abrirEfeitos }: { projeto
           <div className="musica__linha">
             <button type="button" className={`musica__mini musica__mini--mudo${b.mudo ? " musica__mini--ligado" : ""}`} aria-pressed={b.mudo} onClick={() => mudarBus(b.id, (x) => ({ ...x, mudo: !x.mudo }))}>M</button>
             <button type="button" className="musica__mini" onClick={() => abrirEfeitos(b.id)}><Texto mensagem={"FX"} />{b.efeitos.length ? ` ${b.efeitos.length}` : ""}</button>
-            <button type="button" className="musica__mini" aria-label={`Remover ${b.nome}`} onClick={() => mudar((p) => ({ ...p, barramentos: p.barramentos.filter((x) => x.id !== b.id), faixas: p.faixas.map((f) => ({ ...f, saida: f.saida === b.id ? "master" : f.saida, envios: f.envios.filter((e) => e.barramento !== b.id) })) }))}>✕</button>
+            <button type="button" className="musica__mini" aria-label={t("Remover {0}", b.nome)} onClick={() => mudar((p) => ({ ...p, barramentos: p.barramentos.filter((x) => x.id !== b.id), faixas: p.faixas.map((f) => ({ ...f, saida: f.saida === b.id ? "master" : f.saida, envios: f.envios.filter((e) => e.barramento !== b.id) })) }))}>✕</button>
           </div>
           <div className="musica__fader">
             <VolumeVertical valor={b.ganhoDb} nome={b.nome} mudar={(v) => mudarBus(b.id, (x) => ({ ...x, ganhoDb: v }), `vol-${b.id}`)} />
@@ -118,6 +119,7 @@ function trocarCadeia(p: ProjetoMusical, alvo: string, efeitos: EfeitoDaMusica[]
 }
 
 export function EfeitosMusicais({ projeto, alvo, escolher, mudar }: { projeto: ProjetoMusical; alvo: string; escolher: (id: string) => void; mudar: Mudar }) {
+  const t = useTexto();
   const cadeia = cadeiaDe(projeto, alvo) ?? cadeiaDe(projeto, "master")!;
   const mudarEfeitos = (f: (e: EfeitoDaMusica[]) => EfeitoDaMusica[], juntar?: string) => mudar((p) => trocarCadeia(p, alvo, f(cadeiaDe(p, alvo)?.efeitos ?? [])), juntar);
   const grupos = [...new Set(EFEITOS_DA_MUSICA.map((e) => e.grupo))];
@@ -176,7 +178,7 @@ export function EfeitosMusicais({ projeto, alvo, escolher, mudar }: { projeto: P
               <label className="estudio__chave"><input type="checkbox" checked={efeito.ligado} onChange={(e) => mudarEfeitos((l) => l.map((x) => (x.id === efeito.id ? { ...x, ligado: e.target.checked } : x)))} /> <Texto mensagem={def.rotulo} /></label>
               <AtributosTraduzidos atributos={["aria-label"]}><button type="button" className="estudio__icone" aria-label="Subir" disabled={i === 0} onClick={() => mudarEfeitos((l) => { const c = [...l]; [c[i - 1], c[i]] = [c[i], c[i - 1]]; return c; })}>↑</button></AtributosTraduzidos>
               <AtributosTraduzidos atributos={["aria-label"]}><button type="button" className="estudio__icone" aria-label="Descer" disabled={i === cadeia.efeitos.length - 1} onClick={() => mudarEfeitos((l) => { const c = [...l]; [c[i + 1], c[i]] = [c[i], c[i + 1]]; return c; })}>↓</button></AtributosTraduzidos>
-              <button type="button" className="estudio__icone" aria-label={`Remover ${def.rotulo}`} onClick={() => mudarEfeitos((l) => l.filter((x) => x.id !== efeito.id))}>✕</button>
+              <button type="button" className="estudio__icone" aria-label={t("Remover {0}", t(def.rotulo))} onClick={() => mudarEfeitos((l) => l.filter((x) => x.id !== efeito.id))}>✕</button>
             </legend>
             {def.parametros.map((par) => {
               const valor = parametro(efeito, par.id);

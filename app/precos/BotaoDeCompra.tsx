@@ -31,7 +31,7 @@ export default function BotaoDeCompra({
   voltarDepois = false,
 }: {
   produto: string;
-  rotulo: string;
+  rotulo: React.ReactNode;
   destaque?: boolean;
   origem?: string;
   voltarDepois?: boolean;
@@ -123,7 +123,7 @@ export default function BotaoDeCompra({
         </button>
         <button type="button" className="button button--ghost" onClick={() => setAberto(false)} disabled={enviando}><Texto mensagem={"Voltar"} /></button>
       </div>
-      {erro && <p className="notice notice--warning">{erro}</p>}
+      {erro && <p className="notice notice--warning"><Texto mensagem={erro} /></p>}
       <p className="compra__processado">
         <span><Texto mensagem={"Pagamento processado pelo"} /></span>
         {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -182,7 +182,7 @@ function Entrar({ aoEntrar, sitekey }: { aoEntrar: () => void; sitekey?: string 
             </div>
           </div>
         </form>
-        {aviso && <p className="notice notice--warning">{aviso}</p>}
+        {aviso && <p className="notice notice--warning"><Texto mensagem={aviso} /></p>}
       </section>
     );
   }
@@ -217,7 +217,7 @@ function Entrar({ aoEntrar, sitekey }: { aoEntrar: () => void; sitekey?: string 
           </div>
         </div>
       </form>
-      {aviso && <p className="notice notice--warning">{aviso}</p>}
+      {aviso && <p className="notice notice--warning"><Texto mensagem={aviso} /></p>}
     </section>
   );
 }
@@ -278,7 +278,7 @@ function Dentro({ conta, agora, aoSair }: { conta: Conta; agora: number; aoSair:
             <button type="button" className="button button--ghost" onClick={() => void sair(true)} disabled={saindo}><Texto mensagem={"Sair e tirar a chave deste navegador"} /></button>
           </div>
         </div>
-        {aviso && <p className="notice">{aviso}</p>}
+        {aviso && <p className="notice"><Texto mensagem={aviso} /></p>}
       </section>
 
       <section className="plugin-page__secao">
@@ -370,7 +370,7 @@ function Aparelhos({ licencas }: { licencas: readonly Licenca[] }) {
           {" "}<button className="button button--ghost" type="button" disabled={ocupado} onClick={() => void liberar(linha.dispositivo)}><Texto mensagem={"Liberar"} /></button>
         </li>
       ))}</ul>}
-      {aviso && <p role="status">{aviso}</p>}
+      {aviso && <p role="status"><Texto mensagem={aviso} /></p>}
     </section>
   );
 }
@@ -472,7 +472,7 @@ function SeuUso({ conta }: { conta: Conta }) {
           )}
         </div>
       )}
-      {aviso && <p className="notice">{aviso}</p>}
+      {aviso && <p className="notice"><Texto mensagem={aviso} /></p>}
     </section>
   );
 }
@@ -609,7 +609,7 @@ function ApagarConta() {
           <button type="button" className="button button--ghost" onClick={() => setConfirmar(true)}><Texto mensagem={"Apagar a minha conta"} /></button>
         )}
       </div>
-      {aviso && <p className="notice">{aviso}</p>}
+      {aviso && <p className="notice"><Texto mensagem={aviso} /></p>}
     </section>
   );
 }

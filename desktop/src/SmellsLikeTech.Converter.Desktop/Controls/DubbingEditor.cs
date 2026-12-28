@@ -51,7 +51,7 @@ public sealed class DubbingEditor : UserControl
 
     private static TextBlock Muted(string text) => new()
     {
-        Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = (Brush)Application.Current.Resources["BrandTextMutedBrush"],
+        Text = Linguagem.T(text), TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = (Brush)Application.Current.Resources["BrandTextMutedBrush"],
     };
 
     private static ComboBox Pick(string header, IReadOnlyList<(string Id, string Label)> items, string chosen, Action<string> changed)

@@ -1,5 +1,6 @@
 package br.com.smellsliketech.converter.ui
 
+import br.com.smellsliketech.converter.traduzNumerada
 import android.net.Uri
 import br.com.smellsliketech.converter.traduz
 
@@ -101,16 +102,16 @@ private val COR = Regex("#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?")
 private fun Ajuste(rotulo: String, inicial: Double, faixa: ClosedFloatingPointRange<Float>, livre: Boolean, ajuda: String? = null, aplicar: (Double) -> Unit) {
     var valor by remember(inicial) { mutableFloatStateOf(inicial.toFloat()) }
     val passo = (faixa.endInclusive - faixa.start) / 100f
-    Text("$rotulo · %.2f".format(valor), style = MaterialTheme.typography.titleSmall)
+    Text("${traduz(rotulo)} · %.2f".format(valor), style = MaterialTheme.typography.titleSmall)
     if (ajuda != null) AjudaDaImagem(ajuda)
     Row(verticalAlignment = Alignment.CenterVertically) {
         TextButton(enabled = livre, onClick = { valor = (valor - passo).coerceIn(faixa); aplicar(valor.toDouble()) },
-            modifier = Modifier.semantics { contentDescription = "Diminuir $rotulo" }) { Text("−") }
+            modifier = Modifier.semantics { contentDescription = traduz("Diminuir {0}", traduz(rotulo)) }) { Text("−") }
         Slider(value = valor.coerceIn(faixa), enabled = livre, valueRange = faixa, onValueChange = { valor = it },
             onValueChangeFinished = { if (valor != inicial.toFloat()) aplicar(valor.toDouble()) },
-            modifier = Modifier.weight(1f).semantics { contentDescription = rotulo })
+            modifier = Modifier.weight(1f).semantics { contentDescription = traduz(rotulo) })
         TextButton(enabled = livre, onClick = { valor = (valor + passo).coerceIn(faixa); aplicar(valor.toDouble()) },
-            modifier = Modifier.semantics { contentDescription = "Aumentar $rotulo" }) { Text("+") }
+            modifier = Modifier.semantics { contentDescription = traduz("Aumentar {0}", traduz(rotulo)) }) { Text("+") }
     }
 }
 
@@ -138,7 +139,7 @@ private fun CampoDeCor(rotulo: String, inicial: String, livre: Boolean, aplicar:
 @Composable
 private fun Fichas(opcoes: List<String>, selecionada: Int, livre: Boolean, escolher: (Int) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        opcoes.forEachIndexed { i, nome -> FilterChip(selected = i == selecionada, enabled = livre, onClick = { escolher(i) }, label = { Text(nome) }) }
+        opcoes.forEachIndexed { i, nome -> FilterChip(selected = i == selecionada, enabled = livre, onClick = { escolher(i) }, label = { Text(traduz(nome)) }) }
     }
 }
 
@@ -157,14 +158,14 @@ private fun OpcoesDaImagem(rotulo: String, opcoes: List<String>, selecionada: In
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(traduz(rotulo), style = MaterialTheme.typography.labelMedium)
-                Text(opcoes.getOrNull(selecionada) ?: "Escolher", maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(traduz(opcoes.getOrNull(selecionada) ?: "Escolher"), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Text(if (aberto) "▴" else "▾")
         }
     }
     if (aberto) opcoes.forEachIndexed { i, nome ->
         TextButton(enabled = livre, modifier = Modifier.fillMaxWidth(), onClick = { escolher(i); aberto = false }) {
-            Text(if (i == selecionada) "✓ $nome" else nome, modifier = Modifier.fillMaxWidth())
+            Text(if (i == selecionada) "✓ ${traduz(nome)}" else traduz(nome), modifier = Modifier.fillMaxWidth())
         }
     }
 }
@@ -307,7 +308,7 @@ fun EditorDeImagem(
                     confirmarColagem = false
                     fotos.launch(arrayOf("image/*", "application/octet-stream"))
                 }
-            }) { Text(if (confirmarColagem) "Continuar e escolher fotos" else "Escolher ${escolhido.espacos.size} fotos") }
+            }) { Text(if (confirmarColagem) traduz("Continuar e escolher fotos") else traduz("Escolher {0} fotos", escolhido.espacos.size)) }
         }
     }
 
@@ -414,7 +415,7 @@ fun EditorDeImagem(
                     recorte?.takeIf { it.largura == largura && it.altura == altura }?.let { SobreposicaoDoRecorte(it) }
                     if (arraste.isNotEmpty()) {
                         Surface(Modifier.align(Alignment.BottomCenter).padding(6.dp), color = MaterialTheme.colorScheme.surface) {
-                            Text(arraste, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                            Text(traduzNumerada(arraste), modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                         }
                     }
                 }
@@ -443,9 +444,9 @@ fun EditorDeImagem(
                             if (aberto.isNotEmpty()) painel = "" else menuAberto = !menuAberto
                         }) {
                             Text(when {
-                                aberto.isNotEmpty() -> "‹ Ferramentas"
-                                menuAberto -> "Ferramentas ▴"
-                                else -> "Ferramentas ▾"
+                                aberto.isNotEmpty() -> traduz("‹ Ferramentas")
+                                menuAberto -> traduz("Ferramentas ▴")
+                                else -> traduz("Ferramentas ▾")
                             })
                         }
                         Row {
@@ -460,13 +461,13 @@ fun EditorDeImagem(
                                 for ((nome, descricao) in paineis) {
                                     OutlinedCard(onClick = { painel = nome }, modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp)) {
-                                            Text(nome, style = MaterialTheme.typography.titleSmall)
+                                            Text(traduz(nome), style = MaterialTheme.typography.titleSmall)
                                             AjudaDaImagem(descricao)
                                         }
                                     }
                                 }
                             } else {
-                                Text(aberto, style = MaterialTheme.typography.titleLarge)
+                                Text(traduzNumerada(aberto), style = MaterialTheme.typography.titleLarge)
                                 AjudaDaImagem(paineis.getValue(aberto))
                                 when (aberto) {
                                     "Composição" -> {
@@ -502,7 +503,7 @@ fun EditorDeImagem(
                                             TextButton(onClick = { modelo.texto(texto); texto = "" }, enabled = livre && texto.isNotBlank() && lista.length() < 64) { Text(traduz("Adicionar texto")) }
                                             DocumentoDeImagem.FORMAS.forEachIndexed { i, forma ->
                                                 TextButton(onClick = { modelo.forma(forma) }, enabled = livre && lista.length() < 64) {
-                                                    Text("+ " + DocumentoDeImagem.ROTULOS_DAS_FORMAS[i])
+                                                    Text("+ " + traduz(DocumentoDeImagem.ROTULOS_DAS_FORMAS[i]))
                                                 }
                                             }
                                         }
@@ -561,12 +562,12 @@ fun EditorDeImagem(
                                                     FilterChip(selected = remover, enabled = livre && !c.getBoolean("bloqueada"), onClick = {
                                                         remover = !remover
                                                         pincel = false
-                                                    }, label = { Text(if (remover) "Remover objeto ativo" else "Remover objeto") })
+                                                    }, label = { Text(if (remover) traduz("Remover objeto ativo") else traduz("Remover objeto")) })
                                                     if (remover) {
                                                         AjudaDaImagem("Pinte sobre o objeto na prévia. A região é preenchida com as cores e a textura ao redor.")
-                                                        Text("Tamanho da marcação · %.0f px".format(borracha))
+                                                        Text(traduz("Tamanho da marcação · {0} px", "%.0f".format(borracha)))
                                                         Slider(borracha, { borracha = it }, valueRange = 2f..200f, enabled = livre,
-                                                            modifier = Modifier.semantics { contentDescription = "Tamanho da marcação" })
+                                                            modifier = Modifier.semantics { contentDescription = traduz("Tamanho da marcação") })
                                                     }
                                                     AjudaDaImagem("Remover o fundo tenta separar o assunto principal e guarda a foto original em uma camada oculta.")
                                                     Button(onClick = modelo::removerFundo, enabled = livre && lista.length() < 64) { Text(traduz("Remover o fundo da foto")) }
@@ -703,7 +704,7 @@ fun EditorDeImagem(
                                                             val neutros = br.com.smellsliketech.converter.imagem.Ajustes.NEUTROS
                                                             for (controle in controles) ajustes.put(controle.chave, neutros.get(controle.chave))
                                                         }
-                                                    }) { Text(if (aberto == "Efeitos") "Zerar efeitos" else "Zerar luz e cor") }
+                                                    }) { Text(if (aberto == "Efeitos") traduz("Zerar efeitos") else traduz("Zerar luz e cor")) }
                                                 }
                                                 "Curvas" -> {
                                                     val a = c.getJSONObject("ajustes")
@@ -777,14 +778,14 @@ fun EditorDeImagem(
                                                             FilterChip(selected = pincel, enabled = livre && !c.getBoolean("bloqueada"), onClick = {
                                                                 pincel = !pincel
                                                                 remover = false
-                                                            }, label = { Text(if (pincel) "Pincel ativo" else "Ativar pincel") })
+                                                            }, label = { Text(if (pincel) traduz("Pincel ativo") else traduz("Ativar pincel")) })
                                                             AjudaDaImagem("Arraste na imagem para pintar. Use Esconder para mascarar ou Revelar para recuperar a área.")
                                                             Interruptor(if (apagar) "Pincel esconde a camada" else "Pincel revela a camada", apagar, livre) { apagar = it }
-                                                            Text("Tamanho do pincel · %.0f px".format(raioDoPincel))
-                                                            Slider(value = raioDoPincel, onValueChange = { raioDoPincel = it }, valueRange = 1f..400f, enabled = livre, modifier = Modifier.semantics { contentDescription = "Tamanho do pincel" })
-                                                            Text("Dureza da borda · %.2f".format(durezaDoPincel))
+                                                            Text(traduz("Tamanho do pincel · {0} px", "%.0f".format(raioDoPincel)))
+                                                            Slider(value = raioDoPincel, onValueChange = { raioDoPincel = it }, valueRange = 1f..400f, enabled = livre, modifier = Modifier.semantics { contentDescription = traduz("Tamanho do pincel") })
+                                                            Text(traduz("Dureza da borda · {0}", "%.2f".format(durezaDoPincel)))
                                                             AjudaDaImagem("Valores baixos deixam a borda da pincelada mais suave.")
-                                                            Slider(value = durezaDoPincel, onValueChange = { durezaDoPincel = it }, valueRange = 0f..1f, enabled = livre, modifier = Modifier.semantics { contentDescription = "Dureza da borda" })
+                                                            Slider(value = durezaDoPincel, onValueChange = { durezaDoPincel = it }, valueRange = 0f..1f, enabled = livre, modifier = Modifier.semantics { contentDescription = traduz("Dureza da borda") })
                                                             val tracos = m.getJSONArray("tracos").length()
                                                             FlowRow {
                                                                 TextButton(enabled = livre && tracos > 0, onClick = { modelo.editar { it.getJSONObject("mascara").getJSONArray("tracos").remove(tracos - 1) } }) { Text(traduz("Desfazer pincelada")) }
@@ -867,7 +868,7 @@ fun EditorDeImagem(
                                     Text(item.titulo, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 TextButton(enabled = livre, onClick = { excluindoImagem = item },
-                                    modifier = Modifier.semantics { contentDescription = "Excluir ${item.titulo}" }) { Text(traduz("Excluir")) }
+                                    modifier = Modifier.semantics { contentDescription = traduz("Excluir {0}", item.titulo) }) { Text(traduz("Excluir")) }
                             }
                         }
                         excluindoImagem?.let { alvo ->
@@ -876,7 +877,7 @@ fun EditorDeImagem(
                                 projectId = alvo.id,
                                 titulo = alvo.titulo,
                                 apagarLocal = { modelo.apagarDaBiblioteca(alvo.id) },
-                                aoConcluir = { msg -> excluindoImagem = null; modelo.recarregarBiblioteca(); android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_LONG).show() },
+                                aoConcluir = { msg -> excluindoImagem = null; modelo.recarregarBiblioteca(); android.widget.Toast.makeText(ctx, traduzNumerada(msg), android.widget.Toast.LENGTH_LONG).show() },
                                 cancelar = { excluindoImagem = null },
                             )
                         }

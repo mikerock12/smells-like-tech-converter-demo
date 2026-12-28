@@ -13,9 +13,9 @@ internal fun ConfirmarSaidaDaEdicao(rascunhoAutomatico: Boolean = false, continu
     AlertDialog(
         onDismissRequest = continuar,
         title = { Text(traduz("Sair da edição?")) },
-        text = { Text(if (rascunhoAutomatico)
+        text = { Text(traduz(if (rascunhoAutomatico)
             "Antes de sair, salve uma cópia do projeto para proteger suas edições. O estúdio mantém um rascunho automático neste aparelho. Deseja sair do editor?"
-        else "Se você voltar sem salvar, perderá as edições feitas nesta figurinha. Deseja sair mesmo assim?") },
+        else "Se você voltar sem salvar, perderá as edições feitas nesta figurinha. Deseja sair mesmo assim?")) },
         confirmButton = { TextButton(onClick = sair) { Text(traduz("Sair da edição")) } },
         dismissButton = { TextButton(onClick = continuar) { Text(traduz("Continuar editando")) } },
     )

@@ -48,7 +48,7 @@ public sealed class AudioRestoreEditor : UserControl
 
     private static TextBlock Label(string text) => new()
     {
-        Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 12,
+        Text = Linguagem.T(text), TextWrapping = TextWrapping.Wrap, FontSize = 12,
         Foreground = (Brush)Application.Current.Resources["BrandTextMutedBrush"],
     };
 
@@ -154,7 +154,7 @@ public sealed class AudioRestoreEditor : UserControl
             }
             catch (Exception e) when (e is IOException or HttpRequestException or Core.ConversionException or UnauthorizedAccessException)
             {
-                status.Text = e.Message;
+                status.Text = Linguagem.Andamento(e.Message);
                 action.IsEnabled = true;
                 return;
             }

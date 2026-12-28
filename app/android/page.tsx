@@ -68,7 +68,7 @@ export default function PaginaDoAndroid() {
                 <span>{indice + 1}</span>
                 <div>
                   <strong><Texto mensagem={passo.titulo} /></strong>
-                  <p>{passo.corpo}</p>
+                  <p><Texto mensagem={passo.corpo} /></p>
                 </div>
               </li>
             ))}

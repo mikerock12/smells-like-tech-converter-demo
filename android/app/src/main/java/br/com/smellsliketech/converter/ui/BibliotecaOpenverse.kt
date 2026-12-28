@@ -1,5 +1,6 @@
 package br.com.smellsliketech.converter.ui
 
+import br.com.smellsliketech.converter.traduzNumerada
 import br.com.smellsliketech.converter.traduz
 
 import android.media.MediaPlayer
@@ -213,9 +214,9 @@ private fun CatalogoOpenverse(modelo: EstudioViewModel, fechar: () -> Unit) {
                     }
                     OutlinedTextField(termo, { termo = it.take(200); pagina = 1 }, label = { Text(traduz("Pesquisar")) }, singleLine = true, enabled = download.isEmpty())
                     if (buscando) Text(traduz("Buscando faixas…"))
-                    if (aviso.isNotEmpty()) Text(aviso)
+                    if (aviso.isNotEmpty()) Text(traduzNumerada(aviso))
                     if (erro.isNotEmpty()) {
-                        Text(erro)
+                        Text(traduzNumerada(erro))
                         TextButton({ tentativa++ }) { Text(traduz("Tentar novamente")) }
                     }
                     if (!buscando && erro.isEmpty() && itens.isEmpty()) Text(traduz("Nenhuma faixa encontrada. Tente outro termo."))

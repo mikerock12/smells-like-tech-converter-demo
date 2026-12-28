@@ -1,5 +1,6 @@
 package br.com.smellsliketech.converter.ui
 
+import br.com.smellsliketech.converter.traduzNumerada
 import br.com.smellsliketech.converter.traduz
 
 import android.content.Context
@@ -166,7 +167,7 @@ private fun PlayerDeAudio(resultado: Resultado) {
         runCatching {
             if (tocando) { tocador.pause(); tocando = false } else { tocador.start(); tocando = true }
         }
-    }, modifier = Modifier.fillMaxWidth()) { Text(if (tocando) "Pausar" else "Ouvir") }
+    }, modifier = Modifier.fillMaxWidth()) { Text(if (tocando) traduz("Pausar") else traduz("Ouvir")) }
 }
 
 private fun avaliarNaPlay(contexto: Context) {
@@ -189,7 +190,7 @@ private fun FormularioDeFeedback() {
     OutlinedTextField(nome, { nome = it }, label = { Text(traduz("Seu nome")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
     OutlinedTextField(email, { email = it }, label = { Text(traduz("Seu e-mail")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth())
     OutlinedTextField(mensagem, { mensagem = it }, label = { Text(traduz("Seu feedback")) }, minLines = 3, modifier = Modifier.fillMaxWidth())
-    aviso?.let { Text(it, fontSize = 12.sp, color = Cores.amarelo) }
+    aviso?.let { Text(traduzNumerada(it), fontSize = 12.sp, color = Cores.amarelo) }
     Button(
         onClick = {
             val assunto = "Feedback do estúdio — ${nome.trim()}"

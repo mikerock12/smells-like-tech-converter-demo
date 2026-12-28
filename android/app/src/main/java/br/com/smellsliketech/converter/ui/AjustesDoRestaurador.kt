@@ -46,7 +46,7 @@ internal fun AjustesDoRestaurador(opcoes: Opcoes, mudar: (Opcoes) -> Unit) {
         if (atual.perfil == "manual") {
             RestauradorDeAudio.ETAPAS.forEach { (id, rotulo) ->
                 val v = atual.etapas[id] ?: 0
-                Text(traduz("$rotulo ($v)"), fontSize = 13.sp)
+                Text("${traduz(rotulo)} ($v)", fontSize = 13.sp)
                 Slider(v.toFloat(), { gravar(atual.copy(etapas = atual.etapas + (id to it.toInt()))) }, valueRange = (if (id == "brilho") -100f else 0f)..100f)
             }
         } else {

@@ -46,7 +46,7 @@ const lugares = [
   },
   {
     nome: "No celular",
-    resumo: `App para Android · ${DIAS_DE_TESTE_DO_APP} dias grátis`,
+    resumo: "App para Android · {0} dias grátis",
     detalhe: "O conversor inteiro no celular, pela Google Play: estúdio de vídeo, criação musical, figurinhas do WhatsApp, transcrição e narração. Funciona sem internet.",
     acao: { texto: "Conhecer o app para Android", destino: "/android" },
   },
@@ -189,7 +189,7 @@ export default function Home() {
                 <span className="caminhos__icone" aria-hidden="true">{caminho.icone}</span>
                 <strong><Texto mensagem={caminho.titulo} /></strong>
                 <p><Texto mensagem={caminho.descricao} /></p>
-                <span className="caminhos__ir">{caminho.acao} <span aria-hidden="true">→</span></span>
+                <span className="caminhos__ir"><Texto mensagem={caminho.acao} /> <span aria-hidden="true">→</span></span>
               </a>
             </li>
           ))}
@@ -432,9 +432,9 @@ export default function Home() {
           {lugares.map((lugar) => (
             <article key={lugar.nome} className={`lugar${lugar.destaque ? " lugar--destaque" : ""}`}>
               {lugar.destaque && <span className="lugar__fita"><Texto mensagem={"recomendado"} /></span>}
-              <h3>{lugar.nome}</h3>
-              <p className="lugar__resumo"><Texto mensagem={lugar.resumo} /></p>
-              <p>{lugar.detalhe}</p>
+              <h3><Texto mensagem={lugar.nome} /></h3>
+              <p className="lugar__resumo"><Texto mensagem={lugar.resumo} partes={[DIAS_DE_TESTE_DO_APP]} /></p>
+              <p><Texto mensagem={lugar.detalhe} /></p>
               <a className={`button lugar__acao ${lugar.destaque ? "button--primary" : "button--ghost"}`} href={lugar.acao.destino}>
                 <Texto mensagem={lugar.acao.texto} />
               </a>

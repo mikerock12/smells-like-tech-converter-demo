@@ -37,6 +37,8 @@ public sealed partial class HomePage : Page
     public HomePage()
     {
         InitializeComponent();
+        // Aqui é a ação de converter. A chave em maiúsculas é o nome do aplicativo.
+        ConvertButtonText.Text = Linguagem.T("Converter").ToUpperInvariant();
         Loaded += OnLoaded;
     }
 
@@ -319,7 +321,7 @@ public sealed partial class HomePage : Page
             PresetCard.Visibility = Visibility.Collapsed;
             ConvertButton.IsEnabled = false;
             ShowStatus(
-                $"“{item.Title}” entra em um marco futuro ({item.BadgeText}).",
+                Linguagem.T("“{0}” entra em um marco futuro ({1}).", item.Title, item.BadgeText),
                 InfoBarSeverity.Informational);
             return;
         }
@@ -360,7 +362,7 @@ public sealed partial class HomePage : Page
         }
 
         OptionsView.Apply(item.Preset.Options);
-        ShowStatus($"Preset “{item.Name}” aplicado.", InfoBarSeverity.Success);
+        ShowStatus(Linguagem.T("Preset “{0}” aplicado.", item.Name), InfoBarSeverity.Success);
     }
 
     // ==================== Ação ====================
@@ -417,7 +419,7 @@ public sealed partial class HomePage : Page
             };
 
             App.Services.Queue.Enqueue(job);
-            ShowStatus($"“{currentFile.FileName}” entrou na fila.", InfoBarSeverity.Success);
+            ShowStatus(Linguagem.T("“{0}” entrou na fila.", currentFile.FileName), InfoBarSeverity.Success);
 
             if (App.MainWindow is MainWindow main)
             {
@@ -433,7 +435,7 @@ public sealed partial class HomePage : Page
     private void ShowStatus(string message, InfoBarSeverity severity)
     {
         StatusBar.Severity = severity;
-        StatusBar.Message = message;
+        StatusBar.Message = Linguagem.Andamento(message);
         StatusBar.IsOpen = true;
     }
 }

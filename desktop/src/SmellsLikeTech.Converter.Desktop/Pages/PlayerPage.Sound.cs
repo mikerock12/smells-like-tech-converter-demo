@@ -61,7 +61,7 @@ public sealed partial class PlayerPage
         list.Children.Add(preset);
         Slider Add(string label, double value, double low, double high, double step)
         {
-            var slider = new Slider { Header = label, Value = value, Minimum = low, Maximum = high, StepFrequency = step };
+            var slider = new Slider { Header = Linguagem.T(label), Value = value, Minimum = low, Maximum = high, StepFrequency = step };
             list.Children.Add(slider);
             return slider;
         }

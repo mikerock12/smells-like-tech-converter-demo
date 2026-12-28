@@ -96,7 +96,7 @@ public sealed partial class PlayerHandoffBar : UserControl
 
     public void ShowStatus(string message)
     {
-        BackupStatus.Text = message;
+        BackupStatus.Text = Linguagem.Andamento(message);
         BackupStatus.Visibility = string.IsNullOrWhiteSpace(message) ? Visibility.Collapsed : Visibility.Visible;
     }
 

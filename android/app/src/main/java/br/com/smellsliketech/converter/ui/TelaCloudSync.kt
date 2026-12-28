@@ -1,5 +1,6 @@
 package br.com.smellsliketech.converter.ui
 
+import br.com.smellsliketech.converter.traduzNumerada
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -111,7 +112,7 @@ private fun formatarBytes(bytes: Long?): String {
 }
 
 private fun formatarHorario(ms: Long): String {
-    if (ms <= 0L) return "Nunca"
+    if (ms <= 0L) return traduz("Nunca")
     return SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date(ms))
 }
 
@@ -121,14 +122,14 @@ private fun formatarDataPtBr(ms: Long?): String {
 }
 
 private fun formatarEta(segundos: Long?): String {
-    if (segundos == null || segundos <= 0L) return "Calculando tempo restante…"
+    if (segundos == null || segundos <= 0L) return traduz("Calculando tempo restante…")
     val h = segundos / 3600L
     val m = (segundos % 3600L) / 60L
     val s = segundos % 60L
     return when {
-        h >= 1L -> "~${h}h ${m} min restantes"
-        m >= 1L -> "~${m} min ${s} s restantes"
-        else -> "~${s.coerceAtLeast(1L)} s restantes"
+        h >= 1L -> traduz("~{0}h {1} min restantes", h, m)
+        m >= 1L -> traduz("~{0} min {1} s restantes", m, s)
+        else -> traduz("~{0} s restantes", s.coerceAtLeast(1L))
     }
 }
 
@@ -235,7 +236,7 @@ fun TelaCloudSync(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                status = "Falha ao concluir login: ${e.message}"
+                status = traduz("Falha ao concluir login: {0}", e.message?.let { traduzNumerada(it) } ?: "null")
             } finally {
                 ocupado = false
             }
@@ -254,11 +255,11 @@ fun TelaCloudSync(
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
                 }
-                status = "Backup exportado ($count projeto(s), SHA-256 ${sha.take(16)}…)."
+                status = traduz("Backup exportado ({0} projeto(s), SHA-256 {1}…).", count, sha.take(16))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                status = "Erro ao exportar backup: ${e.message}"
+                status = traduz("Erro ao exportar backup: {0}", e.message?.let { traduzNumerada(it) } ?: "null")
             } finally {
                 ocupado = false
             }
@@ -277,11 +278,11 @@ fun TelaCloudSync(
                 }
                 val pwd = senhaBackup.ifBlank { null }
                 val res = withContext(Dispatchers.IO) { PortableBackupCodec.readAndVerify(raw, pwd) }
-                status = "Backup íntegro · Modo: ${res.report.kind} · Projetos: ${res.report.projectsCount} · Ativos: ${res.report.assetsCount} · Criptografado: ${if (res.report.encrypted) "Sim" else "Não"}"
+                status = traduz("Backup íntegro · Modo: {0} · Projetos: {1} · Ativos: {2} · Criptografado: {3}", res.report.kind, res.report.projectsCount, res.report.assetsCount, traduz(if (res.report.encrypted) "Sim" else "Não"))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                status = "Verificação falhou: ${e.message}"
+                status = traduz("Verificação falhou: {0}", e.message?.let { traduzNumerada(it) } ?: "null")
             } finally {
                 ocupado = false
             }
@@ -301,11 +302,11 @@ fun TelaCloudSync(
                 val pwd = senhaBackup.ifBlank { null }
                 val count = withContext(Dispatchers.IO) { store.importPortableBackupBytes(raw, pwd, copyOnConflict = true) }
                 recarregar()
-                status = "Importação concluída: $count projeto(s) adicionado(s) localmente."
+                status = traduz("Importação concluída: {0} projeto(s) adicionado(s) localmente.", count)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                status = "Importação falhou: ${e.message}"
+                status = traduz("Importação falhou: {0}", e.message?.let { traduzNumerada(it) } ?: "null")
             } finally {
                 ocupado = false
             }
@@ -339,7 +340,7 @@ fun TelaCloudSync(
                     border = BorderStroke(1.dp, Cores.laranja),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 ) {
-                    Text(msg, Modifier.padding(12.dp), fontSize = 13.sp)
+                    Text(traduzNumerada(msg), Modifier.padding(12.dp), fontSize = 13.sp)
                 }
             }
 
@@ -353,13 +354,13 @@ fun TelaCloudSync(
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         val temBytes = p.totalBytes > 0L
                         val tituloProg = if (temBytes || p.percent > 0f) {
-                            "${p.phase} — ${p.percent.toInt()}%"
+                            "${traduz(p.phase)} — ${p.percent.toInt()}%"
                         } else {
                             p.phase
                         }
                         Text(tituloProg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         if (p.detail.isNotBlank()) {
-                            Text(p.detail, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(traduzNumerada(p.detail), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (temBytes || p.percent > 0f) {
                             LinearProgressIndicator(
@@ -373,7 +374,7 @@ fun TelaCloudSync(
                             val vel = p.bytesPerSecond?.takeIf { it > 0.0 }?.let { " · ${formatarBytes(it.toLong())}/s" } ?: ""
                             "${formatarBytes(p.bytesTransferred)} / ${formatarBytes(p.totalBytes)}$vel · ${formatarEta(p.etaSeconds)}"
                         } else {
-                            "Operação em segundo plano — continua mesmo saindo desta tela ou apagando a tela."
+                            traduz("Operação em segundo plano — continua mesmo saindo desta tela ou apagando a tela.")
                         }
                         Text(resumo, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (sincronizando) {
@@ -383,7 +384,7 @@ fun TelaCloudSync(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    "Ativo na barra de notificações",
+                                    traduz("Ativo na barra de notificações"),
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -409,9 +410,9 @@ fun TelaCloudSync(
                     if (s != null) {
                         Text(
                             if (s.deletionPending) {
-                                "Exclusão pendente (${s.emailMasked}) · Sincronização pausada"
+                                traduz("Exclusão pendente ({0}) · Sincronização pausada", s.emailMasked)
                             } else {
-                                "Conectado (${s.emailMasked}) · Lixeira 90d automática: ${if (s.maintenanceEnabled) "Ativa" else "Pendente"}"
+                                traduz("Conectado ({0}) · Lixeira 90d automática: {1}", s.emailMasked, traduz(if (s.maintenanceEnabled) "Ativa" else "Pendente"))
                             },
                             fontSize = 13.sp,
                         )
@@ -424,7 +425,7 @@ fun TelaCloudSync(
                             ) {
                                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text(
-                                        "Sua conta do SLT Cloud Sync será apagada definitivamente em ${formatarDataPtBr(s.deletionScheduledFor)}. Até lá, você pode desfazer a exclusão em /cloud-sync ou no app.",
+                                        traduz("Sua conta do SLT Cloud Sync será apagada definitivamente em {0}. Até lá, você pode desfazer a exclusão em /cloud-sync ou no app.", formatarDataPtBr(s.deletionScheduledFor)),
                                         fontSize = 13.sp,
                                     )
                                     Button(
@@ -451,7 +452,7 @@ fun TelaCloudSync(
                                             }
                                         },
                                     ) {
-                                        Text("Desfazer exclusão")
+                                        Text(traduz("Desfazer exclusão"))
                                     }
                                 }
                             }
@@ -460,14 +461,14 @@ fun TelaCloudSync(
                             quota?.takeIf { it.available }?.let { q ->
                                 val livre = if (q.limitBytes != null && q.usageBytes != null) (q.limitBytes - q.usageBytes).coerceAtLeast(0L) else null
                                 Text(
-                                    "Google Drive: ${formatarBytes(q.usageBytes)} usados / ${formatarBytes(q.limitBytes)} total (${formatarBytes(livre)} livres)",
+                                    traduz("Google Drive: {0} usados / {1} total ({2} livres)", formatarBytes(q.usageBytes), formatarBytes(q.limitBytes), formatarBytes(livre)),
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
                         Text(
-                            "Última sincronização: ${formatarHorario(autoConfig.lastSyncAtMs)} · Último backup na nuvem: ${formatarHorario(autoConfig.lastBackupAtMs)}",
+                            traduz("Última sincronização: {0} · Último backup na nuvem: {1}", formatarHorario(autoConfig.lastSyncAtMs), formatarHorario(autoConfig.lastBackupAtMs)),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -513,7 +514,7 @@ fun TelaCloudSync(
                                         etapaExclusaoConta = "aviso"
                                     },
                                 ) {
-                                    Text("Apagar minha conta do Cloud Sync")
+                                    Text(traduz("Apagar minha conta do Cloud Sync"))
                                 }
                             }
                         }
@@ -561,7 +562,7 @@ fun TelaCloudSync(
                                     val nova = autoConfig.copy(schedule = id)
                                     store.saveAutoBackupConfig(nova)
                                     autoConfig = nova
-                                    status = "Backup automático definido para: $rotulo."
+                                    status = traduz("Backup automático definido para: {0}.", traduz(rotulo))
                                 },
                                 label = { Text(traduz(rotulo)) },
                             )
@@ -737,14 +738,14 @@ fun TelaCloudSync(
                             erroExclusaoConta = null
                         }
                     },
-                    title = { Text("Tem certeza?") },
+                    title = { Text(traduz("Tem certeza?")) },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                "Sua conta do SLT Cloud Sync e todos os dados sincronizados serão apagados. Você tem 30 dias para desfazer a exclusão. Depois desse prazo, tudo será apagado definitivamente e não poderá ser recuperado.",
+                                traduz("Sua conta do SLT Cloud Sync e todos os dados sincronizados serão apagados. Você tem 30 dias para desfazer a exclusão. Depois desse prazo, tudo será apagado definitivamente e não poderá ser recuperado."),
                             )
                             erroExclusaoConta?.let { msg ->
-                                Text(msg, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                                Text(traduzNumerada(msg), color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
                             }
                         }
                     },
@@ -769,7 +770,7 @@ fun TelaCloudSync(
                                 }
                             },
                         ) {
-                            Text(if (enviandoExclusaoConta) "Enviando…" else "Continuar")
+                            Text(if (enviandoExclusaoConta) traduz("Enviando…") else traduz("Continuar"))
                         }
                     },
                     dismissButton = {
@@ -780,7 +781,7 @@ fun TelaCloudSync(
                                 erroExclusaoConta = null
                             },
                         ) {
-                            Text("Cancelar")
+                            Text(traduz("Cancelar"))
                         }
                     },
                 )
@@ -794,24 +795,24 @@ fun TelaCloudSync(
                             erroExclusaoConta = null
                         }
                     },
-                    title = { Text("Digite o código de confirmação") },
+                    title = { Text(traduz("Digite o código de confirmação")) },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                "Enviamos um código de 8 caracteres para o e-mail da sua conta Google (${session?.emailMasked ?: "***"}). Ele vale por 15 minutos.",
+                                traduz("Enviamos um código de 8 caracteres para o e-mail da sua conta Google ({0}). Ele vale por 15 minutos.", session?.emailMasked ?: "***"),
                                 fontSize = 13.sp,
                             )
                             OutlinedTextField(
                                 value = codigoExclusaoConta,
                                 onValueChange = { codigoExclusaoConta = it.uppercase().take(12) },
-                                label = { Text("Código de 8 caracteres") },
+                                label = { Text(traduz("Código de 8 caracteres")) },
                                 placeholder = { Text("Ex.: A7K9M2P4") },
                                 singleLine = true,
                                 enabled = !enviandoExclusaoConta,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             erroExclusaoConta?.let { msg ->
-                                Text(msg, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                                Text(traduzNumerada(msg), color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
                             }
                             TextButton(
                                 enabled = !enviandoExclusaoConta,
@@ -832,7 +833,7 @@ fun TelaCloudSync(
                                     }
                                 },
                             ) {
-                                Text("Pedir novo código")
+                                Text(traduz("Pedir novo código"))
                             }
                         }
                     },
@@ -850,7 +851,7 @@ fun TelaCloudSync(
                                         codigoExclusaoConta = ""
                                         quota = null
                                         recarregar()
-                                        status = "Sua conta do SLT Cloud Sync será apagada definitivamente em $dataFinal. Até lá, você pode desfazer a exclusão em /cloud-sync ou no app."
+                                        status = traduz("Sua conta do SLT Cloud Sync será apagada definitivamente em {0}. Até lá, você pode desfazer a exclusão em /cloud-sync ou no app.", dataFinal)
                                     } catch (e: CancellationException) {
                                         throw e
                                     } catch (e: Exception) {
@@ -861,7 +862,7 @@ fun TelaCloudSync(
                                 }
                             },
                         ) {
-                            Text(if (enviandoExclusaoConta) "Confirmando…" else "Confirmar exclusão")
+                            Text(if (enviandoExclusaoConta) traduz("Confirmando…") else traduz("Confirmar exclusão"))
                         }
                     },
                     dismissButton = {
@@ -872,7 +873,7 @@ fun TelaCloudSync(
                                 erroExclusaoConta = null
                             },
                         ) {
-                            Text("Cancelar")
+                            Text(traduz("Cancelar"))
                         }
                     },
                 )
@@ -895,7 +896,7 @@ fun TelaCloudSync(
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(item.title, fontWeight = FontWeight.Medium)
-                                    Text("${item.moduleId} · ${dias}d restantes", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(traduz("{0} · {1}d restantes", item.moduleId, dias), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 TextButton(onClick = { store.restoreFromTrash(item.projectId); recarregar() }) {
                                     Text(traduz("Restaurar"))
@@ -963,9 +964,9 @@ fun IndicadorDoSltCloud(modifier: androidx.compose.ui.Modifier = androidx.compos
     if (!rodando) return
     val p = progresso
     val texto = if (p != null && p.totalBytes > 0L) {
-        "☁ SLT Cloud em segundo plano: ${p.phase.lowercase()} · ${p.percent.toInt().coerceIn(0, 100)}%"
+        traduz("☁ SLT Cloud em segundo plano: {0} · {1}%", traduz(p.phase).lowercase(), p.percent.toInt().coerceIn(0, 100))
     } else {
-        "☁ SLT Cloud sincronizando em segundo plano…"
+        traduz("☁ SLT Cloud sincronizando em segundo plano…")
     }
     Column(modifier.fillMaxWidth()) {
         Text(traduz(texto), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

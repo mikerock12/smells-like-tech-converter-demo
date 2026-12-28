@@ -1,5 +1,5 @@
 {
-  "commit": "d8e27771a68c73a71420d815c716569c181c521f",
+  "commit": "a370c1bd64a50a929d76811b4ca225f1c304018a",
   "repository": "https://github.com/mikerock12/smells-like-tech-converter-demo",
   "originals": [
     {
@@ -39,7 +39,7 @@
     },
     {
       "path": "android/app/build.gradle.kts",
-      "sha256": "d347e5c973bd33e359df9bc5dc978f9e99e1e1bffed17c0de384d91b813c094d",
+      "sha256": "3f59041eeedf297d8afaa75e847d0a2e29ebb01b517030943e54e479e5d78e10",
       "bytes": 13166
     },
     {
@@ -106,6 +106,11 @@
       "path": "android/app/src/androidTest/java/br/com/smellsliketech/converter/JanelaDoAppTest.kt",
       "sha256": "5649a9b6f407fe0deec5b690f94adc8cc778ec1a376cc1adf9abdaf228b3601b",
       "bytes": 6821
+    },
+    {
+      "path": "android/app/src/androidTest/java/br/com/smellsliketech/converter/TelasEmOutroIdiomaTest.kt",
+      "sha256": "e3663bb1ddcdd176aa227a63e4b903637c6ddd502d6d75cf9ed7d9cba517ed02",
+      "bytes": 3094
     },
     {
       "path": "android/app/src/androidTest/java/br/com/smellsliketech/converter/catalogos/MiniaturasTest.kt",
@@ -404,8 +409,8 @@
     },
     {
       "path": "android/app/src/main/assets/editor-documento/editor.js",
-      "sha256": "bfb75331c4959ba76fbc51fb067ec0fabcc9832aa86275d09d55c7cbc288ecc4",
-      "bytes": 823220
+      "sha256": "1f39ba07c169a18407b77132eaa86295a61c28eba67ea22763936382221199d8",
+      "bytes": 3401689
     },
     {
       "path": "android/app/src/main/assets/editor-documento/index.html",
@@ -624,8 +629,8 @@
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/IdiomaDoApp.kt",
-      "sha256": "8bd079571a019e666fbdeee12fa67e47af1a12916d73b005f8fee34babecc0bc",
-      "bytes": 6582
+      "sha256": "9ab800a92d94840eaa6430d8ce8ab585797b5bc5820e15ae02f87a2acb82ab78",
+      "bytes": 6966
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/JanelaDoApp.kt",
@@ -679,8 +684,8 @@
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/cloudsync/ServicoDeCloudSync.kt",
-      "sha256": "34289cc182a06a632b0e07a72a877a97a7e916ceed12e7d9769a13d1bdc034eb",
-      "bytes": 18127
+      "sha256": "d7342f04d54b1e2334f6b7a3a6ba3079ed78036d3dcaa504d755c8182f7e4550",
+      "bytes": 18203
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/conversao/Andamento.kt",
@@ -699,8 +704,8 @@
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/conversao/FilaDeConversoes.kt",
-      "sha256": "053c20d27e15031a66b895e161e421f2091e7816f212dc62fc76f2fa0ba17257",
-      "bytes": 12036
+      "sha256": "71231088a79eb4bd4628152bfa22a1c634ca7f77b4a4fc37b1aa78fbdcf48c24",
+      "bytes": 12098
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/conversao/Ico.kt",
@@ -1474,8 +1479,8 @@
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/player/LegendasDoVideo.kt",
-      "sha256": "dfb6f7611cd181515da99c78e79233b0129a62ba9e18685cbad31ef5fe65a64d",
-      "bytes": 26340
+      "sha256": "ab0da7ebf4b9a3e3a768c6cb46f8861722d2368892741857cfda7805f890c396",
+      "bytes": 26344
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/player/LegendasSalvas.kt",
@@ -1624,8 +1629,8 @@
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/AjustesDoRestaurador.kt",
-      "sha256": "63a5be3a10951244d9feb458e3303b32c1fead88b46b525c9ae6caaafe180835",
-      "bytes": 6303
+      "sha256": "ce2c7a27633a5c6f2b5ad5c7aeb58ff800ee0a227adfd9004cbb15008a99dadc",
+      "bytes": 6305
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/AvisoDeBateria.kt",
@@ -1634,13 +1639,13 @@
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/BibliotecaOpenverse.kt",
-      "sha256": "187ffb82e9aea4024b6da2594e7f67673422e98d3bdbad35b35e181990d50453",
-      "bytes": 14222
+      "sha256": "c9136e8ca54afab2970b808f63c1a6c71301e7b26278f6c9a0fd9e379f413fcb",
+      "bytes": 14308
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/CamadasDoEstudio.kt",
-      "sha256": "56b3f43a61bafff52ceaf4ac165fc128db7175f49c7f34c4d99d85c552840948",
-      "bytes": 16998
+      "sha256": "a3f4898be7b6fae86610322b79317239bdf8655ec3d20ddd57cb50787fc8f723",
+      "bytes": 17030
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/Compartilhar.kt",
@@ -1654,8 +1659,8 @@
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/ConfirmarSaidaDaEdicao.kt",
-      "sha256": "9c25fb4255f665572f684099bf4d97dda2dcdc072f51b5bc827f85c73c335a43",
-      "bytes": 1116
+      "sha256": "002b6ccfcd97459a82e33ac701ad1b2561e708e84c7e381e4f8b343bab505846",
+      "bytes": 1124
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/CriacaoDoEstudio.kt",
@@ -1669,8 +1674,8 @@
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/EditorDeImagem.kt",
-      "sha256": "1645db4d835bfd9dd61ba9e513e55e36a244f06df0040b745ec43e443767b56f",
-      "bytes": 71060
+      "sha256": "098ac52360e2cf0e94d4865a69512d7811305538fca5d296bd56d8f02671bd1d",
+      "bytes": 71439
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/EditorDeRecorte.kt",
@@ -1689,8 +1694,8 @@
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/FaixasDoConversor.kt",
-      "sha256": "5ae2c6e1385d941eef9bcff7bc852b3968e91ad7e1a06a2eaef130f6ed5b8104",
-      "bytes": 17012
+      "sha256": "3b8a38cca7408de80b1d41290de07693caab334a219bd198a089a1da654c3a6d",
+      "bytes": 17296
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/FaixasDoEstudio.kt",
@@ -1729,8 +1734,8 @@
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/ResultadoFinal.kt",
-      "sha256": "60d8975da62cd8d0aa1d9e3a606a7458b6b64e44dee85d92bc1fd7ec2d32e6be",
-      "bytes": 10501
+      "sha256": "d080eecd356c40155e83cbd91864abdcc47767cd375d6b076980b10b7ba864ad",
+      "bytes": 10587
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/SeletorDeIdioma.kt",
@@ -1739,13 +1744,13 @@
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/SeletorDeStickers.kt",
-      "sha256": "277c1895d19d8e406d4a398bb131a53512fecb365102744535c35e81ffce5874",
-      "bytes": 7113
+      "sha256": "695bc6eed1467469f799f01dc060f79a8369d2a582c20c6ab0284a23055fcb07",
+      "bytes": 7239
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/TelaCloudSync.kt",
-      "sha256": "fea7448d9f540c48d3fd6bf421ca07551a4a8bb804c9cb31fe6351f56ce4c4cc",
-      "bytes": 50417
+      "sha256": "14689d5f30d7fae2e9bbbf3a03b5143404f70cd248538495945214da738199e2",
+      "bytes": 51103
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/TelaInicial.kt",
@@ -1754,23 +1759,23 @@
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/Telas.kt",
-      "sha256": "7a19b547238ac76a329d887594ef8ecf7ab9128c180fd1a95fbd1786cac7d233",
-      "bytes": 65862
+      "sha256": "b90c1c5b185bcbd1440dedb669a4663985aeb55666d20763f3cdac35b11310cc",
+      "bytes": 66038
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/TelasDaMusica.kt",
-      "sha256": "014f747159c11673b4a7a49caf7275bc9cb306ca22de4eecd9946b9be40622be",
-      "bytes": 83092
+      "sha256": "d00914172ae833861ec72ee5b144b5b233bf5d522a52e95ee1a4ccc42875eb22",
+      "bytes": 83686
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/TelasDasFigurinhas.kt",
-      "sha256": "7aeeb7232ff506a964cfe85fc7985bfc67a53f84d4b6d59dafb67984ec53406d",
-      "bytes": 73585
+      "sha256": "09283fedacf320177f7adefd07f381ff957828bc5389405396b4c9189a25d5ea",
+      "bytes": 73719
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/TelasDoEstudio.kt",
-      "sha256": "e62caae3da13cd62c6c028876bc6d646a54b5bbd7caf8d1455f0f1c49ac6ed63",
-      "bytes": 59685
+      "sha256": "bfd123879f095dd9280c253e16fe8912d5dd856407c883ba44500dd6182cca97",
+      "bytes": 59888
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/Tema.kt",
@@ -1779,8 +1784,8 @@
     },
     {
       "path": "android/app/src/main/java/br/com/smellsliketech/converter/ui/TempoDaMusica.kt",
-      "sha256": "c306d260c4178ac4e5b761d210907f81fdde2f1dc548f5eb1baf4105079b1dee",
-      "bytes": 12621
+      "sha256": "654ada414401877effb600787a831958bbf97eb9e4499c60ee716ebcb11df2c8",
+      "bytes": 12693
     },
     {
       "path": "android/app/src/main/res/drawable/ic_conversao.xml",
@@ -2793,6 +2798,11 @@
       "bytes": 3912
     },
     {
+      "path": "android/play/ficha-1.0.66.md",
+      "sha256": "a2024f442e0aea89185775085e9ec33674c3c460cb192eceb861eec65a8d0631",
+      "bytes": 2299
+    },
+    {
       "path": "android/play/ficha-1.0.7.md",
       "sha256": "edb1b2d2af561ea541b9ae8bc092f1476e74cf8b2d858177d2ce252bb66df9a1",
       "bytes": 4757
@@ -2899,8 +2909,8 @@
     },
     {
       "path": "app/LiveProof.tsx",
-      "sha256": "d5d0bd73a85794fb09074940653e5c401b894a85281f075c6cb64f6cb947b9f2",
-      "bytes": 4252
+      "sha256": "add64f868e9ed36ced19a4803450d9167e43ced02781f2be9e841b4b817612f1",
+      "bytes": 4400
     },
     {
       "path": "app/PluginBadge.tsx",
@@ -2924,8 +2934,8 @@
     },
     {
       "path": "app/android/page.tsx",
-      "sha256": "b437ff7e66f4e7d84a58dde6b472dc47fa3bf9bf5992d5e8b3be98dd108b0027",
-      "bytes": 9203
+      "sha256": "e63c3c11c2ce4954b6efc5e010a34ee16ba74769dafd54af6f7cf7935615d34b",
+      "bytes": 9222
     },
     {
       "path": "app/android/termos/page.tsx",
@@ -2934,8 +2944,8 @@
     },
     {
       "path": "app/aplicativo/page.tsx",
-      "sha256": "1fb772d7e4009b7cce52ce75cfda8ba084a3f11f2147bfe1bf75a6c6ee40a689",
-      "bytes": 12324
+      "sha256": "cfa81d098ef8760073729ce5d05ccb1d7d77743c44eedb10853a98e69720d882",
+      "bytes": 12343
     },
     {
       "path": "app/chatgpt-auth.ts",
@@ -2944,8 +2954,8 @@
     },
     {
       "path": "app/chave/AtivarChave.tsx",
-      "sha256": "fe7147bd847c0a8e154d56c5eeca3770e9da096b77733d9173837d47f530a310",
-      "bytes": 7096
+      "sha256": "de391970b535f97690685e9b158e1ecdc7eff40e9bcf99ffb39fc9850bc7757c",
+      "bytes": 7115
     },
     {
       "path": "app/chave/page.tsx",
@@ -2954,18 +2964,18 @@
     },
     {
       "path": "app/cloud-sync/BarraModuloCloud.tsx",
-      "sha256": "b9a0f2ca7758ec06ef02046773dd23637c512b2258cce785aeb5a2aa2593e8bc",
-      "bytes": 2910
+      "sha256": "551d535feeb75edbce773678f073eca741d21df09db699c9a65aa0b435efa1d5",
+      "bytes": 3109
     },
     {
       "path": "app/cloud-sync/CentralCloudSync.tsx",
-      "sha256": "dfa7882ad6af376e32df268aceee72cc0b31d9cbf40043b5a43e822890813a83",
-      "bytes": 67269
+      "sha256": "9ba9a7e5f793c8ecd10577fd1a240f4a03cbf55671e9af068c685733c4105133",
+      "bytes": 69809
     },
     {
       "path": "app/cloud-sync/ExclusaoNoEstudio.tsx",
-      "sha256": "85824edd93d0f5e3e9817bf49fd1d5def69dfbbd6fb79f69c566173e5a78f051",
-      "bytes": 5643
+      "sha256": "835f87219c71a61beedcb379fcd19714648a0980966e0bc6673550134984c28c",
+      "bytes": 6064
     },
     {
       "path": "app/cloud-sync/page.tsx",
@@ -2974,8 +2984,8 @@
     },
     {
       "path": "app/codigo-aberto/page.tsx",
-      "sha256": "d916810a7599c175527e19233599f092d140d709bcc499fbe6e60a7b86b7b8bb",
-      "bytes": 10277
+      "sha256": "add62c514da278693008c5abdf068e1ba674c957511031b08f11a6c9d5530894",
+      "bytes": 10296
     },
     {
       "path": "app/como-funciona/page.tsx",
@@ -2989,8 +2999,8 @@
     },
     {
       "path": "app/conta/MinhaConta.tsx",
-      "sha256": "94f6ce1e40db68aa0b08640a9efeb6e7b917ae55c16e90f0bf2175256ef8cc67",
-      "bytes": 25763
+      "sha256": "6483e774c15d651d902031705a72a5f88f585e2572b4341dc825426186a63d9c",
+      "bytes": 25877
     },
     {
       "path": "app/conta/page.tsx",
@@ -3014,23 +3024,23 @@
     },
     {
       "path": "app/converter/Fila.tsx",
-      "sha256": "8847fb3f3ff3e47abd7e0d1623c570fce1fef68810a7625f14d1169d341b9520",
-      "bytes": 18317
+      "sha256": "07bd98263eee8f7e2c7b40bada61ebc455b942f7a690fe0f97735cf21f504195",
+      "bytes": 18382
     },
     {
       "path": "app/converter/GrupoDeArquivos.tsx",
-      "sha256": "adbbad2413cea773fe7c652f77eb903e46f623da28821db16393638488117c39",
-      "bytes": 11784
+      "sha256": "bc38f963938f3384e3d09764773283d230aad772be6dbe58adda7f24ac375138",
+      "bytes": 11829
     },
     {
       "path": "app/converter/KokoroPanel.tsx",
-      "sha256": "2593229437488c19b32d7cc2363878e97b4e32a139c548a4d5e62b770fc1173c",
-      "bytes": 2124
+      "sha256": "ac17aacb3d257832ea2474ffb15bbce0165593522e7680c99cac048b71715ed0",
+      "bytes": 2143
     },
     {
       "path": "app/converter/Oficina.tsx",
-      "sha256": "5f715b6eec025353638bb37d33af7a6ee74db0658d55b0f2e854fcea9bd1fffb",
-      "bytes": 31106
+      "sha256": "12224093dfc1c5081cc7743ff120cff8b54f85de4ef1a681604437abf9c340f5",
+      "bytes": 31687
     },
     {
       "path": "app/converter/OpcoesDaDublagem.tsx",
@@ -3044,8 +3054,8 @@
     },
     {
       "path": "app/converter/OpcoesDoRestaurador.tsx",
-      "sha256": "e854306bd7a442453dc63a9ea3380e5685deefb5d87e7c47859fde7a7435abb0",
-      "bytes": 10199
+      "sha256": "bbc385c4a970e1daa3292ca7a75f1e972287b0981e982d1e4c032ec81862fb78",
+      "bytes": 10237
     },
     {
       "path": "app/converter/Paywall.tsx",
@@ -3054,8 +3064,8 @@
     },
     {
       "path": "app/converter/PluginPanel.tsx",
-      "sha256": "31c4569edf37e1ccbfd9988d169e9be1611286a52ee8f38d6730a684715a56ab",
-      "bytes": 4911
+      "sha256": "ebfe3b0617ca0feff73b8f61d2acdd62889e7029d275a0ce499b281d67288da5",
+      "bytes": 4930
     },
     {
       "path": "app/converter/PreviaDoTrecho.tsx",
@@ -3104,8 +3114,8 @@
     },
     {
       "path": "app/editor/imagem/Editor.tsx",
-      "sha256": "e94b68fc5d5d95c86ec081d2b59172f0b10ac2945f51cb3319bedd06680af692",
-      "bytes": 54054
+      "sha256": "225da2296b2edb1ca2410ce11a388a312d92ba1e5346f531f80b94da252cfafb",
+      "bytes": 54099
     },
     {
       "path": "app/editor/imagem/imagem.css",
@@ -3119,8 +3129,8 @@
     },
     {
       "path": "app/estudio/BibliotecaOpenverse.tsx",
-      "sha256": "2ee8f4b27d010e99d7cf0d3785530ae200b2bd3047daf5660c804f1fccaec9c6",
-      "bytes": 8529
+      "sha256": "526e5927aee0af0186e7516abc9d20ee516ee2c51224143c5c74a0df9981f75f",
+      "bytes": 8567
     },
     {
       "path": "app/estudio/ControlesDeCamada.tsx",
@@ -3139,8 +3149,8 @@
     },
     {
       "path": "app/estudio/Estudio.tsx",
-      "sha256": "148e2293f241860f92a447e3da317db61c850b6a742ef4ab352062ee56d2a43c",
-      "bytes": 85216
+      "sha256": "ac85fdcdf297397ed829953b3e667dbbea75f0e099f9c274c7fd99a3751a1767",
+      "bytes": 85337
     },
     {
       "path": "app/estudio/LinhaDoTempo.tsx",
@@ -3149,33 +3159,33 @@
     },
     {
       "path": "app/estudio/NarracaoDoEstudio.tsx",
-      "sha256": "7efc8c128cdc18307ab8b93030a3d0062f6466892b66842d39ce78d89556dc8a",
-      "bytes": 3460
+      "sha256": "f85146f8415ebb5e0fdf425d677a42a7db94201881032b92b4affc2d59fde37b",
+      "bytes": 3498
     },
     {
       "path": "app/estudio/OsTresEstudios.tsx",
-      "sha256": "255b255613773f4db56a37c5afde5c2d0c18bc8270dc618746720650b26dfddd",
-      "bytes": 955
+      "sha256": "7299946896875d0e535ba58cec5950df90c3b79022d844693d7ace2ae94a3e6d",
+      "bytes": 1046
     },
     {
       "path": "app/estudio/PainelDeCamadas.tsx",
-      "sha256": "c2b125c70c4921fe8a2d4d9ed601a08e32f741ed8191a1f92eac8a0e7394a173",
-      "bytes": 6944
+      "sha256": "ab870aa362a0244c427c73cbb1159e8dee90e8c8f9c1ed95356225f47bff07ad",
+      "bytes": 6963
     },
     {
       "path": "app/estudio/ProjetosDoEstudio.tsx",
-      "sha256": "39c3939e65808c78754714fa978d97e51dfc78601c7e85aaa5ade289e58ca9a2",
-      "bytes": 3614
+      "sha256": "eb28f7fc94a8eddde32a58ebcec224c98f6e879216c176ba90b47684526e7c77",
+      "bytes": 3633
     },
     {
       "path": "app/estudio/ResultadoFinal.tsx",
-      "sha256": "39fcd933d6ec2f258ecfe67af35da0bdc7d9ade520f5b2f837cff1d84446d3ff",
-      "bytes": 7146
+      "sha256": "302349ae022afdb847e14f8878a1f66e6d7547cfb854036747f0098945b2382e",
+      "bytes": 7165
     },
     {
       "path": "app/estudio/SeletorDeStickers.tsx",
-      "sha256": "714746110e0e983bf8185bb43837fbb243ecd0515ab5fa1e603baa0b9d1ddc0f",
-      "bytes": 7357
+      "sha256": "942b23bf20d14c2b642e5ba47a7de4019dfbcb49db9096d7b5d3b2b6fc8f42d2",
+      "bytes": 7395
     },
     {
       "path": "app/estudio/musica/AjusteMusical.tsx",
@@ -3184,8 +3194,8 @@
     },
     {
       "path": "app/estudio/musica/CriacaoMusical.tsx",
-      "sha256": "6dbefdd16ef06e6fb8048508dec54449527b1411c53950bdec12f078b7fb2cae",
-      "bytes": 49529
+      "sha256": "8b84544e072ea410fb6526631d1599f5fd77d68dabd810c887cb76b09c17f8ac",
+      "bytes": 49706
     },
     {
       "path": "app/estudio/musica/DublagemMusical.tsx",
@@ -3199,18 +3209,18 @@
     },
     {
       "path": "app/estudio/musica/MixerMusical.tsx",
-      "sha256": "96c2a05a38d2cd348c5d58642f606affce00eef3ae1fdfd1a68bd13c12af5034",
-      "bytes": 16365
+      "sha256": "f0b0de197cefc503632231f19c269d55178f7f180717f137b5606156674cb5e4",
+      "bytes": 16436
     },
     {
       "path": "app/estudio/musica/PaineisMusicais.tsx",
-      "sha256": "1f90eb518eaac49f2162343c715921b0b4a82eb18f21e6cc25409858423168fd",
-      "bytes": 45393
+      "sha256": "a71ee1d66a4bbb9821d948ffd4b2cfc2ae9d6c420ccf2e1f481f7186699d5fa7",
+      "bytes": 45431
     },
     {
       "path": "app/estudio/musica/TempoETom.tsx",
-      "sha256": "e2ee0e553630da77b3a61b94a59c1e25bd95c4c58c5ef2eb5544873268fc7fb6",
-      "bytes": 11641
+      "sha256": "5166cdf0fbbc590130a57d72694976491fc9a18f5b6f4aaa1adf09365f52481a",
+      "bytes": 11660
     },
     {
       "path": "app/estudio/musica/page.tsx",
@@ -3269,8 +3279,8 @@
     },
     {
       "path": "app/obrigado/ChaveDoPedido.tsx",
-      "sha256": "cb292e1bb38aba42276023319a49e47291ee9aef31b56dcd4f70352e88ae5560",
-      "bytes": 8338
+      "sha256": "72f75da665e91c223f833cdf5096f14f4756dd11c9f50b3b2cbaff84bfec0d2b",
+      "bytes": 8357
     },
     {
       "path": "app/obrigado/page.tsx",
@@ -3279,8 +3289,8 @@
     },
     {
       "path": "app/page.tsx",
-      "sha256": "0e94a7dfc73898fc1220094e5878c053b1a3cf7e7ecd6696f673065ed47b5857",
-      "bytes": 23777
+      "sha256": "bd16ccf3b3e1e6d234207c2ba285278b65b758461a06bd6c2064715c92468cbe",
+      "bytes": 23846
     },
     {
       "path": "app/pdf-cliente/page.tsx",
@@ -3419,23 +3429,23 @@
     },
     {
       "path": "app/plugin/EstadoDaInstalacao.tsx",
-      "sha256": "ae525cc8fc22a80511be25c0ad265ed8c2b8dc940764481f8d2a4c57c45ce5a3",
-      "bytes": 5568
+      "sha256": "92e6810918449e0edf60e39987240b915adf08f41457eccf437f6370deb7a136",
+      "bytes": 5587
     },
     {
       "path": "app/plugin/page.tsx",
-      "sha256": "f8c7a5c1142d6acf0a3bc7153e76747c808a0ac0312a3f916a5b3729495f7527",
-      "bytes": 7355
+      "sha256": "c7dc96477a0842b9d00103a560e45e5ef7bed1fef0effe54b3a8fe14ec681adb",
+      "bytes": 7374
     },
     {
       "path": "app/precos/BotaoDeCompra.tsx",
-      "sha256": "bf08371aa664c0602154d912b7b0b94d7a1373228c422905cc5e7533c6a82941",
-      "bytes": 4950
+      "sha256": "ac27f87fc090d16da6ee2fb37a2313183d71903cf4d9281392386b6ea2d59402",
+      "bytes": 4978
     },
     {
       "path": "app/precos/page.tsx",
-      "sha256": "1036bf81e4b680526d316416b779714a2fd5f5e8bd25cb268bc1ef2f7a55cb49",
-      "bytes": 21914
+      "sha256": "e58050b3fbd157b724ab794f5497dbd97fa81c6cf46b6f688ffb51a4bd42d208",
+      "bytes": 22727
     },
     {
       "path": "app/privacidade/page.tsx",
@@ -3484,7 +3494,7 @@
     },
     {
       "path": "desktop/Directory.Build.props",
-      "sha256": "1f76cb76d14f66699db056f4264fe17ab248fbb2b4c106827d679b7dd56e5fc1",
+      "sha256": "6d2751e9dad8f7ef096ce723b10c21730c970a267a51fc0b6ff7053483260a17",
       "bytes": 473
     },
     {
@@ -3729,7 +3739,7 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Bridge/SmellsLikeTech.Converter.Bridge.csproj",
-      "sha256": "a6f7ed913df130859b7d6fec6ccf1a9ec34d64e59f439ac49a59e492abab74c0",
+      "sha256": "a962ce9d9cc66673bcefdf041d8a26bcce648cd04a5d153aa13f4c591d0f7cf7",
       "bytes": 1632
     },
     {
@@ -4274,8 +4284,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Assets/EditorDocumento/editor.js",
-      "sha256": "bfb75331c4959ba76fbc51fb067ec0fabcc9832aa86275d09d55c7cbc288ecc4",
-      "bytes": 823220
+      "sha256": "1f39ba07c169a18407b77132eaa86295a61c28eba67ea22763936382221199d8",
+      "bytes": 3401689
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Assets/EditorDocumento/index.html",
@@ -4439,8 +4449,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Controls/AudioRestoreEditor.cs",
-      "sha256": "6113471b783ae701dffd4f0e1351c7e5e465bff8876a33a64b24575143a3b2dd",
-      "bytes": 9614
+      "sha256": "35541309edf06fd9b994892cc2fc36c602fe703f0577d2a7868b3a41f08ced26",
+      "bytes": 9648
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Controls/BatchGroupCard.xaml",
@@ -4449,8 +4459,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Controls/BatchGroupCard.xaml.cs",
-      "sha256": "74c1b86efb97fa894947b727da41cd68f35e88939fba19033f106ef91d551e96",
-      "bytes": 14233
+      "sha256": "d3af7f3ab29cd45a29805d108874a178e490628697c8d0ffeebb0e4ca6da1318",
+      "bytes": 14246
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Controls/ColabStart.cs",
@@ -4469,8 +4479,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Controls/DubbingEditor.cs",
-      "sha256": "69aaac7b8915e8874bc0fdb1518123b727a2176f132bffaa4f5c9ed5c3e73e37",
-      "bytes": 12638
+      "sha256": "c84ac77b8611f727687f8864b60231b634cf68933f6ef965169d7c2a7a720763",
+      "bytes": 12651
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Controls/PlayerAudioVisual.cs",
@@ -4484,8 +4494,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Controls/PlayerHandoffBar.xaml.cs",
-      "sha256": "b299d1f608b6c6789996abda3c57c5900a1f07d725b554cf416cd39c0893cde3",
-      "bytes": 5694
+      "sha256": "13da78aa50d8952fbf98ffe2f4744c0d5b2dd8f9e7b767171508199b7a093097",
+      "bytes": 5715
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Controls/PlayerImageView.xaml",
@@ -4494,8 +4504,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Controls/PlayerImageView.xaml.cs",
-      "sha256": "93c0947c6f44dde637825e243c55ac599dd89fea8e8a0920e27b11e289e4c4c6",
-      "bytes": 18589
+      "sha256": "c6be878aca1524c8d262bd8c8143512d0ab14eca78fc96f2bc3dfe5978cf62e3",
+      "bytes": 18610
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Controls/PlayerTechnicalView.xaml",
@@ -4504,8 +4514,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Controls/PlayerTechnicalView.xaml.cs",
-      "sha256": "868e979afa2d7181e4956155f6d26e551acd7331bcfa872b4c6cb92ac1e8baaf",
-      "bytes": 3670
+      "sha256": "67885db892198597d5e5b1c94002b1c7aba7e911303bcdccc0eaadde62b09425",
+      "bytes": 3691
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Controls/PlayerThemePanel.xaml",
@@ -4514,8 +4524,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Controls/PlayerThemePanel.xaml.cs",
-      "sha256": "4b55a53cc8ca70966d0255b4fee493de58f7d32c2a4dded21ffabdf35db1ad62",
-      "bytes": 6453
+      "sha256": "f84794bd323ac53462a63ee493e1e08a2d9810adbd2f5348254973e270f112b4",
+      "bytes": 6466
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Controls/PlayerTransportBar.xaml",
@@ -4554,8 +4564,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Controls/StemPackageEditor.cs",
-      "sha256": "5597ca6d259e5d0a3846d7d2b8bdc7c775edc8f7365c4fb2a873dd740eeb6320",
-      "bytes": 27516
+      "sha256": "3b3bb8beaef0eaf7b7679a54bf1bc90509f119295432c2f0e765b0c9cf84b4bb",
+      "bytes": 27689
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Controls/TrimFullscreenWindow.cs",
@@ -4599,8 +4609,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/MainWindow.xaml.cs",
-      "sha256": "1fae8cdb94a38ed42c04e382a59582fd8f34841d8864353a627bf74f0b369e37",
-      "bytes": 37895
+      "sha256": "ce10738a6db02fbaa89e5a84f71880eccf56ce5ccba3f7cfd45575c8b8a6e86a",
+      "bytes": 37989
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/AboutPage.xaml",
@@ -4609,8 +4619,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/AboutPage.xaml.cs",
-      "sha256": "d0ab0d85b7c0a4ebba656073556a37a456c55e671287a17ff0d4e8dea32b6682",
-      "bytes": 8720
+      "sha256": "62317fd3bf367d8dbb5793519e1e700f60280deb2edaad8e2679411d4117c965",
+      "bytes": 8759
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/BatchPage.Folder.cs",
@@ -4624,8 +4634,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/BatchPage.xaml.cs",
-      "sha256": "1a93840d3f697bdec5f75d10aadd88edf2afa394a83ea7ed6d189f9f64adaec8",
-      "bytes": 13583
+      "sha256": "32cc7aebe66169a18b41f02e1e7f2566bc5fcbaabf3dbb6ca0720c781751536e",
+      "bytes": 13667
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/CloudSyncPage.xaml",
@@ -4634,8 +4644,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/CloudSyncPage.xaml.cs",
-      "sha256": "da620d8676ec943d7de291f8ea617319a27928b76ff1df03d8431e0268d7ee36",
-      "bytes": 38924
+      "sha256": "14f865849b118d8e52cf2c5eb7512148e355fbc56cd325a96b9375ea787bf548",
+      "bytes": 39622
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/HistoryPage.xaml",
@@ -4649,18 +4659,18 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/HomePage.xaml",
-      "sha256": "7b8cd469364e009783c097451b749a253cbc811f0f4075469addaa6bd65d6f6d",
-      "bytes": 16806
+      "sha256": "706a0d837671e51a873d6e4878c8043bee6f662a24d1028cf14622e429099b37",
+      "bytes": 16786
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/HomePage.xaml.cs",
-      "sha256": "2c512d45e7871b8c654998bd1415082729ef3dbce3b116d9f3a9f03cf83f3992",
-      "bytes": 14893
+      "sha256": "d9ec9d581ba6ed7a6b9774701ad5693276dc73c943c53b46c91b890f0059c32e",
+      "bytes": 15130
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/ImagePage.Composition.cs",
-      "sha256": "f2bf6e4ceb50e5881584ef8998d91e31ba234dddb8e9d3c96a6c97c0ece110ce",
-      "bytes": 28348
+      "sha256": "ff73ad437bf669fb4b82badc76b988f6d4a72737bc7f72f8e834a990dab716ec",
+      "bytes": 28361
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/ImagePage.xaml",
@@ -4669,8 +4679,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/ImagePage.xaml.cs",
-      "sha256": "d77ddfe921d5f46716a7fe85b850d3e25054e06e84df00fe7047754d0928e7c8",
-      "bytes": 40860
+      "sha256": "272d9eb3219311844a79c3f692dd47019ee210d5631648dea072eb9fa071bf8e",
+      "bytes": 40928
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/MusicPage.Dubbing.cs",
@@ -4679,13 +4689,13 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/MusicPage.Panels.cs",
-      "sha256": "a3b0987f90b04a19ebcdc0c9fb247a9404c2761c5e00ef2d142355cc72c0dec0",
-      "bytes": 69739
+      "sha256": "59b231a0c5164b620c8528116fd4bb4ce2680d4ac6aad656e52c9d03cc1aaa64",
+      "bytes": 70004
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/MusicPage.Tempo.cs",
-      "sha256": "061c7e0b5c845b3eb0e72264b1039d2e5d8219bee0742b3d33109d2a3b1271e6",
-      "bytes": 13449
+      "sha256": "6b950d275dd5fb550481c228550c04c4e15147fed5df86107d8b8248185ddd76",
+      "bytes": 13508
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/MusicPage.Timeline.cs",
@@ -4694,8 +4704,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/MusicPage.Vst3.cs",
-      "sha256": "c4743b10dd5ecd5e2741895709fde4ec5ee6d018714931e2e813e711fa1e8596",
-      "bytes": 12729
+      "sha256": "2701a45a25f506d526ffbba519cce7e6a9870ccc9c412ec7881d5cabd53a4faa",
+      "bytes": 12855
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/MusicPage.Waves.cs",
@@ -4709,8 +4719,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/MusicPage.xaml.cs",
-      "sha256": "954d1849c49b8685182c65b9de1a08b25d36bbe2ba7c517d5c1cd3ed8d62d212",
-      "bytes": 80685
+      "sha256": "370dd16022e78634a6628dc5ab87484bfcf1087d551715d9e4f116aca68a5a57",
+      "bytes": 81268
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/PlayerPage.Audio.cs",
@@ -4759,8 +4769,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/PlayerPage.Sound.cs",
-      "sha256": "57e4ad274552028f80117c5229d65d1b8d6c1279b311141efac1c02dda2b988d",
-      "bytes": 7046
+      "sha256": "39e7629236bb1995b8b6a202f88d821dff62c433d91d226eef499e1763e53f5f",
+      "bytes": 7059
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/PlayerPage.Subtitles.cs",
@@ -4819,8 +4829,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/QueuePage.xaml.cs",
-      "sha256": "66198123fb205ef02938bad9df7a8b52ec6e8e00b8aa8e260a594e50750e7b69",
-      "bytes": 2435
+      "sha256": "0040f4eeab4f0240200571bd1a5eaf67cc0d1f466f7f9133de074c89088baa58",
+      "bytes": 2469
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/SettingsPage.Idioma.cs",
@@ -4834,8 +4844,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/SettingsPage.xaml.cs",
-      "sha256": "76c93bf750b742e48076494772739112e85ddeda3d4a76134ed98817ee3f5887",
-      "bytes": 14697
+      "sha256": "70956908a1b1fd79f226408a21997d81449c59ad45d28178f912fa5b7dda27be",
+      "bytes": 14767
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/SpeechPage.xaml",
@@ -4844,8 +4854,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/SpeechPage.xaml.cs",
-      "sha256": "79ef979da88c36c03157a7c668a2c5756fbe757426823e25b3a3af6552a2d80b",
-      "bytes": 9442
+      "sha256": "231092b3c5991cca32e4dda5cfd3757c7efc235d86f1444d44d85e467b2ea058",
+      "bytes": 9483
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/StartPage.xaml",
@@ -4854,8 +4864,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/StartPage.xaml.cs",
-      "sha256": "b7d060cd44c13a8e45a6b094eccc555034c7d171e3389a9468d8886477dfed4f",
-      "bytes": 4547
+      "sha256": "6824b4af9fc94d1abcdc0e15f4b17af2690d99247ee529acbe3bf35e7139c230",
+      "bytes": 4573
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/StudioPage.Animation.cs",
@@ -4874,8 +4884,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/StudioPage.Finishing.cs",
-      "sha256": "7e462cec3f0021e6b0c0f40e8fc7d338b1e07cf849bcc5bacd934864355e23f0",
-      "bytes": 5049
+      "sha256": "04f58e38f01bcb718073eabbe2528775a6bbd5a390736bcf2fe9bdf58dbdba1a",
+      "bytes": 5064
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/StudioPage.Guides.cs",
@@ -4889,18 +4899,18 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/StudioPage.Openverse.cs",
-      "sha256": "5c9f021c144ba46bcdd200198637a9542d2a345688672bab5c3431b6cdab00f0",
-      "bytes": 23755
+      "sha256": "1d4133dedc3605316953552593f53c6bf0b83780f18ab993e1068fe2779a73f6",
+      "bytes": 23791
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/StudioPage.Player.cs",
-      "sha256": "8999d4ad8e7b8b78aa1923a5ea9dae349733d110e6d553852e3bddfb0489b3d4",
-      "bytes": 16756
+      "sha256": "a6108609e9e475fa36bfc42676bdbe69bd7767d775f17e3e5218db67b152aabf",
+      "bytes": 16792
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/StudioPage.Resultado.cs",
-      "sha256": "66a498124fe6f8598dc62bb3961169667b8699e24f2e1a40845c5739a13437ac",
-      "bytes": 14574
+      "sha256": "af47021d316f3f4aa1a13a8f4d58d9c88b33b42dd5c1fd0855fe15e3b5e576fa",
+      "bytes": 14604
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/StudioPage.Stickers.cs",
@@ -4914,8 +4924,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Pages/StudioPage.xaml.cs",
-      "sha256": "3ec93425aefc15cbbe5387ccba8db1ea04c2a027b9f12270bf0829f79e88287f",
-      "bytes": 56373
+      "sha256": "73922a96120d8c164ec58f44c8f008c5bc2b68c3fe035b4b9557b6da2ecf824b",
+      "bytes": 56782
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/PlayerWindow.xaml",
@@ -4969,8 +4979,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Services/LicenseGate.cs",
-      "sha256": "e2b456c723ef348f8c18b69c8ebf8c41de78f1ccafaa77f9b807716134fa20b6",
-      "bytes": 3318
+      "sha256": "9722ba772c117d8f76b7500ca73bf87568d113e03371f60f83ee82e320118a3d",
+      "bytes": 3465
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/Services/PlayerAdvancedAudio.cs",
@@ -5099,8 +5109,8 @@
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/SplashWindow.xaml.cs",
-      "sha256": "5cedd1ae8b8aebedf92a7e66a60384f208e0ec5e531489518f8169e2a12ee43d",
-      "bytes": 8655
+      "sha256": "45baf3bc6b94601e02410a0fb37ac85a0cb52abfe463b6ee0eac850d515b850d",
+      "bytes": 8676
     },
     {
       "path": "desktop/src/SmellsLikeTech.Converter.Desktop/ViewModels/BatchViewModels.cs",
@@ -6834,8 +6844,8 @@
     },
     {
       "path": "lib/idiomas/pacote.ts",
-      "sha256": "c4597ed0c2190244183aec7a4a683bba4d6d284a0a5ba37247c09faea6cfda9a",
-      "bytes": 2814
+      "sha256": "61238afa4cd4da61191a41eb6d87513a14d9f2cee3c15781c3f016c9da31a35f",
+      "bytes": 2935
     },
     {
       "path": "lib/image-editor/ampliador.ts",
@@ -8009,8 +8019,8 @@
     },
     {
       "path": "packages/converter-core/idiomas/player.json",
-      "sha256": "f29eac1be77a70326d63ba8c72f1d43e148c562c77a3761d29d947c54729a22f",
-      "bytes": 779998
+      "sha256": "95d6395f4583750c1a15d8cf755ba0be0cc0e21bba5c7955d418c8a32087c919",
+      "bytes": 3498585
     },
     {
       "path": "packages/converter-core/imagem-casos.json",
@@ -8629,12 +8639,12 @@
     },
     {
       "path": "public/baixar/app.json",
-      "sha256": "dfe0360e77dfdacd76dd9c493854fabdae034dfd920652393b826a0630b70725",
+      "sha256": "46c6deee56a8ab83bf3df791ee7872e7ced8ef884e9bf3a331d6ce36f1111541",
       "bytes": 212
     },
     {
       "path": "public/baixar/plugin.json",
-      "sha256": "2340ed59b7bf0a0234ff5f392cd9a121b28e688b298b308b7bae7c6366aad8f7",
+      "sha256": "c096325b66c90fb0097821921effa005f1ab74bdd1a334d4495e08ffca47690f",
       "bytes": 209
     },
     {

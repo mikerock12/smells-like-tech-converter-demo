@@ -380,7 +380,7 @@ public sealed partial class BatchGroupCard : UserControl
 
     private void ShowWarning(string? message)
     {
-        GroupWarningBar.Message = message ?? "Revise as opções deste grupo.";
+        GroupWarningBar.Message = Linguagem.T(message ?? "Revise as opções deste grupo.");
         GroupWarningBar.IsOpen = true;
     }
 

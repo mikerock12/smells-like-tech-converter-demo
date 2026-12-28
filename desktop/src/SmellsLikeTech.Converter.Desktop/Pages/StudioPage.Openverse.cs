@@ -41,7 +41,7 @@ public sealed partial class StudioPage
             {
                 var file = Path.Combine(folder, $"creditos-openverse-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..6]}.json");
                 await File.WriteAllTextAsync(file, JsonSerializer.Serialize(new { faixas = tracks, fonte = "Openverse", endosso = false }, new JsonSerializerOptions { WriteIndented = true }));
-                ShowStatus($"Créditos salvos em {file}", InfoBarSeverity.Success);
+                ShowStatus(Linguagem.T("Créditos salvos em {0}", file), InfoBarSeverity.Success);
             }
             catch (Exception e) { ShowStatus(e.Message, InfoBarSeverity.Error); }
         };
@@ -280,7 +280,7 @@ public sealed partial class StudioPage
             UpdateButtons();
             try { await action(current.Token); }
             catch (OperationCanceledException) { if (!closed) status.Text = Linguagem.T("Operação cancelada ou tempo de resposta excedido."); }
-            catch (Exception e) { if (!closed) status.Text = e.Message; }
+            catch (Exception e) { if (!closed) status.Text = Linguagem.Andamento(e.Message); }
             finally
             {
                 operation = null;

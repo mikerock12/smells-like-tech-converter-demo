@@ -2,6 +2,7 @@
 
 package br.com.smellsliketech.converter.ui
 
+import br.com.smellsliketech.converter.traduzNumerada
 import br.com.smellsliketech.converter.traduz
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -141,7 +142,7 @@ fun TelaDaMusica(modelo: MusicaViewModel, podeCriar: Boolean, abrirLicenca: () -
                 aoImportarDoPlayer()
                 modelo.importar(uri, lease?.intervalo ?: envioDoPlayer?.intervalo)
             }
-            modelo.mensagem?.let { Text(it, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(10.dp).pointerInput(Unit) { detectTapGestures { modelo.mensagem = null } }, fontSize = 13.sp) }
+            modelo.mensagem?.let { Text(traduzNumerada(it), Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(10.dp).pointerInput(Unit) { detectTapGestures { modelo.mensagem = null } }, fontSize = 13.sp) }
             if (modelo.soltas.isNotEmpty()) Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(traduz("{0} tomada(s) ficaram gravadas sem entrar no projeto.", (modelo.soltas.size).toString()), Modifier.weight(1f), fontSize = 13.sp)
                 OutlinedButton(onClick = modelo::recuperarSoltas) { Text(traduz("Recuperar")) }
@@ -197,7 +198,7 @@ private fun ListaDeProjetosMusicais(modelo: MusicaViewModel, podeCriar: Boolean,
             projectId = r.id,
             titulo = r.titulo,
             apagarLocal = { modelo.biblioteca.apagar(r.id) },
-            aoConcluir = { msg -> excluindo = null; modelo.recarregar(); android.widget.Toast.makeText(contextoDaLista, msg, android.widget.Toast.LENGTH_LONG).show() },
+            aoConcluir = { msg -> excluindo = null; modelo.recarregar(); android.widget.Toast.makeText(contextoDaLista, traduzNumerada(msg), android.widget.Toast.LENGTH_LONG).show() },
             cancelar = { excluindo = null },
         )
     }
@@ -217,15 +218,15 @@ private fun ListaDeProjetosMusicais(modelo: MusicaViewModel, podeCriar: Boolean,
                         Text(traduz("Salvar automaticamente"), fontWeight = FontWeight.Bold)
                         Text(traduz("Desligado: pergunta o que fazer ao sair do projeto."), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Switch(modelo.salvarAutomaticamente, modelo::definirSalvamentoAutomatico, Modifier.semantics { contentDescription = "Salvar projetos automaticamente" })
+                    Switch(modelo.salvarAutomaticamente, modelo::definirSalvamentoAutomatico, Modifier.semantics { contentDescription = traduz("Salvar projetos automaticamente") })
                 }
             }
             item { Text(traduz("COMEÇAR UM PROJETO"), color = MaterialTheme.colorScheme.secondary, fontSize = 11.sp, letterSpacing = 2.sp) }
             items(Musica.MODELOS) { m ->
-                Card(onClick = { if (podeCriar) modelo.criar(m.id) else abrirLicenca() }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Modelo ${m.rotulo}" }) {
+                Card(onClick = { if (podeCriar) modelo.criar(m.id) else abrirLicenca() }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = traduz("Modelo {0}", traduz(m.rotulo)) }) {
                     Column(Modifier.padding(14.dp)) {
                         Text(traduz(m.rotulo), fontWeight = FontWeight.Bold)
-                        Text(m.faixas.joinToString(", ") + if (m.barramentos.isNotEmpty()) " · barramentos: ${m.barramentos.joinToString(", ")}" else "", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(m.faixas.joinToString(", ") { traduz(it) } + if (m.barramentos.isNotEmpty()) traduz(" · barramentos: {0}", m.barramentos.joinToString(", ") { traduz(it) }) else "", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -242,7 +243,7 @@ private fun ListaDeProjetosMusicais(modelo: MusicaViewModel, podeCriar: Boolean,
                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(traduz(r.titulo), fontWeight = FontWeight.Bold)
-                                Text("${r.faixas} ${if (r.faixas == 1) "faixa" else "faixas"} · ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(r.atualizado))}", fontSize = 12.sp)
+                                Text("${r.faixas} ${traduz(if (r.faixas == 1) "faixa" else "faixas")} · ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(r.atualizado))}", fontSize = 12.sp)
                             }
                             Box {
                                 TextButton(onClick = { menu = true }) { Text("⋯") }
@@ -266,14 +267,14 @@ private fun Transporte(modelo: MusicaViewModel, projeto: ProjetoMusical, podeCri
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant)) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         val compacto = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp)
-        OutlinedButton(onClick = { modelo.saltar("inicio") }, enabled = livre, contentPadding = compacto, modifier = Modifier.semantics { contentDescription = "Voltar ao início" }) { Text("⏮") }
-        OutlinedButton(onClick = { modelo.saltar("voltar") }, enabled = livre, contentPadding = compacto, modifier = Modifier.semantics { contentDescription = "Recuar 15 segundos" }) { Text("−15") }
-        Button(onClick = modelo::tocarOuParar, modifier = Modifier.semantics { contentDescription = if (modelo.tocando) "Parar" else "Tocar" }) { Text(if (modelo.tocando) "⏹" else "▶") }
-        OutlinedButton(onClick = { modelo.saltar("avancar") }, enabled = livre, contentPadding = compacto, modifier = Modifier.semantics { contentDescription = "Avançar 15 segundos" }) { Text("+15") }
-        OutlinedButton(onClick = { modelo.saltar("final") }, enabled = livre && duracao > 0, contentPadding = compacto, modifier = Modifier.semantics { contentDescription = "Ir para os 15 segundos finais" }) { Text("⏭") }
+        OutlinedButton(onClick = { modelo.saltar("inicio") }, enabled = livre, contentPadding = compacto, modifier = Modifier.semantics { contentDescription = traduz("Voltar ao início") }) { Text("⏮") }
+        OutlinedButton(onClick = { modelo.saltar("voltar") }, enabled = livre, contentPadding = compacto, modifier = Modifier.semantics { contentDescription = traduz("Recuar 15 segundos") }) { Text("−15") }
+        Button(onClick = modelo::tocarOuParar, modifier = Modifier.semantics { contentDescription = if (modelo.tocando) traduz("Parar") else traduz("Tocar") }) { Text(if (modelo.tocando) "⏹" else "▶") }
+        OutlinedButton(onClick = { modelo.saltar("avancar") }, enabled = livre, contentPadding = compacto, modifier = Modifier.semantics { contentDescription = traduz("Avançar 15 segundos") }) { Text("+15") }
+        OutlinedButton(onClick = { modelo.saltar("final") }, enabled = livre && duracao > 0, contentPadding = compacto, modifier = Modifier.semantics { contentDescription = traduz("Ir para os 15 segundos finais") }) { Text("⏭") }
         Button(
             onClick = { if (modelo.gravando != null) modelo.pararGravacao() else if (podeCriar) modelo.gravar() else abrirLicenca() },
-            modifier = Modifier.semantics { contentDescription = if (modelo.gravando != null) "Parar a gravação" else "Gravar agora (REC)" },
+            modifier = Modifier.semantics { contentDescription = if (modelo.gravando != null) traduz("Parar a gravação") else traduz("Gravar agora (REC)") },
             colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFFE53935)),
         ) { Text(if (modelo.gravando != null) "■ ${"%.1f".format(modelo.segundosGravados)} s" else "● REC") }
         Column {
@@ -293,7 +294,7 @@ private fun Transporte(modelo: MusicaViewModel, projeto: ProjetoMusical, podeCri
             value = if (duracao > 0) (modelo.posicao.toFloat() / duracao).coerceIn(0f, 1f) else 0f,
             onValueChange = { modelo.saltar("barra", it.toDouble()) },
             enabled = livre && duracao > 0,
-            modifier = Modifier.weight(1f).semantics { contentDescription = "Posição de todas as faixas" },
+            modifier = Modifier.weight(1f).semantics { contentDescription = traduz("Posição de todas as faixas") },
         )
         Text(Musica.tempo(projeto, duracao), fontFamily = FontFamily.Monospace, fontSize = 11.sp)
     }
@@ -334,8 +335,8 @@ private fun AbaDasFaixas(modelo: MusicaViewModel, projeto: ProjetoMusical, efeit
                 OutlinedButton(onClick = modelo::salvarArquivo) { Text(traduz("Salvar")) }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (modelo.salvarAutomaticamente) "Salvar automaticamente" else if (modelo.alteracoesPendentes) "Alterações não salvas" else "Perguntar ao sair", Modifier.weight(1f), fontSize = 12.sp)
-                Switch(modelo.salvarAutomaticamente, modelo::definirSalvamentoAutomatico, Modifier.semantics { contentDescription = "Salvar este projeto automaticamente" })
+                Text(if (modelo.salvarAutomaticamente) traduz("Salvar automaticamente") else if (modelo.alteracoesPendentes) traduz("Alterações não salvas") else traduz("Perguntar ao sair"), Modifier.weight(1f), fontSize = 12.sp)
+                Switch(modelo.salvarAutomaticamente, modelo::definirSalvamentoAutomatico, Modifier.semantics { contentDescription = traduz("Salvar este projeto automaticamente") })
             }
             IndicadorDoSltCloud()
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -398,13 +399,13 @@ private fun CartaoDaFaixa(modelo: MusicaViewModel, projeto: ProjetoMusical, faix
         destino?.let { Triple(clipe, it, restaurada) }
     }
     val corDaFaixa = cor(faixa.cor)
-    Card(Modifier.fillMaxWidth().semantics { contentDescription = "Faixa ${faixa.nome}" }) {
+    Card(Modifier.fillMaxWidth().semantics { contentDescription = traduz("Faixa {0}", faixa.nome) }) {
         Column(Modifier.padding(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(6.dp).height(28.dp).background(corDaFaixa))
                 OutlinedTextField(faixa.nome, { t -> modelo.mudarFaixa(faixa.id, "nome-${faixa.id}") { it.copy(nome = t.take(60)) } }, Modifier.weight(1f).padding(start = 6.dp), singleLine = true)
                 Box {
-                    TextButton(onClick = { menu = true }, modifier = Modifier.semantics { contentDescription = "Mais ações de ${faixa.nome}" }) { Text("⋯") }
+                    TextButton(onClick = { menu = true }, modifier = Modifier.semantics { contentDescription = traduz("Mais ações de {0}", faixa.nome) }) { Text("⋯") }
                     DropdownMenu(menu, { menu = false }) {
                         for ((clipe, destino, restaurada) in alternativas) {
                             val sufixo = if (alternativas.size > 1) " · ${clipe.nome ?: "Clipe"}" else ""
@@ -413,8 +414,8 @@ private fun CartaoDaFaixa(modelo: MusicaViewModel, projeto: ProjetoMusical, faix
                                 modelo.mudarFaixa(faixa.id) { f -> f.copy(clipes = f.clipes.map { if (it.id == clipe.id) it.copy(midia = destino) else it }) }
                             })
                         }
-                        DropdownMenuItem(text = { Text(if (faixa.mudo) "Desmutar faixa" else "Mutar faixa") }, onClick = { menu = false; modelo.mudarFaixa(faixa.id) { it.copy(mudo = !it.mudo) } })
-                        DropdownMenuItem(text = { Text(if (faixa.solo) "Desativar solo" else "Ouvir em solo") }, onClick = { menu = false; modelo.mudarFaixa(faixa.id) { it.copy(solo = !it.solo) } })
+                        DropdownMenuItem(text = { Text(if (faixa.mudo) traduz("Desmutar faixa") else traduz("Mutar faixa")) }, onClick = { menu = false; modelo.mudarFaixa(faixa.id) { it.copy(mudo = !it.mudo) } })
+                        DropdownMenuItem(text = { Text(if (faixa.solo) traduz("Desativar solo") else traduz("Ouvir em solo")) }, onClick = { menu = false; modelo.mudarFaixa(faixa.id) { it.copy(solo = !it.solo) } })
                         DropdownMenuItem(text = { Text(traduz("Renomear faixa")) }, onClick = { menu = false; renomear = true })
                         DropdownMenuItem(text = { Text(traduz("Filtros e efeitos")) }, onClick = { menu = false; efeitos(faixa.id) })
                         DropdownMenuItem(text = { Text(traduz("Propriedades do clipe")) }, enabled = faixa.clipes.isNotEmpty(), onClick = {
@@ -431,7 +432,7 @@ private fun CartaoDaFaixa(modelo: MusicaViewModel, projeto: ProjetoMusical, faix
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                FilterChip(faixa.gravar, { modelo.mudar { p -> p.copy(faixas = p.faixas.map { it.copy(gravar = if (it.id == faixa.id) !it.gravar else false) }) } }, { Text(traduz("REC")) }, Modifier.semantics { contentDescription = "Armar ${faixa.nome}" })
+                FilterChip(faixa.gravar, { modelo.mudar { p -> p.copy(faixas = p.faixas.map { it.copy(gravar = if (it.id == faixa.id) !it.gravar else false) }) } }, { Text(traduz("REC")) }, Modifier.semantics { contentDescription = traduz("Armar {0}", faixa.nome) })
                 FilterChip(faixa.monitorar, { modelo.mudarFaixa(faixa.id) { it.copy(monitorar = !it.monitorar) } }, { Text(traduz("MON")) })
                 FilterChip(faixa.solo, { modelo.mudarFaixa(faixa.id) { it.copy(solo = !it.solo) } }, { Text("S") })
                 FilterChip(faixa.mudo, { modelo.mudarFaixa(faixa.id) { it.copy(mudo = !it.mudo) } }, { Text("M") })
@@ -557,7 +558,7 @@ private fun EditorDoTrecho(modelo: MusicaViewModel, projeto: ProjetoMusical, fai
             OutlinedButton(onClick = { editar(delta = ganho) }) { Text(traduz("Aplicar ganho")) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("passa-alta" to "Passa-alta", "passa-baixa" to "Passa-baixa", "compressor" to "Compressor").forEach { (id, nome) ->
-                    FilterChip(efeito == id, { efeito = id }, { Text(nome) })
+                    FilterChip(efeito == id, { efeito = id }, { Text(traduz(nome)) })
                 }
             }
             OutlinedButton(onClick = { modelo.efeitoNoTrecho(faixa, clipe, trecho.inicio, trecho.fim, efeito); fechar() },
@@ -583,7 +584,7 @@ private fun EditorDoClipe(modelo: MusicaViewModel, projeto: ProjetoMusical, faix
                             if (novo >= 0) c.copy(inicio = novo)
                             else { val corte = minOf(-novo, c.duracao - 1); c.copy(inicio = 0, inicioNaMidia = c.inicioNaMidia + Musica.arredondar(corte * (c.velocidade ?: 1.0)), duracao = c.duracao - corte) }
                         }
-                    }, contentPadding = PaddingValues(horizontal = 10.dp)) { Text(if (ms > 0) "+$ms ms" else "$ms ms") }
+                    }, contentPadding = PaddingValues(horizontal = 10.dp)) { Text(if (ms > 0) traduz("+{0} ms", ms) else traduz("{0} ms", ms)) }
                 }
             }
             Text(traduz("Ganho: {0} dB", ("%.1f".format(clipe.ganhoDb)).toString()), fontSize = 12.sp)
@@ -640,10 +641,10 @@ private fun AbaDeGravar(modelo: MusicaViewModel, projeto: ProjetoMusical) {
         }
         Button(onClick = {
             if (contexto.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) modelo.abrirEntrada(canais) else permissao.launch(Manifest.permission.RECORD_AUDIO)
-        }, modifier = Modifier.semantics { contentDescription = "Usar o microfone" }) { Text(if (modelo.entrada == null) "Usar o microfone" else "Trocar a entrada") }
+        }, modifier = Modifier.semantics { contentDescription = traduz("Usar o microfone") }) { Text(if (modelo.entrada == null) traduz("Usar o microfone") else traduz("Trocar a entrada")) }
         modelo.entrada?.let { e ->
-            Text("${e.nome} · ${if (e.canais == 1) "mono" else "${e.canais} canais"} · ${if (e.semProcessamento) "sem processamento de voz" else "com o processamento padrão do Android"}", fontSize = 13.sp)
-            e.avisos.forEach { Text(traduz("⚠ $it"), fontSize = 12.sp) }
+            Text("${e.nome} · ${if (e.canais == 1) "mono" else traduz("{0} canais", e.canais)} · ${traduz(if (e.semProcessamento) "sem processamento de voz" else "com o processamento padrão do Android")}", fontSize = 13.sp)
+            e.avisos.forEach { Text("⚠ ${traduz(it)}", fontSize = 12.sp) }
             OutlinedButton(onClick = modelo::fecharEntrada) { Text(traduz("Fechar o microfone")) }
         }
         Text(traduz("Use fone com fio ou interface de áudio USB. Com Bluetooth o atraso varia. Sem fone, deixe o MON desligado para não dar microfonia. A gravação é sempre seca e continua com a tela apagada (notificação de microfone em uso)."), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -652,11 +653,11 @@ private fun AbaDeGravar(modelo: MusicaViewModel, projeto: ProjetoMusical) {
         LaunchedEffect(Unit) { while (true) { if (modelo.gravando == null && !modelo.calibrando) modelo.atualizarRota(); delay(2000) } }
         val rota = modelo.rota
         Text(traduz("Saída agora: {0}", (rota?.nome ?: "—").toString()), fontSize = 13.sp)
-        Text(modelo.atrasoDaRotaMs?.let { "Calibrada: as tomadas por esta saída voltam ${"%.1f".format(it)} ms para ficar no tempo do que você ouve." }
-            ?: "Ainda não calibrada. Os relógios do Android alinham quase tudo, mas o fone (principalmente Bluetooth) e o próprio aparelho deixam alguns milissegundos de atraso: calibre uma vez para cada fone.", fontSize = 13.sp)
+        Text(modelo.atrasoDaRotaMs?.let { traduz("Calibrada: as tomadas por esta saída voltam {0} ms para ficar no tempo do que você ouve.", "%.1f".format(it)) }
+            ?: traduz("Ainda não calibrada. Os relógios do Android alinham quase tudo, mas o fone (principalmente Bluetooth) e o próprio aparelho deixam alguns milissegundos de atraso: calibre uma vez para cada fone."), fontSize = 13.sp)
         Text(traduz("Calibrar: toque em Calibrar esta saída e, com fone, bata palmas forte junto com cada um dos 12 cliques. Sem fone, deixe o celular tocar os cliques perto do microfone, em silêncio."), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = modelo::calibrar, enabled = modelo.entrada != null && !modelo.calibrando && modelo.gravando == null) { Text(if (modelo.calibrando) "Calibrando…" else "Calibrar esta saída") }
+            Button(onClick = modelo::calibrar, enabled = modelo.entrada != null && !modelo.calibrando && modelo.gravando == null) { Text(if (modelo.calibrando) traduz("Calibrando…") else traduz("Calibrar esta saída")) }
             if (modelo.atrasoDaRotaMs != null) TextButton(onClick = modelo::esquecerCalibracao) { Text(traduz("Esquecer")) }
         }
         Text(traduz("Correção manual deste projeto (soma à calibração):"), fontSize = 12.sp)
@@ -671,7 +672,7 @@ private fun AbaDeGravar(modelo: MusicaViewModel, projeto: ProjetoMusical) {
         }
         Text(traduz("Contagem e punch"), fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(0, 1, 2).forEach { c -> FilterChip(projeto.contagem.toInt() == c, { modelo.mudar { p -> p.copy(contagem = c.toDouble()) } }, { Text(if (c == 0) "Sem contagem" else "$c compasso${if (c > 1) "s" else ""}") }) }
+            listOf(0, 1, 2).forEach { c -> FilterChip(projeto.contagem.toInt() == c, { modelo.mudar { p -> p.copy(contagem = c.toDouble()) } }, { Text(if (c == 0) traduz("Sem contagem") else traduz(if (c == 1) "{0} compasso" else "{0} compassos", c)) }) }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(projeto.punch.ligado, { l -> modelo.mudar { p -> p.copy(punch = p.punch.copy(ligado = l && p.loop.fim > p.loop.inicio, entrada = p.loop.inicio, saida = p.loop.fim)) } }, enabled = projeto.loop.fim > projeto.loop.inicio)
@@ -718,7 +719,7 @@ private fun AbaDoMixer(modelo: MusicaViewModel, projeto: ProjetoMusical) {
 
 @Composable
 private fun Canal(nome: String, corDoCanal: Color, ganhoDb: Double, pan: Double, medidor: FloatArray?, volume: (Double) -> Unit, mudarPan: ((Double) -> Unit)?, extra: @Composable () -> Unit) {
-    Card(Modifier.width(210.dp).border(2.dp, corDoCanal, RoundedCornerShape(12.dp)).semantics { contentDescription = "Canal $nome" }) {
+    Card(Modifier.width(210.dp).border(2.dp, corDoCanal, RoundedCornerShape(12.dp)).semantics { contentDescription = traduz("Canal {0}", nome) }) {
         Column(Modifier.padding(8.dp)) {
             Text(nome, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(Modifier.height(8.dp).fillMaxWidth()) {
@@ -770,7 +771,7 @@ internal fun EditorDeEfeitosMusicais(
         // O alvo ocupa a linha toda e corta nomes longos; o botão de novo efeito fica sempre visível embaixo.
         Text(traduz("Efeitos de"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Box(Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = { menuAlvo = true }, Modifier.fillMaxWidth().semantics { contentDescription = "Escolher onde ficam os efeitos" }) {
+            OutlinedButton(onClick = { menuAlvo = true }, Modifier.fillMaxWidth().semantics { contentDescription = traduz("Escolher onde ficam os efeitos") }) {
                 Text(alvos.firstOrNull { it.first == alvo }?.second ?: "Master", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             DropdownMenu(menuAlvo, { menuAlvo = false }) { alvos.forEach { (id, rotulo) -> DropdownMenuItem(text = { Text(traduz(rotulo), maxLines = 2, overflow = TextOverflow.Ellipsis) }, onClick = { escolherAlvo(id); menuAlvo = false }) } }
@@ -790,7 +791,7 @@ internal fun EditorDeEfeitosMusicais(
                 val grupo = preset.getString("grupo")
                 if (grupoAnterior != grupo) {
                     grupoAnterior = grupo
-                    Text(grupo, fontWeight = FontWeight.SemiBold)
+                    Text(traduz(grupo), fontWeight = FontWeight.SemiBold)
                     if (grupo == "Texturas de instrumento") {
                         Text(traduz("Use em solos de guitarra. Ajuste a transposição no clipe para escolher o registro."), fontSize = 13.sp)
                     }
@@ -805,7 +806,7 @@ internal fun EditorDeEfeitosMusicais(
                             if (etapa.has(parametro.id)) atual.com(parametro.id, etapa.getDouble(parametro.id)) else atual
                         }
                     } }
-                }) { Text(preset.getString("nome")) }
+                }) { Text(traduz(preset.getString("nome"))) }
             }
         }
         val efeitos = cadeia(projeto)
@@ -898,9 +899,9 @@ private fun AbaDeSeparar(modelo: MusicaViewModel, projeto: ProjetoMusical) {
             FilterChip(rock, { rockEscolhido = true; modelo.biblioteca.prefereRockPrecision = true }, { Text(traduz("Rock · vozes e guitarras divididas")) },
                 enabled = modelo.andamento == null && temRoFormer)
         }
-        Text(if (rock) "Mega 53 INT8 · 175 MB no disco. Cada divisão selecionada acrescenta uma faixa. A execução local usa CPU."
+        Text(traduz(if (rock) "Mega 53 INT8 · 175 MB no disco. Cada divisão selecionada acrescenta uma faixa. A execução local usa CPU."
             else if (premium) "Mega 53 INT8 · 97 MB no disco. Separa guitarra e piano, além de voz, bateria, baixo e resíduo. Pode melhorar voz e baixo. A qualidade da guitarra varia. No PC, 8 s de áudio levaram cerca de 2 min e atingiram 2,9 GiB de RAM. No celular, tempo e memória ainda variam por aparelho. Comece por um trecho curto."
-            else "78 MB no disco. Mais leve. Separa voz e instrumental ou quatro faixas, com guitarra e piano em Outros. No PC, 8 s levaram cerca de 5 s e atingiram 0,5 GiB de RAM. A execução no celular pode demorar mais.", fontSize = 12.sp)
+            else "78 MB no disco. Mais leve. Separa voz e instrumental ou quatro faixas, com guitarra e piano em Outros. No PC, 8 s levaram cerca de 5 s e atingiram 0,5 GiB de RAM. A execução no celular pode demorar mais."), fontSize = 12.sp)
         Text(traduz("Motor {0}", if (rock) "Rock Precision (BS-RoFormer Mega 53)" else if (premium) "BS-RoFormer Mega 53" else "Spleeter"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!temRoFormer) Text(traduz("O RoFormer exige o núcleo nativo e um processo Android de 64 bits."), fontSize = 12.sp)
         Text(traduz(if (baixado) "Baixado neste celular" else "Disponível para baixar"), fontSize = 12.sp)
@@ -919,7 +920,7 @@ private fun AbaDeSeparar(modelo: MusicaViewModel, projeto: ProjetoMusical) {
         clipes.forEach { (f, c) ->
             val marcado = c.id == clipe.id
             Card(
-                Modifier.fillMaxWidth().clickable { escolhido = c.id }.semantics { contentDescription = "Áudio ${f.nome}" },
+                Modifier.fillMaxWidth().clickable { escolhido = c.id }.semantics { contentDescription = traduz("Áudio {0}", f.nome) },
                 border = if (marcado) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
             ) {
                 Row(Modifier.padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -942,7 +943,7 @@ private fun AbaDeSeparar(modelo: MusicaViewModel, projeto: ProjetoMusical) {
             Text(traduz("Recuperação de bateria"))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("Desligada", "Conservadora", "Equilibrada", "Máxima").forEachIndexed { i, nome ->
-                    FilterChip(bateria == i, { bateria = i }, { Text(nome) }, enabled = modelo.andamento == null)
+                    FilterChip(bateria == i, { bateria = i }, { Text(traduz(nome)) }, enabled = modelo.andamento == null)
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) { Switch(dividirVoz, { dividirVoz = it }, enabled = modelo.andamento == null); Text(traduz("Separar primeira e segunda voz · {0}", (if (temDueto) "Dry Paint" else "Mega 53").toString())) }
@@ -956,7 +957,7 @@ private fun AbaDeSeparar(modelo: MusicaViewModel, projeto: ProjetoMusical) {
         }
         Text(traduz("{0}. As faixas novas entram com o nome do que são: {1}", (modoAtual.rotulo).toString(), (modoAtual.faixas.joinToString { Musica.nomeDaFaixaSeparada(it.rotulo, "…") }).toString()), fontSize = 12.sp)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Switch(limpar, { limpar = it }, Modifier.semantics { contentDescription = "Reduzir ruído nas faixas separadas" })
+            Switch(limpar, { limpar = it }, Modifier.semantics { contentDescription = traduz("Reduzir ruído nas faixas separadas") })
             Spacer(Modifier.width(8.dp))
             Text(traduz("Reduzir ruído nas faixas separadas"), Modifier.weight(1f))
         }
@@ -969,17 +970,17 @@ private fun AbaDeSeparar(modelo: MusicaViewModel, projeto: ProjetoMusical) {
                 Switch(refinada && podeRefinar, { refinada = it }, enabled = modelo.andamento == null && podeRefinar)
                 Text(traduz("Refinar agudos (experimental)"), Modifier.padding(start = 8.dp))
             }
-            Text(if (premium) "Refaz os agudos (acima de 8 kHz) de cada faixa pela energia de todas: menos pratos e chiado vazando na voz. A soma das faixas continua a música original."
-                else "Divide a oitava de cima pela energia da mistura, em vez de repetir a média.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(traduz("Restauração por instrumento ($intensidade%)"), fontSize = 13.sp)
+            Text(traduz(if (premium) "Refaz os agudos (acima de 8 kHz) de cada faixa pela energia de todas: menos pratos e chiado vazando na voz. A soma das faixas continua a música original."
+                else "Divide a oitava de cima pela energia da mistura, em vez de repetir a média."), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(traduz("Restauração por instrumento ({0}%)", intensidade), fontSize = 13.sp)
             AjusteDaMusica("Intensidade da restauração", intensidade.toDouble(), 0.0, 100.0, 1.0, false) {
                 intensidade = it.toInt()
             }
         }
         Button(onClick = { modelo.separar(faixa.id, clipe.id, modoAtual.id, limpar, refinada && NucleoNativo.disponivel && (!premium || NucleoNativo.temRefinoDeAgudos),
             if (NucleoNativo.disponivel) intensidade else 0, bateria, dividirVoz, ocultarAusentes, guitarraSeparada) },
-            enabled = modelo.andamento == null && (!rock || rockDisponivel), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Separar faixas" }) { Text(traduz("Separar")) }
-        Text(if (premium) "Pode haver vazamento entre faixas. A mistura original fica no projeto." else SeparacaoDaMusica.AVISO, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            enabled = modelo.andamento == null && (!rock || rockDisponivel), modifier = Modifier.fillMaxWidth().semantics { contentDescription = traduz("Separar faixas") }) { Text(traduz("Separar")) }
+        Text(if (premium) traduz("Pode haver vazamento entre faixas. A mistura original fica no projeto.") else traduz(SeparacaoDaMusica.AVISO), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(traduz("Os modelos são conferidos por SHA-256. O áudio é processado neste celular."), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(traduz("Separar músicas de outras pessoas não muda os direitos autorais delas: use em gravações suas ou que você tem direito de usar."), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -1000,9 +1001,9 @@ private fun AbaDeExportar(modelo: MusicaViewModel, projeto: ProjetoMusical, pode
         Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(cadaFaixa, { cadaFaixa = it }); Text(traduz("Cada faixa num arquivo (stems, sem o master)")) }
         Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(soLoop, { soLoop = it }, enabled = projeto.loop.fim > projeto.loop.inicio); Text(traduz("Só a região do loop")) }
         Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(cauda, { cauda = it }); Text(traduz("Incluir a cauda do reverb e do delay")) }
-        Button(onClick = { if (podeCriar) modelo.exportar(formato, master, soLoop, cadaFaixa, cauda, null) else abrirLicenca() }, enabled = modelo.andamento == null, modifier = Modifier.semantics { contentDescription = "Exportar música" }) { Text(traduz("Exportar para Downloads")) }
+        Button(onClick = { if (podeCriar) modelo.exportar(formato, master, soLoop, cadaFaixa, cauda, null) else abrirLicenca() }, enabled = modelo.andamento == null, modifier = Modifier.semantics { contentDescription = traduz("Exportar música") }) { Text(traduz("Exportar para Downloads")) }
         modelo.exportados.forEachIndexed { idx, texto ->
-            Text(texto, fontSize = 13.sp)
+            Text(traduz(texto), fontSize = 13.sp)
             if (abrirNoPlayer != null) {
                 modelo.exportadosUris.getOrNull(idx)?.let { (nome, uri) ->
                     OutlinedButton(onClick = { abrirNoPlayer(uri, nome) }) { Text(traduz("Abrir no SLT Player")) }
@@ -1025,7 +1026,7 @@ internal fun AjusteDaMusica(descricao: String, valor: Double, de: Double, ate: D
             if (valorTexto != null) Text(valorTexto, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = FontFamily.Monospace)
         }
         AcaoDoEditor(AcaoEditor.DIMINUIR, "Diminuir $descricao", habilitada = valor > de) { mudar(Musica.ajusteFino(valor, -1, passo, de, ate, relativo)) }
-        Slider(valor.toFloat().coerceIn(de.toFloat(), ate.toFloat()), { mudar(it.toDouble()) }, Modifier.weight(1f).semantics { contentDescription = descricao }, valueRange = de.toFloat()..ate.toFloat())
+        Slider(valor.toFloat().coerceIn(de.toFloat(), ate.toFloat()), { mudar(it.toDouble()) }, Modifier.weight(1f).semantics { contentDescription = traduz(descricao) }, valueRange = de.toFloat()..ate.toFloat())
         AcaoDoEditor(AcaoEditor.ADICIONAR, "Aumentar $descricao", habilitada = valor < ate) { mudar(Musica.ajusteFino(valor, 1, passo, de, ate, relativo)) }
         // Sem texto próprio à esquerda, o número fica à direita: o usuário sempre vê quanto está aplicando.
         if (valorTexto == null) ValorDoAjuste(valorNumerico ?: textoDoValor(valor, de, ate))

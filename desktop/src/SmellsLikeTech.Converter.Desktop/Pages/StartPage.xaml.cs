@@ -59,10 +59,10 @@ public sealed partial class StartPage : Page
 
         var texto = new StackPanel { Spacing = 6 };
         texto.Children.Add(icone);
-        texto.Children.Add(new TextBlock { Text = caminho.Titulo, FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        texto.Children.Add(new TextBlock { Text = Linguagem.T(caminho.Titulo), FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         texto.Children.Add(new TextBlock
         {
-            Text = caminho.Descricao,
+            Text = Linguagem.T(caminho.Descricao),
             FontSize = 13,
             TextWrapping = TextWrapping.WrapWholeWords,
             Foreground = (Brush)Application.Current.Resources["BrandTextMutedBrush"]

@@ -144,3 +144,10 @@ internal object IdiomaDoApp {
 }
 
 internal fun traduz(original: String, vararg partes: Any?): String = IdiomaDoApp.traduzir(original, partes)
+
+/** Frase que já vem com o número no meio ("O clipe 2 termina antes de começar."): procura a exata e, depois, o molde com {0}. */
+internal fun traduzNumerada(frase: String): String {
+    val exata = traduz(frase)
+    val numero = Regex("\\d+").find(frase)
+    return if (exata != frase || numero == null) exata else traduz(frase.replaceRange(numero.range, "{0}"), numero.value)
+}

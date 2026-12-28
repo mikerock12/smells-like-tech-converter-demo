@@ -1,6 +1,6 @@
 "use client";
 
-import { Andamento, Texto } from "@/app/IdiomaDoSite";
+import { Andamento, Texto, useTexto } from "@/app/IdiomaDoSite";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { canReturnPlayerSubtitle, offerPlayerFile, returnPlayerSubtitle } from "@/lib/player/handoff";
@@ -158,10 +158,11 @@ function BaixarOLote({ itens }: { itens: readonly ParaBaixar[] }) {
 }
 
 function JobRow({ job, canOpenPlayer, onCancel, onRemove, onRetry }: { job: Job; canOpenPlayer: boolean; onCancel: () => void; onRemove: () => void; onRetry: () => void }) {
+  const t = useTexto();
   const router = useRouter();
   const percent = Math.round(job.progress * 100);
   const ativo = job.status === "running" || job.status === "pending";
-  const nome = job.nomes.length === 1 ? job.nomes[0] : `${job.nomes[0]} e mais ${job.nomes.length - 1}`;
+  const nome = job.nomes.length === 1 ? job.nomes[0] : t("{0} e mais {1}", job.nomes[0], job.nomes.length - 1);
 
   return (
     <li className={`job job--${job.status}`}>
@@ -186,7 +187,7 @@ function JobRow({ job, canOpenPlayer, onCancel, onRemove, onRetry }: { job: Job;
           </div>
         )}
 
-        {job.status === "failed" && <p className="job__error">{job.error}</p>}
+        {job.status === "failed" && <p className="job__error"><Texto mensagem={job.error} /></p>}
         {job.status === "failed" && job.erroDetalhes && (
           <details className="job__detalhes">
             <summary><Texto mensagem={"Detalhes"} /></summary>
@@ -213,7 +214,7 @@ function JobRow({ job, canOpenPlayer, onCancel, onRemove, onRetry }: { job: Job;
           <button type="button" className="button" onClick={onRetry}><Texto mensagem={"Tentar de novo"} /></button>
         )}
         {!ativo && (
-          <button type="button" className="button button--ghost" onClick={onRemove} aria-label={`Remover ${nome}`}><Texto mensagem={"Remover"} /></button>
+          <button type="button" className="button button--ghost" onClick={onRemove} aria-label={t("Remover {0}", nome)}><Texto mensagem={"Remover"} /></button>
         )}
       </div>
     </li>

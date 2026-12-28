@@ -110,8 +110,8 @@ export default function BibliotecaOpenverse({ adicionar, pararEstudio, podeAdici
         </select></label>
         <label><Texto mensagem={"Pesquisar "} /><input type="search" maxLength={200} value={termo} onChange={(e) => { setTermo(e.target.value); setPagina(1); }} /></label>
         {carregando && <p role="status"><Texto mensagem={"Buscando faixas…"} /></p>}
-        {erro && <div role="status">{erro} {!esperar && <button type="button" className="button" onClick={() => setTentativa((n) => n + 1)}><Texto mensagem={"Tentar novamente"} /></button>}</div>}
-        {aviso && <p role="status">{aviso}</p>}
+        {erro && <div role="status"><Texto mensagem={erro} /> {!esperar && <button type="button" className="button" onClick={() => setTentativa((n) => n + 1)}><Texto mensagem={"Tentar novamente"} /></button>}</div>}
+        {aviso && <p role="status"><Texto mensagem={aviso} /></p>}
         {download && <div role="status">{download} <button type="button" className="button" onClick={cancelarDownload}><Texto mensagem={"Cancelar"} /></button></div>}
         {previa && <div>
           <p><Texto mensagem={previa.titulo} /></p>

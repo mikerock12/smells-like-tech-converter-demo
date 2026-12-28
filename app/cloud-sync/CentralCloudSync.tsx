@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Texto } from "@/app/IdiomaDoSite";
+import { AtributosTraduzidos, Texto, useTexto } from "@/app/IdiomaDoSite";
 import {
   REGISTERED_MODULES,
   TRASH_RETENTION_DAYS,
@@ -28,17 +28,17 @@ function formatBytes(bytes: number | null | undefined): string {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GiB`;
 }
 
-function formatEta(seconds: number | null | undefined): string {
+function formatEta(t: ReturnType<typeof useTexto>, seconds: number | null | undefined): string {
   if (seconds === null || seconds === undefined || !Number.isFinite(seconds) || seconds <= 0) {
-    return "Calculando tempo restante…";
+    return t("Calculando tempo restante…");
   }
   const s = Math.ceil(seconds);
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
   const rem = s % 60;
-  if (h >= 1) return `~${h}h ${m} min restantes`;
-  if (m >= 1) return `~${m} min ${rem} s restantes`;
-  return `~${Math.max(1, rem)} s restantes`;
+  if (h >= 1) return t("~{0}h {1} min restantes", h, m);
+  if (m >= 1) return t("~{0} min {1} s restantes", m, rem);
+  return t("~{0} s restantes", Math.max(1, rem));
 }
 
 function formatDatePtBr(timestampMs: number | null | undefined): string {
@@ -51,12 +51,12 @@ function formatDatePtBr(timestampMs: number | null | undefined): string {
   }).format(new Date(timestampMs));
 }
 
-function daysRemaining(purgeAfterMs: number, nowMs: number): string {
+function daysRemaining(t: ReturnType<typeof useTexto>, purgeAfterMs: number, nowMs: number): string {
   const diff = purgeAfterMs - nowMs;
-  if (diff <= 0) return "Vencido (aguardando limpeza)";
+  if (diff <= 0) return t("Vencido (aguardando limpeza)");
   const days = Math.floor(diff / (24 * 3600 * 1000));
   const hours = Math.floor((diff % (24 * 3600 * 1000)) / (3600 * 1000));
-  return `${days}d ${hours}h restantes`;
+  return t("{0}d {1}h restantes", days, hours);
 }
 
 const MODULE_LABELS: Record<string, string> = {
@@ -92,6 +92,7 @@ const SYNC_STATUS_LABELS: Record<string, string> = {
 };
 
 export function CentralCloudSync() {
+  const t = useTexto();
   const engine = useMemo(() => getWebCloudSyncEngine(), []);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [aba, setAba] = useState<Aba>(() => {
@@ -302,7 +303,7 @@ export function CentralCloudSync() {
       const dataFinal = res.scheduledDateLabel || formatDatePtBr(res.deletionScheduledFor);
       setEtapaExclusaoConta("fechado");
       setCodigoExclusaoConta("");
-      setMensagem(`Sua conta do SLT Cloud Sync será apagada definitivamente em ${dataFinal}. Até lá, você pode desfazer a exclusão em /cloud-sync ou no app.`);
+      setMensagem(t("Sua conta do SLT Cloud Sync será apagada definitivamente em {0}. Até lá, você pode desfazer a exclusão em /cloud-sync ou no app.", dataFinal));
       await recarregarDados();
     } catch (e) {
       setErroExclusaoConta(e instanceof Error ? e.message : "Código incorreto ou vencido.");
@@ -361,7 +362,7 @@ export function CentralCloudSync() {
       a.download = fileName;
       a.click();
       URL.revokeObjectURL(url);
-      setMensagem(`Backup gerado com sucesso (${formatBytes(res.bytes.length)}, SHA-256 ${res.sha256.slice(0, 16)}…).`);
+      setMensagem(t("Backup gerado com sucesso ({0}, SHA-256 {1}…).", formatBytes(res.bytes.length), res.sha256.slice(0, 16)));
     });
   };
 
@@ -372,7 +373,7 @@ export function CentralCloudSync() {
       if (!importar) {
         const ver = await engine.verifyPortableBackup(bytes, pwd);
         setRelatorioVerificacao(
-          `Backup válido · Modo: ${ver.report.kind} · Projetos: ${ver.report.projectsCount} · Revisões: ${ver.report.revisionsCount} · Ativos: ${ver.report.assetsCount} · Configurações: ${ver.report.settingsCount} · Lixeira: ${ver.report.trashCount} · Criptografado: ${ver.report.encrypted ? "Sim" : "Não"}`,
+          t("Backup válido · Modo: {0} · Projetos: {1} · Revisões: {2} · Ativos: {3} · Configurações: {4} · Lixeira: {5} · Criptografado: {6}", ver.report.kind, ver.report.projectsCount, ver.report.revisionsCount, ver.report.assetsCount, ver.report.settingsCount, ver.report.trashCount, t(ver.report.encrypted ? "Sim" : "Não")),
         );
         setMensagem("Verificação concluída: integridade SHA-256 100% aprovada.");
       } else {
@@ -380,7 +381,7 @@ export function CentralCloudSync() {
           conflictPolicy: importPolitica,
           queueForCloud: false,
         });
-        setMensagem(`Importação concluída localmente: ${res.importedProjects} projeto(s) e ${res.importedSettings} configuração(ões). Nenhum dado anterior foi sobrescrito.`);
+        setMensagem(t("Importação concluída localmente: {0} projeto(s) e {1} configuração(ões). Nenhum dado anterior foi sobrescrito.", res.importedProjects, res.importedSettings));
       }
     });
   };
@@ -397,12 +398,12 @@ export function CentralCloudSync() {
 
       {mensagem && (
         <div role="status" aria-live="polite" style={{ padding: "0.85rem 1rem", marginBottom: "1rem", borderRadius: 10, border: "1px solid #2e7d32", background: "rgba(46,125,50,0.12)" }}>
-          {mensagem}
+          <Texto mensagem={mensagem} />
         </div>
       )}
       {erro && (
         <div role="alert" style={{ padding: "0.85rem 1rem", marginBottom: "1rem", borderRadius: 10, border: "1px solid #d32f2f", background: "rgba(211,47,47,0.12)" }}>
-          {erro}
+          <Texto mensagem={erro} />
         </div>
       )}
 
@@ -411,16 +412,16 @@ export function CentralCloudSync() {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             <div>
               <strong>
-                {transfer.phase ?? (transfer.direction === "upload" ? "Enviando ao Google Drive" : "Baixando do Google Drive")}
+                <Texto mensagem={transfer.phase ?? (transfer.direction === "upload" ? "Enviando ao Google Drive" : "Baixando do Google Drive")} />
                 {transfer.totalBytes > 0 ? ` — ${Math.round(transfer.percent)}%` : ""}
               </strong>
               {transfer.detail && (
-                <div style={{ fontSize: "0.9rem", opacity: 0.85 }}>{transfer.detail}</div>
+                <div style={{ fontSize: "0.9rem", opacity: 0.85 }}><Texto mensagem={transfer.detail} /></div>
               )}
             </div>
             <div style={{ display: "flex", gap: 8 }}>
-              <button type="button" className="button" onClick={() => engine.pauseTransfers()}>Pausar</button>
-              <button type="button" className="button" onClick={() => engine.cancelActiveTransfer()}>Cancelar</button>
+              <button type="button" className="button" onClick={() => engine.pauseTransfers()}><Texto mensagem={"Pausar"} /></button>
+              <button type="button" className="button" onClick={() => engine.cancelActiveTransfer()}><Texto mensagem={"Cancelar"} /></button>
             </div>
           </div>
           <progress
@@ -429,19 +430,17 @@ export function CentralCloudSync() {
             style={{ width: "100%", height: 10 }}
           />
           <div style={{ fontSize: "0.88rem", opacity: 0.85 }}>
-            {transfer.totalBytes > 0
-              ? `${formatBytes(transfer.bytesTransferred)} / ${formatBytes(transfer.totalBytes)}${transfer.bytesPerSecond ? ` · ${formatBytes(transfer.bytesPerSecond)}/s` : ""} · ${formatEta(transfer.etaSeconds)}`
-              : "Operação em segundo plano — o navegador continua responsivo."}
+            {(transfer.totalBytes > 0 ? `${formatBytes(transfer.bytesTransferred)} / ${formatBytes(transfer.totalBytes)}${transfer.bytesPerSecond ? ` · ${formatBytes(transfer.bytesPerSecond)}/s` : ""} · ${formatEta(t, transfer.etaSeconds)}` : <Texto mensagem={"Operação em segundo plano — o navegador continua responsivo."} />)}
           </div>
         </div>
       )}
 
-      <div role="tablist" aria-label="Seções do SLT Cloud" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: "1.5rem" }}>
+      <AtributosTraduzidos atributos={["aria-label"]}><div role="tablist" aria-label="Seções do SLT Cloud" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: "1.5rem" }}>
         {(
           [
             ["conta", "Conta e Armazenamento"],
-            ["projetos", `Projetos (${projetosAtivos.length})`],
-            ["lixeira", `Lixeira (${trash.length})`],
+            ["projetos", `${t("Projetos")} (${projetosAtivos.length})`],
+            ["lixeira", `${t("Lixeira")} (${trash.length})`],
             ["backup", "Backup portátil (.sltbackup)"],
             ["preferencias", "Preferências"],
           ] as [Aba, string][]
@@ -457,7 +456,7 @@ export function CentralCloudSync() {
             <Texto mensagem={rotulo} />
           </button>
         ))}
-      </div>
+      </div></AtributosTraduzidos>
 
       {aba === "conta" && (
         <section className="plugin-page__secao" style={{ display: "grid", gap: "1.25rem" }}>
@@ -465,15 +464,11 @@ export function CentralCloudSync() {
             <h2 className="panel__title"><Texto mensagem="Conexão com o Google Drive pessoal" /></h2>
             {session.authenticated ? (
               <div style={{ display: "grid", gap: "0.75rem" }}>
-                <p><strong>Estado:</strong> {session.deletionPending ? `Exclusão pendente (${session.emailMasked})` : `Conectado (${session.emailMasked})`}</p>
+                <p><strong><Texto mensagem={"Estado:"} /></strong> {(session.deletionPending ? <Texto mensagem={"Exclusão pendente ({0})"} partes={[String(session.emailMasked)]} /> : <Texto mensagem={"Conectado ({0})"} partes={[String(session.emailMasked)]} />)}</p>
                 {session.deletionPending && (
                   <div role="alert" style={{ padding: "0.9rem 1rem", borderRadius: 10, border: "1px solid #d32f2f", background: "rgba(211,47,47,0.12)", display: "grid", gap: "0.6rem" }}>
-                    <p style={{ margin: 0 }}>
-                      Sua conta do SLT Cloud Sync será apagada definitivamente em <strong>{formatDatePtBr(session.deletionScheduledFor)}</strong>. Até lá, você pode desfazer a exclusão em /cloud-sync ou no app.
-                    </p>
-                    <p style={{ margin: 0, fontSize: "0.9rem", opacity: 0.9 }}>
-                      Enquanto a exclusão estiver pendente, a sincronização fica pausada em todas as frentes.
-                    </p>
+                    <p style={{ margin: 0 }}><Texto mensagem={"Sua conta do SLT Cloud Sync será apagada definitivamente em "} /><strong>{formatDatePtBr(session.deletionScheduledFor)}</strong><Texto mensagem={". Até lá, você pode desfazer a exclusão em /cloud-sync ou no app."} /></p>
+                    <p style={{ margin: 0, fontSize: "0.9rem", opacity: 0.9 }}><Texto mensagem={"Enquanto a exclusão estiver pendente, a sincronização fica pausada em todas as frentes."} /></p>
                     <div>
                       <button
                         type="button"
@@ -486,19 +481,13 @@ export function CentralCloudSync() {
                           engine.startAdaptivePolling();
                           setMensagem("Exclusão desfeita. Sua conta do SLT Cloud Sync voltou ao normal e a sincronização foi reativada.");
                         })}
-                      >
-                        Desfazer exclusão
-                      </button>
+                      ><Texto mensagem={"Desfazer exclusão"} /></button>
                     </div>
                   </div>
                 )}
                 <p>
-                  <strong>Manutenção automática da lixeira (90 dias):</strong>{" "}
-                  {session.deletionPending
-                    ? "Pausada (conta em exclusão pendente)"
-                    : session.maintenanceEnabled && session.grantStatus === "active"
-                      ? "Ativa (remove itens vencidos automaticamente mesmo com os apps fechados)"
-                      : `Pendente (${session.grantStatus}${session.lastGrantError ? ` · ${session.lastGrantError}` : ""})`}
+                  <strong><Texto mensagem={"Manutenção automática da lixeira (90 dias):"} /></strong>{" "}
+                  {(session.deletionPending ? <Texto mensagem={"Pausada (conta em exclusão pendente)"} /> : (session.maintenanceEnabled && session.grantStatus === "active" ? <Texto mensagem={"Ativa (remove itens vencidos automaticamente mesmo com os apps fechados)"} /> : <Texto mensagem={"Pendente ({0}{1})"} partes={[String(session.grantStatus), String(session.lastGrantError ? ` · ${session.lastGrantError}` : "")]} />))}
                 </p>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                   <button
@@ -508,7 +497,7 @@ export function CentralCloudSync() {
                     onClick={() => executar(async () => {
                       const res = await engine.syncNow({ mode: "backup" });
                       await engine.refreshQuota();
-                      setMensagem(`Sincronização concluída: ${res.pushed} enviado(s), ${res.pulled} atualizado(s).${res.errors.length ? ` Avisos: ${res.errors.join("; ")}` : ""}`);
+                      setMensagem(t("Sincronização concluída: {0} enviado(s), {1} atualizado(s).", res.pushed, res.pulled) + (res.errors.length ? t(" Avisos: {0}", res.errors.map((e) => t(e)).join("; ")) : ""));
                     })}
                   >
                     <Texto mensagem="Sincronizar agora" />
@@ -568,21 +557,15 @@ export function CentralCloudSync() {
                         setCodigoExclusaoConta("");
                         setEtapaExclusaoConta("aviso");
                       }}
-                    >
-                      Apagar minha conta do Cloud Sync
-                    </button>
+                    ><Texto mensagem={"Apagar minha conta do Cloud Sync"} /></button>
                   )}
                 </div>
 
                 <details style={{ marginTop: "0.5rem" }}>
                   <summary style={{ cursor: "pointer" }}><Texto mensagem="Zona destrutiva: apagar dados do Converter na nuvem" /></summary>
                   <div style={{ marginTop: "0.75rem", display: "grid", gap: "0.5rem" }}>
-                    <p>
-                      Esta ação apaga exclusivamente os objetos do SLT Converter na sua pasta privada <code>appDataFolder</code> do Google Drive e revoga a autorização. Seus arquivos locais neste dispositivo não serão apagados.
-                    </p>
-                    <label>
-                      Digite <strong>APAGAR_NUVEM</strong> para confirmar:
-                      <input
+                    <p><Texto mensagem={"Esta ação apaga exclusivamente os objetos do SLT Converter na sua pasta privada "} /><code>appDataFolder</code><Texto mensagem={" do Google Drive e revoga a autorização. Seus arquivos locais neste dispositivo não serão apagados."} /></p>
+                    <label><Texto mensagem={"Digite "} /><strong>APAGAR_NUVEM</strong><Texto mensagem={" para confirmar:"} /><input
                         type="text"
                         value={fraseApagarNuvem}
                         onChange={(e) => setFraseApagarNuvem(e.target.value)}
@@ -596,11 +579,9 @@ export function CentralCloudSync() {
                       onClick={() => executar(async () => {
                         const r = await engine.disconnectGoogleAccount({ deleteCloudData: true, confirmPhrase: fraseApagarNuvem });
                         setFraseApagarNuvem("");
-                        setMensagem(`Dados cloud removidos (${r.deletedCloudObjects} objeto(s)) e conta desconectada. Projetos locais preservados.`);
+                        setMensagem(t("Dados cloud removidos ({0} objeto(s)) e conta desconectada. Projetos locais preservados.", r.deletedCloudObjects));
                       })}
-                    >
-                      Confirmar exclusão definitiva na nuvem
-                    </button>
+                    ><Texto mensagem={"Confirmar exclusão definitiva na nuvem"} /></button>
                   </div>
                 </details>
               </div>
@@ -610,18 +591,16 @@ export function CentralCloudSync() {
                   <Texto mensagem="Você está usando o Converter no modo local. Conectar ao Google Drive é totalmente opcional:" />
                 </p>
                 <ul style={{ marginLeft: "1.25rem", display: "grid", gap: "0.35rem" }}>
-                  <li>O aplicativo solicita acesso restrito apenas aos próprios dados (<code>drive.appdata</code>), nunca aos seus arquivos pessoais, Gmail ou Fotos.</li>
-                  <li>Os projetos e mídias ficam na sua própria cota do Google Drive; não armazenamos mídias em servidores próprios.</li>
-                  <li>A autorização offline permite limpar itens da lixeira automaticamente após {TRASH_RETENTION_DAYS} dias, mesmo com todos os apps fechados.</li>
-                  <li>Você pode exportar e importar backups <code>.sltbackup</code> a qualquer momento sem conectar nenhuma conta.</li>
+                  <li><Texto mensagem={"O aplicativo solicita acesso restrito apenas aos próprios dados ("} /><code>drive.appdata</code><Texto mensagem={"), nunca aos seus arquivos pessoais, Gmail ou Fotos."} /></li>
+                  <li><Texto mensagem={"Os projetos e mídias ficam na sua própria cota do Google Drive; não armazenamos mídias em servidores próprios."} /></li>
+                  <li><Texto mensagem={"A autorização offline permite limpar itens da lixeira automaticamente após "} />{TRASH_RETENTION_DAYS}<Texto mensagem={" dias, mesmo com todos os apps fechados."} /></li>
+                  <li><Texto mensagem={"Você pode exportar e importar backups "} /><code>.sltbackup</code><Texto mensagem={" a qualquer momento sem conectar nenhuma conta."} /></li>
                 </ul>
                 <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <input type="checkbox" checked={consentimentoAceito} onChange={(e) => setConsentimentoAceito(e.target.checked)} />
-                  <span>Li e concordo com a <a href="/privacidade" className="converter__link">Política de Privacidade</a> e o uso da minha cota do Google Drive.</span>
+                  <span><Texto mensagem={"Li e concordo com a "} /><a href="/privacidade" className="converter__link"><Texto mensagem={"Política de Privacidade"} /></a><Texto mensagem={" e o uso da minha cota do Google Drive."} /></span>
                 </label>
-                <p style={{ margin: 0, fontSize: "0.9rem", opacity: 0.85 }}>
-                  Na tela de permissão do Google, marque a caixa <strong>dados de configuração no Google Drive</strong> (ou <strong>Selecionar tudo</strong>) para concluir a conexão.
-                </p>
+                <p style={{ margin: 0, fontSize: "0.9rem", opacity: 0.85 }}><Texto mensagem={"Na tela de permissão do Google, marque a caixa "} /><strong><Texto mensagem={"dados de configuração no Google Drive"} /></strong><Texto mensagem={" (ou "} /><strong><Texto mensagem={"Selecionar tudo"} /></strong><Texto mensagem={") para concluir a conexão."} /></p>
                 <div>
                   <a
                     className="button button--primary"
@@ -643,8 +622,7 @@ export function CentralCloudSync() {
 
           <div style={{ padding: "1.25rem", borderRadius: 12, border: "1px solid rgba(255,255,255,0.12)", display: "grid", gap: "0.75rem" }}>
             <h3 className="panel__title"><Texto mensagem="Backup e sincronização automática" /></h3>
-            <p style={{ margin: 0, fontSize: "0.9rem", opacity: 0.85 }}>
-              Escolha quando o Converter sincroniza e envia backups automáticos para o seu Google Drive.{ultimoBackupEm ? ` Último backup: ${ultimoBackupEm}.` : ""}
+            <p style={{ margin: 0, fontSize: "0.9rem", opacity: 0.85 }}><Texto mensagem={"Escolha quando o Converter sincroniza e envia backups automáticos para o seu Google Drive."} />{(ultimoBackupEm ? <Texto mensagem={" Último backup: {0}."} partes={[String(ultimoBackupEm)]} /> : "")}
             </p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
               {(
@@ -663,7 +641,7 @@ export function CentralCloudSync() {
                   onClick={() => {
                     setFrequenciaBackup(id);
                     window.localStorage.setItem("slt_cloud_auto_schedule", id);
-                    setMensagem(`Backup automático configurado para: ${rotulo}.`);
+                    setMensagem(t("Backup automático configurado para: {0}.", t(rotulo)));
                   }}
                 >
                   <Texto mensagem={rotulo} />
@@ -677,13 +655,13 @@ export function CentralCloudSync() {
               <h3 className="panel__title"><Texto mensagem="Armazenamento da conta Google" /></h3>
               {quota && quota.available ? (
                 <div style={{ display: "grid", gap: "0.4rem" }}>
-                  <p><strong>Uso total da conta Google:</strong> {formatBytes(quota.usageBytes)} (inclui Gmail, Fotos e outros apps)</p>
+                  <p><strong><Texto mensagem={"Uso total da conta Google:"} /></strong> {formatBytes(quota.usageBytes)}<Texto mensagem={" (inclui Gmail, Fotos e outros apps)"} /></p>
                   <p>
-                    <strong>Limite da conta:</strong>{" "}
-                    {quota.unlimitedOrUnspecified ? "Não informado pelo Google" : formatBytes(quota.limitBytes)}
+                    <strong><Texto mensagem={"Limite da conta:"} /></strong>{" "}
+                    {(quota.unlimitedOrUnspecified ? <Texto mensagem={"Não informado pelo Google"} /> : formatBytes(quota.limitBytes))}
                   </p>
                   {!quota.unlimitedOrUnspecified && quota.limitBytes !== null && quota.usageBytes !== null && (
-                    <p><strong>Espaço livre estimado:</strong> {formatBytes(Math.max(0, quota.limitBytes - quota.usageBytes))}</p>
+                    <p><strong><Texto mensagem={"Espaço livre estimado:"} /></strong> {formatBytes(Math.max(0, quota.limitBytes - quota.usageBytes))}</p>
                   )}
                 </div>
               ) : (
@@ -695,12 +673,12 @@ export function CentralCloudSync() {
               <h3 className="panel__title"><Texto mensagem="Estimativa do SLT Converter" /></h3>
               {breakdown ? (
                 <div style={{ display: "grid", gap: "0.4rem" }}>
-                  <p><strong>Bytes únicos do Converter:</strong> {formatBytes(breakdown.totalUniqueBytes)}</p>
-                  <p><strong>Espaço liberável na lixeira:</strong> {formatBytes(breakdown.trashReclaimableBytes)}</p>
-                  <p><strong>Ativos compartilhados (deduplicados):</strong> {breakdown.sharedAssetsCount}</p>
+                  <p><strong><Texto mensagem={"Bytes únicos do Converter:"} /></strong> {formatBytes(breakdown.totalUniqueBytes)}</p>
+                  <p><strong><Texto mensagem={"Espaço liberável na lixeira:"} /></strong> {formatBytes(breakdown.trashReclaimableBytes)}</p>
+                  <p><strong><Texto mensagem={"Ativos compartilhados (deduplicados):"} /></strong> {breakdown.sharedAssetsCount}</p>
                 </div>
               ) : (
-                <p>Calculando…</p>
+                <p><Texto mensagem={"Calculando…"} /></p>
               )}
             </div>
           </div>
@@ -709,13 +687,13 @@ export function CentralCloudSync() {
             <div style={{ padding: "1.25rem", borderRadius: 12, border: "1px solid rgba(255,255,255,0.12)" }}>
               <h3 className="panel__title"><Texto mensagem="Dispositivos conectados" /></h3>
               {devices.length === 0 ? (
-                <p>Nenhum dispositivo listado.</p>
+                <p><Texto mensagem={"Nenhum dispositivo listado."} /></p>
               ) : (
                 <ul style={{ display: "grid", gap: "0.5rem", listStyle: "none", padding: 0 }}>
                   {devices.map((d) => (
                     <li key={d.deviceId} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "0.5rem 0", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
                       <span>
-                        <strong>{d.label}</strong> ({d.platform} · v{d.appVersion}) {d.current ? "· Este aparelho" : ""} {d.revoked ? "· Revogado" : ""}
+                        <strong>{d.label}</strong> ({d.platform} · v{d.appVersion}) {(d.current ? <Texto mensagem={"· Este aparelho"} /> : "")} {(d.revoked ? <Texto mensagem={"· Revogado"} /> : "")}
                       </span>
                       {!d.revoked && (
                         <button
@@ -723,11 +701,9 @@ export function CentralCloudSync() {
                           className="button"
                           onClick={() => executar(async () => {
                             await engine.revokeDevice(d.deviceId);
-                            setMensagem(`Dispositivo "${d.label}" revogado.`);
+                            setMensagem(t("Dispositivo \"{0}\" revogado.", d.label));
                           })}
-                        >
-                          Revogar
-                        </button>
+                        ><Texto mensagem={"Revogar"} /></button>
                       )}
                     </li>
                   ))}
@@ -739,10 +715,10 @@ export function CentralCloudSync() {
           {migrationList.some((m) => !m.alreadyMigrated) && (
             <div style={{ padding: "1.25rem", borderRadius: 12, border: "1px solid rgba(255,152,0,0.4)" }}>
               <h3 className="panel__title"><Texto mensagem="Projetos locais descobertos para migração" /></h3>
-              <p>Encontramos projetos existentes neste navegador. Nada é enviado sem sua seleção explícita; os originais permanecem intactos.</p>
+              <p><Texto mensagem={"Encontramos projetos existentes neste navegador. Nada é enviado sem sua seleção explícita; os originais permanecem intactos."} /></p>
               <ul>
                 {migrationList.filter((m) => !m.alreadyMigrated).map((m) => (
-                  <li key={m.migrationId}>{m.title} ({m.mediaCount} mídia(s), {formatBytes(m.estimatedBytes)})</li>
+                  <li key={m.migrationId}>{m.title} ({m.mediaCount}<Texto mensagem={" mídia(s), "} />{formatBytes(m.estimatedBytes)})</li>
                 ))}
               </ul>
             </div>
@@ -753,31 +729,31 @@ export function CentralCloudSync() {
       {aba === "projetos" && (
         <section className="plugin-page__secao" style={{ display: "grid", gap: "1rem" }}>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-            <input
+            <AtributosTraduzidos atributos={["aria-label","placeholder"]}><input
               type="search"
               aria-label="Pesquisar projetos"
               placeholder="Pesquisar projetos pelo nome…"
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
               style={{ padding: "0.45rem 0.7rem", minWidth: 220 }}
-            />
-            <select aria-label="Filtrar por módulo" value={filtroModulo} onChange={(e) => setFiltroModulo(e.target.value)} style={{ padding: "0.45rem 0.7rem" }}>
-              <option value="todos">Todos os módulos</option>
+            /></AtributosTraduzidos>
+            <AtributosTraduzidos atributos={["aria-label"]}><select aria-label="Filtrar por módulo" value={filtroModulo} onChange={(e) => setFiltroModulo(e.target.value)} style={{ padding: "0.45rem 0.7rem" }}>
+              <option value="todos"><Texto mensagem={"Todos os módulos"} /></option>
               {Object.keys(REGISTERED_MODULES).filter((id) => id !== "stickers").map((id) => (
-                <option key={id} value={id}>{MODULE_LABELS[id] ?? id}</option>
+                <option key={id} value={id}><Texto mensagem={MODULE_LABELS[id] ?? id} /></option>
               ))}
-            </select>
-            <select aria-label="Filtrar por status" value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value)} style={{ padding: "0.45rem 0.7rem" }}>
-              <option value="todos">Todos os status</option>
+            </select></AtributosTraduzidos>
+            <AtributosTraduzidos atributos={["aria-label"]}><select aria-label="Filtrar por status" value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value)} style={{ padding: "0.45rem 0.7rem" }}>
+              <option value="todos"><Texto mensagem={"Todos os status"} /></option>
               {Object.entries(SYNC_STATUS_LABELS).filter(([k]) => k !== "conflict").map(([k, v]) => (
-                <option key={k} value={k}>{v}</option>
+                <option key={k} value={k}><Texto mensagem={v} /></option>
               ))}
-            </select>
+            </select></AtributosTraduzidos>
           </div>
 
           {projetosAtivos.length === 0 ? (
             busca.trim()
-              ? <p>Nenhum projeto encontrado para “{busca.trim()}”.</p>
+              ? <p><Texto mensagem={"Nenhum projeto encontrado para “"} />{busca.trim()}”.</p>
               : <p><Texto mensagem="Nenhum projeto encontrado neste filtro. Salve um projeto em qualquer módulo ou importe um backup .sltbackup." /></p>
           ) : (
             <div style={{ display: "grid", gap: "0.75rem" }}>
@@ -786,14 +762,12 @@ export function CentralCloudSync() {
                   <div>
                     <strong>{p.title}</strong>
                     <div style={{ fontSize: "0.9rem", opacity: 0.8 }}>
-                      {MODULE_LABELS[p.moduleId] ?? p.moduleId} · {SYNC_STATUS_LABELS[p.syncState] ?? p.syncState} · {p.deviceRemoved ? "Só na nuvem (removido deste navegador)" : p.localAvailable ? "Disponível offline" : "Somente nuvem"} · {formatBytes(p.estimatedBytes)}
+                      <Texto mensagem={MODULE_LABELS[p.moduleId] ?? p.moduleId} /> · <Texto mensagem={SYNC_STATUS_LABELS[p.syncState] ?? p.syncState} /> · {(p.deviceRemoved ? <Texto mensagem={"Só na nuvem (removido deste navegador)"} /> : (p.localAvailable ? <Texto mensagem={"Disponível offline"} /> : <Texto mensagem={"Somente nuvem"} />))} · {formatBytes(p.estimatedBytes)}
                     </div>
                     {p.conflictHeads.length > 0 && (
-                      <div style={{ color: "#ffb74d", fontSize: "0.85rem", marginTop: 4 }}>
-                        Conflito detectado ({p.conflictHeads.length} revisão(ões) concorrente(s) preservada(s) sem sobrescrita).
-                      </div>
+                      <div style={{ color: "#ffb74d", fontSize: "0.85rem", marginTop: 4 }}><Texto mensagem={"Conflito detectado ("} />{p.conflictHeads.length}<Texto mensagem={" revisão(ões) concorrente(s) preservada(s) sem sobrescrita)."} /></div>
                     )}
-                    {p.lastError && <div style={{ color: "#ef5350", fontSize: "0.85rem" }}>{p.lastError}</div>}
+                    {p.lastError && <div style={{ color: "#ef5350", fontSize: "0.85rem" }}><Texto mensagem={p.lastError} /></div>}
                   </div>
                   <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                     {p.moduleId === "music-studio" && p.localAvailable && (
@@ -824,7 +798,7 @@ export function CentralCloudSync() {
                         );
                       })}
                     >
-                      {p.localAvailable ? "Verificar / atualizar" : "Baixar e abrir"}
+                      {(p.localAvailable ? <Texto mensagem={"Verificar / atualizar"} /> : <Texto mensagem={"Baixar e abrir"} />)}
                     </button>
                     {p.deviceRemoved && (
                       <button
@@ -834,20 +808,16 @@ export function CentralCloudSync() {
                         onClick={() => executar(async () => {
                           await engine.downloadToDevice(p.projectId);
                           const res = await engine.syncNow();
-                          setMensagem(`"${p.title}" baixado de novo para este navegador.${res.errors.length ? ` Avisos: ${res.errors.join("; ")}` : ""}`);
+                          setMensagem(t("\"{0}\" baixado de novo para este navegador.", p.title) + (res.errors.length ? t(" Avisos: {0}", res.errors.map((e) => t(e)).join("; ")) : ""));
                         })}
-                      >
-                        Baixar aqui
-                      </button>
+                      ><Texto mensagem={"Baixar aqui"} /></button>
                     )}
                     <button
                       type="button"
                       className="button"
                       disabled={ocupado}
                       onClick={() => setExcluindo(p)}
-                    >
-                      Excluir
-                    </button>
+                    ><Texto mensagem={"Excluir"} /></button>
                   </div>
                 </article>
               ))}
@@ -870,25 +840,21 @@ export function CentralCloudSync() {
                   aria-labelledby="slt-excluir-titulo"
                   style={{ position: "relative", background: "#1c1c22", color: "inherit", borderRadius: 12, padding: "1.25rem", maxWidth: 460, width: "100%", display: "grid", gap: "0.75rem", border: "1px solid rgba(255,255,255,0.15)" }}
                 >
-                  <h3 id="slt-excluir-titulo" style={{ margin: 0 }}>Excluir “{alvo.title}”?</h3>
+                  <h3 id="slt-excluir-titulo" style={{ margin: 0 }}><Texto mensagem={"Excluir “"} />{alvo.title}”?</h3>
                   {podeSoDaqui ? (
                     <>
                       <p style={{ margin: 0 }}>
-                        <strong>Só deste navegador:</strong> apaga a cópia salva aqui. O projeto continua no SLT Cloud e nos seus outros aparelhos, e você pode baixá-lo de novo quando quiser.
-                      </p>
+                        <strong><Texto mensagem={"Só deste navegador:"} /></strong><Texto mensagem={" apaga a cópia salva aqui. O projeto continua no SLT Cloud e nos seus outros aparelhos, e você pode baixá-lo de novo quando quiser."} /></p>
                       <p style={{ margin: 0 }}>
-                        <strong>Do SLT Cloud também:</strong> vai para a Lixeira por {TRASH_RETENTION_DAYS} dias e sai de todos os aparelhos.
-                      </p>
+                        <strong><Texto mensagem={"Do SLT Cloud também:"} /></strong><Texto mensagem={" vai para a Lixeira por "} />{TRASH_RETENTION_DAYS}<Texto mensagem={" dias e sai de todos os aparelhos."} /></p>
                     </>
                   ) : alvo.deviceRemoved ? (
-                    <p style={{ margin: 0 }}>Este projeto já não está neste navegador. Excluir vai mandá-lo para a Lixeira do SLT Cloud por {TRASH_RETENTION_DAYS} dias e tirá-lo de todos os aparelhos.</p>
+                    <p style={{ margin: 0 }}><Texto mensagem={"Este projeto já não está neste navegador. Excluir vai mandá-lo para a Lixeira do SLT Cloud por "} />{TRASH_RETENTION_DAYS}<Texto mensagem={" dias e tirá-lo de todos os aparelhos."} /></p>
                   ) : (
-                    <p style={{ margin: 0 }}>Este projeto ainda não chegou ao SLT Cloud. Ele vai para a Lixeira por {TRASH_RETENTION_DAYS} dias, de onde pode ser restaurado.</p>
+                    <p style={{ margin: 0 }}><Texto mensagem={"Este projeto ainda não chegou ao SLT Cloud. Ele vai para a Lixeira por "} />{TRASH_RETENTION_DAYS}<Texto mensagem={" dias, de onde pode ser restaurado."} /></p>
                   )}
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "flex-end" }}>
-                    <button type="button" className="button" onClick={() => setExcluindo(null)}>
-                      Cancelar
-                    </button>
+                    <button type="button" className="button" onClick={() => setExcluindo(null)}><Texto mensagem={"Cancelar"} /></button>
                     {podeSoDaqui && (
                       <button
                         type="button"
@@ -903,9 +869,7 @@ export function CentralCloudSync() {
                               : `"${alvo.title}" ainda não terminou de sincronizar; tente de novo depois da sincronização.`);
                           });
                         }}
-                      >
-                        Só deste navegador
-                      </button>
+                      ><Texto mensagem={"Só deste navegador"} /></button>
                     )}
                     <button
                       type="button"
@@ -916,11 +880,11 @@ export function CentralCloudSync() {
                         void executar(async () => {
                           await engine.moveToTrash(alvo.projectId);
                           if (session.authenticated) await engine.syncNow().catch(() => undefined);
-                          setMensagem(`"${alvo.title}" foi para a Lixeira (retenção de ${TRASH_RETENTION_DAYS} dias).`);
+                          setMensagem(t("\"{0}\" foi para a Lixeira (retenção de {1} dias).", alvo.title, TRASH_RETENTION_DAYS));
                         });
                       }}
                     >
-                      {naNuvem ? "Do SLT Cloud também" : "Mover para a Lixeira"}
+                      {(naNuvem ? <Texto mensagem={"Do SLT Cloud também"} /> : <Texto mensagem={"Mover para a Lixeira"} />)}
                     </button>
                   </div>
                 </div>
@@ -936,12 +900,12 @@ export function CentralCloudSync() {
             <Texto mensagem="Itens excluídos ficam retidos por 90 dias a partir da confirmação. Após o vencimento, a limpeza automática remove os objetos na nuvem mesmo com os aplicativos fechados." />
           </p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-            <select aria-label="Filtrar lixeira por módulo" value={filtroModulo} onChange={(e) => setFiltroModulo(e.target.value)} style={{ padding: "0.45rem 0.7rem" }}>
-              <option value="todos">Todos os módulos</option>
+            <AtributosTraduzidos atributos={["aria-label"]}><select aria-label="Filtrar lixeira por módulo" value={filtroModulo} onChange={(e) => setFiltroModulo(e.target.value)} style={{ padding: "0.45rem 0.7rem" }}>
+              <option value="todos"><Texto mensagem={"Todos os módulos"} /></option>
               {Object.keys(REGISTERED_MODULES).map((id) => (
-                <option key={id} value={id}>{MODULE_LABELS[id] ?? id}</option>
+                <option key={id} value={id}><Texto mensagem={MODULE_LABELS[id] ?? id} /></option>
               ))}
-            </select>
+            </select></AtributosTraduzidos>
             <button
               type="button"
               className="button"
@@ -951,8 +915,7 @@ export function CentralCloudSync() {
                 setSelecionadosLixeira(new Set());
                 setMensagem("Itens selecionados restaurados.");
               })}
-            >
-              Restaurar selecionados ({selecionadosLixeira.size})
+            ><Texto mensagem={"Restaurar selecionados ("} />{selecionadosLixeira.size})
             </button>
             <button
               type="button"
@@ -960,15 +923,14 @@ export function CentralCloudSync() {
               disabled={ocupado || itensLixeiraFiltrados.length === 0}
               onClick={() => {
                 const ids = itensLixeiraFiltrados.map((t) => t.projectId);
-                if (!window.confirm(`Excluir definitivamente ${ids.length} item(ns) da lixeira? Esta ação é irreversível.`)) return;
+                if (!window.confirm(t("Excluir definitivamente {0} item(ns) da lixeira? Esta ação é irreversível.", ids.length))) return;
                 void executar(async () => {
                   await engine.purgeFromTrash(ids);
                   setSelecionadosLixeira(new Set());
-                  setMensagem(`${ids.length} item(ns) excluído(s) definitivamente.`);
+                  setMensagem(t("{0} item(ns) excluído(s) definitivamente.", ids.length));
                 });
               }}
-            >
-              Esvaziar lixeira ({itensLixeiraFiltrados.length})
+            ><Texto mensagem={"Esvaziar lixeira ("} />{itensLixeiraFiltrados.length})
             </button>
           </div>
 
@@ -985,7 +947,7 @@ export function CentralCloudSync() {
                       <input
                         id={`trash-${item.projectId}`}
                         type="checkbox"
-                        aria-label={`Selecionar ${item.title ?? item.projectId}`}
+                        aria-label={t("Selecionar {0}", item.title ?? item.projectId)}
                         checked={checked}
                         onChange={(e) => {
                           const next = new Set(selecionadosLixeira);
@@ -997,7 +959,7 @@ export function CentralCloudSync() {
                       <label htmlFor={`trash-${item.projectId}`}>
                         <strong>{item.title ?? item.projectId}</strong>
                         <div style={{ fontSize: "0.9rem", opacity: 0.8 }}>
-                          {MODULE_LABELS[item.moduleId] ?? item.moduleId} · {daysRemaining(item.purgeAfterMs, nowMs)} · {formatBytes(item.estimatedBytes)}
+                          <Texto mensagem={MODULE_LABELS[item.moduleId] ?? item.moduleId} /> · {daysRemaining(t, item.purgeAfterMs, nowMs)} · {formatBytes(item.estimatedBytes)}
                         </div>
                       </label>
                     </div>
@@ -1009,26 +971,22 @@ export function CentralCloudSync() {
                           disabled={ocupado}
                           onClick={() => executar(async () => {
                             await engine.restoreFromTrash([item.projectId]);
-                            setMensagem(`"${item.title ?? item.projectId}" restaurado.`);
+                            setMensagem(t("\"{0}\" restaurado.", item.title ?? item.projectId));
                           })}
-                        >
-                          Restaurar
-                        </button>
+                        ><Texto mensagem={"Restaurar"} /></button>
                       )}
                       <button
                         type="button"
                         className="button"
                         disabled={ocupado}
                         onClick={() => {
-                          if (!window.confirm(`Excluir definitivamente "${item.title ?? item.projectId}"? Esta ação não pode ser desfeita.`)) return;
+                          if (!window.confirm(t("Excluir definitivamente \"{0}\"? Esta ação não pode ser desfeita.", item.title ?? item.projectId))) return;
                           void executar(async () => {
                             await engine.purgeFromTrash([item.projectId]);
                             setMensagem("Item excluído definitivamente.");
                           });
                         }}
-                      >
-                        Excluir definitivamente
-                      </button>
+                      ><Texto mensagem={"Excluir definitivamente"} /></button>
                     </div>
                   </article>
                 );
@@ -1042,44 +1000,35 @@ export function CentralCloudSync() {
         <section className="plugin-page__secao" style={{ display: "grid", gap: "1.25rem" }}>
           <div style={{ padding: "1.25rem", borderRadius: 12, border: "1px solid rgba(255,255,255,0.12)", display: "grid", gap: "0.85rem" }}>
             <h2 className="panel__title"><Texto mensagem="Exportar backup portátil (.sltbackup)" /></h2>
-            <p>Funciona completamente offline e sem conta Google. O arquivo contém projetos, mídias deduplicadas, configurações sincronizáveis e checksums SHA-256.</p>
+            <p><Texto mensagem={"Funciona completamente offline e sem conta Google. O arquivo contém projetos, mídias deduplicadas, configurações sincronizáveis e checksums SHA-256."} /></p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
-              <label>
-                Modo:{" "}
+              <label><Texto mensagem={"Modo:"} />{" "}
                 <select value={backupModo} onChange={(e) => setBackupModo(e.target.value as BackupKind)} style={{ padding: "0.4rem" }}>
-                  <option value="full">Completo</option>
-                  <option value="project">Projeto individual (.sltproject)</option>
-                  <option value="custom">Personalizado</option>
-                  <option value="settings">Somente configurações e presets</option>
+                  <option value="full"><Texto mensagem={"Completo"} /></option>
+                  <option value="project"><Texto mensagem={"Projeto individual (.sltproject)"} /></option>
+                  <option value="custom"><Texto mensagem={"Personalizado"} /></option>
+                  <option value="settings"><Texto mensagem={"Somente configurações e presets"} /></option>
                 </select>
               </label>
               <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                <input type="checkbox" checked={backupIncluirVersoes} onChange={(e) => setBackupIncluirVersoes(e.target.checked)} />
-                Incluir histórico de versões
-              </label>
+                <input type="checkbox" checked={backupIncluirVersoes} onChange={(e) => setBackupIncluirVersoes(e.target.checked)} /><Texto mensagem={"Incluir histórico de versões"} /></label>
               <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                <input type="checkbox" checked={backupIncluirLixeira} onChange={(e) => setBackupIncluirLixeira(e.target.checked)} />
-                Incluir lixeira
-              </label>
+                <input type="checkbox" checked={backupIncluirLixeira} onChange={(e) => setBackupIncluirLixeira(e.target.checked)} /><Texto mensagem={"Incluir lixeira"} /></label>
             </div>
             <div style={{ display: "grid", gap: "0.5rem" }}>
               <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                <input type="checkbox" checked={backupCriptografar} onChange={(e) => setBackupCriptografar(e.target.checked)} />
-                Proteger com senha (AES-256-GCM + PBKDF2-HMAC-SHA256)
-              </label>
+                <input type="checkbox" checked={backupCriptografar} onChange={(e) => setBackupCriptografar(e.target.checked)} /><Texto mensagem={"Proteger com senha (AES-256-GCM + PBKDF2-HMAC-SHA256)"} /></label>
               {backupCriptografar && (
                 <>
-                  <input
+                  <AtributosTraduzidos atributos={["aria-label","placeholder"]}><input
                     type="password"
                     aria-label="Senha do backup"
                     placeholder="Senha forte (mínimo 8 caracteres)"
                     value={backupSenha}
                     onChange={(e) => setBackupSenha(e.target.value)}
                     style={{ maxWidth: 340, padding: "0.45rem 0.7rem" }}
-                  />
-                  <small style={{ opacity: 0.85 }}>
-                    Atenção: a senha nunca é enviada nem armazenada. Se você perder a senha, o backup não poderá ser restaurado.
-                  </small>
+                  /></AtributosTraduzidos>
+                  <small style={{ opacity: 0.85 }}><Texto mensagem={"Atenção: a senha nunca é enviada nem armazenada. Se você perder a senha, o backup não poderá ser restaurado."} /></small>
                 </>
               )}
             </div>
@@ -1093,27 +1042,24 @@ export function CentralCloudSync() {
           <div style={{ padding: "1.25rem", borderRadius: 12, border: "1px solid rgba(255,255,255,0.12)", display: "grid", gap: "0.85rem" }}>
             <h2 className="panel__title"><Texto mensagem="Verificar ou importar backup (.sltbackup / .sltproject)" /></h2>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
-              <input
+              <AtributosTraduzidos atributos={["aria-label","placeholder"]}><input
                 type="password"
                 aria-label="Senha para verificar ou importar backup"
                 placeholder="Senha (se o backup for criptografado)"
                 value={importSenha}
                 onChange={(e) => setImportSenha(e.target.value)}
                 style={{ minWidth: 260, padding: "0.45rem 0.7rem" }}
-              />
-              <label>
-                Em caso de conflito:{" "}
+              /></AtributosTraduzidos>
+              <label><Texto mensagem={"Em caso de conflito:"} />{" "}
                 <select value={importPolitica} onChange={(e) => setImportPolitica(e.target.value as "copy" | "merge" | "replace")} style={{ padding: "0.4rem" }}>
-                  <option value="copy">Preservar atual e importar como cópia (padrão)</option>
-                  <option value="merge">Mesclar</option>
-                  <option value="replace">Substituir explicitamente</option>
+                  <option value="copy"><Texto mensagem={"Preservar atual e importar como cópia (padrão)"} /></option>
+                  <option value="merge"><Texto mensagem={"Mesclar"} /></option>
+                  <option value="replace"><Texto mensagem={"Substituir explicitamente"} /></option>
                 </select>
               </label>
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
-              <label className="button" style={{ cursor: "pointer" }}>
-                Verificar integridade sem importar
-                <input
+              <label className="button" style={{ cursor: "pointer" }}><Texto mensagem={"Verificar integridade sem importar"} /><input
                   type="file"
                   accept=".sltbackup,.sltproject"
                   style={{ display: "none" }}
@@ -1124,9 +1070,7 @@ export function CentralCloudSync() {
                   }}
                 />
               </label>
-              <label className="button button--primary" style={{ cursor: "pointer" }}>
-                Importar backup localmente
-                <input
+              <label className="button button--primary" style={{ cursor: "pointer" }}><Texto mensagem={"Importar backup localmente"} /><input
                   type="file"
                   accept=".sltbackup,.sltproject"
                   style={{ display: "none" }}
@@ -1140,7 +1084,7 @@ export function CentralCloudSync() {
             </div>
             {relatorioVerificacao && (
               <div style={{ padding: "0.75rem", borderRadius: 8, background: "rgba(255,255,255,0.05)" }}>
-                {relatorioVerificacao}
+                <Texto mensagem={relatorioVerificacao} />
               </div>
             )}
           </div>
@@ -1155,27 +1099,20 @@ export function CentralCloudSync() {
               type="checkbox"
               checked={prefs.autoSync}
               onChange={(e) => executar(async () => { await engine.updatePreferences({ autoSync: e.target.checked }); })}
-            />
-            Sincronização automática em segundo plano (desligar nunca apaga seus dados)
-          </label>
+            /><Texto mensagem={"Sincronização automática em segundo plano (desligar nunca apaga seus dados)"} /></label>
           <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
             <input
               type="checkbox"
               checked={prefs.wifiOnly}
               onChange={(e) => executar(async () => { await engine.updatePreferences({ wifiOnly: e.target.checked }); })}
-            />
-            Preferir sincronização somente em Wi-Fi
-          </label>
+            /><Texto mensagem={"Preferir sincronização somente em Wi-Fi"} /></label>
           <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
             <input
               type="checkbox"
               checked={prefs.onDemandDownload}
               onChange={(e) => executar(async () => { await engine.updatePreferences({ onDemandDownload: e.target.checked }); })}
-            />
-            Baixar mídias grandes sob demanda ao abrir o projeto (economiza espaço local)
-          </label>
-          <label>
-            Retenção do histórico de versões não fixadas (dias):{" "}
+            /><Texto mensagem={"Baixar mídias grandes sob demanda ao abrir o projeto (economiza espaço local)"} /></label>
+          <label><Texto mensagem={"Retenção do histórico de versões não fixadas (dias):"} />{" "}
             <input
               type="number"
               min={7}
@@ -1187,10 +1124,9 @@ export function CentralCloudSync() {
               }}
               style={{ width: 80, padding: "0.35rem" }}
             />
-            <small style={{ marginLeft: 8, opacity: 0.8 }}>(a lixeira permanece sempre com retenção de {TRASH_RETENTION_DAYS} dias)</small>
+            <small style={{ marginLeft: 8, opacity: 0.8 }}><Texto mensagem={"(a lixeira permanece sempre com retenção de "} />{TRASH_RETENTION_DAYS}<Texto mensagem={" dias)"} /></small>
           </label>
-          <label>
-            Limite do cache local (GiB):{" "}
+          <label><Texto mensagem={"Limite do cache local (GiB):"} />{" "}
             <input
               type="number"
               min={1}
@@ -1211,9 +1147,7 @@ export function CentralCloudSync() {
                 const ok = await engine.store.requestPersistence();
                 setMensagem(ok ? "Armazenamento persistente concedido pelo navegador." : "O navegador mantém o cache sob política automática; recomendamos manter backups .sltbackup ou Google Drive conectado.");
               })}
-            >
-              Solicitar armazenamento persistente no navegador
-            </button>
+            ><Texto mensagem={"Solicitar armazenamento persistente no navegador"} /></button>
           </div>
         </section>
       )}
@@ -1237,12 +1171,10 @@ export function CentralCloudSync() {
           >
             {etapaExclusaoConta === "aviso" ? (
               <>
-                <h3 id="slt-excluir-conta-titulo" style={{ margin: 0 }}>Tem certeza?</h3>
-                <p style={{ margin: 0 }}>
-                  Sua conta do SLT Cloud Sync e todos os dados sincronizados serão apagados. Você tem 30 dias para desfazer a exclusão. Depois desse prazo, tudo será apagado definitivamente e não poderá ser recuperado.
-                </p>
+                <h3 id="slt-excluir-conta-titulo" style={{ margin: 0 }}><Texto mensagem={"Tem certeza?"} /></h3>
+                <p style={{ margin: 0 }}><Texto mensagem={"Sua conta do SLT Cloud Sync e todos os dados sincronizados serão apagados. Você tem 30 dias para desfazer a exclusão. Depois desse prazo, tudo será apagado definitivamente e não poderá ser recuperado."} /></p>
                 {erroExclusaoConta && (
-                  <p role="alert" style={{ margin: 0, color: "#ff8a80" }}>{erroExclusaoConta}</p>
+                  <p role="alert" style={{ margin: 0, color: "#ff8a80" }}><Texto mensagem={erroExclusaoConta} /></p>
                 )}
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "flex-end" }}>
                   <button
@@ -1253,28 +1185,24 @@ export function CentralCloudSync() {
                       setEtapaExclusaoConta("fechado");
                       setErroExclusaoConta(null);
                     }}
-                  >
-                    Cancelar
-                  </button>
+                  ><Texto mensagem={"Cancelar"} /></button>
                   <button
                     type="button"
                     className="button button--primary"
                     disabled={enviandoExclusaoConta}
                     onClick={() => { void pedirCodigoExclusaoConta(); }}
                   >
-                    {enviandoExclusaoConta ? "Enviando código…" : "Continuar"}
+                    {(enviandoExclusaoConta ? <Texto mensagem={"Enviando código…"} /> : <Texto mensagem={"Continuar"} />)}
                   </button>
                 </div>
               </>
             ) : (
               <>
-                <h3 id="slt-excluir-conta-titulo" style={{ margin: 0 }}>Digite o código de confirmação</h3>
-                <p style={{ margin: 0 }}>
-                  Enviamos um código de 8 caracteres para o e-mail da sua conta Google ({session.emailMasked}). Ele vale por 15 minutos.
-                </p>
+                <h3 id="slt-excluir-conta-titulo" style={{ margin: 0 }}><Texto mensagem={"Digite o código de confirmação"} /></h3>
+                <p style={{ margin: 0 }}><Texto mensagem={"Enviamos um código de 8 caracteres para o e-mail da sua conta Google ("} />{session.emailMasked}<Texto mensagem={"). Ele vale por 15 minutos."} /></p>
                 <label style={{ display: "grid", gap: 6 }}>
-                  <span>Código de 8 caracteres</span>
-                  <input
+                  <span><Texto mensagem={"Código de 8 caracteres"} /></span>
+                  <AtributosTraduzidos atributos={["placeholder"]}><input
                     type="text"
                     value={codigoExclusaoConta}
                     onChange={(e) => setCodigoExclusaoConta(e.target.value.toUpperCase())}
@@ -1283,10 +1211,10 @@ export function CentralCloudSync() {
                     autoComplete="one-time-code"
                     disabled={enviandoExclusaoConta}
                     style={{ padding: "0.55rem 0.7rem", letterSpacing: "0.14em", fontFamily: "monospace", fontSize: "1.05rem" }}
-                  />
+                  /></AtributosTraduzidos>
                 </label>
                 {erroExclusaoConta && (
-                  <p role="alert" style={{ margin: 0, color: "#ff8a80" }}>{erroExclusaoConta}</p>
+                  <p role="alert" style={{ margin: 0, color: "#ff8a80" }}><Texto mensagem={erroExclusaoConta} /></p>
                 )}
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "space-between", alignItems: "center" }}>
                   <button
@@ -1294,9 +1222,7 @@ export function CentralCloudSync() {
                     className="button"
                     disabled={enviandoExclusaoConta}
                     onClick={() => { void pedirCodigoExclusaoConta(); }}
-                  >
-                    Pedir novo código
-                  </button>
+                  ><Texto mensagem={"Pedir novo código"} /></button>
                   <div style={{ display: "flex", gap: 8 }}>
                     <button
                       type="button"
@@ -1306,16 +1232,14 @@ export function CentralCloudSync() {
                         setEtapaExclusaoConta("fechado");
                         setErroExclusaoConta(null);
                       }}
-                    >
-                      Cancelar
-                    </button>
+                    ><Texto mensagem={"Cancelar"} /></button>
                     <button
                       type="button"
                       className="button button--primary"
                       disabled={enviandoExclusaoConta || codigoExclusaoConta.replace(/[\s-]+/g, "").length !== 8}
                       onClick={() => { void confirmarCodigoExclusaoConta(); }}
                     >
-                      {enviandoExclusaoConta ? "Confirmando…" : "Confirmar exclusão"}
+                      {(enviandoExclusaoConta ? <Texto mensagem={"Confirmando…"} /> : <Texto mensagem={"Confirmar exclusão"} />)}
                     </button>
                   </div>
                 </div>

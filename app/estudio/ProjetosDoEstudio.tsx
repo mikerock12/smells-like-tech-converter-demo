@@ -32,6 +32,6 @@ export default function ProjetosDoEstudio({projeto,arquivos,instante,mudar,abrir
    <button type="button" className="button" disabled={ocupado||!projeto.clipes.length} onClick={()=>{try{const novo=adicionarContagem(projeto,instante,contagem);mudar(()=>novo);setErro('');}catch(e){falha(e);}}}><Texto mensagem={"Adicionar contagem no cursor"} /></button>
   </>}
   {salvando&&<p role="status"><Texto mensagem={"Preparando projeto com mídias…"} /></p>}
-  {erro&&<p role="alert">{erro}</p>}
+  {erro&&<p role="alert"><Texto mensagem={erro} /></p>}
  </details>;
 }

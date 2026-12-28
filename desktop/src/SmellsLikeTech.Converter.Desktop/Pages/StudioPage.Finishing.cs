@@ -49,7 +49,7 @@ public sealed partial class StudioPage
                     (models.SelectedItem as ComboBoxItem)?.Tag as string??"base",progress,cancellation.Token);
                 if(!ReferenceEquals(project,original)) throw new ConversionException("project_changed","O projeto mudou. Gere as legendas novamente.");
                 ChangeAndRefresh(p=>p with {Texts=[..p.Texts.Where(t=>!t.Id.StartsWith("legenda-")),..captions]});
-                ShowStatus($"{captions.Count} trechos adicionados. Revise os textos antes de exportar.",InfoBarSeverity.Success);
+                ShowStatus(Linguagem.T("{0} trechos adicionados. Revise os textos antes de exportar.", captions.Count),InfoBarSeverity.Success);
             } catch(OperationCanceledException) {} catch(Exception e) {ShowStatus(e.Message,InfoBarSeverity.Error);}
             finally {dialog.Hide();button.IsEnabled=true;}
         };

@@ -56,7 +56,7 @@ public sealed partial class ImagePage
 
     private static ToggleButton Choice(string label, bool on, Action act, bool enabled = true)
     {
-        var b = new ToggleButton { Content = label, IsChecked = on, IsEnabled = enabled };
+        var b = new ToggleButton { Content = Linguagem.T(label), IsChecked = on, IsEnabled = enabled };
         b.Click += (_, _) => { b.IsChecked = on; act(); };
         return b;
     }

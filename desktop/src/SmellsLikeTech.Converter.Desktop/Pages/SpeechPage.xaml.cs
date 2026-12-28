@@ -243,7 +243,7 @@ public sealed partial class SpeechPage : Page
             };
 
             App.Services.Queue.Enqueue(job);
-            ShowStatus($"Síntese de {text.Length:N0} caracteres enviada para a fila.", InfoBarSeverity.Success);
+            ShowStatus(Linguagem.T("Síntese de {0} caracteres enviada para a fila.", $"{text.Length:N0}"), InfoBarSeverity.Success);
 
             if (App.MainWindow is MainWindow main)
             {
@@ -261,7 +261,7 @@ public sealed partial class SpeechPage : Page
     private void ShowStatus(string message, InfoBarSeverity severity)
     {
         StatusBar.Severity = severity;
-        StatusBar.Message = message;
+        StatusBar.Message = Linguagem.Andamento(message);
         StatusBar.IsOpen = true;
     }
 

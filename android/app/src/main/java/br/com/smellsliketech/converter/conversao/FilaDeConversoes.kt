@@ -1,6 +1,7 @@
 package br.com.smellsliketech.converter.conversao
 
 import br.com.smellsliketech.converter.traduz
+import br.com.smellsliketech.converter.traduzNumerada
 import android.content.Context
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -35,7 +36,7 @@ class Trabalho(val id: String, val titulo: String, val arquivos: List<String>) {
     var terminado by mutableStateOf(false)
     /** Um arquivo por vez: a etapa mostra em qual deles está. */
     internal var lote = false
-    fun textoDaEtapa(): String = if (lote && etapa == "Preparando…") traduz("Arquivo {0} de {1}", (feitos + 1).coerceAtMost(arquivos.size), arquivos.size) else traduz(etapa)
+    fun textoDaEtapa(): String = if (lote && etapa == "Preparando…") traduz("Arquivo {0} de {1}", (feitos + 1).coerceAtMost(arquivos.size), arquivos.size) else traduzNumerada(etapa)
     internal var tarefa: Job? = null
     internal var midia = false
     /** Trabalho de fora da fila (separação, exportação do estúdio): como cancelá-lo pela notificação. */

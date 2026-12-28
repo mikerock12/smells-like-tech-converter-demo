@@ -23,7 +23,7 @@ export default function PainelDeCamadas({ projeto, nomes, mudar, importar, insta
   const total = duracaoTotal(projeto);
   const atualizar = (id: string, campos: Partial<Camada>) => mudar(p => ({ ...p, camadas: p.camadas?.map(c => c.id === id ? { ...c, ...campos } : c) }));
   return <div className="estudio__lista">
-    {erro&&<p role="alert">{erro}</p>}
+    {erro&&<p role="alert"><Texto mensagem={erro} /></p>}
     <p><Texto mensagem={"Faixas livres: escolha entrada, saída e ordem de cada mídia. As faixas podem prolongar a composição; o último quadro principal permanece."} /></p>
     <label className="button"><Texto mensagem={"Adicionar imagem, vídeo ou GIF"} /><input type="file" accept="image/*,video/*" hidden disabled={!total} onChange={e => { if (e.target.files?.[0]) importar(e.target.files[0]); e.target.value = ""; }} />
     </label>

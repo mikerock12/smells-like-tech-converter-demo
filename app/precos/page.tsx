@@ -41,7 +41,7 @@ const perguntas = [
   {
     pergunta: "O que é 'vitalício' exatamente?",
     resposta:
-      `Pagou uma vez, é seu. A licença do aplicativo para Windows vale em até ${MAQUINAS_POR_LICENCA} computadores seus, não vence, e inclui todas as atualizações. A do Android vale nos celulares com a mesma conta Google. O Pro não tem versão vitalícia: é por 31 ou 366 dias. O pacote “Tudo, para sempre” deixa os dois aplicativos vitalícios e inclui 1 ano de Pro no site e no plugin.`,
+      `Pagou uma vez, é seu. A licença do aplicativo para Windows vale em até {0} computadores seus, não vence, e inclui todas as atualizações. A do Android vale nos celulares com a mesma conta Google. O Pro não tem versão vitalícia: é por 31 ou 366 dias. O pacote “Tudo, para sempre” deixa os dois aplicativos vitalícios e inclui 1 ano de Pro no site e no plugin.`,
   },
   {
     pergunta: "Quantos aparelhos o pacote ativa?",
@@ -77,12 +77,12 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
   // aplicativos vitalícios e um ano de Pro (o pacote inclui 1 ano de Pro, não um Pro vitalício).
   const separado = app.centavos + android.centavos + anual.centavos;
   const economia = separado - completo.centavos;
-  const opcoes: { nome: string; site: string; windows: string; celular: string; preco: string; destaque?: boolean }[] = [
-    { nome: PLANOS.completo.nome, site: "Pro por 1 ano incluído", windows: "Vitalício", celular: "Vitalício", preco: `${formatarReais(completo.centavos)}, uma vez`, destaque: true },
-    { nome: "Só o celular", site: "Grátis", windows: "—", celular: "Vitalício ou mensal", preco: `${formatarReais(android.centavos)} uma vez, ou ${formatarReais(androidMensal.centavos)}/mês pela Google Play` },
-    { nome: "Só o Windows", site: "Grátis", windows: "Vitalício ou 31 dias", celular: "—", preco: `${formatarReais(app.centavos)} uma vez, ou ${formatarReais(appMensal.centavos)} por 31 dias` },
-    { nome: "Só o site e o plugin", site: "Pro", windows: "—", celular: "—", preco: `${formatarReais(mensal.centavos)} por 31 dias ou ${formatarReais(anual.centavos)} por 366 dias` },
-    { nome: PLANOS.gratis.nome, site: "Com limites de volume", windows: `${DIAS_DE_TESTE_DO_APP} dias de teste`, celular: `${DIAS_DE_TESTE_DO_APP} dias de teste`, preco: "R$ 0" },
+  const opcoes: { nome: string; site: string; windows: React.ReactNode; celular: React.ReactNode; preco: React.ReactNode; destaque?: boolean }[] = [
+    { nome: PLANOS.completo.nome, site: "Pro por 1 ano incluído", windows: "Vitalício", celular: "Vitalício", preco: <Texto mensagem="{0}, uma vez" partes={[formatarReais(completo.centavos)]} />, destaque: true },
+    { nome: "Só o celular", site: "Grátis", windows: "—", celular: "Vitalício ou mensal", preco: <Texto mensagem="{0} uma vez, ou {1}/mês pela Google Play" partes={[formatarReais(android.centavos), formatarReais(androidMensal.centavos)]} /> },
+    { nome: "Só o Windows", site: "Grátis", windows: "Vitalício ou 31 dias", celular: "—", preco: <Texto mensagem="{0} uma vez, ou {1} por 31 dias" partes={[formatarReais(app.centavos), formatarReais(appMensal.centavos)]} /> },
+    { nome: "Só o site e o plugin", site: "Pro", windows: "—", celular: "—", preco: <Texto mensagem="{0} por 31 dias ou {1} por 366 dias" partes={[formatarReais(mensal.centavos), formatarReais(anual.centavos)]} /> },
+    { nome: PLANOS.gratis.nome, site: "Com limites de volume", windows: <Texto mensagem="{0} dias de teste" partes={[DIAS_DE_TESTE_DO_APP]} />, celular: <Texto mensagem="{0} dias de teste" partes={[DIAS_DE_TESTE_DO_APP]} />, preco: "R$ 0" },
   ];
 
   return (
@@ -148,14 +148,14 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
               <li><Texto mensagem={"Vale no site e no plugin, neste e em qualquer computador"} /></li>
             </ul>
             <div className="plano__acoes">
-              <BotaoDeCompra produto={mensal.id} rotulo={`Pro 31 dias · ${formatarReais(mensal.centavos)}`} destaque origem={origem} />
-              <BotaoDeCompra produto={anual.id} rotulo={`Pro 366 dias · ${formatarReais(anual.centavos)}`} origem={origem} />
+              <BotaoDeCompra produto={mensal.id} rotulo={<Texto mensagem="Pro 31 dias · {0}" partes={[formatarReais(mensal.centavos)]} />} destaque origem={origem} />
+              <BotaoDeCompra produto={anual.id} rotulo={<Texto mensagem="Pro 366 dias · {0}" partes={[formatarReais(anual.centavos)]} />} origem={origem} />
             </div>
-            <p className="plano__nota">{mensal.nota}</p>
+            <p className="plano__nota"><Texto mensagem={mensal.nota} /></p>
           </article>
 
           <article className="plano plano--app">
-            <p className="plano__nome">{PLANOS.app.nome}</p>
+            <p className="plano__nome"><Texto mensagem={PLANOS.app.nome} /></p>
             <p className="plano__preco">
               <strong>{formatarReais(app.centavos)}</strong>
               <span><Texto mensagem={"pagamento único · ou "} />{formatarReais(appMensal.centavos)}<Texto mensagem={" por 31 dias"} /></span>
@@ -169,18 +169,18 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
               <li><Texto mensagem={"Até "} />{MAQUINAS_POR_LICENCA}<Texto mensagem={" computadores · "} />{DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias de teste antes de pagar"} /></li>
             </ul>
             <div className="plano__acoes">
-              <BotaoDeCompra produto={app.id} rotulo={`Licença vitalícia · ${formatarReais(app.centavos)}`} destaque origem={origem} />
-              <BotaoDeCompra produto={appMensal.id} rotulo={`31 dias · ${formatarReais(appMensal.centavos)}`} origem={origem} />
+              <BotaoDeCompra produto={app.id} rotulo={<Texto mensagem="Licença vitalícia · {0}" partes={[formatarReais(app.centavos)]} />} destaque origem={origem} />
+              <BotaoDeCompra produto={appMensal.id} rotulo={<Texto mensagem="31 dias · {0}" partes={[formatarReais(appMensal.centavos)]} />} origem={origem} />
               <a className="button button--ghost" href="/aplicativo"><Texto mensagem={"Baixar e testar por "} />{DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias"} /></a>
             </div>
-            <p className="plano__nota">{app.nota}<Texto mensagem={" 31 dias: "} /><Texto mensagem={appMensal.nota} /></p>
+            <p className="plano__nota"><Texto mensagem={app.nota} /><Texto mensagem={" 31 dias: "} /><Texto mensagem={appMensal.nota} /></p>
           </article>
         </section></AtributosTraduzidos>
 
         {ANDROID_NA_PLAY && (
           <section className="android-planos" id="android" aria-labelledby="android-titulo">
             <div className="android-planos__topo">
-              <p className="converter__eyebrow">{PLANOS.android.nome}<Texto mensagem={" · Google Play"} /></p>
+              <p className="converter__eyebrow"><Texto mensagem={PLANOS.android.nome} /><Texto mensagem={" · Google Play"} /></p>
               <h2 id="android-titulo"><Texto mensagem={"O conversor inteiro no celular. "} /><em>{DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias grátis para testar."} /></em>
               </h2>
               <p><Texto mensagem={"Converter, Estúdio de Vídeo, Estúdio de Imagem, Estúdio Musical, figurinhas do WhatsApp, transcrição, narração e OCR, no próprio celular e sem internet. O plugin é só para Windows: no celular, é este app que faz tudo."} /></p>
@@ -221,7 +221,7 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
                 <li>
                   <strong><Texto mensagem={"No app, abra Licença"} /></strong><Texto mensagem={" e toque em “Assinar por mês” ou “Licença vitalícia, uma vez”. O pagamento é pela Google Play, com a forma de pagamento da sua conta Google."} /></li>
                 <li>
-                  <strong><Texto mensagem={"Já tem o “"} />{PLANOS.completo.nome}”?</strong><Texto mensagem={" Em Licença, toque em “Ativar uma chave” e cole a sua chave: não paga de novo. Trocou de celular? “Já comprei: restaurar a compra”."} /></li>
+                  <strong><Texto mensagem={"Já tem o “"} /><Texto mensagem={PLANOS.completo.nome} />”?</strong><Texto mensagem={" Em Licença, toque em “Ativar uma chave” e cole a sua chave: não paga de novo. Trocou de celular? “Já comprei: restaurar a compra”."} /></li>
               </ol>
               <div className="android-planos__acoes">
                 <BotaoGooglePlay />
@@ -233,7 +233,7 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
 
         <section className="combo" aria-labelledby="combo-titulo">
           <div>
-            <p className="converter__eyebrow">{PLANOS.completo.nome}<Texto mensagem={" · apps vitalícios + 1 ano de Pro"} /></p>
+            <p className="converter__eyebrow"><Texto mensagem={PLANOS.completo.nome} /><Texto mensagem={" · apps vitalícios + 1 ano de Pro"} /></p>
             <h2 id="combo-titulo">
               <Texto mensagem={PLANOS.completo.chamada} />. <em>{formatarReais(completo.centavos)}<Texto mensagem={", uma vez."} /></em>
             </h2>
@@ -243,8 +243,8 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
               {formatarReais(separado)}<Texto mensagem={": o pacote economiza "} /><strong>{formatarReais(economia)}</strong><Texto mensagem={". Os aplicativos não vencem; o Pro vale 1 ano a partir da compra e depois pode ser renovado à parte, se você quiser. No celular, a chave é ativada no app, em Licença → “Ativar uma chave”."} /></p>
           </div>
           <div className="combo__acao">
-            <BotaoDeCompra produto={completo.id} rotulo={`Levar tudo · ${formatarReais(completo.centavos)}`} destaque origem={origem} />
-            <small>{completo.nota}</small>
+            <BotaoDeCompra produto={completo.id} rotulo={<Texto mensagem="Levar tudo · {0}" partes={[formatarReais(completo.centavos)]} />} destaque origem={origem} />
+            <small><Texto mensagem={completo.nota} /></small>
           </div>
         </section>
 
@@ -269,11 +269,11 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
               <tbody>
                 {opcoes.map((opcao) => (
                   <tr key={opcao.nome} className={opcao.destaque ? "comparativo__destaque" : undefined}>
-                    <th scope="row">{opcao.nome}</th>
-                    <td data-rotulo="Site e plugin">{opcao.site}</td>
-                    <td data-rotulo="Windows">{opcao.windows}</td>
-                    <td data-rotulo="Android">{opcao.celular}</td>
-                    <td data-rotulo="Preço" className="comparativo__preco">{opcao.preco}</td>
+                    <th scope="row"><Texto mensagem={opcao.nome} /></th>
+                    <AtributosTraduzidos atributos={["data-rotulo"]}><td data-rotulo="Site e plugin"><Texto mensagem={opcao.site} /></td></AtributosTraduzidos>
+                    <td data-rotulo="Windows"><Texto mensagem={opcao.windows} /></td>
+                    <td data-rotulo="Android"><Texto mensagem={opcao.celular} /></td>
+                    <AtributosTraduzidos atributos={["data-rotulo"]}><td data-rotulo="Preço" className="comparativo__preco"><Texto mensagem={opcao.preco} /></td></AtributosTraduzidos>
                   </tr>
                 ))}
               </tbody>
@@ -300,9 +300,9 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
             <tbody>
               {COMPARATIVO.map((linha) => (
                 <tr key={linha.item}>
-                  <th scope="row">{linha.item}</th>
-                  <td>{linha.gratis}</td>
-                  <td>{linha.pro}</td>
+                  <th scope="row"><Texto mensagem={linha.item} /></th>
+                  <td><Texto mensagem={linha.gratis} /></td>
+                  <td><Texto mensagem={linha.pro} /></td>
                 </tr>
               ))}
             </tbody>
@@ -320,7 +320,7 @@ export default async function PaginaDePrecos({ searchParams }: { searchParams: P
             {perguntas.map((item) => (
               <div key={item.pergunta}>
                 <dt><Texto mensagem={item.pergunta} /></dt>
-                <dd><Texto mensagem={item.resposta} /></dd>
+                <dd><Texto mensagem={item.resposta} partes={[MAQUINAS_POR_LICENCA]} /></dd>
               </div>
             ))}
           </dl>
