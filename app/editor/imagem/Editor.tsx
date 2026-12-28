@@ -75,10 +75,11 @@ function poligono(lados: number): Ponto[] {
 const limitar = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
 function Faixa({ rotulo, valor, min, max, passo, mudar }: { rotulo: string; valor: number; min: number; max: number; passo: number; mudar: (v: number) => void }) {
+  const t = useTexto();
   return <label className="foto-faixa"><Texto mensagem={rotulo} /> <output>{Number(valor.toFixed(3))}</output>
-    <span><button type="button" aria-label={`Diminuir ${rotulo}`} onClick={() => mudar(limitar(valor - passo, min, max))}>−</button>
+    <span><button type="button" aria-label={t("Diminuir {0}", t(rotulo))} onClick={() => mudar(limitar(valor - passo, min, max))}>−</button>
       <input type="range" min={min} max={max} step={passo} value={valor} onChange={(e) => mudar(Number(e.target.value))} />
-      <button type="button" aria-label={`Aumentar ${rotulo}`} onClick={() => mudar(limitar(valor + passo, min, max))}>+</button></span></label>;
+      <button type="button" aria-label={t("Aumentar {0}", t(rotulo))} onClick={() => mudar(limitar(valor + passo, min, max))}>+</button></span></label>;
 }
 
 function Numero({ rotulo, valor, min, max, passo = 1, mudar }: { rotulo: string; valor: number; min: number; max: number; passo?: number; mudar: (v: number) => void }) {
@@ -555,7 +556,7 @@ export default function Editor({ titulo = "Estúdio de Imagem" }: { titulo?: str
             {projetosLocais.filter((p) => combinaComAPesquisa(p.title, pesquisaDeProjetos)).map((p) => (
               <span key={p.id} style={{ display: "flex", gap: 6 }}>
                 <button type="button" className="button" style={{ flex: 1 }} onClick={() => void executar(() => abrirDaBiblioteca(p.id))}>{p.title}</button>
-                <button type="button" className="button" aria-label={`Excluir ${p.title}`} onClick={() => setExcluindoImagem({ id: p.id, titulo: p.title })}>✕</button>
+                <button type="button" className="button" aria-label={t("Excluir {0}", p.title)} onClick={() => setExcluindoImagem({ id: p.id, titulo: p.title })}>✕</button>
               </span>
             ))}
             {excluindoImagem && <DialogoDeExclusaoNoEstudio alvo={excluindoImagem}

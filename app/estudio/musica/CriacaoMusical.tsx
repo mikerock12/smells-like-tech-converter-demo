@@ -1,6 +1,6 @@
 "use client";
 
-import { Texto, AtributosTraduzidos } from "@/app/IdiomaDoSite";
+import { Texto, AtributosTraduzidos, useTexto } from "@/app/IdiomaDoSite";
 import OsTresEstudios from "../OsTresEstudios";
 import { DialogoDeExclusaoNoEstudio, PesquisaDeProjetos, combinaComAPesquisa } from "@/app/cloud-sync/ExclusaoNoEstudio";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
@@ -68,6 +68,7 @@ let contador = 0;
 export const novoId = (prefixo: string) => `${prefixo}-${Date.now().toString(36)}${(contador++).toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
 export default function CriacaoMusical() {
+  const t = useTexto();
   const [entradaDoPlayer, setEntradaDoPlayer] = useState<PlayerTransfer>();
   const { plano, pronto } = usePlano();
   const [lista, setLista] = useState<ResumoDoProjeto[] | null>(null);
@@ -261,7 +262,7 @@ export default function CriacaoMusical() {
       m.definirProjeto(p);
       m.posicionar(0);
       for (const [i, midia] of p.midias.entries()) {
-        setCarregando(`Carregando as mídias (${i + 1} de ${p.midias.length})`);
+        setCarregando(t("Carregando as mídias ({0} de {1})", i + 1, p.midias.length));
         await carregarMidia(p.id, midia.id);
       }
       await prepararTransformacoes(p, 0);
@@ -274,7 +275,7 @@ export default function CriacaoMusical() {
     } finally {
       setCarregando(null);
     }
-  }, [carregarMidia, garantirMotor, prepararTransformacoes]);
+  }, [carregarMidia, garantirMotor, prepararTransformacoes, t]);
 
   const criar = useCallback(async (modeloId: string) => {
     const id = novoId("musica");
@@ -331,7 +332,7 @@ export default function CriacaoMusical() {
     const m = await garantirMotor();
     setErro(null);
     for (const [i, arquivo] of arquivos.entries()) {
-      setCarregando(`Importando ${arquivo.name} (${i + 1} de ${arquivos.length})`);
+      setCarregando(t("Importando {0} ({1} de {2})", arquivo.name, i + 1, arquivos.length));
       try {
         if (arquivo.size > 1024 ** 3) throw new Error("passa de 1 GB");
         const buffer = await m.contexto.decodeAudioData(await arquivo.arrayBuffer());
@@ -354,7 +355,7 @@ export default function CriacaoMusical() {
       }
     }
     setCarregando(null);
-  }, [carregarMidia, garantirMotor, mudar]);
+  }, [carregarMidia, garantirMotor, mudar, t]);
 
   /** Recupera tomadas que ficaram no disco quando a página fechou no meio da gravação. */
   const recuperarSoltas = useCallback(async () => {
@@ -618,15 +619,15 @@ export default function CriacaoMusical() {
         {!armazenamento && <p className="estudio__erro"><Texto mensagem={"Este navegador não tem armazenamento local para projetos (OPFS). Use o Chrome, o Edge, o Firefox ou o Safari atualizados."} /></p>}
         {pronto && plano === "gratis" && <p className="estudio__dica"><Texto mensagem={"No grátis cabe "} /><strong><Texto mensagem={"um projeto musical novo por semana"} /></strong><Texto mensagem={"; reabrir, gravar mais e exportar o mesmo projeto não contam. O Pro não tem limite."} /></p>}
         {bloqueio && <AvisoDoLimite mensagem={bloqueio} />}
-        {erro && <p className="estudio__erro" role="alert">{erro}</p>}
-        {carregando && <p className="estudio__dica" aria-live="polite">{carregando}…</p>}
+        {erro && <p className="estudio__erro" role="alert"><Texto mensagem={erro} /></p>}
+        {carregando && <p className="estudio__dica" aria-live="polite">{t(carregando)}…</p>}
         <div className="estudio__rede">
           <h2><Texto mensagem={"Começar um projeto"} /></h2>
           <div className="estudio__saidas">
             {MODELOS_DA_MUSICA.map((m) => (
               <button key={m.id} type="button" className="estudio__cartao" onClick={() => void criar(m.id)} disabled={!armazenamento || !!carregando}>
                 <strong><Texto mensagem={m.rotulo} /></strong>
-                <span>{m.faixas.join(", ")}{(m.barramentos.length ? <Texto mensagem={" · barramentos: {0}"} partes={[String(m.barramentos.join(", "))]} /> : "")}</span>
+                <span>{m.faixas.map((nome) => t(nome)).join(", ")}{(m.barramentos.length ? " · " + t("barramentos: {0}", m.barramentos.map((nome) => t(nome)).join(", ")) : "")}</span>
               </button>
             ))}
             <label className="estudio__cartao">
@@ -645,10 +646,10 @@ export default function CriacaoMusical() {
               {lista.filter((r) => combinaComAPesquisa(r.titulo, pesquisa)).map((r) => (
                 <li key={r.id}>
                   <button type="button" className="estudio__cartao" onClick={() => void abrirSalvo(r)} disabled={!!carregando}>
-                    <strong><Texto mensagem={r.titulo} /></strong>
-                    <span>{(r.semProjeto ? <Texto mensagem={"O arquivo do projeto se perdeu; as tomadas ficaram. Toque para recuperar."} /> : `${r.faixas} ${r.faixas === 1 ? "faixa" : "faixas"} · ${new Date(r.atualizado).toLocaleString("pt-BR")}`)}</span>
+                    <strong>{r.semProjeto ? t(r.titulo) : r.titulo}</strong>
+                    <span>{(r.semProjeto ? <Texto mensagem={"O arquivo do projeto se perdeu; as tomadas ficaram. Toque para recuperar."} /> : `${t(r.faixas === 1 ? "{0} faixa" : "{0} faixas", r.faixas)} · ${new Date(r.atualizado).toLocaleString("pt-BR")}`)}</span>
                   </button>
-                  <button type="button" className="estudio__icone" aria-label={`Excluir ${r.titulo}`} onClick={() => setExcluindo({ id: r.id, titulo: r.titulo })}>✕</button>
+                  <button type="button" className="estudio__icone" aria-label={t("Excluir {0}", r.titulo)} onClick={() => setExcluindo({ id: r.id, titulo: r.titulo })}>✕</button>
                 </li>
               ))}
             </ul>
@@ -745,15 +746,15 @@ export default function CriacaoMusical() {
       </div>
 
       {gravando && <p className="musica__gravando" role="status"><Texto mensagem={"Gravando em "} />{projeto.faixas.find((f) => f.id === gravando)?.nome} · {segundosGravados.toFixed(1)}<Texto mensagem={" s · a tomada vai direto para o disco"} /></p>}
-      {erro && <p className="estudio__erro" role="alert">{erro} <AtributosTraduzidos atributos={["aria-label"]}><button type="button" className="estudio__icone" onClick={() => setErro(null)} aria-label="Fechar">✕</button></AtributosTraduzidos></p>}
-      {aviso && <p className="musica__aviso" role="status">{aviso} <AtributosTraduzidos atributos={["aria-label"]}><button type="button" className="estudio__icone" onClick={() => setAviso(null)} aria-label="Fechar">✕</button></AtributosTraduzidos></p>}
+      {erro && <p className="estudio__erro" role="alert"><Texto mensagem={erro} /> <AtributosTraduzidos atributos={["aria-label"]}><button type="button" className="estudio__icone" onClick={() => setErro(null)} aria-label="Fechar">✕</button></AtributosTraduzidos></p>}
+      {aviso && <p className="musica__aviso" role="status"><Texto mensagem={aviso} /> <AtributosTraduzidos atributos={["aria-label"]}><button type="button" className="estudio__icone" onClick={() => setAviso(null)} aria-label="Fechar">✕</button></AtributosTraduzidos></p>}
       {soltas.length > 0 && (
         <p className="musica__aviso" role="status">
           {(soltas.length === 1 ? <Texto mensagem={"Uma tomada ficou gravada"} /> : <Texto mensagem={"{0} tomadas ficaram gravadas"} partes={[String(soltas.length)]} />)}<Texto mensagem={" sem entrar no projeto (a página fechou no meio)."} />{" "}
           <button type="button" className="button button--ghost" onClick={() => void recuperarSoltas()}><Texto mensagem={"Recuperar"} /></button>
         </p>
       )}
-      {carregando && <p className="estudio__dica" aria-live="polite">{carregando}…</p>}
+      {carregando && <p className="estudio__dica" aria-live="polite">{t(carregando)}…</p>}
 
       <LinhaDoTempoMusical projeto={projeto} picos={picos} ondas={ondas} estado={estado} zoom={zoom} mudar={mudar} irPara={irPara} selecao={selecao} selecionar={setSelecao} gravando={gravando}
         aplicarEfeitoAoTrecho={async (faixa, clipe, inicio, fim, efeito) => {
@@ -840,7 +841,7 @@ function AvisoDoLimite({ mensagem }: { mensagem: string }) {
   return (
     <aside className="paywall" aria-live="polite">
       <h3 className="paywall__titulo"><Texto mensagem={"O grátis chegou no limite da semana. O projeto que você já tem continua aberto."} /></h3>
-      <p className="paywall__motivo">{mensagem}</p>
+      <p className="paywall__motivo"><Texto mensagem={mensagem} /></p>
       <p className="paywall__preco"><strong>{formatarReais(mensal.centavos)}<Texto mensagem={" por "} />{mensal.dias}<Texto mensagem={" dias"} /></strong><Texto mensagem={" tiram o limite de projetos musicais (e os do estúdio de vídeo). Pix libera a chave na hora."} /></p>
       <div className="paywall__acoes">
         <BotaoDeCompra produto={mensal.id} rotulo="Pagar com Pix" destaque origem="limite:musica" voltarDepois />

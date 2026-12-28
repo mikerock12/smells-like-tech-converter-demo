@@ -35,7 +35,7 @@ public sealed partial class PlayerThemePanel : UserControl
         InitializeComponent();
         foreach (var (id, label) in PlayerThemePresets.All)
         {
-            PresetBox.Items.Add(new ComboBoxItem { Tag = id, Content = label });
+            PresetBox.Items.Add(new ComboBoxItem { Tag = id, Content = Linguagem.T(label) });
         }
         foreach (var (action, label) in ShortcutItems)
         {

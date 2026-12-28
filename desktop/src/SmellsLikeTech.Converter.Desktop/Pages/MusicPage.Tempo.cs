@@ -56,9 +56,9 @@ public sealed partial class MusicPage
         analyze.Click += async (_, _) => await AnalyzeClip(clip, analysisText);
         panel.Children.Add(Section("1. Identificar o áudio", analyze, analysisText, Label("São estimativas feitas neste computador. Em músicas com tempo livre ou muitos instrumentos, confira de ouvido.")));
 
-        var speedValue = Label($"Velocidade: {Math.Round((clip.Speed ?? 1) * 100)}% · {clip.Duration / (double)Rate:0.00} s");
+        var speedValue = Label(Linguagem.T("Velocidade: {0}% · {1} s", Math.Round((clip.Speed ?? 1) * 100), $"{clip.Duration / (double)Rate:0.00}"));
         var speed = new Slider { Minimum = 25, Maximum = 400, StepFrequency = 1, Value = (clip.Speed ?? 1) * 100 };
-        speed.ValueChanged += (_, e) => speedValue.Text = $"Velocidade: {Math.Round(e.NewValue)}%";
+        speed.ValueChanged += (_, e) => speedValue.Text = Linguagem.T("Velocidade: {0}%", Math.Round(e.NewValue));
         AutomationProperties.SetName(speed, Linguagem.T("Velocidade de {0}", $"{clip.Name ?? track.Name}"));
         speed.ValueChanged += (_, e) => Edit(p =>
         {
@@ -153,7 +153,7 @@ public sealed partial class MusicPage
                 player.Play();
             }
             catch (OperationCanceledException) { }
-            catch (Exception e) { status.Text = e.Message; }
+            catch (Exception e) { status.Text = Linguagem.Andamento(e.Message); }
         }
         var generating = GenerateAsync();
         try { await dialog.ShowAsync(); }

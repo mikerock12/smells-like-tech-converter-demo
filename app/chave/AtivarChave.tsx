@@ -104,7 +104,7 @@ export default function AtivarChave({ sitekey }: { sitekey?: string }) {
         <div className="panel__actions">
           <button type="button" className="button button--primary" onClick={() => void confirmar()} disabled={!texto.trim()}><Texto mensagem={"Ativar neste navegador"} /></button>
         </div>
-        {aviso && <p className="notice notice--warning">{aviso}</p>}
+        {aviso && <p className="notice notice--warning"><Texto mensagem={aviso} /></p>}
       </section>
 
       <section className="plugin-page__secao">

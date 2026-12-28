@@ -122,7 +122,7 @@ public sealed partial class SettingsPage : Page
 
     private void ShowLicense(string message, InfoBarSeverity severity)
     {
-        LicenseBar.Message = message;
+        LicenseBar.Message = Linguagem.Andamento(message);
         LicenseBar.Severity = severity;
         LicenseBar.IsOpen = true;
     }
@@ -135,7 +135,7 @@ public sealed partial class SettingsPage : Page
         EngineStatusText.Text = Linguagem.T("FFmpeg: {0} · FFprobe: {1} · Imagens: ImageMagick (embutido) · Voz: {2}", $"{ffmpeg}", $"{ffprobe}", $"{services.TtsEngine.Name}");
 
         var tools = DocumentToolset.Detect();
-        DocumentToolsText.Text = "Marcos 6 e 7 — " + string.Join(" · ", tools.Select(tool =>
+        DocumentToolsText.Text = Linguagem.T("Marcos 6 e 7 — ") + string.Join(" · ", tools.Select(tool =>
             $"{tool.DisplayName}: {(tool.IsInstalled ? "instalado" : "ausente")}"));
     }
 
@@ -268,7 +268,7 @@ public sealed partial class SettingsPage : Page
         {
             XamlRoot = XamlRoot,
             Title = Linguagem.T("Baixar modelo {0}", $"{Linguagem.T(descriptor.DisplayName)} ({descriptor.TechnicalName})"),
-            Content = $"Serão baixados aproximadamente {MediaInfo.FormatBytes(descriptor.ApproximateBytes)} " +
+            Content = Linguagem.T("Serão baixados aproximadamente {0} ", MediaInfo.FormatBytes(descriptor.ApproximateBytes)) +
                       $"de {new Uri(descriptor.DownloadUrl).Host} para {App.Services.Models.ModelsDirectory}.",
             PrimaryButtonText = Linguagem.T("Baixar"),
             CloseButtonText = Linguagem.T("Cancelar"),
@@ -338,7 +338,7 @@ public sealed partial class SettingsPage : Page
     private void Show(string message, InfoBarSeverity severity)
     {
         StatusBar.Severity = severity;
-        StatusBar.Message = message;
+        StatusBar.Message = Linguagem.Andamento(message);
         StatusBar.IsOpen = true;
     }
 }

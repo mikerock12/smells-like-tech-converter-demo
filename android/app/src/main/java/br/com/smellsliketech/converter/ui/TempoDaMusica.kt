@@ -80,7 +80,7 @@ fun AbaDeTempoETom(modelo: MusicaViewModel, projeto: ProjetoMusical) {
                     Text(traduz("Preservar o tom da master"), Modifier.weight(1f))
                     Switch(projeto.master.preservarTom, { ligado ->
                         modelo.mudar { it.copy(master = it.master.copy(preservarTom = ligado)) }
-                    }, Modifier.semantics { contentDescription = "Preservar o tom da master" })
+                    }, Modifier.semantics { contentDescription = traduz("Preservar o tom da master") })
                 }
                 OutlinedButton(onClick = { ouvirMaster = true }, enabled = modelo.gravando == null && modelo.andamento == null) {
                     Text(traduz("Ouvir a master"))
@@ -92,9 +92,9 @@ fun AbaDeTempoETom(modelo: MusicaViewModel, projeto: ProjetoMusical) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(traduz("1. Identificar o áudio"), fontWeight = FontWeight.Bold)
-                Button(onClick = { modelo.analisar(clipe.id) }, enabled = modelo.andamento == null, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Identificar BPM e tonalidade" }) { Text(traduz("Identificar BPM e tonalidade")) }
+                Button(onClick = { modelo.analisar(clipe.id) }, enabled = modelo.andamento == null, modifier = Modifier.fillMaxWidth().semantics { contentDescription = traduz("Identificar BPM e tonalidade") }) { Text(traduz("Identificar BPM e tonalidade")) }
                 modelo.analises[clipe.id]?.let { r ->
-                    Text("${r.bpm?.let { "$it BPM" } ?: "BPM não identificado"} · ${r.tonalidade ?: "Tonalidade não identificada"}", fontWeight = FontWeight.Bold)
+                    Text("${r.bpm?.let { "$it BPM" } ?: traduz("BPM não identificado")} · ${r.tonalidade ?: traduz("Tonalidade não identificada")}", fontWeight = FontWeight.Bold)
                 }
                 Text(traduz("São estimativas feitas no celular. Em músicas com tempo livre ou muitos instrumentos, confira de ouvido."), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -111,7 +111,7 @@ fun AbaDeTempoETom(modelo: MusicaViewModel, projeto: ProjetoMusical) {
                         Text(traduz("Preservar o tom"), fontWeight = FontWeight.Bold)
                         Text(traduz("Ligado: muda a duração sem mudar a afinação. Desligado: velocidade e tom mudam juntos, como numa fita."), fontSize = 12.sp)
                     }
-                    Switch(clipe.preservarTom ?: true, { ligado -> mudarClipe { it.copy(preservarTom = ligado) } }, Modifier.semantics { contentDescription = "Preservar o tom ao mudar a velocidade" })
+                    Switch(clipe.preservarTom ?: true, { ligado -> mudarClipe { it.copy(preservarTom = ligado) } }, Modifier.semantics { contentDescription = traduz("Preservar o tom ao mudar a velocidade") })
                 }
             }
         }
@@ -135,7 +135,7 @@ fun AbaDeTempoETom(modelo: MusicaViewModel, projeto: ProjetoMusical) {
                 val bpmOrigem = modelo.analises[referencia.second.id]?.bpm
                 val bpmDestino = modelo.analises[alvo.second.id]?.bpm
                 Text(traduz("Referência: {0} · destino: {1}", (bpmOrigem?.let { "$it BPM" } ?: "—").toString(), (bpmDestino?.let { "$it BPM" } ?: "—").toString()), fontSize = 13.sp)
-                Button(onClick = { modelo.igualarRitmo(referencia.second.id, alvo.second.id) }, enabled = referencia.second.id != alvo.second.id && bpmOrigem != null && bpmDestino != null, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Aplicar o ritmo da referência" }) { Text(traduz("Aplicar o ritmo da referência")) }
+                Button(onClick = { modelo.igualarRitmo(referencia.second.id, alvo.second.id) }, enabled = referencia.second.id != alvo.second.id && bpmOrigem != null && bpmDestino != null, modifier = Modifier.fillMaxWidth().semantics { contentDescription = traduz("Aplicar o ritmo da referência") }) { Text(traduz("Aplicar o ritmo da referência")) }
                 Text(traduz("O destino é acelerado ou desacelerado com o tom preservado. Você pode escolher qualquer clipe como origem e qualquer outro como destino."), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -177,11 +177,11 @@ private fun SeletorDeClipe(rotulo: String, clipes: List<Pair<FaixaMusical, Clipe
     val atual = clipes.first { it.second.id == selecionado }
     Text(traduz(rotulo), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Box(Modifier.fillMaxWidth()) {
-        OutlinedButton(onClick = { aberto = true }, Modifier.fillMaxWidth().semantics { contentDescription = rotulo }) {
-            Text("${atual.first.nome} · ${atual.second.nome ?: "Clipe"}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+        OutlinedButton(onClick = { aberto = true }, Modifier.fillMaxWidth().semantics { contentDescription = traduz(rotulo) }) {
+            Text("${atual.first.nome} · ${atual.second.nome ?: traduz("Clipe")}", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         DropdownMenu(aberto, { aberto = false }) {
-            clipes.forEach { (faixa, clipe) -> DropdownMenuItem(text = { Text("${faixa.nome} · ${clipe.nome ?: "Clipe"}", maxLines = 2, overflow = TextOverflow.Ellipsis) }, onClick = { mudar(clipe.id); aberto = false }) }
+            clipes.forEach { (faixa, clipe) -> DropdownMenuItem(text = { Text("${faixa.nome} · ${clipe.nome ?: traduz("Clipe")}", maxLines = 2, overflow = TextOverflow.Ellipsis) }, onClick = { mudar(clipe.id); aberto = false }) }
         }
     }
 }

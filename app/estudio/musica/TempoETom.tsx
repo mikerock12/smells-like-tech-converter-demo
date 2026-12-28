@@ -108,7 +108,7 @@ export default function TempoETom({ projeto, mudar, canaisDe, fontes, parar, gra
       </div>
       <label className="musica__campo"><Texto mensagem={"Clipe para editar ou analisar"} /><select value={atual.clipe.id} onChange={(e) => setEscolhido(e.target.value)}>{clipes.map((p) => <option key={p.clipe.id} value={p.clipe.id}>{p.faixa.nome} · {p.clipe.nome ?? "Clipe"}</option>)}</select>
       </label>
-      {aviso && <p className="musica__aviso" role="status">{aviso}</p>}
+      {aviso && <p className="musica__aviso" role="status"><Texto mensagem={aviso} /></p>}
       <div className="musica__colunas">
         <section>
           <h3><Texto mensagem={"1. Identificar o áudio"} /></h3>

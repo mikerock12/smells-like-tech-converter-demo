@@ -60,7 +60,7 @@ fun ControlesDeTransformacao(
     }
     }
     if (secao == "Efeitos") {
-        Text(if (permitirRecorte) "Para a mídia entrar, sair ou se mexer sozinha. Fica ainda mais divertido com o fundo removido, num rosto ou personagem." else "Para o texto entrar, sair ou se mexer sozinho.", style = MaterialTheme.typography.bodySmall)
+        Text(if (permitirRecorte) traduz("Para a mídia entrar, sair ou se mexer sozinha. Fica ainda mais divertido com o fundo removido, num rosto ou personagem.") else traduz("Para o texto entrar, sair ou se mexer sozinho."), style = MaterialTheme.typography.bodySmall)
         Text(traduz("Entrada"))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             // A máquina de escrever só faz sentido em texto.
@@ -187,7 +187,7 @@ fun PainelDeCamadasDoEstudio(modelo: EstudioViewModel) {
                                 }
                             }
                             TextButton({ modelo.mudarCamada(camada.id) { it.copy(ordem = if (it.ordem < 0) 1 else -1) } }) {
-                                Text(if (camada.ordem < 0) "Trazer para frente do clipe" else "Usar como fundo")
+                                Text(if (camada.ordem < 0) traduz("Trazer para frente do clipe") else traduz("Usar como fundo"))
                             }
                             Text(traduz("Faixa livre: entrada, saída e ordem independentes. O último quadro principal permanece ao prolongar a composição."),style=MaterialTheme.typography.bodySmall)
                             var entradaLivre by remember(camada.inicio) {mutableStateOf(camada.inicio.toString())}

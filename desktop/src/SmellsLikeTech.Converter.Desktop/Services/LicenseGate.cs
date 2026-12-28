@@ -20,20 +20,20 @@ public static class LicenseGate
                 return true;
             case DesktopAccess.Trial:
                 message = access.TrialDaysLeft == 1
-                    ? "Último dia de teste. Depois disso, o aplicativo pede a licença em Configurações → Licença."
-                    : $"Teste: faltam {access.TrialDaysLeft} dias. A licença (vitalícia ou mensal) é ativada em Configurações → Licença.";
+                    ? Linguagem.T("Último dia de teste. Depois disso, o aplicativo pede a licença em Configurações → Licença.")
+                    : Linguagem.T("Teste: faltam {0} dias. A licença (vitalícia ou mensal) é ativada em Configurações → Licença.", access.TrialDaysLeft);
                 return true;
             case DesktopAccess.TrialExpired when access.Refusal == LicenseRefusal.Revoked:
-                message = "Esta chave foi revogada porque o pagamento foi estornado ou contestado. Compre de novo em converter.smellsliketech.com.br/precos.";
+                message = Linguagem.T("Esta chave foi revogada porque o pagamento foi estornado ou contestado. Compre de novo em converter.smellsliketech.com.br/precos.");
                 return false;
             case DesktopAccess.TrialExpired when access.Refusal == LicenseRefusal.DeviceLimit:
-                message = "Esta chave já está ativa no número máximo de computadores. Libere um deles em converter.smellsliketech.com.br/conta e abra o aplicativo de novo.";
+                message = Linguagem.T("Esta chave já está ativa no número máximo de computadores. Libere um deles em converter.smellsliketech.com.br/conta e abra o aplicativo de novo.");
                 return false;
             case DesktopAccess.TrialExpired when access.Refusal == LicenseRefusal.ActivationPending:
-                message = "Conecte o computador à internet uma vez para registrar a licença neste aparelho.";
+                message = Linguagem.T("Conecte o computador à internet uma vez para registrar a licença neste aparelho.");
                 return false;
             default:
-                message = "O teste (ou a licença mensal) acabou. Compre a licença vitalícia ou a mensal em converter.smellsliketech.com.br/precos e cole a chave em Configurações → Licença.";
+                message = Linguagem.T("O teste (ou a licença mensal) acabou. Compre a licença vitalícia ou a mensal em converter.smellsliketech.com.br/precos e cole a chave em Configurações → Licença.");
                 return false;
         }
     }
@@ -45,11 +45,11 @@ public static class LicenseGate
         return access.Access switch
         {
             DesktopAccess.Licensed when access.Claims is { ExpiresAt: { } expira } claims =>
-                $"Licença mensal ativa até {Vencimento(expira)} · pedido {claims.Id} · {claims.Email}",
+                Linguagem.T("Licença mensal ativa até {0} · pedido {1} · {2}", Vencimento(expira), claims.Id, claims.Email),
             DesktopAccess.Licensed when access.Claims is { } claims =>
-                $"Licença vitalícia ativa · pedido {claims.Id} · {claims.Email}",
-            DesktopAccess.Trial => $"Em teste: faltam {access.TrialDaysLeft} dia(s). Depois disso o aplicativo pede a chave.",
-            _ => "Teste encerrado. Cole a chave da licença vitalícia ou da mensal para voltar a converter."
+                Linguagem.T("Licença vitalícia ativa · pedido {0} · {1}", claims.Id, claims.Email),
+            DesktopAccess.Trial => Linguagem.T("Em teste: faltam {0} dia(s). Depois disso o aplicativo pede a chave.", access.TrialDaysLeft),
+            _ => Linguagem.T("Teste encerrado. Cole a chave da licença vitalícia ou da mensal para voltar a converter.")
         };
     }
 

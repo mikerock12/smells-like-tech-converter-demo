@@ -1,5 +1,6 @@
 package br.com.smellsliketech.converter.ui
 
+import br.com.smellsliketech.converter.traduzNumerada
 import br.com.smellsliketech.converter.traduz
 import br.com.smellsliketech.converter.player.DestinoDoPlayer
 import br.com.smellsliketech.converter.player.TelaPlayer
@@ -463,7 +464,7 @@ private fun CartaoDoTipo(modelo: OficinaViewModel, tipo: Tipo) {
 private fun <T> Escolha(titulo: String, valores: List<T>, atual: T, rotulo: (T) -> String, escolher: (T) -> Unit) {
     Text(traduz(titulo), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        valores.forEach { valor -> FilterChip(selected = valor == atual, onClick = { escolher(valor) }, label = { Text(rotulo(valor), fontSize = 12.sp) }) }
+        valores.forEach { valor -> FilterChip(selected = valor == atual, onClick = { escolher(valor) }, label = { Text(traduzNumerada(rotulo(valor)), fontSize = 12.sp) }) }
     }
 }
 
@@ -576,7 +577,7 @@ private fun Ajustes(modelo: OficinaViewModel, ferramenta: Ferramenta, opcoes: Op
                 Escolha("Qualidade da transcrição", instalados.map { it.id }, opcoes.modelo, { id -> ModeloWhisper.de(id)?.let { traduz(it.rotulo) } ?: id }) { mudar(opcoes.copy(modelo = it)) }
                 ModeloWhisper.de(opcoes.modelo)?.let { Text("${traduz(it.porque)} · ${traduz("motor {0}", it.tecnico)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-            OutlinedButton(onClick = { modelo.mostrarModelos = true }) { Text(if (instalados.isEmpty()) "Baixar um modelo" else "Modelos de transcrição") }
+            OutlinedButton(onClick = { modelo.mostrarModelos = true }) { Text(if (instalados.isEmpty()) traduz("Baixar um modelo") else traduz("Modelos de transcrição")) }
             Escolha("Idioma", Listas.IDIOMAS.keys.toList(), opcoes.idioma, { Listas.IDIOMAS[it] ?: it }) { mudar(opcoes.copy(idioma = it)) }
             Chave("Transcrever só um trecho", mais) { mais = it }
             if (mais) Trecho(amostra, opcoes, mudar)
@@ -691,7 +692,7 @@ private fun CampoDeTempo(rotulo: String, segundos: Double, modifier: Modifier, m
             texto = novo
             if (novo.isBlank()) mudar(0.0) else Relogio.ler(novo)?.let(mudar)
         },
-        label = { Text(traduz("$rotulo (m:ss)")) },
+        label = { Text("${traduz(rotulo)} (m:ss)") },
         isError = texto.isNotBlank() && Relogio.ler(texto) == null,
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -733,7 +734,7 @@ private fun CartaoDoTrabalho(trabalho: br.com.smellsliketech.converter.conversao
                 Column(Modifier.weight(1f)) {
                     NomeDoArquivo(resultado.nome)
                     Text(tamanho(resultado.bytes), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                    resultado.nota?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) }
+                    resultado.nota?.let { Text(traduzNumerada(it), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) }
                 }
                 TextButton(onClick = { abrir(contexto, resultado) }) { Text(traduz("Abrir")) }
             }
@@ -775,7 +776,7 @@ private fun CaixaDaTranscricao(transcricao: Transcricao, mostrarNome: Boolean, s
                 area.setPrimaryClip(ClipData.newPlainText("Transcrição", transcricao.texto))
                 copiado = true
                 escopo.launch { delay(2_000); copiado = false }
-            }) { Text(if (copiado) "Copiado" else "Copiar o texto") }
+            }) { Text(if (copiado) traduz("Copiado") else traduz("Copiar o texto")) }
             Text(traduz("{0} palavras", (transcricao.palavras).toString()), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         }
         Text(traduz("Salvar como"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
@@ -845,7 +846,7 @@ private fun TelaDaLicenca(modelo: OficinaViewModel, fechar: () -> Unit) {
                         }
                     }
                     if (modelo.situacao !is Acesso.Situacao.Ativa) modelo.recusaDaChave?.let {
-                        Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                        Text(traduzNumerada(it), color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
                     }
                     val ativa = modelo.situacao is Acesso.Situacao.Ativa || modelo.situacao is Acesso.Situacao.Comprada
                     val assinada = modelo.situacao is Acesso.Situacao.Assinada
@@ -869,8 +870,8 @@ private fun TelaDaLicenca(modelo: OficinaViewModel, fechar: () -> Unit) {
                 Painel {
                     Rotulo(traduz("ATIVAR UMA CHAVE"))
                     Text(
-                        if (pelaPlay) "Tem uma chave de licença (SLT1…)? Cole aqui. Ela é conferida no celular, sem internet."
-                        else "Cole a chave que chegou no e-mail da compra (ou em Minha conta, no site). Ela é conferida aqui, sem internet.",
+                        if (pelaPlay) traduz("Tem uma chave de licença (SLT1…)? Cole aqui. Ela é conferida no celular, sem internet.")
+                        else traduz("Cole a chave que chegou no e-mail da compra (ou em Minha conta, no site). Ela é conferida aqui, sem internet."),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 13.sp,
                     )
@@ -976,7 +977,7 @@ private fun TelaDosModelos(modelo: OficinaViewModel, fechar: () -> Unit) {
                     Text(traduz(item.porque), fontSize = 13.sp)
                     Text(traduz("motor {0}", item.tecnico), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     when (estado) {
-                        ModelosWhisper.Estado.Ausente -> Button(onClick = { modelo.baixarModelo(item) }, enabled = cabe) { Text(if (cabe) "Baixar" else "Falta espaço") }
+                        ModelosWhisper.Estado.Ausente -> Button(onClick = { modelo.baixarModelo(item) }, enabled = cabe) { Text(if (cabe) traduz("Baixar") else traduz("Falta espaço")) }
                         is ModelosWhisper.Estado.Baixando -> {
                             if (estado.bytes <= 0) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                             else LinearProgressIndicator(progress = { estado.bytes.toFloat() / estado.total.coerceAtLeast(1) }, modifier = Modifier.fillMaxWidth())
@@ -1042,7 +1043,7 @@ internal fun Aviso(texto: String) {
     Surface(shape = RoundedCornerShape(8.dp), color = Cores.amarelo.copy(alpha = 0.08f), border = BorderStroke(1.dp, Cores.amarelo.copy(alpha = 0.35f))) {
         Row(Modifier.padding(10.dp)) {
             Spacer(Modifier.width(2.dp))
-            Text(traduz(texto), color = Cores.amarelo, fontSize = 13.sp)
+            Text(traduzNumerada(texto), color = Cores.amarelo, fontSize = 13.sp)
         }
     }
 }

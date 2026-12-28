@@ -193,8 +193,10 @@ public sealed partial class MusicPage : Page
         var templates = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 260 };
         foreach (var template in MusicRules.Templates)
         {
-            var button = Card(template.Label, string.Join(", ", template.Tracks) + (template.Buses.Length > 0 ? $" · barramentos: {string.Join(", ", template.Buses)}" : ""));
-            AutomationProperties.SetName(button, Linguagem.T("Modelo {0}", $"{template.Label}"));
+            var tracks = string.Join(", ", template.Tracks.Select(name => Linguagem.T(name)));
+            var buses = string.Join(", ", template.Buses.Select(name => Linguagem.T(name)));
+            var button = Card(template.Label, tracks + (buses.Length > 0 ? " · " + Linguagem.T("barramentos: {0}", buses) : ""));
+            AutomationProperties.SetName(button, Linguagem.T("Modelo {0}", Linguagem.T(template.Label)));
             button.Click += (_, _) => Create(template.Id);
             templates.Children.Add(button);
         }
@@ -204,7 +206,7 @@ public sealed partial class MusicPage : Page
         open.Click += (_, _) => OpenArchive();
         templates.Children.Add(open);
         StartPanel.Children.Add(templates);
-        var autoSave = new ToggleSwitch { Header = Linguagem.T("Salvar automaticamente"), IsOn = App.Services.Settings.MusicAutoSave };
+        var autoSave = new ToggleSwitch { Header = Linguagem.T("Salvar automaticamente"), OnContent = Linguagem.T("Ativado"), OffContent = Linguagem.T("Desativado"), IsOn = App.Services.Settings.MusicAutoSave };
         ToolTipService.SetToolTip(autoSave, Linguagem.T("Desligado: pergunta se você quer salvar ao sair do projeto."));
         autoSave.Toggled += async (_, _) => await App.Services.ApplySettingsAsync(App.Services.Settings with { MusicAutoSave = autoSave.IsOn }, CancellationToken.None);
         StartPanel.Children.Add(autoSave);
@@ -299,7 +301,7 @@ public sealed partial class MusicPage : Page
         ShowStart();
     }
 
-    private static TextBlock Muted(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)Application.Current.Resources["BrandTextMutedBrush"], FontSize = 13 };
+    private static TextBlock Muted(string text) => new() { Text = Linguagem.T(text), TextWrapping = TextWrapping.Wrap, Foreground = (Brush)Application.Current.Resources["BrandTextMutedBrush"], FontSize = 13 };
 
     private static Button Card(string title, string detail) => new()
     {
@@ -307,7 +309,7 @@ public sealed partial class MusicPage : Page
         HorizontalAlignment = HorizontalAlignment.Stretch,
         HorizontalContentAlignment = HorizontalAlignment.Left,
         Padding = new Thickness(14),
-        Content = new StackPanel { Spacing = 4, Children = { new TextBlock { Text = title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold }, new TextBlock { Text = detail, TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = (Brush)Application.Current.Resources["BrandTextMutedBrush"] } } }
+        Content = new StackPanel { Spacing = 4, Children = { new TextBlock { Text = Linguagem.T(title), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold }, new TextBlock { Text = Linguagem.T(detail), TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = (Brush)Application.Current.Resources["BrandTextMutedBrush"] } } }
     };
 
     private void Create(string templateId)
@@ -374,7 +376,7 @@ public sealed partial class MusicPage : Page
         }
         catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidOperationException)
         {
-            Status($"Não foi possível abrir a saída de áudio: {e.Message}", InfoBarSeverity.Error);
+            Status(Linguagem.T("Não foi possível abrir a saída de áudio: {0}", Linguagem.Andamento(e.Message)), InfoBarSeverity.Error);
         }
 
         foreach (var media in p.Media) LoadMedia(media);
@@ -525,7 +527,7 @@ public sealed partial class MusicPage : Page
         }
         catch (IOException e)
         {
-            Status($"Não salvou: {e.Message}", InfoBarSeverity.Error);
+            Status(Linguagem.T("Não salvou: {0}", Linguagem.Andamento(e.Message)), InfoBarSeverity.Error);
         }
     }
 
@@ -559,7 +561,7 @@ public sealed partial class MusicPage : Page
         catch (OperationCanceledException) { }
         catch (Exception e) when (e is IOException or Core.ConversionException)
         {
-            Status($"Não foi possível preparar tempo e tom: {e.Message}", InfoBarSeverity.Error);
+            Status(Linguagem.T("Não foi possível preparar tempo e tom: {0}", Linguagem.Andamento(e.Message)), InfoBarSeverity.Error);
         }
     }
 
@@ -583,7 +585,7 @@ public sealed partial class MusicPage : Page
 
     private void Status(string message, InfoBarSeverity severity)
     {
-        StatusBar.Message = message;
+        StatusBar.Message = Linguagem.Andamento(message);
         StatusBar.Severity = severity;
         StatusBar.IsOpen = true;
     }
@@ -592,7 +594,7 @@ public sealed partial class MusicPage : Page
 
     private async Task<bool> Confirm(string message)
     {
-        var dialog = new ContentDialog { Title = Linguagem.T("Confirmar"), Content = message, PrimaryButtonText = Linguagem.T("Sim"), CloseButtonText = Linguagem.T("Não"), XamlRoot = XamlRoot };
+        var dialog = new ContentDialog { Title = Linguagem.T("Confirmar"), Content = Linguagem.Andamento(message), PrimaryButtonText = Linguagem.T("Sim"), CloseButtonText = Linguagem.T("Não"), XamlRoot = XamlRoot };
         return await dialog.ShowAsync() == ContentDialogResult.Primary;
     }
 
@@ -635,7 +637,7 @@ public sealed partial class MusicPage : Page
         HeaderPanel.Children.Add(redoButton);
         HeaderPanel.Children.Add(import);
         HeaderPanel.Children.Add(save);
-        var autoSave = new ToggleSwitch { OnContent = "Salvar automaticamente", OffContent = "Perguntar ao sair", IsOn = App.Services.Settings.MusicAutoSave };
+        var autoSave = new ToggleSwitch { OnContent = Linguagem.T("Salvar automaticamente"), OffContent = Linguagem.T("Perguntar ao sair"), IsOn = App.Services.Settings.MusicAutoSave };
         autoSave.Toggled += async (_, _) =>
         {
             await App.Services.ApplySettingsAsync(App.Services.Settings with { MusicAutoSave = autoSave.IsOn }, CancellationToken.None);
@@ -672,7 +674,7 @@ public sealed partial class MusicPage : Page
         var handoff = Services.PlayerHandoffService.Take("music-studio");
         foreach (var file in files)
         {
-            Status($"Importando {Path.GetFileName(file)}…", InfoBarSeverity.Informational);
+            Status(Linguagem.T("Importando {0}…", Path.GetFileName(file)), InfoBarSeverity.Informational);
             try
             {
                 var mediaId = NewId("midia");
@@ -699,7 +701,7 @@ public sealed partial class MusicPage : Page
             }
             catch (Exception e) when (e is Core.ConversionException or IOException)
             {
-                Status($"Não deu para importar {Path.GetFileName(file)}: {e.Message}", InfoBarSeverity.Error);
+                Status(Linguagem.T("Não deu para importar {0}: {1}", Path.GetFileName(file), Linguagem.Andamento(e.Message)), InfoBarSeverity.Error);
             }
         }
     }
@@ -714,7 +716,7 @@ public sealed partial class MusicPage : Page
             Directory.CreateDirectory(folder);
             var path = Path.Combine(folder, $"{string.Concat(project.Title.Split(Path.GetInvalidFileNameChars()))}.sltmusic");
             MusicArchive.Save(project, m => Library.MediaPath(project.Id, m.Id), path);
-            Status($"Projeto salvo em {path}", InfoBarSeverity.Success);
+            Status(Linguagem.T("Projeto salvo em {0}", path), InfoBarSeverity.Success);
         }
         catch (Exception e) when (e is IOException or Core.ConversionException)
         {
@@ -727,7 +729,7 @@ public sealed partial class MusicPage : Page
         TransportPanel.Children.Clear();
         Button Jump(string text, string name, string action)
         {
-            var button = new Button { Content = text, MinWidth = 40, Padding = new Thickness(8, 4, 8, 4) };
+            var button = new Button { Content = Linguagem.T(text), MinWidth = 40, Padding = new Thickness(8, 4, 8, 4) };
             AutomationProperties.SetName(button, name);
             ToolTipService.SetToolTip(button, name);
             button.Click += (_, _) => SeekTo(action);
@@ -891,7 +893,7 @@ public sealed partial class MusicPage : Page
             foreach (var part in queue.GetConsumingEnumerable()) writer.WriteInterleaved(part);
         });
         recordButton!.Content = Linguagem.T("■ Parar");
-        Status($"Gravando em {track.Name}: a tomada vai direto para o disco.", InfoBarSeverity.Informational);
+        Status(Linguagem.T("Gravando em {0}: a tomada vai direto para o disco.", track.Name), InfoBarSeverity.Informational);
         var take = await engine.RecordAsync(plan, channels, project.Metronome.Enabled, queue.Add);
         queue.CompleteAdding();
         await writing;
@@ -1074,7 +1076,7 @@ public sealed partial class MusicPage : Page
         row1.Children.Add(more);
         ToggleButton Mini(string text, bool on, string label, Action<MusicTrack, bool> set, bool rebuild = false)
         {
-            var b = new ToggleButton { Content = text, IsChecked = on, Padding = new Thickness(6, 1, 6, 1), MinWidth = 34, FontSize = 11 };
+            var b = new ToggleButton { Content = Linguagem.T(text), IsChecked = on, Padding = new Thickness(6, 1, 6, 1), MinWidth = 34, FontSize = 11 };
             AutomationProperties.SetName(b, $"{label} {track.Name}");
             b.Click += (_, _) => Edit(p => set(Track(p, track.Id), b.IsChecked == true), rebuild: rebuild);
             return b;
@@ -1126,7 +1128,7 @@ public sealed partial class MusicPage : Page
         var menu = new MenuFlyout();
         void Item(string text, Action action)
         {
-            var item = new MenuFlyoutItem { Text = text };
+            var item = new MenuFlyoutItem { Text = Linguagem.T(text) };
             item.Click += (_, _) => action();
             menu.Items.Add(item);
         }
@@ -1438,7 +1440,7 @@ public sealed partial class MusicPage : Page
                 });
                 LoadMedia(media);
                 var steps = string.Join(", ", result.Plan.Steps.Select(st => AudioRestoration.StepLabel(st.Id)));
-                Status($"Restaurado ({steps}). {AudioRestoration.WhatWasDone(result.Plan, result.PreReport, result.PostReport, result.Stats?.Clicks ?? 0)}. Volume igualado ao do clipe; o menu da faixa alterna original/restaurada e Desfazer volta.", InfoBarSeverity.Success);
+                Status(Linguagem.T("Restaurado ({0}). {1}. Volume igualado ao do clipe; o menu da faixa alterna original/restaurada e Desfazer volta.", steps, AudioRestoration.WhatWasDone(result.Plan, result.PreReport, result.PostReport, result.Stats?.Clicks ?? 0)), InfoBarSeverity.Success);
             }
             catch (Exception e) when (e is IOException or Core.ConversionException or PlatformNotSupportedException)
             {

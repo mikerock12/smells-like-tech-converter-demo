@@ -71,8 +71,8 @@ public sealed partial class AboutPage : Page
     private static FrameworkElement Card(string title, params string[] lines)
     {
         var panel = new StackPanel { Spacing = 4 };
-        panel.Children.Add(new TextBlock { Text = title, Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"] });
-        foreach (var line in lines) panel.Children.Add(new TextBlock { Text = line, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
+        panel.Children.Add(new TextBlock { Text = Linguagem.T(title), Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"] });
+        foreach (var line in lines) panel.Children.Add(new TextBlock { Text = Linguagem.T(line), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
         return new Border
         {
             Child = panel, Padding = new Thickness(16), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
@@ -85,7 +85,7 @@ public sealed partial class AboutPage : Page
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
         foreach (var (text, target) in links)
         {
-            var link = new HyperlinkButton { Content = text };
+            var link = new HyperlinkButton { Content = Linguagem.T(text) };
             link.Click += (_, _) => Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
             row.Children.Add(link);
         }

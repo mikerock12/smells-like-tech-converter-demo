@@ -100,10 +100,10 @@ export default function SeletorDeStickers({ adicionar, fechar }: { adicionar: (a
     </label>
     <label><input type="checkbox" checked={animado} onChange={e => setAnimado(e.target.checked)} /><Texto mensagem={" Adicionar com animação"} /></label>
     <p>{(resultado?.fonte === "giphy" ? <Texto mensagem={"Powered by GIPHY"} /> : <Texto mensagem={"Google Noto · CC BY 4.0"} />)}</p>
-    {resultado?.aviso && <p role="status">{resultado.aviso}</p>}
+    {resultado?.aviso && <p role="status"><Texto mensagem={resultado.aviso} /></p>}
     {!resultado && <p role="status"><Texto mensagem={"Procurando…"} /></p>}
     {resultado?.itens.length === 0 && <p><Texto mensagem={"Nenhum sticker encontrado. Tente outro termo."} /></p>}
-    {erro && <p role="alert">{erro}</p>}
+    {erro && <p role="alert"><Texto mensagem={erro} /></p>}
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(90px,1fr))", gap: 8 }}>
       {resultado?.itens.map(item => <button className="button" type="button" key={item.id} disabled={ocupado} onClick={() => void escolher(item)} title={item.nome}>
         {/* As URLs do fornecedor são preservadas, sem otimizador/proxy de imagens. */}

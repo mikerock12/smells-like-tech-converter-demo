@@ -16,6 +16,7 @@ type CheckStatus = "ok" | "faltando";
 type Check = {
   label: string;
   detail: string;
+  cores?: number;
   status: CheckStatus;
 };
 
@@ -40,8 +41,9 @@ function inspect(): Report {
       label: "Processamento paralelo",
       detail:
         cores > 0
-          ? `${cores} núcleo${cores > 1 ? "s" : ""} disponíve${cores > 1 ? "is" : "l"} para converter vários arquivos ao mesmo tempo`
+          ? (cores === 1 ? "{0} núcleo disponível para converter vários arquivos ao mesmo tempo" : "{0} núcleos disponíveis para converter vários arquivos ao mesmo tempo")
           : "o navegador não informou quantos núcleos existem",
+      cores,
       status: typeof Worker === "function" ? "ok" : "faltando",
     },
     {
@@ -93,7 +95,7 @@ export default function LiveProof() {
       <div className="proof__head">
         <span className="proof__label"><Texto mensagem={"Verificado neste navegador, agora"} /></span>
         <span className={`proof__verdict${report ? (report.ready ? " proof__verdict--ok" : " proof__verdict--partial") : ""}`}>
-          {(report ? (report.ready ? "Tudo pronto" : "Funciona com ressalvas") : <Texto mensagem={"Verificando…"} />)}
+          <Texto mensagem={report ? (report.ready ? "Tudo pronto" : "Funciona com ressalvas") : "Verificando…"} />
         </span>
       </div>
 
@@ -104,8 +106,8 @@ export default function LiveProof() {
               {report ? (check.status === "ok" ? "✓" : "!") : "·"}
             </span>
             <span className="proof__text">
-              <strong>{check.label}</strong>
-              <small>{(report ? check.detail : <Texto mensagem={"conferindo…"} />)}</small>
+              <strong><Texto mensagem={check.label} /></strong>
+              <small>{report ? <Texto mensagem={check.detail} partes={check.cores ? [check.cores] : []} /> : <Texto mensagem={"conferindo…"} />}</small>
             </span>
           </li>
         ))}

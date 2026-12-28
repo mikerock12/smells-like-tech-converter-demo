@@ -27,8 +27,8 @@ public sealed partial class QueuePage : Page
 
     private void UpdateHeader()
     {
-        SummaryText.Text = Queue.SummaryText;
-        PauseButton.Content = Queue.IsPaused ? "Retomar fila" : "Pausar fila";
+        SummaryText.Text = Linguagem.Andamento(Queue.SummaryText);
+        PauseButton.Content = Linguagem.T(Queue.IsPaused ? "Retomar fila" : "Pausar fila");
     }
 
     private void OnTogglePause(object sender, RoutedEventArgs e)

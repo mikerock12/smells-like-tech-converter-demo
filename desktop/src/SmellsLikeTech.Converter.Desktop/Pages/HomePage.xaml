@@ -282,7 +282,7 @@
                         AutomationProperties.Name="{idiomas:Traducao Original='Iniciar conversão'}"
                         IsEnabled="False">
                         <StackPanel Orientation="Horizontal" Spacing="10">
-                            <TextBlock Text="{idiomas:Traducao Original='CONVERTER'}" FontWeight="Bold" CharacterSpacing="100" />
+                            <TextBlock x:Name="ConvertButtonText" FontWeight="Bold" CharacterSpacing="100" />
                             <FontIcon Glyph="&#xE72A;" FontSize="15" />
                         </StackPanel>
                     </Button>

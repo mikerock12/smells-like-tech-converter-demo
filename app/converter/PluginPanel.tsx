@@ -92,7 +92,7 @@ export default function PluginPanel({
       </div>
       <p className="plugin__detalhe"><Texto mensagem={"Pelo seletor, o arquivo não passa pelo navegador: um vídeo de dez gigabytes entra na fila na hora."} /></p>
 
-      {aviso && <p className="notice notice--warning">{aviso}</p>}
+      {aviso && <p className="notice notice--warning"><Texto mensagem={aviso} /></p>}
     </section>
   );
 }

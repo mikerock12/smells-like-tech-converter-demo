@@ -48,7 +48,7 @@ public sealed class StemPackageEditor : UserControl
 
     private static TextBlock Label(string text, bool strong = false) => new()
     {
-        Text = text, TextWrapping = TextWrapping.Wrap, FontSize = strong ? 14 : 12,
+        Text = Linguagem.T(text), TextWrapping = TextWrapping.Wrap, FontSize = strong ? 14 : 12,
         FontWeight = strong ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
         Foreground = strong ? null : (Brush)Application.Current.Resources["BrandTextMutedBrush"],
     };
@@ -123,7 +123,7 @@ public sealed class StemPackageEditor : UserControl
                     Build();
                 }
                 catch (Exception error) when (error is IOException or Core.ConversionException or UnauthorizedAccessException or System.Net.Http.HttpRequestException)
-                { retorno.Text = error.Message; }
+                { retorno.Text = Linguagem.Andamento(error.Message); }
                 finally { modeloBotao.IsEnabled = true; }
             };
             root.Children.Add(modeloBotao);
@@ -137,7 +137,7 @@ public sealed class StemPackageEditor : UserControl
                     var baixado = MusicTools.RockSpecialistDownloaded(chave);
                     if (!baixado && MusicTools.HasRockSpecialistElsewhere(chave))
                     {
-                        root.Children.Add(Label($"{rotulo}: em uso via pasta local (reaproveitado automaticamente)"));
+                        root.Children.Add(Label(Linguagem.T("{0}: em uso via pasta local (reaproveitado automaticamente)", rotulo)));
                         continue;
                     }
                     var nome = $"{rotulo} · {MusicTools.RockSpecialistBytes(chave) / 1_000_000} MB";
@@ -153,7 +153,7 @@ public sealed class StemPackageEditor : UserControl
                             Build();
                         }
                         catch (Exception error) when (error is IOException or Core.ConversionException or UnauthorizedAccessException or System.Net.Http.HttpRequestException)
-                        { retorno.Text = error.Message; }
+                        { retorno.Text = Linguagem.Andamento(error.Message); }
                         finally { botao.IsEnabled = true; }
                     };
                     root.Children.Add(botao);
@@ -193,7 +193,7 @@ public sealed class StemPackageEditor : UserControl
         panel.Children.Add(Label("Qualidade das faixas (como no estúdio musical)", strong: true));
         CheckBox Toggle(string text, bool value, Action<bool> set)
         {
-            var box = new CheckBox { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, IsChecked = value };
+            var box = new CheckBox { Content = new TextBlock { Text = Linguagem.T(text), TextWrapping = TextWrapping.Wrap }, IsChecked = value };
             box.Checked += (_, _) => Change(_ => set(true), false);
             box.Unchecked += (_, _) => Change(_ => set(false), false);
             AutomationProperties.SetName(box, text);
@@ -208,7 +208,7 @@ public sealed class StemPackageEditor : UserControl
         restore.ValueChanged += (_, e) => { t.Restoration = (int)e.NewValue; restore.Header = Linguagem.T("Restauração por instrumento ({0}%)", $"{t.Restoration}"); };
         panel.Children.Add(restore);
         var cores = Core.Jobs.InferenceProcessors.InferenceThreads();
-        panel.Children.Add(Label($"Aceleração: a separação usa {cores} núcleo(s) de desempenho do processador automaticamente. A placa de vídeo não é usada nesta versão (sem ganho medido sem perder qualidade)."));
+        panel.Children.Add(Label(Linguagem.T("Aceleração: a separação usa {0} núcleo(s) de desempenho do processador automaticamente. A placa de vídeo não é usada nesta versão (sem ganho medido sem perder qualidade).", cores)));
         root.Children.Add(panel);
     }
 
@@ -237,7 +237,7 @@ public sealed class StemPackageEditor : UserControl
             Change(r => r.Groups = [.. chosen.Groups.Select(g => new MusicStemGroup { Name = g.Name, Stems = [.. g.Stems] })]);
         };
         root.Children.Add(ready);
-        root.Children.Add(Label($"Arquivos dentro do .zip ({request.Groups.Count})", strong: true));
+        root.Children.Add(Label(Linguagem.T("Arquivos dentro do .zip ({0})", request.Groups.Count), strong: true));
         for (var i = 0; i < request.Groups.Count; i++)
         {
             var index = i;
@@ -312,7 +312,7 @@ public sealed class StemPackageEditor : UserControl
             } });
         }
 
-        var add = new ComboBox { Header = Linguagem.T("Acrescentar"), PlaceholderText = Linguagem.T("Escolha um efeito…"), ItemsSource = MusicDsp.Catalog.Select(d => $"{d.Group}: {d.Label}").ToList(), HorizontalAlignment = HorizontalAlignment.Stretch, MaxWidth = 560 };
+        var add = new ComboBox { Header = Linguagem.T("Acrescentar"), PlaceholderText = Linguagem.T("Escolha um efeito…"), ItemsSource = MusicDsp.Catalog.Select(d => $"{Linguagem.T(d.Group)}: {Linguagem.T(d.Label)}").ToList(), HorizontalAlignment = HorizontalAlignment.Stretch, MaxWidth = 560 };
         AutomationProperties.SetName(add, Linguagem.T("Acrescentar efeito"));
         add.SelectionChanged += (_, _) =>
         {
@@ -346,7 +346,7 @@ public sealed class StemPackageEditor : UserControl
             var grid = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 280 };
             foreach (var parameter in definition?.Parameters ?? [])
             {
-                var slider = new Slider { Header = $"{parameter.Label}{(parameter.Unit.Length > 0 ? $" ({parameter.Unit})" : "")}", Minimum = parameter.Min, Maximum = parameter.Max, Value = MusicDsp.Param(effect, parameter.Id), Margin = new Thickness(0, 0, 12, 0) };
+                var slider = new Slider { Header = $"{Linguagem.T(parameter.Label)}{(parameter.Unit.Length > 0 ? $" ({parameter.Unit})" : "")}", Minimum = parameter.Min, Maximum = parameter.Max, Value = MusicDsp.Param(effect, parameter.Id), Margin = new Thickness(0, 0, 12, 0) };
                 slider.ValueChanged += (_, e) => Change(r => ChainOf(r, effectsTarget)[index].Set(parameter.Id, e.NewValue), false);
                 var (step, relative) = MusicRules.StepFor(parameter.Min, parameter.Max, parameter.Unit);
                 if (relative) slider.StepFrequency = parameter.Max - parameter.Min > 100 ? 1 : 0.01;
@@ -404,7 +404,7 @@ public sealed class StemPackageEditor : UserControl
                     installed.ItemsSource = found.Select(p => new ComboBoxItem { Content = p.Name, Tag = p }).ToList();
                     info.Text = found.Count == 0 ? "Nenhum efeito VST3 encontrado em Arquivos comuns\\VST3." : $"{found.Count} efeito(s) encontrado(s).";
                 }
-                catch (InvalidOperationException e) { info.Text = e.Message; }
+                catch (InvalidOperationException e) { info.Text = Linguagem.Andamento(e.Message); }
                 finally { scan.IsEnabled = true; }
             };
             installed.SelectionChanged += (_, _) => addPlugin.IsEnabled = installed.SelectedItem is ComboBoxItem;

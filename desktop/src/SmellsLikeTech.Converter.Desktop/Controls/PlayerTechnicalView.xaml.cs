@@ -70,7 +70,7 @@ public sealed partial class PlayerTechnicalView : UserControl
             using var json = JsonDocument.Parse(PlayerProtocol.Capabilities(1, 2));
             Capabilities.Text = JsonSerializer.Serialize(json.RootElement, new JsonSerializerOptions { WriteIndented = true });
         }
-        catch (Exception error) when (error is not OutOfMemoryException) { Error.Text = error.Message; }
+        catch (Exception error) when (error is not OutOfMemoryException) { Error.Text = Linguagem.Andamento(error.Message); }
     }
 
     private async void OnExport(object sender, RoutedEventArgs args)

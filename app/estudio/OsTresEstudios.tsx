@@ -1,6 +1,6 @@
 "use client";
 
-import { Texto } from "../IdiomaDoSite";
+import { AtributosTraduzidos, Texto } from "../IdiomaDoSite";
 
 /**
  * Os três estúdios lado a lado, com o mesmo destaque: de qualquer um se chega aos outros dois.
@@ -14,12 +14,12 @@ const ESTUDIOS = [
 
 export default function OsTresEstudios({ atual }: { atual: (typeof ESTUDIOS)[number]["id"] }) {
   return (
-    <nav className="os-tres-estudios" aria-label="Estúdios">
+    <AtributosTraduzidos atributos={["aria-label"]}><nav className="os-tres-estudios" aria-label="Estúdios">
       {ESTUDIOS.map((estudio) => (
         <a key={estudio.id} href={estudio.href} aria-current={estudio.id === atual ? "page" : undefined}>
           <span aria-hidden="true">{estudio.icone}</span> <Texto mensagem={estudio.nome} />
         </a>
       ))}
-    </nav>
+    </nav></AtributosTraduzidos>
   );
 }

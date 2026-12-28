@@ -87,7 +87,7 @@ export default function ChaveDoPedido({ pedido }: { pedido: string }) {
     );
   }
 
-  if (erro) return <p className="notice notice--warning">{erro}</p>;
+  if (erro) return <p className="notice notice--warning"><Texto mensagem={erro} /></p>;
 
   if (!dados) {
     return (

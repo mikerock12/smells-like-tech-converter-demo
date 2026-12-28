@@ -262,7 +262,8 @@ public sealed partial class BatchPage : Page
         EmptyCard.Visibility = total == 0 ? Visibility.Visible : Visibility.Collapsed;
         ClearButton.IsEnabled = total > 0;
         ConvertButton.IsEnabled = convertiveis > 0;
-        ConvertButtonText.Text = convertiveis > 0 ? $"CONVERTER TUDO ({convertiveis})" : "CONVERTER TUDO";
+        var acao = Linguagem.T("CONVERTER TUDO");
+        ConvertButtonText.Text = convertiveis > 0 ? $"{acao} ({convertiveis})" : acao;
 
         SummaryText.Text = total == 0
             ? "Arraste os arquivos aqui. Eles são agrupados por tipo, e cada grupo escolhe o que fazer."
@@ -353,7 +354,7 @@ public sealed partial class BatchPage : Page
         if (falhas.Count > 0)
         {
             ShowStatus(
-                $"{enfileirados} na fila. Não entraram: {string.Join("; ", falhas)}",
+                Linguagem.T("{0} na fila. Não entraram: {1}", enfileirados, string.Join("; ", falhas)),
                 InfoBarSeverity.Warning);
             return;
         }
@@ -361,7 +362,7 @@ public sealed partial class BatchPage : Page
         files.Clear();
         places.Clear();
         Rebuild();
-        ShowStatus($"{enfileirados} arquivo(s) entraram na fila.", InfoBarSeverity.Success);
+        ShowStatus(Linguagem.T("{0} arquivo(s) entraram na fila.", enfileirados), InfoBarSeverity.Success);
 
         if (App.MainWindow is MainWindow main)
         {
@@ -372,7 +373,7 @@ public sealed partial class BatchPage : Page
     private void ShowStatus(string message, InfoBarSeverity severity)
     {
         StatusBar.Severity = severity;
-        StatusBar.Message = message;
+        StatusBar.Message = Linguagem.Andamento(message);
         StatusBar.IsOpen = true;
     }
 }

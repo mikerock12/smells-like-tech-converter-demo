@@ -1,6 +1,6 @@
 "use client";
 
-import { Texto, AtributosTraduzidos } from "@/app/IdiomaDoSite";
+import { useTexto, Texto, AtributosTraduzidos } from "@/app/IdiomaDoSite";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent, type DragEvent } from "react";
 
@@ -500,10 +500,10 @@ export default function Oficina({
           <p className="converter__eyebrow">{(inicial ? <Texto mensagem={inicial.titulo} /> : <Texto mensagem={"A oficina"} />)}</p>
           <span className={`plano-selo plano-selo--${plano}`}>{(pro ? <Texto mensagem={"Pro"} /> : <Texto mensagem={"plano grátis"} />)}</span>
         </div>
-        <h1>{titulo ?? (inicial ? tituloInicial(inicial, formatoInicial) : "Converta e edite qualquer arquivo sem enviar nada para lugar nenhum")}</h1>
+        <h1><TituloDaOficina titulo={titulo} inicial={inicial} formato={formatoInicial} /></h1>
         {privacidade ? (
           <p className="converter__privacidade">
-            <span aria-hidden="true">●</span> {privacidade}
+            <span aria-hidden="true">●</span> <Texto mensagem={privacidade} />
           </p>
         ) : (
           <p className="converter__lead"><Texto mensagem={"Solte o arquivo, escolha o que fazer, baixe. Tudo acontece dentro do seu navegador, no seu computador. Sem upload, sem cadastro, sem marca d'água. "} /><strong><Texto mensagem={"Depois da preparação, pode desligar a internet e continuar convertendo."} /></strong>{" "}<AtributosTraduzidos atributos={["aria-label"]}><a href="#nota-offline" aria-label="Condições do uso sem internet">*</a></AtributosTraduzidos>
@@ -551,7 +551,7 @@ export default function Oficina({
 
       <ConviteDoApp />
 
-      {aviso && <p className="notice notice--warning">{aviso}</p>}
+      {aviso && <p className="notice notice--warning"><Texto mensagem={aviso} /></p>}
 
       <div className={grupos.length && (jobs.length || trabalhosDoPlugin.length) ? "oficina-paineis oficina-paineis--com-fila" : "oficina-paineis"}>
       <div className="oficina-paineis__grupos">{grupos.map((grupo) => (
@@ -624,9 +624,19 @@ function escolherFerramenta(tipo: TipoDeMidia, inicial: Ferramenta | null, forma
   return candidatas.find((item) => item.navegador && !item.formatosDeEntrada) ?? candidatas.find((item) => item.navegador) ?? candidatas[0];
 }
 
-function tituloInicial(ferramenta: Ferramenta, formato: FormatId | null): string {
-  if (formato) {
-    return `${ferramenta.titulo}: sai em ${getFormat(formato)?.label ?? formato.toUpperCase()}, sem enviar nada`;
+function TituloDaOficina({ titulo, inicial, formato }: {
+  titulo?: string | null; inicial?: Ferramenta | null; formato: FormatId | null;
+}) {
+  const t = useTexto();
+  if (titulo != null) {
+    const par = /^Converter (JPEG XL|[A-Z0-9.+-]+) para (JPEG XL|Markdown|Word|[A-Z0-9.+-]+) sem enviar arquivo$/.exec(titulo);
+    if (par) return t("Converter {0} para {1} sem enviar arquivo", par[1], par[2]);
+    const sufixo = " sem enviar arquivo";
+    if (titulo.endsWith(sufixo)) return t("{0} sem enviar arquivo", t(titulo.slice(0, -sufixo.length)));
+    return t(titulo);
   }
-  return `${ferramenta.titulo}, sem enviar nada para lugar nenhum`;
+  if (!inicial) return t("Converta e edite qualquer arquivo sem enviar nada para lugar nenhum");
+  return formato
+    ? t("{0}: sai em {1}, sem enviar nada", t(inicial.titulo), getFormat(formato)?.label ?? formato.toUpperCase())
+    : t("{0}, sem enviar nada para lugar nenhum", t(inicial.titulo));
 }

@@ -168,22 +168,22 @@ class ServicoDeCloudSync : Service() {
         val temBytes = p != null && p.totalBytes > 0L
         val pctInt = if (p != null && (temBytes || p.percent > 0f)) p.percent.toInt().coerceIn(0, 100) else 0
         val titulo = if (p != null && (temBytes || p.percent > 0f)) {
-            "${p.phase} — $pctInt%"
+            "${traduz(p.phase)} — $pctInt%"
         } else {
-            p?.phase ?: tituloBase
+            traduz(p?.phase ?: tituloBase)
         }
         val texto = if (p != null && temBytes) {
             val vel = p.bytesPerSecond?.takeIf { it > 0.0 }?.let { " · ${formatarBytes(it.toLong())}/s" } ?: ""
             val eta = formatarEta(p.etaSeconds)
-            val prefix = if (p.detail.isNotBlank()) "${p.detail} · " else ""
+            val prefix = if (p.detail.isNotBlank()) "${traduz(p.detail)} · " else ""
             "$prefix${formatarBytes(p.bytesTransferred)} / ${formatarBytes(p.totalBytes)}$vel · $eta"
         } else {
-            p?.detail?.ifBlank { traduz("Executando em segundo plano…") } ?: traduz("Executando em segundo plano…")
+            p?.detail?.let { traduz(it) }?.ifBlank { traduz("Executando em segundo plano…") } ?: traduz("Executando em segundo plano…")
         }
 
         return NotificationCompat.Builder(this, CANAL_PROGRESSO)
             .setSmallIcon(R.drawable.ic_conversao)
-            .setContentTitle(titulo)
+            .setContentTitle(traduz(titulo))
             .setSubText(traduz("SLT Cloud · em segundo plano"))
             .setContentText(texto)
             .setStyle(NotificationCompat.BigTextStyle().bigText(texto))
@@ -206,9 +206,9 @@ class ServicoDeCloudSync : Service() {
         val abrir = PendingIntent.getActivity(this, 12, abrirIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notif = NotificationCompat.Builder(this, CANAL_CONCLUSAO)
             .setSmallIcon(R.drawable.ic_conversao)
-            .setContentTitle(titulo)
-            .setContentText(mensagem)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(mensagem))
+            .setContentTitle(traduz(titulo))
+            .setContentText(traduz(mensagem))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(traduz(mensagem)))
             .setContentIntent(abrir)
             .setAutoCancel(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)

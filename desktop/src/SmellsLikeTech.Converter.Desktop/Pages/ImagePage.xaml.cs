@@ -109,7 +109,7 @@ public sealed partial class ImagePage : Page
         MakeupList.ItemsSource = ImageRetouch.Makeups.Select(m => m.Rotulo).ToArray();
         foreach (var (key, label, min, max, step) in Adjustments)
         {
-            var s = new Slider { Header = label, Minimum = min, Maximum = max, StepFrequency = step };
+            var s = new Slider { Header = Linguagem.T(label), Minimum = min, Maximum = max, StepFrequency = step };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(s, label);
             Controls.SliderValue.InHeader(s);
             adjust[key] = s;
@@ -198,7 +198,7 @@ public sealed partial class ImagePage : Page
         Toolbar.IsEnabled = Inspector.IsEnabled = CompositionGroup.IsEnabled = false;
         Status.Text = Linguagem.T("Processando…");
         try { await action(); if (Status.Text == Linguagem.T("Processando…")) Status.Text = ""; }
-        catch (Exception e) { Status.Text = e.Message; }
+        catch (Exception e) { Status.Text = Linguagem.Andamento(e.Message); }
         finally
         {
             busy = false;
@@ -722,7 +722,7 @@ public sealed partial class ImagePage : Page
     private async void ExportClick(object sender, RoutedEventArgs e) => await Write(false);
     private Task Write(bool editable) => Work(async () =>
     {
-        if (!editable && !LicenseGate.CanConvert(out var message)) { Status.Text = message; return; }
+        if (!editable && !LicenseGate.CanConvert(out var message)) { Status.Text = Linguagem.Andamento(message); return; }
         var format = (string)Format.SelectedItem;
         var ext = editable ? "sltimage" : format.ToLowerInvariant();
         var enlarge = !editable && EnlargeExport.IsChecked == true;
@@ -750,7 +750,7 @@ public sealed partial class ImagePage : Page
                 }, upscaler));
             });
             File.Move(temp, path, true);
-            Status.Text = "Salvo em " + path;
+            Status.Text = Linguagem.T("Salvo em ") + path;
             if (!editable)
             {
                 lastExportedImagePath = path;

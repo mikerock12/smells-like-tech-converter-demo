@@ -435,7 +435,7 @@ public sealed partial class StudioPage
         catch (ConversionException exception)
         {
             TryDeleteFolder(pasta);
-            ShowStatus($"Não deu para montar a prévia: {exception.Message}", InfoBarSeverity.Warning);
+            ShowStatus(Linguagem.T("Não deu para montar a prévia: {0}", Linguagem.Andamento(exception.Message)), InfoBarSeverity.Warning);
             return false;
         }
         finally

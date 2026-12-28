@@ -1,6 +1,7 @@
 package br.com.smellsliketech.converter.ui
 
 import br.com.smellsliketech.converter.traduz
+import br.com.smellsliketech.converter.traduzNumerada
 
 import br.com.smellsliketech.converter.conversao.Repeticoes
 import android.content.ComponentName
@@ -154,7 +155,7 @@ fun TelaDoEstudio(
                 onDismissRequest = { modelo.erro = null },
                 confirmButton = { TextButton(onClick = { modelo.erro = null }) { Text(traduz("Ok")) } },
                 title = { Text(traduz("Não deu certo")) },
-                text = { Text(traduz(mensagem)) },
+                text = { Text(traduzNumerada(mensagem)) },
             )
         }
         if (confirmarSaida) AlertDialog(
@@ -246,8 +247,8 @@ private fun CartaoDoPreset(preset: Preset, selecionado: Boolean, escolher: () ->
                     .clip(RoundedCornerShape(3.dp)).background(if (selecionado) Cores.laranja else Cores.textoApagado),
             )
             Column {
-                Text(preset.nome, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                val limite = preset.duracaoMaxima?.let { " · até ${Estudio.duracaoLegivel(it)}" } ?: ""
+                Text(traduz(preset.nome), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                val limite = preset.duracaoMaxima?.let { " · " + traduz("até {0}", Estudio.duracaoLegivel(it)) } ?: ""
                 Text("${preset.largura}×${preset.altura}$limite", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -269,7 +270,7 @@ private fun EscolhaDaSaida(atual: String?, escolher: (String) -> Unit) {
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("${saida.titulo} · ${saida.extensao.uppercase(Locale.ROOT)}", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${traduz(saida.titulo)} · ${saida.extensao.uppercase(Locale.ROOT)}", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     Text(traduz(saida.descricao), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -303,7 +304,7 @@ private fun Editor(modelo: EstudioViewModel, podeExportar: Boolean, abrirLicenca
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AcaoDoEditor(AcaoEditor.CANCELAR, "Fechar ou salvar o projeto") { voltar() }
                 Column(Modifier.weight(1f).clickable { modelo.etapa = EstudioViewModel.Etapa.DESTINO }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (preset == null || preset.id == "personalizado") "Personalizado" else preset.titulo, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text(if (preset == null || preset.id == "personalizado") traduz("Personalizado") else preset.titulo.replace(preset.nome, traduz(preset.nome)), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                     Text(traduz("{0}×{1} · trocar", (projeto.largura).toString(), (projeto.altura).toString()), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 AcaoDoEditor(AcaoEditor.ADICIONAR, "Começar novo projeto") { confirmarNovo = true }
@@ -465,7 +466,7 @@ private fun Previa(modelo: EstudioViewModel, projeto: Projeto, altura: Dp, secao
                 BotaoDoPlayer("−5s", "Voltar 5 segundos") { modelo.pular(modelo.instante - 5) }
                 BotaoDoPlayer("◀|", "Quadro anterior") { modelo.quadro(-1) }
                 Button({ modelo.tocarOuPausar() }, contentPadding = PaddingValues(horizontal = 12.dp),
-                    modifier = Modifier.defaultMinSize(minWidth = 1.dp, minHeight = 36.dp)) { Text(if (modelo.tocandoPrevia) "❚❚ Pausar" else "▶ Tocar", fontSize = 14.sp) }
+                    modifier = Modifier.defaultMinSize(minWidth = 1.dp, minHeight = 36.dp)) { Text(if (modelo.tocandoPrevia) traduz("❚❚ Pausar") else traduz("▶ Tocar"), fontSize = 14.sp) }
                 BotaoDoPlayer("|▶", "Próximo quadro") { modelo.quadro(1) }
                 BotaoDoPlayer("+5s", "Avançar 5 segundos") { modelo.pular(modelo.instante + 5) }
                 BotaoDoPlayer("⏭", "Ir para o fim") { modelo.pular(total - 1 / fps) }
@@ -753,7 +754,7 @@ private fun PainelDeExportar(modelo: EstudioViewModel, projeto: Projeto, podeExp
             Text(traduz("Repetições"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Repeticoes.TODAS.forEach { vezes ->
-                    FilterChip(selected = projeto.repeticoes == vezes, onClick = { modelo.mudarProjeto { it.copy(repeticoes = vezes) } }, label = { Text(Repeticoes.rotulo(vezes), fontSize = 12.sp) })
+                    FilterChip(selected = projeto.repeticoes == vezes, onClick = { modelo.mudarProjeto { it.copy(repeticoes = vezes) } }, label = { Text(traduzNumerada(Repeticoes.rotulo(vezes)), fontSize = 12.sp) })
                 }
             }
         }
@@ -769,8 +770,8 @@ private fun PainelDeExportar(modelo: EstudioViewModel, projeto: Projeto, podeExp
                     fontSize = 12.sp, color = if (modelo.qualidade == q.id) Cores.amarelo else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        problemas.forEach { Text(traduz("• $it"), fontSize = 13.sp, color = Cores.amarelo) }
-        avisos.forEach { Text(traduz("• $it"), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        problemas.forEach { Text("• ${traduzNumerada(it)}", fontSize = 13.sp, color = Cores.amarelo) }
+        avisos.forEach { Text("• ${traduzNumerada(it)}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         val pronto = problemas.isEmpty() && (projeto.saida != "texto" || escolhido != null)
         Button(
             onClick = { if (podeExportar) modelo.exportar(escolhido ?: "small") else abrirLicenca() },
@@ -893,7 +894,7 @@ private fun DublagemEmAndamento(modelo: EstudioViewModel) {
     br.com.smellsliketech.converter.dublagem.DublagensDosEstudios.de("video")?.let { t -> Painel { AndamentoDaDublagem(t) } }
     modelo.avisoDaDublagem?.let { aviso ->
         Painel {
-            Text(traduz(aviso), fontSize = 13.sp)
+            Text(traduzNumerada(aviso), fontSize = 13.sp)
             TextButton({ modelo.avisoDaDublagem = null }) { Text(traduz("Ok")) }
         }
     }

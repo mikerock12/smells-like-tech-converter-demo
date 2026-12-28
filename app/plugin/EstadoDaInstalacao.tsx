@@ -102,7 +102,7 @@ export default function EstadoDaInstalacao() {
           </label>
           <button type="submit" className="button" disabled={procurando || codigo.trim().length !== 32}><Texto mensagem={"Vincular navegador"} /></button>
         </form>
-        {aviso && <p role="status">{aviso}</p>}
+        {aviso && <p role="status"><Texto mensagem={aviso} /></p>}
       </aside>
     );
   }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Texto, AtributosTraduzidos } from "@/app/IdiomaDoSite";
+import { Texto, AtributosTraduzidos, useTexto } from "@/app/IdiomaDoSite";
 import { useMemo, useState } from "react";
 
 import { lugarNaSaida } from "@/packages/converter-core/volume-igual.mjs";
@@ -67,6 +67,7 @@ export default function GrupoDeArquivos({
   onConverter: () => void;
   onFechar: () => void;
 }) {
+  const t = useTexto();
   const formatos = useMemo(() => grupo.itens.map((item) => item.formato ?? null), [grupo.itens]);
   const ferramentas = useMemo(() => ordenar(ferramentasPara(grupo.tipo, formatos)), [grupo.tipo, formatos]);
   const ferramenta = ferramentas.find((item) => item.id === grupo.ferramenta) ?? ferramentas[0];
@@ -94,7 +95,7 @@ export default function GrupoDeArquivos({
   const comPrevia = temCorte && amostra && (grupo.tipo === "video" || grupo.tipo === "audio") ? amostra : null;
 
   return (
-    <section className={`grupo grupo--${grupo.tipo}`} aria-label={`${tipo.plural}`}>
+    <section className={`grupo grupo--${grupo.tipo}`} aria-label={t(tipo.plural)}>
       <header className="grupo__topo">
         <div>
           <p className="grupo__tipo">
@@ -102,7 +103,7 @@ export default function GrupoDeArquivos({
             <small> · {formatBytes(total)}</small>
           </p>
         </div>
-        <button type="button" className="button button--ghost" onClick={onFechar} aria-label={`Remover ${tipo.plural}`}><Texto mensagem={"Remover todos"} /></button>
+        <button type="button" className="button button--ghost" onClick={onFechar} aria-label={t("Remover {0}", t(tipo.plural))}><Texto mensagem={"Remover todos"} /></button>
       </header>
 
       <ul className="grupo__itens">
@@ -125,7 +126,7 @@ export default function GrupoDeArquivos({
                 </button></AtributosTraduzidos>
               </span>
             )}
-            <button type="button" className="grupo__tirar" onClick={() => onRemoveItem(item.id)} aria-label={`Tirar ${item.nome}`}>
+            <button type="button" className="grupo__tirar" onClick={() => onRemoveItem(item.id)} aria-label={t("Tirar {0}", item.nome)}>
               ×
             </button>
           </li>

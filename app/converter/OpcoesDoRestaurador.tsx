@@ -35,7 +35,7 @@ function ModeloApollo({ disabled }: { disabled: boolean }) {
       {andamento !== null ? <span className="estudio__dica"><Texto mensagem={"Baixando… "} />{Math.round(andamento * 100)}%</span>
         : baixado ? <button type="button" className="button button--ghost" disabled={disabled} onClick={() => void mudar(true)}><Texto mensagem={"Excluir modelo"} /></button>
           : <button type="button" className="button button--ghost" disabled={disabled || baixado === null} onClick={() => void mudar(false)}><Texto mensagem={"Baixar agora"} /></button>}
-      {erro && <span className="notice notice--warning">{erro}</span>}
+      {erro && <span className="notice notice--warning"><Texto mensagem={erro} /></span>}
     </div>
   );
 }
@@ -136,7 +136,7 @@ export default function OpcoesDoRestaurador({ opcoes, onChange, disabled, arquiv
           <button type="button" className="button button--ghost" disabled={disabled || analisando} onClick={() => void analisar()}>{(analisando ? <Texto mensagem={"Analisando…"} /> : <Texto mensagem={"Analisar qualidade"} />)}</button>
         </div>
       )}
-      {erro && <p className="notice notice--warning">{erro}</p>}
+      {erro && <p className="notice notice--warning"><Texto mensagem={erro} /></p>}
       {analise && (
         <div className="notice" role="status">
           <p><strong><Texto mensagem={"Diagnóstico:"} /></strong> <Texto mensagem={analise.texto} /></p>

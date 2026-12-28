@@ -1,5 +1,6 @@
 package br.com.smellsliketech.converter.ui
 
+import br.com.smellsliketech.converter.traduzNumerada
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -89,9 +90,9 @@ internal fun AjustesDasFaixas(video: Boolean, opcoes: Opcoes, mudar: (Opcoes) ->
     var verEfeitos by rememberSaveable { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Experimental: a separação por IA nunca é perfeita e pode levar vários minutos (o RoFormer, bem mais). Continua com a tela apagada ou em outro app, com o andamento na notificação.",
+        Text(traduz("Experimental: a separação por IA nunca é perfeita e pode levar vários minutos (o RoFormer, bem mais). Continua com a tela apagada ou em outro app, com o andamento na notificação."),
             color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-        Text("Modelo de separação", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+        Text(traduz("Modelo de separação"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PacoteDeFaixas.MODELOS.filter { it.modo != RoFormer.ROCK ||
                 (!video || it.id == RoFormer.ROCK) && RoFormer.disponivel && ("guitarra_base" !in it.faixas || guitarraLocal) }.forEach { m ->
@@ -120,28 +121,28 @@ internal fun AjustesDasFaixas(video: Boolean, opcoes: Opcoes, mudar: (Opcoes) ->
         TratamentoDasFaixas(pedido.modelo, pedido.tratamento) { t -> gravar(pedido.copy(tratamento = t)) }
 
         if (video) {
-            Text("O que fica no áudio do vídeo", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+            Text(traduz("O que fica no áudio do vídeo"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("resto" to "Tirar a voz, manter o resto", "voz" to "Manter só a voz").forEach { (id, rotulo) ->
                     FilterChip(selected = (pedido.manter ?: "resto") == id, onClick = { gravar(pedido.copy(manter = id, grupos = listOf(PacoteDeFaixas.grupoDoVideo(pedido.modelo, id)))) },
-                        label = { Text(rotulo, fontSize = 12.sp) })
+                        label = { Text(traduzNumerada(rotulo), fontSize = 12.sp) })
                 }
             }
         } else {
-            Text("Começar de uma combinação pronta", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+            Text(traduz("Começar de uma combinação pronta"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PacoteDeFaixas.combinacoes(pedido.modelo).forEach { c ->
-                    FilterChip(selected = c.grupos == grupos, onClick = { gravarGrupos(c.grupos) }, label = { Text(c.rotulo, fontSize = 12.sp) })
+                    FilterChip(selected = c.grupos == grupos, onClick = { gravarGrupos(c.grupos) }, label = { Text(traduzNumerada(c.rotulo), fontSize = 12.sp) })
                 }
             }
-            Text("Arquivos dentro do .zip (${grupos.size})", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            Text(traduz("Arquivos dentro do .zip ({0})", grupos.size), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
             grupos.forEachIndexed { i, g ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(g.nome, { nome -> gravarGrupos(grupos.mapIndexed { k, x -> if (k == i) x.copy(nome = nome.take(60)) else x }) },
-                                label = { Text("Arquivo ${i + 1}") }, singleLine = true, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { gravarGrupos(grupos.filterIndexed { k, _ -> k != i }) }, enabled = grupos.size > 1) { Text("Tirar") }
+                                label = { Text(traduz("Arquivo {0}", i + 1)) }, singleLine = true, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { gravarGrupos(grupos.filterIndexed { k, _ -> k != i }) }, enabled = grupos.size > 1) { Text(traduz("Tirar")) }
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             modelo.faixas.forEach { f ->
@@ -149,28 +150,28 @@ internal fun AjustesDasFaixas(video: Boolean, opcoes: Opcoes, mudar: (Opcoes) ->
                                     val faixas = if (f in g.faixas) g.faixas - f else modelo.faixas.filter { it == f || it in g.faixas }
                                     val automatico = g.nome == PacoteDeFaixas.nomeDoGrupo(g.faixas, modelo)
                                     gravarGrupos(grupos.mapIndexed { k, x -> if (k == i) GrupoDoPacote(if (automatico) PacoteDeFaixas.nomeDoGrupo(faixas, modelo) else x.nome, faixas) else x })
-                                }, label = { Text(PacoteDeFaixas.rotulo(f), fontSize = 12.sp) })
+                                }, label = { Text(traduzNumerada(PacoteDeFaixas.rotulo(f)), fontSize = 12.sp) })
                             }
                         }
                     }
                 }
             }
-            OutlinedButton(onClick = { gravarGrupos(grupos + GrupoDoPacote("Arquivo ${grupos.size + 1}", emptyList())) }, enabled = grupos.size < PacoteDeFaixas.MAXIMO_DE_ARQUIVOS) { Text("+ Arquivo") }
-            PacoteDeFaixas.problemas(pedido.modelo, grupos).forEach { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+            OutlinedButton(onClick = { gravarGrupos(grupos + GrupoDoPacote("Arquivo ${grupos.size + 1}", emptyList())) }, enabled = grupos.size < PacoteDeFaixas.MAXIMO_DE_ARQUIVOS) { Text(traduz("+ Arquivo")) }
+            PacoteDeFaixas.problemas(pedido.modelo, grupos).forEach { Text(traduzNumerada(it), color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
             val formatos = MasterDaMusica.FORMATOS.filter { it.id in setOf("wav-24", "wav-16", "flac", "mp3", "aac", "opus") }
-            Text("Formato dos arquivos", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+            Text(traduz("Formato dos arquivos"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                formatos.forEach { f -> FilterChip(selected = f.id == pedido.formato, onClick = { gravar(pedido.copy(formato = f.id)) }, label = { Text(f.rotulo, fontSize = 12.sp) }) }
+                formatos.forEach { f -> FilterChip(selected = f.id == pedido.formato, onClick = { gravar(pedido.copy(formato = f.id)) }, label = { Text(traduzNumerada(f.rotulo), fontSize = 12.sp) }) }
             }
         }
 
-        Text("Volume final", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+        Text(traduz("Volume final"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MasterDaMusica.PRESETS.forEach { p -> FilterChip(selected = p.id == pedido.master, onClick = { gravar(pedido.copy(master = p.id)) }, label = { Text(p.rotulo, fontSize = 12.sp) }) }
+            MasterDaMusica.PRESETS.forEach { p -> FilterChip(selected = p.id == pedido.master, onClick = { gravar(pedido.copy(master = p.id)) }, label = { Text(traduzNumerada(p.rotulo), fontSize = 12.sp) }) }
         }
 
         OutlinedButton(onClick = { verEfeitos = !verEfeitos }, Modifier.fillMaxWidth()) {
-            Text(if (video) "Efeitos e equalização no áudio que fica" else "Efeitos e equalização de cada faixa")
+            Text(if (video) traduz("Efeitos e equalização no áudio que fica") else traduz("Efeitos e equalização de cada faixa"))
         }
         if (verEfeitos) {
             Dica(if (video) "Escolha Master para mexer no áudio inteiro que fica no vídeo, ou uma faixa para mexer só nela."
@@ -190,12 +191,12 @@ internal fun AjustesDasFaixas(video: Boolean, opcoes: Opcoes, mudar: (Opcoes) ->
 private fun TratamentoDasFaixas(modelo: String, t: br.com.smellsliketech.converter.musica.TratamentoDoPacote,
                                 mudar: (br.com.smellsliketech.converter.musica.TratamentoDoPacote) -> Unit) {
     val contexto = androidx.compose.ui.platform.LocalContext.current
-    Text("Qualidade das faixas (como no estúdio musical)", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = 13.sp)
+    Text(traduz("Qualidade das faixas (como no estúdio musical)"), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = 13.sp)
     @Composable
     fun Chave(texto: String, dica: String, ligado: Boolean, habilitado: Boolean = true, aoMudar: (Boolean) -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(texto, fontSize = 13.sp)
+                Text(traduz(texto), fontSize = 13.sp)
                 Dica(dica)
             }
             androidx.compose.material3.Switch(checked = ligado && habilitado, onCheckedChange = aoMudar, enabled = habilitado)
@@ -205,7 +206,7 @@ private fun TratamentoDasFaixas(modelo: String, t: br.com.smellsliketech.convert
     Chave("Refinar agudos (experimental)", if (roformer) "Refaz os agudos de cada faixa pela energia de todas: menos pratos e chiado vazando na voz." else "Divide a oitava de cima pela energia da mistura.",
         t.refinarAgudos, !roformer || br.com.smellsliketech.converter.musica.NucleoNativo.temRefinoDeAgudos) { mudar(t.copy(refinarAgudos = it)) }
     Chave("Reduzir ruído", "Em cada faixa separada: chiado e ruído constante que a separação deixa.", t.reduzirRuido) { mudar(t.copy(reduzirRuido = it)) }
-    Text("Restauração por instrumento (${t.restauracao}%)", fontSize = 13.sp)
+    Text(traduz("Restauração por instrumento ({0}%)", t.restauracao), fontSize = 13.sp)
     androidx.compose.material3.Slider(t.restauracao.toFloat(), { mudar(t.copy(restauracao = it.toInt())) }, valueRange = 0f..100f, steps = 19,
         enabled = br.com.smellsliketech.converter.musica.NucleoNativo.disponivel)
     // A aceleração do Android é o NNAPI (só o Spleeter, float32); o RoFormer INT8 roda nos núcleos rápidos.
@@ -227,7 +228,7 @@ internal fun AceleradorDoAparelho() {
     var ligado by remember { mutableStateOf(br.com.smellsliketech.converter.conversao.Processadores.aceleradorLigado(contexto)) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Usar o acelerador de IA do celular (experimental)", fontSize = 13.sp)
+            Text(traduz("Usar o acelerador de IA do celular (experimental)"), fontSize = 13.sp)
             Dica("Snapdragon, MediaTek e outros, pelo NNAPI do Android, sem perder precisão. Se o celular não aceitar, separa na CPU como sempre.")
         }
         androidx.compose.material3.Switch(checked = ligado, onCheckedChange = {

@@ -485,7 +485,7 @@ export function PainelDeSeparacao({ projeto, canaisDe, mudar, carregarMidia }: {
             <button type="button" className="button button--ghost" onClick={() => { descarga.current?.abort(); separador.current?.cancelar(); cancelarNoPlugin.current?.(); }}><Texto mensagem={"Cancelar"} /></button>
           </div>
         )}
-        {mensagem && <p className="musica__aviso" role="status">{mensagem}</p>}
+        {mensagem && <p className="musica__aviso" role="status"><Texto mensagem={mensagem} /></p>}
         <p className="estudio__dica">{(roformer ? <Texto mensagem={"Pode haver vazamento entre as faixas separadas. A faixa original fica no projeto para comparação."} /> : AVISO_DA_SEPARACAO)}</p>
         <p className="estudio__dica"><Texto mensagem={"Os pesos têm licença MIT. O áudio é processado neste aparelho."} /></p>
         <p className="estudio__dica"><Texto mensagem={"Separar músicas de outras pessoas não muda os direitos autorais delas: use em gravações suas ou que você tem direito de usar."} /></p>
@@ -553,7 +553,7 @@ export function PainelDeExportacao({ projeto, fontes, faixaSelecionada }: { proj
           {andamento && <button type="button" className="button button--ghost" onClick={() => { cancelado.current = true; }}><Texto mensagem={"Cancelar"} /></button>}
         </div>
         {andamento && <div className="estudio__andamento" aria-live="polite"><span><Texto mensagem={andamento.etapa} /> · <Andamento mensagem={andamento.texto} /></span><progress max={1} value={andamento.fracao} /></div>}
-        {erro && <p className="estudio__erro" role="alert">{erro}</p>}
+        {erro && <p className="estudio__erro" role="alert"><Texto mensagem={erro} /></p>}
         <p className="estudio__dica"><Texto mensagem={"WAV de 16 e 24 bits leva dither; o float32 não. Nenhum alvo de volume é imposto: escolha o master pela finalidade e confira a medida."} /></p>
       </section>
       {resultados.length > 0 && (

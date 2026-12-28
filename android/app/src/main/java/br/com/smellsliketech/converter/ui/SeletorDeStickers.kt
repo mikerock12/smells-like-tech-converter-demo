@@ -1,5 +1,6 @@
 package br.com.smellsliketech.converter.ui
 
+import br.com.smellsliketech.converter.traduzNumerada
 import br.com.smellsliketech.converter.traduz
 
 import android.graphics.drawable.Animatable
@@ -65,19 +66,19 @@ fun SeletorDeStickers(secao: String, fechar: () -> Unit, adicionar: (File) -> Un
         Surface(Modifier.fillMaxSize().safeDrawingPadding()) {
             Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(!animado, { animado = false }, label = { Text("Stickers") })
-                    FilterChip(animado, { animado = true }, label = { Text("GIF stickers") })
+                    FilterChip(!animado, { animado = false }, label = { Text(traduz("Stickers")) })
+                    FilterChip(animado, { animado = true }, label = { Text(traduz("GIF stickers")) })
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = fechar, enabled = !importando) { Text("Fechar") }
+                    TextButton(onClick = fechar, enabled = !importando) { Text(traduz("Fechar")) }
                 }
                 OutlinedTextField(consulta, { consulta = it.take(50); pagina = 0 }, singleLine = true,
-                    label = { Text("Procurar stickers") }, modifier = Modifier.fillMaxWidth(), enabled = !importando)
+                    label = { Text(traduz("Procurar stickers")) }, modifier = Modifier.fillMaxWidth(), enabled = !importando)
                 resultado?.let { atual ->
                     Text(if (atual.fonte == "giphy") "Powered by GIPHY" else "Google Noto · CC BY 4.0")
-                    atual.aviso?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                    if (atual.itens.isEmpty() && !buscando) Text("Nenhum sticker encontrado. Tente outro termo.")
+                    atual.aviso?.let { Text(traduzNumerada(it), style = MaterialTheme.typography.bodySmall) }
+                    if (atual.itens.isEmpty() && !buscando) Text(traduz("Nenhum sticker encontrado. Tente outro termo."))
                 }
-                erro?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                erro?.let { Text(traduzNumerada(it), color = MaterialTheme.colorScheme.error) }
                 if (buscando || importando) LinearProgressIndicator(Modifier.fillMaxWidth())
                 LazyVerticalGrid(GridCells.Adaptive(100.dp), Modifier.weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

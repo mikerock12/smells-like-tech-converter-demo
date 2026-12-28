@@ -100,7 +100,7 @@ export default function ResultadoFinal({ resultado, preset, abrirPasta, fechar }
         {compartilhavel && rede && <small><Texto mensagem={"Escolha o "} />{rede}<Texto mensagem={" na lista do seu aparelho, que já aparece em primeiro; para outras redes, continue na mesma lista ou baixe o arquivo."} /></small>}
         {compartilhavel && !rede && <small><Texto mensagem={"A lista do seu aparelho oferece todas as redes e apps instalados."} /></small>}
         {!compartilhavel && <small><Texto mensagem={"Baixe o arquivo e envie pelo app da rede"} />{rede ? ` (${rede})` : ""}<Texto mensagem={" que preferir."} /></small>}
-        {erro && <p className="estudio__erro" role="alert">{erro}</p>}
+        {erro && <p className="estudio__erro" role="alert"><Texto mensagem={erro} /></p>}
         <a className="button" href={LOJA} target="_blank" rel="noreferrer"><Texto mensagem={"Avaliar na Google Play"} /></a>
         <hr className="estudio__divisor" />
         <strong><Texto mensagem={"Conte como foi"} /></strong>

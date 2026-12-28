@@ -1,5 +1,4 @@
 import indice from "@/packages/converter-core/idiomas/indice.json";
-import textosDoPlayer from "@/packages/converter-core/idiomas/player.json";
 
 export type Idioma = { id: string; nome: string; rtl: boolean; bytes?: number; sha256?: string };
 export type Mensagens = Record<string, string>;
@@ -22,7 +21,9 @@ export async function validarPacote(idioma: Idioma, bytes: ArrayBuffer): Promise
   if (dados.versao !== indice.versao || dados.idioma !== idioma.id || !dados.mensagens || Array.isArray(dados.mensagens)) {
     throw new Error("Pacote de idioma incompatível.");
   }
-  const adicionais = (textosDoPlayer as Record<string, Mensagens>)[idioma.id];
+  // Os cinco idiomas somam mais de 2 MB: só baixa quem escolhe um deles, nunca quem fica em português.
+  const { default: revisados } = await import("@/packages/converter-core/idiomas/player.json");
+  const adicionais = (revisados as Record<string, Mensagens>)[idioma.id];
   // Os textos do app são revisados depois do pacote distribuído, então valem sobre ele.
   return { ...dados.mensagens, ...adicionais } as Mensagens;
 }

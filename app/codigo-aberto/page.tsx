@@ -74,7 +74,7 @@ function Lista({ itens }: { itens: Componente[] }) {
               {item.nome}
             </a>
           </strong>{" "}
-          — {item.uso}. <em>{item.licenca}</em>
+          — <Texto mensagem={item.uso} />. <em>{item.licenca}</em>
         </li>
       ))}
     </ul>

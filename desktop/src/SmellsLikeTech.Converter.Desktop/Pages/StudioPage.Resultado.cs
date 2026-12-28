@@ -179,7 +179,7 @@ public sealed partial class StudioPage
                 created = true;
                 StudioArchive.Save(original, stream);
             });
-            ShowStatus($"Projeto salvo com as mídias em {file}", InfoBarSeverity.Success);
+            ShowStatus(Linguagem.T("Projeto salvo com as mídias em {0}", file), InfoBarSeverity.Success);
             return true;
         }
         catch (Exception exception)
@@ -234,7 +234,7 @@ public sealed partial class StudioPage
             {
                 avisado = true;
                 HideExportProgress(id);
-                ShowStatus($"A exportação falhou: {item.Snapshot.ErrorMessage ?? item.Snapshot.ErrorCode}", InfoBarSeverity.Error);
+                ShowStatus(Linguagem.T("A exportação falhou: {0}", item.Snapshot.ErrorMessage ?? item.Snapshot.ErrorCode), InfoBarSeverity.Error);
             }
             else if (item.Snapshot.Status == JobStatus.Cancelled)
             {

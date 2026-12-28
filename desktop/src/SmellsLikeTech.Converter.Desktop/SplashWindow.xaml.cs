@@ -72,7 +72,7 @@ public sealed partial class SplashWindow : Window
 
         var progress = new Progress<StartupStage>(stage =>
         {
-            StageText.Text = stage.Message;
+            StageText.Text = Linguagem.Andamento(stage.Message);
             AnimateProgress(stage.Progress * 100);
         });
 

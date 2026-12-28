@@ -234,7 +234,7 @@ internal fun PainelDeLegendas(fonte: Fonte, sessao: SessaoDeLegendas, acoes: Aco
                             else -> "editada"
                         }
                         exportar.launch("$base-$sufixo.${rotulo.lowercase()}")
-                    }) { Text(traduz("Exportar $rotulo")) }
+                    }) { Text(traduz("Exportar {0}", rotulo)) }
                 }
             }
         }

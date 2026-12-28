@@ -245,7 +245,7 @@ public sealed partial class StudioPage : Page
             var linha = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 250, ItemHeight = 70 };
             foreach (var preset in rede)
             {
-                var limite = preset.MaxDuration is { } max ? $" · até {StudioRules.ReadableDuration(max)}" : "";
+                var limite = preset.MaxDuration is { } max ? " · " + Linguagem.T("até {0}", StudioRules.ReadableDuration(max)) : "";
                 var botao = Card(preset.Name, $"{preset.Width}×{preset.Height}{limite}", project?.Destination == preset.Id, Shape(preset.Width, preset.Height));
                 botao.Click += (_, _) => ChooseDestination(preset.Id, null, null);
                 linha.Children.Add(botao);
@@ -300,7 +300,7 @@ public sealed partial class StudioPage : Page
         var grade = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 330, ItemHeight = 84 };
         foreach (var saida in StudioRules.Outputs)
         {
-            var botao = Card($"{saida.Title} · {saida.Extension.ToUpperInvariant()}", saida.Description, project?.Output == saida.Id, null);
+            var botao = Card($"{Linguagem.T(saida.Title)} · {saida.Extension.ToUpperInvariant()}", saida.Description, project?.Output == saida.Id, null);
             botao.Click += (_, _) =>
             {
                 project = project! with { Output = saida.Id };
@@ -406,7 +406,7 @@ public sealed partial class StudioPage : Page
             var split=Action("Dividir clipe no cursor");split.Click+=(_,_)=>{try {var updated=StudioCreation.SplitClip(project!,clip.Id,TimeSlider.Value,NewId("c"));ChangeAndRefresh(_=>updated);}catch(Exception e){ShowStatus(e.Message,InfoBarSeverity.Warning);}};corpo.Children.Add(split);
             if (clip.IsImage)
             {
-                corpo.Children.Add(Slider($"Na tela por {{0}} s", clip.Duration ?? 3, 0.5, 15, 0.5, v => v.ToString("0.#", PtBr),
+                corpo.Children.Add(Slider("Na tela por {0} s", clip.Duration ?? 3, 0.5, 15, 0.5, v => v.ToString("0.#", PtBr),
                     v => Change(p => WithClip(p, clip.Id, c => c with { Duration = v })), () => resumo.Text = ClipSummary(Find(clip.Id))));
             }
             else
@@ -735,7 +735,7 @@ public sealed partial class StudioPage : Page
             foreach (var nivel in StudioQuality.Levels)
             {
                 var tamanho = nivel.Apply(atual);
-                var linha = Muted($"{nivel.Title}: {tamanho.Width}×{tamanho.Height} · {nivel.Description} Tempo estimado: {StudioEstimate.Readable(StudioEstimate.Estimate(atual, nivel, velocidade))}.");
+                var linha = Muted(Linguagem.T("{0}: {1}×{2} · {3} Tempo estimado: {4}.", Linguagem.T(nivel.Title), tamanho.Width, tamanho.Height, Linguagem.T(nivel.Description), StudioEstimate.Readable(StudioEstimate.Estimate(atual, nivel, velocidade))));
                 if (nivel.Id == exportLevel)
                 {
                     linha.Foreground = (Brush)Application.Current.Resources["BrandYellowBrush"];
@@ -745,11 +745,11 @@ public sealed partial class StudioPage : Page
             }
         }
 
-        var exportar = Action($"Exportar {saida?.Title.ToLowerInvariant()}");
+        var exportar = Action(Linguagem.T("Exportar {0}", saida?.Title.ToLowerInvariant()));
         exportar.IsEnabled = StudioRules.Problems(atual).Count == 0 && (atual.Output != "texto" || modelos is not null);
         exportar.Click += (_, _) => Export((modelos?.SelectedItem as ComboBoxItem)?.Tag as string ?? "base");
         ExportPanel.Children.Add(exportar);
-        ExportPanel.Children.Add(Muted($"O resultado vai para {App.Services.OutputDirectory}. O andamento aparece no alto do estúdio e também na fila."));
+        ExportPanel.Children.Add(Muted(Linguagem.T("O resultado vai para {0}. O andamento aparece no alto do estúdio e também na fila.", App.Services.OutputDirectory)));
         if (lastResult is not null)
         {
             var deNovo = Action("Ver o último resultado");
@@ -797,12 +797,12 @@ public sealed partial class StudioPage : Page
                 }
                 else
                 {
-                    ShowStatus($"“{Path.GetFileName(caminho)}” não tem imagem. Músicas entram pela aba Áudio.", InfoBarSeverity.Warning);
+                    ShowStatus(Linguagem.T("“{0}” não tem imagem. Músicas entram pela aba Áudio.", Path.GetFileName(caminho)), InfoBarSeverity.Warning);
                 }
             }
             catch (ConversionException exception)
             {
-                ShowStatus($"“{Path.GetFileName(caminho)}”: {exception.Message}", InfoBarSeverity.Error);
+                ShowStatus($"“{Path.GetFileName(caminho)}”: {Linguagem.Andamento(exception.Message)}", InfoBarSeverity.Error);
             }
         }
 
@@ -822,7 +822,7 @@ public sealed partial class StudioPage : Page
             var info = await App.Services.Inspector.InspectAsync(caminho, CancellationToken.None);
             if (!info.HasAudio)
             {
-                ShowStatus($"“{info.FileName}” não tem áudio.", InfoBarSeverity.Warning);
+                ShowStatus(Linguagem.T("“{0}” não tem áudio.", info.FileName), InfoBarSeverity.Warning);
                 return;
             }
 
@@ -992,7 +992,7 @@ public sealed partial class StudioPage : Page
         {
             if (!cancelamento.IsCancellationRequested)
             {
-                ShowStatus($"Não deu para montar a prévia: {exception.Message}", InfoBarSeverity.Warning);
+                ShowStatus(Linguagem.T("Não deu para montar a prévia: {0}", Linguagem.Andamento(exception.Message)), InfoBarSeverity.Warning);
             }
         }
         finally
@@ -1069,16 +1069,16 @@ public sealed partial class StudioPage : Page
 
     private void ShowStatus(string mensagem, InfoBarSeverity gravidade)
     {
-        StatusBar.Message = mensagem;
+        StatusBar.Message = Linguagem.Andamento(mensagem);
         StatusBar.Severity = gravidade;
         StatusBar.IsOpen = true;
     }
 
-    private static TextBlock Title(string texto) => new() { Text = texto, FontSize = 28, FontWeight = FontWeights.SemiBold };
+    private static TextBlock Title(string texto) => new() { Text = Linguagem.T(texto), FontSize = 28, FontWeight = FontWeights.SemiBold };
 
     private static TextBlock Muted(string texto) => new()
     {
-        Text = texto,
+        Text = Linguagem.T(texto),
         FontSize = 12.5,
         TextWrapping = TextWrapping.WrapWholeWords,
         Foreground = (Brush)Application.Current.Resources["BrandTextMutedBrush"]
@@ -1086,7 +1086,7 @@ public sealed partial class StudioPage : Page
 
     private static TextBlock Warning(string texto) => new()
     {
-        Text = "• " + texto,
+        Text = "• " + Linguagem.T(texto),
         FontSize = 13,
         TextWrapping = TextWrapping.WrapWholeWords,
         Foreground = (Brush)Application.Current.Resources["BrandYellowBrush"]
@@ -1094,7 +1094,7 @@ public sealed partial class StudioPage : Page
 
     private static Button Action(string texto) => new()
     {
-        Content = texto,
+        Content = Linguagem.T(texto),
         Style = (Style)Application.Current.Resources["BrandActionButtonStyle"]
     };
 
@@ -1110,7 +1110,7 @@ public sealed partial class StudioPage : Page
     private static Button Card(string titulo, string detalhe, bool ativo, UIElement? forma)
     {
         var textos = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        textos.Children.Add(new TextBlock { Text = titulo, FontSize = 15, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.WrapWholeWords });
+        textos.Children.Add(new TextBlock { Text = Linguagem.T(titulo), FontSize = 15, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.WrapWholeWords });
         textos.Children.Add(Muted(detalhe));
         var linha = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
         if (forma is not null)
@@ -1172,7 +1172,7 @@ public sealed partial class StudioPage : Page
         foreach (var (rotulo, ativo, fazer) in botoes)
         {
             var botao = new Button { Content = rotulo, IsEnabled = ativo, Width = 34, Padding = new Thickness(0, 4, 0, 4) };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(botao, rotulo switch { "↑" => $"Subir {titulo}", "↓" => $"Descer {titulo}", _ => $"Remover {titulo}" });
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(botao, rotulo switch { "↑" => Linguagem.T("Subir {0}", titulo), "↓" => Linguagem.T("Descer {0}", titulo), _ => Linguagem.T("Remover {0}", titulo) });
             botao.Click += (_, _) => fazer();
             acoes.Children.Add(botao);
         }
@@ -1185,19 +1185,19 @@ public sealed partial class StudioPage : Page
     /// <summary>Um controle deslizante com o valor no rótulo ("Volume: 80%").</summary>
     private static StackPanel Slider(string rotulo, double valor, double minimo, double maximo, double passo, Func<double, string> formatar, Action<double> mudar, Action? depois)
     {
-        var titulo = Muted(string.Format(PtBr, rotulo, formatar(valor)));
+        var titulo = Muted(string.Format(PtBr, Linguagem.T(rotulo), formatar(valor)));
         var controle = new Slider { Minimum = minimo, Maximum = Math.Max(minimo + passo, maximo), StepFrequency = passo, Value = Math.Clamp(valor, minimo, Math.Max(minimo + passo, maximo)) };
         controle.ValueChanged += (_, e) =>
         {
-            titulo.Text = string.Format(PtBr, rotulo, formatar(e.NewValue));
+            titulo.Text = string.Format(PtBr, Linguagem.T(rotulo), formatar(e.NewValue));
             mudar(e.NewValue);
             depois?.Invoke();
         };
         // − e + andam um passo: o ajuste fino que o mouse não acerta (como no editor de figurinhas).
         Button Fino(string texto, int sinal)
         {
-            var botao = new Button { Content = texto, Width = 32, Padding = new Thickness(0, 2, 0, 4), VerticalAlignment = VerticalAlignment.Center };
-            ToolTipService.SetToolTip(botao, sinal < 0 ? "Diminuir um passo" : "Aumentar um passo");
+            var botao = new Button { Content = Linguagem.T(texto), Width = 32, Padding = new Thickness(0, 2, 0, 4), VerticalAlignment = VerticalAlignment.Center };
+            ToolTipService.SetToolTip(botao, Linguagem.T(sinal < 0 ? "Diminuir um passo" : "Aumentar um passo"));
             botao.Click += (_, _) => controle.Value = Math.Clamp(Math.Round((controle.Value + (sinal * passo)) / passo) * passo, controle.Minimum, controle.Maximum);
             return botao;
         }
@@ -1225,12 +1225,12 @@ public sealed partial class StudioPage : Page
         var bloco = new StackPanel { Spacing = 6 };
         bloco.Children.Add(Muted(rotulo));
         // A grade usa a mesma largura para todos: a do rotulo mais longo.
-        var largura = Math.Min(400, (opcoes.Max(o => o.Titulo.Length) * 7.6) + 34);
+        var largura = Math.Min(400, (opcoes.Max(o => Linguagem.T(o.Titulo).Length) * 7.6) + 34);
         var linha = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = largura };
         var botoes = new List<ToggleButton>();
         foreach (var (id, titulo) in opcoes)
         {
-            var botao = new ToggleButton { Content = titulo, IsChecked = id == atual, Margin = new Thickness(0, 0, 6, 6), HorizontalAlignment = HorizontalAlignment.Stretch };
+            var botao = new ToggleButton { Content = Linguagem.T(titulo), IsChecked = id == atual, Margin = new Thickness(0, 0, 6, 6), HorizontalAlignment = HorizontalAlignment.Stretch };
             botao.Click += (_, _) =>
             {
                 foreach (var outro in botoes)

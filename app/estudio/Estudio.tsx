@@ -627,7 +627,7 @@ export default function Estudio() {
       <div className="estudio__topo">
         <div>
           <AtributosTraduzidos atributos={["title"]}><button type="button" className="estudio__titulo" onClick={() => setEtapa("destino")} title="Trocar o destino">
-            {(preset && preset.id !== "personalizado" ? `${preset.rede} · ${preset.nome}` : <TextoDaInterface mensagem={"Personalizado"} />)}
+            {(preset && preset.id !== "personalizado" ? <>{preset.rede} · <TextoDaInterface mensagem={preset.nome} /></> : <TextoDaInterface mensagem={"Personalizado"} />)}
             <small>{projeto.largura}×{projeto.altura}<TextoDaInterface mensagem={" · trocar"} /></small>
           </button></AtributosTraduzidos>
         </div>
@@ -788,7 +788,7 @@ export default function Estudio() {
             </div>
           )}
           {bloqueio && <Paywall bloqueio={bloqueio} />}
-          {erro && <p className="estudio__erro" role="alert">{erro}</p>}
+          {erro && <p className="estudio__erro" role="alert"><TextoDaInterface mensagem={erro} /></p>}
           {resultado && !verResultado && (
             <div className="estudio__resultado">
               <strong><TextoDaInterface mensagem={"Pronto"} /></strong>
@@ -868,7 +868,7 @@ function EscolhaDoDestino({
               <button key={preset.id} type="button" className={`estudio__preset${atual === preset.id ? " estudio__cartao--ativo" : ""}`} onClick={() => escolher(preset)}>
                 <span className="estudio__formato" style={{ aspectRatio: `${preset.largura} / ${preset.altura}` }} aria-hidden="true" />
                 <span>
-                  <strong>{preset.nome}</strong>
+                  <strong><TextoDaInterface mensagem={preset.nome} /></strong>
                   <small>{preset.largura}×{preset.altura}{(preset.duracaoMaxima ? <TextoDaInterface mensagem={" · até {0}"} partes={[String(duracaoLegivel(preset.duracaoMaxima))]} /> : "")}</small>
                 </span>
               </button>
@@ -886,7 +886,7 @@ function EscolhaDoDestino({
           <button type="button" className="button" disabled={!valido} onClick={() => escolher(presetPorId("personalizado")!, largura, altura)}><TextoDaInterface mensagem={"Usar este tamanho"} /></button>
         </div>
       </div>
-      <p className="estudio__dica">{NOTA_DOS_PRESETS}</p>
+      <p className="estudio__dica"><TextoDaInterface mensagem={NOTA_DOS_PRESETS} /></p>
     </section>
   );
 }

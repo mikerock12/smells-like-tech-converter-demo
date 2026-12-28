@@ -57,7 +57,7 @@ public sealed partial class MainWindow : Window
 
         // Trabalho longo: o PC não dorme e o ícone na barra de tarefas mostra o andamento.
         var originalTitle = AppWindow.Title;
-        BackgroundWork.Attach(WinRT.Interop.WindowNative.GetWindowHandle(this), text => AppWindow.Title = text is null ? originalTitle : $"{text} — {originalTitle}");
+        BackgroundWork.Attach(WinRT.Interop.WindowNative.GetWindowHandle(this), text => AppWindow.Title = text is null ? originalTitle : $"{Linguagem.Andamento(text)} — {originalTitle}");
         if (!App.IsRockPrecisionStudio)
         {
             BackgroundWork.Follow(App.Services.Queue);
@@ -160,8 +160,8 @@ public sealed partial class MainWindow : Window
 
         var dlg = new ContentDialog
         {
-            Title = title,
-            Content = message,
+            Title = Linguagem.T(title),
+            Content = Linguagem.Andamento(message),
             PrimaryButtonText = Linguagem.T("Continuar agora"),
             CloseButtonText = Linguagem.T("Descartar"),
             DefaultButton = ContentDialogButton.Primary,
@@ -251,10 +251,10 @@ public sealed partial class MainWindow : Window
 
         QueueSummaryText.Text = App.Services.CloudSync.CurrentProgress is { IsActive: true } cp
             ? FormatCloudSidebarStatus(cp)
-            : App.QueueViewModel.SummaryText;
+            : Linguagem.Andamento(App.QueueViewModel.SummaryText);
         var free = App.Services.Paths.FreeDiskBytes();
         DiskSummaryText.Text = free > 0
-            ? $"{MediaInfo.FormatBytes(free)} livres em {Path.GetPathRoot(App.Services.Paths.Root)}"
+            ? Linguagem.T("{0} livres em {1}", MediaInfo.FormatBytes(free), Path.GetPathRoot(App.Services.Paths.Root))
             : App.Services.Paths.Root;
     }
 

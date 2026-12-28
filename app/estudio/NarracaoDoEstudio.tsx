@@ -32,6 +32,6 @@ export default function NarracaoDoEstudio({adicionar,instante,projeto,desabilita
    }catch(e){setErro(e instanceof Error?e.message:'Não foi possível gerar a narração.');}finally{setOcupado(false);}
   }}><Texto mensagem={"Gerar e adicionar narração"} /></button>
   {ocupado&&<button type="button" className="button" onClick={()=>{cancelar.current=true;setStatus('Cancelando…');}}><Texto mensagem={"Cancelar"} /></button>}
-  {status&&<p role="status">{status}</p>}{erro&&<p role="alert">{erro}</p>}
+  {status&&<p role="status"><Texto mensagem={status} /></p>}{erro&&<p role="alert"><Texto mensagem={erro} /></p>}
  </details>;
 }

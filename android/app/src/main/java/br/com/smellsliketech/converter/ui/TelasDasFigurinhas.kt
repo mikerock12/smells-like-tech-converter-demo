@@ -1,5 +1,6 @@
 package br.com.smellsliketech.converter.ui
 
+import br.com.smellsliketech.converter.traduzNumerada
 import br.com.smellsliketech.converter.traduz
 
 import br.com.smellsliketech.converter.conversao.Repeticoes
@@ -413,7 +414,7 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, abrirModelos: () -> U
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val ladoDaPrevia = minOf(maxWidth - 16.dp, maxHeight * if (maxHeight < 440.dp) .25f else if (pincel && aba == Aba.FUNDO) .38f else .43f)
         Column(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(if (modelo.editando != null) "Editar figurinha" else "Nova figurinha", style = MaterialTheme.typography.titleMedium)
+            Text(if (modelo.editando != null) traduz("Editar figurinha") else traduz("Nova figurinha"), style = MaterialTheme.typography.titleMedium)
             if (imagemDoRecorte != null) EditorDeRecorte(imagemDoRecorte, rascunhoDoRecorte, formaDoRecorte, { rascunhoDoRecorte = it }, Modifier.size(ladoDaPrevia))
             else PreviaEditavelDaFigurinha(modelo, aba == Aba.FUNDO && pincel, apagar, tamanhoDoPincel, Modifier.size(ladoDaPrevia))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.Center) {
@@ -605,7 +606,7 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, abrirModelos: () -> U
                         if (modelo.temEfeitos) {
                             if (!modelo.animada) Dica(traduz("Os efeitos só aparecem na figurinha animada. Escolha Animada no fim desta aba."))
                             else OutlinedButton(onClick = { if (modelo.tocandoEfeito) modelo.pararEfeito() else modelo.tocarEfeito() }) {
-                                Text(if (modelo.tocandoEfeito) "Parar a prévia" else "Tocar na prévia")
+                                Text(if (modelo.tocandoEfeito) traduz("Parar a prévia") else traduz("Tocar na prévia"))
                             }
                         }
                         Rotulado("Entrada") {
@@ -699,14 +700,14 @@ private fun EditorDeFigurinha(modelo: FigurinhasViewModel, abrirModelos: () -> U
                         Rotulado("Quadros por segundo") {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Regras.QUADROS_POR_SEGUNDO.forEach { valor ->
-                                    FilterChip(selected = modelo.quadrosPorSegundo == valor, onClick = { modelo.mudarQuadrosPorSegundo(valor) }, label = { Text(traduz("$valor")) })
+                                    FilterChip(selected = modelo.quadrosPorSegundo == valor, onClick = { modelo.mudarQuadrosPorSegundo(valor) }, label = { Text("$valor") })
                                 }
                             }
                         }
                         Rotulado("Repetições") {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Repeticoes.TODAS.forEach { vezes ->
-                                    FilterChip(selected = modelo.repeticoes == vezes, onClick = { modelo.mudarRepeticoes(vezes) }, label = { Text(Repeticoes.rotulo(vezes), fontSize = 12.sp) })
+                                    FilterChip(selected = modelo.repeticoes == vezes, onClick = { modelo.mudarRepeticoes(vezes) }, label = { Text(traduzNumerada(Repeticoes.rotulo(vezes)), fontSize = 12.sp) })
                                 }
                             }
                         }
@@ -954,7 +955,7 @@ private fun Rotulado(rotulo: String, conteudo: @Composable () -> Unit) {
 private fun Linha(rotulo: String, ligado: Boolean, mudar: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(traduz(rotulo), fontSize = 14.sp, modifier = Modifier.weight(1f))
-        Switch(checked = ligado, onCheckedChange = mudar, modifier = Modifier.semantics { contentDescription = rotulo })
+        Switch(checked = ligado, onCheckedChange = mudar, modifier = Modifier.semantics { contentDescription = traduz(rotulo) })
     }
 }
 
@@ -1010,9 +1011,9 @@ private fun AbaDoSom(modelo: FigurinhasViewModel) {
         Button(onClick = {
             if (modelo.gravandoSom || contexto.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) modelo.alternarGravacaoDoSom()
             else microfone.launch(android.Manifest.permission.RECORD_AUDIO)
-        }, enabled = modelo.trabalhandoNoSom == null) { Text(if (modelo.gravandoSom) "Parar a gravação" else "Gravar agora") }
+        }, enabled = modelo.trabalhandoNoSom == null) { Text(if (modelo.gravandoSom) traduz("Parar a gravação") else traduz("Gravar agora")) }
     }
-    modelo.trabalhandoNoSom?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp) }
+    modelo.trabalhandoNoSom?.let { Text(traduzNumerada(it), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp) }
     if (modelo.gravandoSom) Text(traduz("Gravando… até {0} s.", (SomDaFigurinha.DURACAO_MAX.toInt()).toString()), color = Cores.amarelo, fontSize = 13.sp)
     val som = modelo.som ?: return
     val total = modelo.brutoDoSom?.segundos ?: som.duracao

@@ -80,7 +80,7 @@ public sealed partial class PlayerImageView : UserControl
             AnimationPanel.Visibility = frames.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
             await ShowFrameAsync();
         }
-        catch (Exception error) when (error is not OutOfMemoryException) { Error.Text = error.Message; }
+        catch (Exception error) when (error is not OutOfMemoryException) { Error.Text = Linguagem.Andamento(error.Message); }
         finally { loading = false; }
     }
 
