@@ -31,7 +31,7 @@ data class FalaDublada(val inicio: Double, val fim: Double, val texto: String, v
 }
 /** As frases traduzidas abertas em partes: uma tomada para cada trecho da voz original. */
 class PartesDaDublagem(val falas: List<FalaDublada>, val textos: List<String>, val volumes: DoubleArray, val elenco: String, val legendas: List<FalaDublada>)
-data class Personagem(val voz: Int?, val referencia: List<Int>)
+data class Personagem(val voz: Int?, val referencia: List<Int>, val f0: Double = 0.0)
 data class Elenco(val falas: List<Int>, val pessoas: List<Personagem>)
 /** [razao]: duração natural da tomada sobre a da voz original; [ritmo]: o que pedir a uma voz que aceita ritmo, 1 quando já está perto. */
 class Encaixe(val refazer: Boolean, val razao: Double, val ritmo: Double, val pcm: FloatArray)
@@ -101,7 +101,7 @@ internal object RegrasDaDublagem {
         val pessoas = o.getJSONArray("pessoas")
         Elenco(inteiros(o.getJSONArray("falas")), List(pessoas.length()) {
             val p = pessoas.getJSONObject(it)
-            Personagem(if (p.isNull("voz")) null else p.getInt("voz"), inteiros(p.getJSONArray("referencia")))
+            Personagem(if (p.isNull("voz")) null else p.getInt("voz"), inteiros(p.getJSONArray("referencia")), p.optDouble("f0", 0.0))
         })
     }
 
@@ -116,15 +116,15 @@ internal object RegrasDaDublagem {
             .let { Triple(it.getString("texto"), it.getDouble("previsto"), it.getBoolean("longa")) }
 
     /** Quanto da fala se entende na tomada e se já está clara, pelo que o reconhecedor ouviu. */
-    fun conferir(texto: String, ouvido: String, razao: Double): Pair<Double, Boolean> =
-        JSONObject(texto(chamar(CONFERIR, bytes(JSONObject().put("texto", texto).put("ouvido", ouvido).put("razao", razao))))).let { it.getDouble("nota") to it.getBoolean("clara") }
+    fun conferir(texto: String, ouvido: String, razao: Double, idioma: String = ""): Pair<Double, Boolean> =
+        JSONObject(texto(chamar(CONFERIR, bytes(JSONObject().put("texto", texto).put("ouvido", ouvido).put("idioma", idioma).put("razao", razao))))).let { it.getDouble("nota") to it.getBoolean("clara") }
 
     /** Apara, ajusta a duração e o volume e leva a tomada à taxa final. */
-    fun encaixar(pcm: FloatArray, taxa: Int, saida: Int, idioma: String, texto: String, alvo: Double, maximo: Double, rms: Double): Encaixe {
+    fun encaixar(pcm: FloatArray, taxa: Int, saida: Int, idioma: String, texto: String, alvo: Double, maximo: Double, rms: Double, f0: Double = 0.0): Encaixe {
         // Uma voz imitada pode não parar de falar. O excesso nunca caberia na fala, e o núcleo recusa áudio longo demais.
         val util = if (pcm.size > 30 * taxa) pcm.copyOf(30 * taxa) else pcm
         val b = chamar(ENCAIXE, bytes(util), bytes(JSONObject().put("taxa", taxa).put("saida", saida).put("idioma", idioma).put("texto", texto)
-            .put("alvo", alvo).put("maximo", maximo).put("rms", rms)))
+            .put("alvo", alvo).put("maximo", maximo).put("rms", rms).put("f0", f0)))
         val o = JSONObject(texto(b, b.getInt()))
         return Encaixe(o.getBoolean("refazer"), o.getDouble("razao"), o.getDouble("ritmo"), numeros(b))
     }

@@ -106,7 +106,7 @@ public sealed partial class DubbingEngine(
         try
         {
             CleanOld();
-            var key = PlayerAsrCache.Fingerprint(input, $"dublagem-3:{model.Id}:{choice.SpeechModel}:{choice.People}:{choice.Remote}:{Digest(own)}{(singing ? $":{choice.Lyrics}:{choice.Style}" : "")}", $"{choice.SourceLanguage}>{choice.Language}");
+            var key = PlayerAsrCache.Fingerprint(input, $"dublagem-5:{model.Id}:{choice.SpeechModel}:{choice.People}:{choice.Remote}:{Digest(own)}{(singing ? $":{choice.Lyrics}:{choice.Style}" : "")}", $"{choice.SourceLanguage}>{choice.Language}");
             var work = Path.Combine(folder, "trabalhos", key);
             Directory.CreateDirectory(work);
             Directory.SetLastWriteTimeUtc(work, DateTime.UtcNow);
@@ -449,7 +449,8 @@ public sealed partial class DubbingEngine(
             var i = pending[k];
             var text = Read(i, answer);
             first[i] = text?.Text ?? "";
-            if (text is { TooLong: true }) shorten.Add((i, text.Text, text.Expected));
+            if (string.IsNullOrWhiteSpace(first[i])) shorten.Add((i, "|", double.MaxValue));
+            else if (text is { TooLong: true }) shorten.Add((i, text.Text, text.Expected));
             else { state.Texts[i] = first[i]; if (k % 5 == 4) Save(statePath, state); }
         }, (f, d) => Report(f * 0.85, d), server, token);
         // As que não cabem na fala original ganham uma segunda versão, mais curta.
@@ -457,7 +458,9 @@ public sealed partial class DubbingEngine(
             await RunAsync("texto", DubbingCatalog.Default.Shared["traducao"], choice.Remote, [.. shorten.Select(s => Request(s.Index, s.Text))], work, (k, answer) =>
             {
                 var (i, text, expected) = shorten[k];
-                state.Texts[i] = Read(i, answer) is { Text.Length: > 0 } shorter && shorter.Expected < expected ? shorter.Text : text;
+                if (Read(i, answer) is { Text.Length: > 0 } shorter && shorter.Expected < expected) state.Texts[i] = shorter.Text;
+                else if (first[i].Length > 0) state.Texts[i] = first[i];
+                else throw new ConversionException("translation_failed", "Não foi possível traduzir as falas deste arquivo.");
             }, (f, d) => Report(0.85 + f * 0.15, d), server, token);
         Save(statePath, state);
         if (state.Texts.All(string.IsNullOrWhiteSpace)) throw new ConversionException("translation_failed", "Não foi possível traduzir as falas deste arquivo.");
@@ -484,6 +487,9 @@ public sealed partial class DubbingEngine(
         var spare = model.Id == "maxima" && DubbingCatalog.Default.Model("voz") is { } other && other.Speaks(choice.Language)
             && (choice.Remote || Models.Missing(other.Files!.Select(f => DubbingCatalog.Default.Files[f])) == 0) ? other : null;
         var limit = spare is null ? Tries : Tries + SpareTries;
+        if (model.Clones && state.Tries is { } tries)
+            for (var i = 0; i < lines.Count; i++)
+                if (state.Takes[i] <= 0 && tries[i] >= limit) tries[i] = 0;
         var pending = Enumerable.Range(0, lines.Count).Where(i => !string.IsNullOrWhiteSpace(state.Texts[i]) && (model.Clones ? (state.Tries?[i] ?? 0) < limit : state.Takes[i] <= 0)).ToList();
         if (pending.Count == 0) return;
         double all = lines.Sum(l => l.Seconds), ready = 1 - pending.Sum(i => lines[i].Seconds) / all;
@@ -496,7 +502,8 @@ public sealed partial class DubbingEngine(
         {
             var next = i + 1 < lines.Count ? lines[i + 1].Start : end;
             var room = Math.Max(lines[i].Seconds, next - lines[i].Start - 0.05);
-            return DubbingRules.Fit(pcm, rate, Rate, choice.Language, state.Texts[i]!, lines[i].Seconds, room, state.Levels![i]);
+            return DubbingRules.Fit(pcm, rate, Rate, choice.Language, state.Texts[i]!, lines[i].Seconds, room, state.Levels![i],
+                model.Clones ? state.Cast!.People[state.Cast.Lines[i]].Pitch : 0);
         }
 
         if (!model.Clones)
@@ -599,7 +606,7 @@ public sealed partial class DubbingEngine(
                     {
                         var i = check[k];
                         var heard = answer is null ? "" : Prefix().Replace(JsonDocument.Parse(answer).RootElement.GetProperty("text").GetString() ?? "", "");
-                        var result = DubbingRules.Check(state.Texts[i]!, heard, state.Ratios[i]);
+                        var result = DubbingRules.Check(state.Texts[i]!, heard, state.Ratios[i], choice.Language);
                         log.Write(LogChannel.Speech, $"dublagem · fala {i + 1} · tentativa {state.Tries[i] + 1} · {voices.Technical} · clareza {result.Score:0.00} · duração {state.Ratios[i]:0.00}");
                         if (result.Score > state.Scores[i])
                         {
@@ -616,7 +623,7 @@ public sealed partial class DubbingEngine(
             }
         }
 
-        if (state.Takes.All(t => t <= 0)) throw new ConversionException("dubbing_failed", "Nenhuma fala pôde ser dublada.");
+        if (state.Takes.Where((t, i) => t <= 0 && !string.IsNullOrWhiteSpace(state.Texts[i])).Any()) throw new ConversionException("dubbing_failed", "Não foi possível dublar todas as falas. Tente novamente ou escolha outra voz.");
         clock.Learn(model.Id, pending.Sum(i => lines[i].Seconds));
     }
 
@@ -706,7 +713,7 @@ public sealed partial class DubbingEngine(
         return output;
     }
 
-    /// <summary>O fundo é o som original menos a voz separada: fora das falas, nada muda.</summary>
+    /// <summary>A voz separada fica fora da trilha dublada inclusive nas pausas.</summary>
     private static void Mix(string work, State state, double background, string output, Action<double> report, CancellationToken token)
     {
         using var audio = new MappedWavSource(Path.Combine(work, "audio.wav"));

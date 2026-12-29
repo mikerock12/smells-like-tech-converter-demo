@@ -82,7 +82,7 @@ private fun JSONArray.inteiros() = List(length()) { getInt(it) }
 /** As escolhas da pessoa: o mesmo JSON do site. */
 data class OpcoesDaDublagem(
     val idioma: String = "pt",
-    val modelo: String = "rapida",
+    val modelo: String = "voz",
     val origem: String = "auto",
     val pessoas: Int = 0,
     val fundo: Int = 100,
@@ -101,7 +101,8 @@ data class OpcoesDaDublagem(
             val idioma = o.optString("idioma").takeIf { i -> catalogo.idiomas.any { it.first == i } } ?: "pt"
             return OpcoesDaDublagem(
                 idioma,
-                o.optString("modelo").takeIf { id -> catalogo.doAparelho.any { it.id == id && it.fala(idioma) } } ?: "rapida",
+                o.optString("modelo").takeIf { id -> catalogo.doAparelho.any { it.id == id && it.fala(idioma) } }
+                    ?: if (catalogo.modelo("voz").fala(idioma)) "voz" else "rapida",
                 o.optString("origem").takeIf { it in ORIGENS } ?: "auto",
                 o.optInt("pessoas", 0).coerceIn(0, 20), o.optInt("fundo", 100).coerceIn(0, 200),
                 o.optBoolean("manterOriginal", true), o.optBoolean("legenda", false),

@@ -217,6 +217,7 @@ public sealed partial class PlayerPage : Page
             return;
         }
         activeFile = file;
+        InfoButton.Visibility = ShareButton.Visibility = Visibility.Visible;
         RecentsPanel.Visibility = Visibility.Collapsed;
         localMetrics.BeginOpen();
         var selected = generation;
@@ -900,6 +901,7 @@ public sealed partial class PlayerPage : Page
 
     private void OnUnload(object sender, RoutedEventArgs args)
     {
+        DetachShare();
         SavePlayerSession();
         if (fullScreen) SetFullScreen(false);
         ShowControls();
@@ -952,6 +954,8 @@ public sealed partial class PlayerPage : Page
         FindPdfText.IsEnabled = true;
         textDocument = null;
         activeFile = null;
+        InfoButton.Visibility = ShareButton.Visibility = Visibility.Collapsed;
+        DetachShare();
         TextEncoding.Visibility = Visibility.Collapsed;
         savedText = "";
         ImageView.Close();

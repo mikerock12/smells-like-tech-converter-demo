@@ -276,11 +276,14 @@ struct Tone {
 
 /// Median pitch, loudness and voiced share of a line (mono, 16 kHz).
 fn pitch(data: &[u8]) -> Option<Vec<u8>> {
-    let pcm = samples(data)?;
+    Some(ok(&to(&measure_pitch(&samples(data)?))))
+}
+
+fn measure_pitch(pcm: &[f32]) -> Tone {
     const FRAME: usize = 640;
     let mut tones = Vec::new();
     let mut frames = 0;
-    let loud = rms(&pcm);
+    let loud = rms(pcm);
     for frame in pcm.windows(FRAME).step_by(320) {
         frames += 1;
         let mean = frame.iter().sum::<f32>() / FRAME as f32;
@@ -313,11 +316,11 @@ fn pitch(data: &[u8]) -> Option<Vec<u8>> {
     }
     tones.sort_by(f32::total_cmp);
     let enough = tones.len() >= 4;
-    Some(ok(&to(&Tone {
+    Tone {
         f0: if enough { tones[tones.len() / 2] } else { 0. },
         rms: loud,
         sonoro: tones.len() as f32 / frames.max(1) as f32,
-    })))
+    }
 }
 
 fn rms(x: &[f32]) -> f32 {
@@ -384,10 +387,10 @@ fn speakers(data: &[u8], arg: &[u8]) -> Option<Vec<u8>> {
         let (p, q) = (cast.falas[a].f0, cast.falas[b].f0);
         // An octave apart is another person, even when the timbres are close.
         let apart = if p > 0. && q > 0. { (p / q).log2().abs() } else { 0. };
-        cosine - (apart - 0.45).clamp(0., 0.55) * 0.35
+        cosine - (apart - 0.35).clamp(0., 0.65) * 0.85
     };
     // Short lines do not describe a voice: they join the closest group later.
-    let long = |i: usize| cast.falas[i].segundos >= 1.2 && !zero(i);
+    let long = |i: usize| cast.falas[i].segundos >= 0.85 && !zero(i);
     let mut anchors: Vec<usize> = (0..count).filter(|&i| long(i)).collect();
     if anchors.is_empty() {
         anchors = (0..count).filter(|&i| !zero(i)).collect();
@@ -726,7 +729,9 @@ fn prompt(data: &[u8]) -> Option<Vec<u8>> {
     let mut text = format!(
         "Translate the following text into {name}. Note that you should **only output the translated result without any additional explanation**. It is spoken dialogue for dubbing: keep it natural"
     );
-    if !ask.longa.is_empty() {
+    if ask.longa == "|" {
+        text.push_str(&format!(". Translate EVERY word into {name}, including each part separated by |. Do not repeat the source or mix languages"));
+    } else if !ask.longa.is_empty() {
         let limit = (ask.segundos * language(&ask.idioma)?.1 * 1.1).max(6.) as usize;
         text.push_str(&format!(
             ", and much shorter than \"{}\", with at most {limit} characters, keeping the main meaning",
@@ -769,6 +774,20 @@ struct Translation {
     longa: bool,
 }
 
+// A conservative guard for PT <-> EN. Do not treat shared words, URLs or
+// names as language identifiers. Check before redistributing the pauses.
+fn wrong_language(text: &str, target: &str) -> bool {
+    let markers = match target {
+        "en" => "não você vocês estão então também agora obrigado obrigada muito isso aqui hoje vamos porque quando sempre quero está tudo fazer precisa gente esse essa ainda temos",
+        "pt" => "you your you're don't we're isn't they them these those with this that what when where why which because have thank thanks going here now today always want need would should",
+        _ => return false,
+    };
+    text.split_whitespace()
+        .filter(|s| !s.trim_end_matches('.').contains(['@', '/', '.']))
+        .map(|s| s.trim_matches(|c: char| !c.is_alphabetic()).to_lowercase())
+        .any(|word| markers.split_whitespace().any(|marker| word == marker))
+}
+
 /// Cleans the translator's answer and tells whether it fits the line.
 fn reply(data: &[u8]) -> Option<Vec<u8>> {
     let answer: Answer = from(data)?;
@@ -792,6 +811,12 @@ fn reply(data: &[u8]) -> Option<Vec<u8>> {
         }
     }
     let texto = keep_addresses(text, &written(&answer.original));
+    if texto.trim_matches(|c: char| c == '|' || c.is_whitespace()).is_empty()
+        || wrong_language(&texto, &answer.idioma)
+    {
+        // An empty retryable result is never sent to a voice model.
+        return Some(ok(&to(&Translation { texto: String::new(), previsto: 0., longa: true })));
+    }
     let texto = crate::dubbing_sync::allot(&texto, &answer.partes, &answer.idioma)?;
     let length = |text: &str| expected(text, &answer.idioma).filter(|_| !text.is_empty()).unwrap_or(0.);
     let (previsto, longa) = if paused {
@@ -822,6 +847,9 @@ struct Fit {
     /// Loudness of the original line, 0 to keep the take as it came.
     #[serde(default)]
     rms: f32,
+    /// Median pitch of the speaker. Only set for cloned voices.
+    #[serde(default)]
+    f0: f32,
 }
 
 #[derive(Serialize)]
@@ -903,13 +931,28 @@ fn fit(data: &[u8], arg: &[u8]) -> Option<Vec<u8>> {
     } else {
         (voiced / fit.alvo).max(MIN_SPEED)
     };
-    if (speed - 1.).abs() > 0.01 {
-        let frames = audio.len() as f64 / speed;
-        audio = stretch(Tempo::new(fit.taxa, 1, speed, Pitch::Preserve)?, &audio, frames);
+    // Correct moderate register drift, never an octave error or an unvoiced sound.
+    // Cap the adjustment near one semitone to avoid distorting the voice. Compensate
+    // in the pitch-preserving tempo stage so the line still ends at the same time.
+    let mut source_rate = fit.taxa;
+    if fit.f0 > 0. && voiced >= 0.45 {
+        let sample = &audio[..audio.len().min(3 * fit.taxa as usize)];
+        let probe = stretch(Tempo::output_resampler(fit.taxa, RATE as u32, 1),
+            sample, sample.len() as f64 * RATE as f64 / rate);
+        let tone = measure_pitch(&probe);
+        let shift = fit.f0 / tone.f0;
+        if tone.sonoro >= 0.28 && (0.72..=1.38).contains(&shift) && (shift - 1.).abs() > 0.04 {
+            source_rate = (rate * f64::from(shift.clamp(0.944, 1.059))).round() as u32;
+        }
     }
-    if fit.taxa != fit.saida {
-        let frames = audio.len() as f64 * f64::from(fit.saida) / rate;
-        audio = stretch(Tempo::output_resampler(fit.taxa, fit.saida, 1), &audio, frames);
+    let tempo = speed * rate / f64::from(source_rate);
+    if (tempo - 1.).abs() > 0.01 {
+        let frames = audio.len() as f64 / tempo;
+        audio = stretch(Tempo::new(fit.taxa, 1, tempo, Pitch::Preserve)?, &audio, frames);
+    }
+    if source_rate != fit.saida {
+        let frames = audio.len() as f64 * f64::from(fit.saida) / f64::from(source_rate);
+        audio = stretch(Tempo::output_resampler(source_rate, fit.saida, 1), &audio, frames);
     }
     let out = f64::from(fit.saida);
     audio.truncate(((fit.maximo + 0.05) * out) as usize);
@@ -983,6 +1026,8 @@ fn without_pauses(take: &[f32], window: usize, floor: f32, target: f64) -> Vec<f
 
 #[derive(Deserialize)]
 struct Heard {
+    #[serde(default)]
+    idioma: String,
     texto: String,
     ouvido: String,
     /// Natural length of the take over the length of the original, from [`fit`].
@@ -1005,6 +1050,9 @@ fn check(data: &[u8]) -> Option<Vec<u8>> {
     let heard: Heard = from(data)?;
     if heard.texto.len().max(heard.ouvido.len()) > 20_000 {
         return Some(status(STATUS_LIMIT));
+    }
+    if wrong_language(&heard.ouvido, &heard.idioma) && !wrong_language(&heard.texto, &heard.idioma) {
+        return Some(ok(&to(&Checked { nota: -1., clara: false })));
     }
     let (want, got) = (letters(&heard.texto), letters(&heard.ouvido));
     if want.is_empty() {
@@ -1088,17 +1136,13 @@ fn stretch(mut tempo: Tempo, input: &[f32], frames: f64) -> Vec<f32> {
 #[derive(Deserialize)]
 struct Mix {
     taxa: u32,
-    /// First frame of this block.
-    inicio: u64,
-    /// `[start, end]` in seconds of the lines that were dubbed.
-    falas: Vec<[f64; 2]>,
     /// Volume of the music and effects, 1 as recorded.
     fundo: f32,
 }
 
 /// One block of the final sound: `background`, `original voice` (interleaved
-/// stereo) and `takes` (mono) in; interleaved stereo out. Outside the dubbed
-/// lines the original voice stays, with its laughs, breaths and shouts.
+/// stereo) and `takes` (mono) in; interleaved stereo out. Never reopen the
+/// isolated stem: missing words and timing errors would leak the source language.
 fn mix(data: &[u8], arg: &[u8]) -> Option<Vec<u8>> {
     let mix: Mix = from(arg)?;
     let input = samples(data)?;
@@ -1107,32 +1151,12 @@ fn mix(data: &[u8], arg: &[u8]) -> Option<Vec<u8>> {
     }
     let frames = input.len() / 5;
     let (background, rest) = input.split_at(frames * 2);
-    let (voice, takes) = rest.split_at(frames * 2);
-    let rate = f64::from(mix.taxa);
-    let fade = 0.05;
-    let near: Vec<[f64; 2]> = mix
-        .falas
-        .iter()
-        .copied()
-        .filter(|[a, b]| {
-            *b + 1. > mix.inicio as f64 / rate
-                && *a - 1. < (mix.inicio + frames as u64) as f64 / rate
-        })
-        .collect();
+    let takes = &rest[frames * 2..];
     let mut out = status(STATUS_OK);
     out.reserve(frames * 8);
     for i in 0..frames {
-        let t = (mix.inicio + i as u64) as f64 / rate;
-        let mut keep = 1_f64;
-        for [a, b] in &near {
-            // The mask opens a little earlier and closes later than the recognized words.
-            let distance = (a - 0.12 - t).max(t - b - 0.18);
-            keep = keep.min((distance / fade).clamp(0., 1.));
-        }
         for c in 0..2 {
-            let value = background[i * 2 + c] * mix.fundo
-                + voice[i * 2 + c] * keep as f32
-                + takes[i];
+            let value = background[i * 2 + c] * mix.fundo + takes[i];
             out.extend_from_slice(&soft(value).to_le_bytes());
         }
     }
@@ -1291,7 +1315,36 @@ mod tests {
     }
 
     #[test]
-    fn mix_replaces_only_the_dubbed_lines_across_blocks() {
+    fn cloned_voice_moves_toward_the_speaker_without_moving_the_end() {
+        let take = tone(RATE, 200., 1.5, 0.3);
+        let mut arg = json!({"taxa": RATE, "saida": RATE, "idioma": "en", "texto": "How are you?",
+            "alvo": 1.5, "maximo": 1.55, "f0": 180.});
+        let (_, pcm) = audio(&call(OP_FIT, &bytes(&take), &arg));
+        let f0 = measure_pitch(&pcm).f0;
+        assert!((185.0..195.0).contains(&f0), "{f0}");
+        assert!(pcm.len().abs_diff(take.len()) < RATE / 40);
+        arg["f0"] = json!(100.);
+        let (_, pcm) = audio(&call(OP_FIT, &bytes(&take), &arg));
+        assert!((measure_pitch(&pcm).f0 - 200.).abs() < 5.);
+    }
+
+    #[test]
+    fn language_guard_retries_translation_and_rejects_mixed_takes() {
+        for (target, text) in [("en", "We need this agora."), ("pt", "Vamos fazer isso today!")] {
+            let arg = json!({"idioma":target,"resposta":text,"segundos":4.0,"texto":"OK","ouvido":text});
+            let answer = value(&call(OP_REPLY, arg.to_string().as_bytes(), &json!({})));
+            assert_eq!(answer["texto"], "");
+            assert_eq!(answer["longa"], true);
+            let take = value(&call(OP_CHECK, arg.to_string().as_bytes(), &json!({})));
+            assert_eq!(take["nota"], -1.0);
+            assert_eq!(take["clara"], false);
+        }
+        assert!(!wrong_language("Ask João at agora.com.br.", "en"));
+        assert!(!wrong_language("Veja https://example.com/this.", "pt"));
+    }
+
+    #[test]
+    fn mix_never_restores_unrecognized_source_speech_between_blocks() {
         let frames = 4000;
         let block = |inicio: u64| {
             let mut data = vec![0.1; frames * 2];
@@ -1301,10 +1354,10 @@ mod tests {
             samples(&out).unwrap()
         };
         let (a, b) = (block(0), block(4000));
-        assert!((a[0] - 0.35).abs() < 1e-6);
+        assert!((a[0] - 0.15).abs() < 1e-6);
         assert!((a[3500 * 2] - 0.15).abs() < 1e-6);
         assert!((b[500 * 2] - 0.15).abs() < 1e-6);
-        assert!((b[1500 * 2] - 0.35).abs() < 1e-6);
+        assert!((b[1500 * 2] - 0.15).abs() < 1e-6);
         assert!(soft(3.) < 1. && soft(0.5) == 0.5);
     }
 

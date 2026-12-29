@@ -110,6 +110,7 @@ fun TelaInicial(
                         fontSize = 14.sp,
                     )
                     SeletorDeIdioma()
+                    br.com.smellsliketech.converter.player.AjusteDoEspectro()
                 }
             }
             caminhos.forEach { caminho -> item(key = caminho.titulo) { CartaoDoCaminho(caminho) } }

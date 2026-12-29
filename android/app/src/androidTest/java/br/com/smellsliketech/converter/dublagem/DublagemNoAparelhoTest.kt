@@ -77,6 +77,26 @@ class DublagemNoAparelhoTest {
     }
 
     @Test
+    fun dublaVideoImitandoAVoz() = runBlocking {
+        val (_, opcoes) = preparar("voz")
+        val video = File(contexto.cacheDir, "entrada.mp4").also { File(dados, "entrada.mp4").copyTo(it, true) }
+        var ultima = ""
+        val pronta = Dublagem(contexto) { texto, porcentagem, _ ->
+            if (texto != ultima) { ultima = texto; Log.i("DublagemTeste", "$porcentagem% $texto") }
+        }.criar(video, Uri.fromFile(video), opcoes, "mp4")
+        val saida = Ffmpeg.sondar(contexto, pronta.arquivo)
+        assertTrue(saida.temVideo && saida.temAudio)
+        assertEquals(Ffmpeg.sondar(contexto, video).duracaoSegundos!!, saida.duracaoSegundos!!, 0.3)
+        assertTrue(pronta.falas.isNotEmpty())
+        assertTrue(pronta.falas.all { it.inicio < it.fim && it.texto.isNotBlank() && '|' !in it.texto })
+        assertTrue(pronta.falas.zipWithNext().all { (a, b) -> b.inicio >= a.fim - 0.01 })
+        Log.i("DublagemTeste", pronta.nota)
+        pronta.falas.forEach { Log.i("DublagemTeste", "%.2f-%.2f %s".format(it.inicio, it.fim, it.texto)) }
+        pronta.arquivo.copyTo(File(contexto.getExternalFilesDir(null), "dublado.mp4"), true)
+        Unit
+    }
+
+    @Test
     fun dublaSoAudioImitandoAVoz() = runBlocking {
         val (_, opcoes) = preparar("voz")
         val som = File(contexto.cacheDir, "entrada.wav")

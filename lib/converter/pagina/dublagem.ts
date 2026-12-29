@@ -115,7 +115,7 @@ async function executar(contexto: ContextoDoMotor): Promise<{ saidas: Saida[]; n
     const proprias = await findSaved(entrada.arquivo as File).then((t) => t?.find((x) => x && !x.translated && x.cues.length > 0) ?? null).catch(() => null);
     const cues = proprias ? adjustedCues(proprias.cues, proprias.timing) : null;
     const assinatura = cues ? [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(cues.map((c) => [c.start, c.end, c.text])))))].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("") : "asr";
-    const nome = await asrFingerprint(entrada.arquivo, `dublagem-4:${modelo.id}:${opcoes.pessoas}:${assinatura}`, `${opcoes.origem}>${opcoes.idioma}`);
+    const nome = await asrFingerprint(entrada.arquivo, `dublagem-5:${modelo.id}:${opcoes.pessoas}:${assinatura}`, `${opcoes.origem}>${opcoes.idioma}`);
     const trabalho = await Trabalho.abrir(nome);
     const chaves = chavesDe(modelo, opcoes.idioma).filter((c) => !proprias || modelo.clona || !c.startsWith("escuta"));
     relogio.planejar("modelos", (await faltaBaixar(chaves).catch(() => tamanhoDe(chaves))) / 6e6);
@@ -257,7 +257,10 @@ async function traduzir(trabalho: Trabalho, relogio: Relogio, regras: Regras, op
     for (const [k, i] of faltam.entries()) {
       const primeira = await pedir(i, "");
       let texto = primeira.texto;
-      if (primeira.longa) {
+      if (!texto.trim()) {
+        texto = (await pedir(i, "|")).texto;
+        if (!texto.trim()) throw new ConversionError("traducao_falhou", "Não foi possível traduzir as falas deste arquivo.");
+      } else if (primeira.longa) {
         // Não cabe na fala original: pede uma versão mais curta e fica com a menor.
         const curta = await pedir(i, primeira.texto);
         if (curta.texto && curta.previsto < primeira.previsto) texto = curta.texto;
@@ -277,6 +280,9 @@ async function falar(trabalho: Trabalho, relogio: Relogio, regras: Regras, opcoe
   const falas = estado.falas!;
   const elenco = estado.elenco!;
   const fim = estado.quadros / estado.taxa;
+  estado.tentativas?.forEach((n, i, tentativas) => {
+    if (!(estado.tomadas[i] > 0) && n >= TENTATIVAS) tentativas[i] = 0;
+  });
   const faltam = falas.map((_, i) => i).filter((i) => estado.textos[i]?.trim() && (modelo.clona ? (estado.tentativas?.[i] ?? 0) < TENTATIVAS : !(estado.tomadas[i] > 0)));
   if (!faltam.length) return;
   const todas = falas.reduce((t, f) => t + segundosDe(f), 0);
@@ -291,7 +297,8 @@ async function falar(trabalho: Trabalho, relogio: Relogio, regras: Regras, opcoe
   const encaixar = (i: number, pcm: Float32Array, taxa: number) => {
     const proxima = falas[i + 1]?.inicio ?? fim;
     const maximo = Math.max(segundosDe(falas[i]), proxima - falas[i].inicio - 0.05);
-    return regras.encaixar(pcm, { taxa, saida: estado.taxa, idioma: opcoes.idioma, texto: estado.textos[i]!, alvo: segundosDe(falas[i]), maximo, rms: estado.volumes![i] });
+    return regras.encaixar(pcm, { taxa, saida: estado.taxa, idioma: opcoes.idioma, texto: estado.textos[i]!, alvo: segundosDe(falas[i]), maximo, rms: estado.volumes![i],
+      f0: modelo.clona ? elenco.pessoas[elenco.falas[i]].f0 : 0 });
   };
   if (!modelo.clona) {
     const vozes = await VozesNoNavegador.abrir(modelo, opcoes.idioma);
@@ -363,7 +370,7 @@ async function falar(trabalho: Trabalho, relogio: Relogio, regras: Regras, opcoe
             andar("Conferindo se as vozes ficaram claras", 0.85 + (k / conferir.length) * 0.15);
             const pcm = new Float32Array(await (await trabalho.ler(`nova-${i}.f32`)).arrayBuffer());
             const { text } = await motor.createTranscription({ file: wav(pcm, estado.taxa), language: opcoes.idioma, temperature: 0, max_tokens: 300 });
-            const { nota, clara } = regras.conferir(estado.textos[i]!, semPrefixo(text), razoes[i]);
+            const { nota, clara } = regras.conferir(estado.textos[i]!, semPrefixo(text), razoes[i], opcoes.idioma);
             if (nota > notas[i]) {
               await trabalho.gravar(`tomada-${i}.f32`, pcm);
               estado.tomadas[i] = esperando[i];
@@ -378,11 +385,11 @@ async function falar(trabalho: Trabalho, relogio: Relogio, regras: Regras, opcoe
       base += parte;
     }
   }
-  if (estado.tomadas.every((t) => !(t > 0))) throw new ConversionError("dublagem_falhou", "Nenhuma fala pôde ser dublada.");
+  if (estado.tomadas.some((t, i) => !(t > 0) && estado.textos[i]?.trim())) throw new ConversionError("dublagem_falhou", "Não foi possível dublar todas as falas. Tente novamente ou escolha outra voz.");
   relogio.medir(modelo.id, pendentes);
 }
 
-/** O fundo é o som original menos a voz separada: fora das falas, nada muda. */
+/** A voz separada fica fora da trilha dublada inclusive nas pausas. */
 async function misturar(trabalho: Trabalho, regras: Regras, fundo: number, avisar: (f: number) => void) {
   const { estado } = trabalho;
   const { taxa, quadros } = estado;

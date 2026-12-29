@@ -49,6 +49,7 @@ public sealed partial class SettingsPage : Page
         TtsLimitBox.Value = settings.MaxTextToSpeechCharacters;
         TranscriptionLimitBox.Value = settings.MaxTranscriptionMinutes;
         FailedRetentionBox.Value = settings.FailedJobRetentionHours;
+        ArgbCheck.IsChecked = settings.PlayerArgb;
         DeleteTempCheck.IsChecked = settings.DeleteWorkspaceOnSuccess;
         KeepFailedCheck.IsChecked = settings.KeepWorkspaceOnFailure;
 
@@ -217,6 +218,7 @@ public sealed partial class SettingsPage : Page
             MaxTextToSpeechCharacters = (int)TtsLimitBox.Value,
             MaxTranscriptionMinutes = (int)TranscriptionLimitBox.Value,
             FailedJobRetentionHours = (int)FailedRetentionBox.Value,
+            PlayerArgb = ArgbCheck.IsChecked == true,
             DeleteWorkspaceOnSuccess = DeleteTempCheck.IsChecked == true,
             KeepWorkspaceOnFailure = KeepFailedCheck.IsChecked == true,
             Acceleration = (AccelerationCombo.SelectedItem as Choice<HardwareAcceleration>)?.Value

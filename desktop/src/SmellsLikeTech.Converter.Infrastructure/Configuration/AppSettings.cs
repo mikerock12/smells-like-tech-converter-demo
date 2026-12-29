@@ -42,6 +42,7 @@ public sealed record AppSettings
     /// Padrao de fabrica equilibrado: o "base" erra nomes proprios e fala regional,
     /// e o "large" exige quase 3 GB de download. Pode ser trocado em Configuracoes.
     /// </summary>
+    public bool PlayerArgb { get; init; } = true;
     public string DefaultWhisperModel { get; init; } = "small";
 
     public bool OpenOutputFolderWhenDone { get; init; }

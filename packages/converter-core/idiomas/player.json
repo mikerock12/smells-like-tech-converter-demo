@@ -6130,7 +6130,14 @@
     "Ele se instala só para o seu usuário, na sua pasta pessoal. Deixe marcado “Ligar o plugin junto com o Windows” para não precisar abrir toda vez.": "It installs in your personal folder for your account only. Keep “Start the plugin with Windows” checked so you don’t have to open it every time.",
     "O app sai só pela loja oficial do Android. As atualizações chegam sozinhas, como em qualquer app da Play.": "The app is available only from the official Android store. Updates arrive automatically, just like other apps on Google Play.",
     "Dentro do app, pelo Google Play. Mensal: R$ 19,99/mês, assinatura que renova automaticamente pela Google Play; cancele quando quiser na Play. Vitalícia: R$ 249, pagamento único. As duas valem nos celulares com a mesma conta Google. Quem já tem o “Tudo, para sempre” ativa a chave no app e não paga de novo.": "Buy in the app through Google Play. Monthly subscriptions cost R$ 19,99/month and renew automatically. Cancel anytime in Google Play. Lifetime access costs R$ 249 once. Both work on phones with the same Google account. If you own “Everything, forever”, activate your key in the app without paying again.",
-    "Pagou uma vez, é seu. A licença do aplicativo para Windows vale em até {0} computadores seus, não vence, e inclui todas as atualizações. A do Android vale nos celulares com a mesma conta Google. O Pro não tem versão vitalícia: é por 31 ou 366 dias. O pacote “Tudo, para sempre” deixa os dois aplicativos vitalícios e inclui 1 ano de Pro no site e no plugin.": "Pay once and keep it. The Windows license covers up to {0} of your computers, never expires and includes all updates. The Android license works on phones with the same Google account. Pro lasts 31 or 366 days and has no lifetime option. “Everything, forever” includes lifetime access to both apps and 1 year of Pro on the site and plugin."
+    "Pagou uma vez, é seu. A licença do aplicativo para Windows vale em até {0} computadores seus, não vence, e inclui todas as atualizações. A do Android vale nos celulares com a mesma conta Google. O Pro não tem versão vitalícia: é por 31 ou 366 dias. O pacote “Tudo, para sempre” deixa os dois aplicativos vitalícios e inclui 1 ano de Pro no site e no plugin.": "Pay once and keep it. The Windows license covers up to {0} of your computers, never expires and includes all updates. The Android license works on phones with the same Google account. Pro lasts 31 or 366 days and has no lifetime option. “Everything, forever” includes lifetime access to both apps and 1 year of Pro on the site and plugin.",
+    "Informações da mídia": "Media information",
+    "Efeitos ARGB no espectro de áudio": "ARGB effects on the audio spectrum",
+    "Não foi possível compartilhar este arquivo.": "This file couldn't be shared.",
+    "O navegador não permite compartilhar este arquivo. Baixe uma cópia e anexe no aplicativo de destino.": "Your browser can't share this file. Download a copy and attach it in the destination app.",
+    "Baixar arquivo": "Download file",
+    "Fechar": "Close",
+    "Não foi possível dublar todas as falas. Tente novamente ou escolha outra voz.": "Some lines could not be dubbed. Try again or choose another voice."
   },
   "zh-CN": {
     "Buscar no PDF": "搜索 PDF",
@@ -12263,7 +12270,14 @@
     "Ele se instala só para o seu usuário, na sua pasta pessoal. Deixe marcado “Ligar o plugin junto com o Windows” para não precisar abrir toda vez.": "插件仅安装在您账户的个人文件夹中。勾选“随 Windows 启动插件”，就不必每次手动打开。",
     "O app sai só pela loja oficial do Android. As atualizações chegam sozinhas, como em qualquer app da Play.": "本应用仅通过 Android 官方商店提供，和其他 Google Play 应用一样会自动更新。",
     "Dentro do app, pelo Google Play. Mensal: R$ 19,99/mês, assinatura que renova automaticamente pela Google Play; cancele quando quiser na Play. Vitalícia: R$ 249, pagamento único. As duas valem nos celulares com a mesma conta Google. Quem já tem o “Tudo, para sempre” ativa a chave no app e não paga de novo.": "在应用内通过 Google Play 购买。月订阅为 R$ 19,99/月，自动续订，可随时在 Google Play 取消。终身许可一次支付 R$ 249。两者均可用于同一 Google 账号下的手机。已购买“全部永久使用”的用户可在应用中激活密钥，无需再次付款。",
-    "Pagou uma vez, é seu. A licença do aplicativo para Windows vale em até {0} computadores seus, não vence, e inclui todas as atualizações. A do Android vale nos celulares com a mesma conta Google. O Pro não tem versão vitalícia: é por 31 ou 366 dias. O pacote “Tudo, para sempre” deixa os dois aplicativos vitalícios e inclui 1 ano de Pro no site e no plugin.": "一次付费，永久使用。Windows 许可最多支持您的 {0} 台电脑，永不过期，含全部更新。Android 许可适用于同一 Google 账号下的手机。Pro 有效期为 31 或 366 天，不提供终身版。“全部永久使用”套餐包括两款应用的终身许可及网站和插件的 1 年 Pro。"
+    "Pagou uma vez, é seu. A licença do aplicativo para Windows vale em até {0} computadores seus, não vence, e inclui todas as atualizações. A do Android vale nos celulares com a mesma conta Google. O Pro não tem versão vitalícia: é por 31 ou 366 dias. O pacote “Tudo, para sempre” deixa os dois aplicativos vitalícios e inclui 1 ano de Pro no site e no plugin.": "一次付费，永久使用。Windows 许可最多支持您的 {0} 台电脑，永不过期，含全部更新。Android 许可适用于同一 Google 账号下的手机。Pro 有效期为 31 或 366 天，不提供终身版。“全部永久使用”套餐包括两款应用的终身许可及网站和插件的 1 年 Pro。",
+    "Informações da mídia": "媒体信息",
+    "Efeitos ARGB no espectro de áudio": "音频频谱的 ARGB 效果",
+    "Não foi possível compartilhar este arquivo.": "无法分享此文件。",
+    "O navegador não permite compartilhar este arquivo. Baixe uma cópia e anexe no aplicativo de destino.": "浏览器不支持分享此文件。请下载副本并在目标应用中添加附件。",
+    "Baixar arquivo": "下载文件",
+    "Fechar": "关闭",
+    "Não foi possível dublar todas as falas. Tente novamente ou escolha outra voz.": "部分台词无法配音。请重试或选择其他声音。"
   },
   "hi-IN": {
     "Buscar no PDF": "PDF में खोजें",
@@ -18396,7 +18410,14 @@
     "Ele se instala só para o seu usuário, na sua pasta pessoal. Deixe marcado “Ligar o plugin junto com o Windows” para não precisar abrir toda vez.": "यह केवल आपके खाते के निजी फ़ोल्डर में इंस्टॉल होता है। हर बार खोलने से बचने के लिए “Windows के साथ प्लगइन शुरू करें” चुना रखें।",
     "O app sai só pela loja oficial do Android. As atualizações chegam sozinhas, como em qualquer app da Play.": "ऐप केवल आधिकारिक Android स्टोर पर उपलब्ध है। दूसरे Google Play ऐप की तरह अपडेट अपने आप आते हैं।",
     "Dentro do app, pelo Google Play. Mensal: R$ 19,99/mês, assinatura que renova automaticamente pela Google Play; cancele quando quiser na Play. Vitalícia: R$ 249, pagamento único. As duas valem nos celulares com a mesma conta Google. Quem já tem o “Tudo, para sempre” ativa a chave no app e não paga de novo.": "ऐप में Google Play से खरीदें। मासिक सदस्यता R$ 19,99 प्रति माह है और अपने आप रिन्यू होती है। Google Play पर कभी भी रद्द करें। आजीवन लाइसेंस के लिए R$ 249 एक बार दें। दोनों एक ही Google खाते वाले फ़ोन पर चलते हैं। “सब कुछ, हमेशा के लिए” लिया है तो ऐप में कुंजी सक्रिय करें, दोबारा भुगतान नहीं करना होगा।",
-    "Pagou uma vez, é seu. A licença do aplicativo para Windows vale em até {0} computadores seus, não vence, e inclui todas as atualizações. A do Android vale nos celulares com a mesma conta Google. O Pro não tem versão vitalícia: é por 31 ou 366 dias. O pacote “Tudo, para sempre” deixa os dois aplicativos vitalícios e inclui 1 ano de Pro no site e no plugin.": "एक बार खरीदें, हमेशा इस्तेमाल करें। Windows लाइसेंस आपके अधिकतम {0} कंप्यूटर पर चलता है, कभी समाप्त नहीं होता और सभी अपडेट शामिल हैं। Android लाइसेंस एक ही Google खाते वाले फ़ोन पर चलता है। Pro केवल 31 या 366 दिन का है। “सब कुछ, हमेशा के लिए” में दोनों ऐप के आजीवन लाइसेंस और साइट व प्लगइन पर 1 साल का Pro शामिल है।"
+    "Pagou uma vez, é seu. A licença do aplicativo para Windows vale em até {0} computadores seus, não vence, e inclui todas as atualizações. A do Android vale nos celulares com a mesma conta Google. O Pro não tem versão vitalícia: é por 31 ou 366 dias. O pacote “Tudo, para sempre” deixa os dois aplicativos vitalícios e inclui 1 ano de Pro no site e no plugin.": "एक बार खरीदें, हमेशा इस्तेमाल करें। Windows लाइसेंस आपके अधिकतम {0} कंप्यूटर पर चलता है, कभी समाप्त नहीं होता और सभी अपडेट शामिल हैं। Android लाइसेंस एक ही Google खाते वाले फ़ोन पर चलता है। Pro केवल 31 या 366 दिन का है। “सब कुछ, हमेशा के लिए” में दोनों ऐप के आजीवन लाइसेंस और साइट व प्लगइन पर 1 साल का Pro शामिल है।",
+    "Informações da mídia": "मीडिया की जानकारी",
+    "Efeitos ARGB no espectro de áudio": "ऑडियो स्पेक्ट्रम पर ARGB इफ़ेक्ट",
+    "Não foi possível compartilhar este arquivo.": "यह फ़ाइल शेयर नहीं हो सकी।",
+    "O navegador não permite compartilhar este arquivo. Baixe uma cópia e anexe no aplicativo de destino.": "इस ब्राउज़र से यह फ़ाइल शेयर नहीं की जा सकती। एक कॉपी डाउनलोड करके दूसरे ऐप में अटैच करें।",
+    "Baixar arquivo": "फ़ाइल डाउनलोड करें",
+    "Fechar": "बंद करें",
+    "Não foi possível dublar todas as falas. Tente novamente ou escolha outra voz.": "कुछ संवाद डब नहीं हो सके। फिर कोशिश करें या दूसरी आवाज़ चुनें।"
   },
   "es-419": {
     "Buscar no PDF": "Buscar en el PDF",
@@ -24529,7 +24550,14 @@
     "Ele se instala só para o seu usuário, na sua pasta pessoal. Deixe marcado “Ligar o plugin junto com o Windows” para não precisar abrir toda vez.": "Se instala en tu carpeta personal solo para tu usuario. Deja marcada la opción «Iniciar el plugin con Windows» para no tener que abrirlo cada vez.",
     "O app sai só pela loja oficial do Android. As atualizações chegam sozinhas, como em qualquer app da Play.": "La app solo se distribuye en la tienda oficial de Android. Las actualizaciones llegan automáticamente, igual que en otras apps de Google Play.",
     "Dentro do app, pelo Google Play. Mensal: R$ 19,99/mês, assinatura que renova automaticamente pela Google Play; cancele quando quiser na Play. Vitalícia: R$ 249, pagamento único. As duas valem nos celulares com a mesma conta Google. Quem já tem o “Tudo, para sempre” ativa a chave no app e não paga de novo.": "Compra en la app a través de Google Play. La suscripción de R$ 19,99 al mes se renueva automáticamente y puedes cancelarla en Google Play cuando quieras. La licencia de por vida cuesta R$ 249 en un solo pago. Ambas sirven en celulares con la misma cuenta de Google. Si ya tienes «Todo, para siempre», activa la clave en la app sin volver a pagar.",
-    "Pagou uma vez, é seu. A licença do aplicativo para Windows vale em até {0} computadores seus, não vence, e inclui todas as atualizações. A do Android vale nos celulares com a mesma conta Google. O Pro não tem versão vitalícia: é por 31 ou 366 dias. O pacote “Tudo, para sempre” deixa os dois aplicativos vitalícios e inclui 1 ano de Pro no site e no plugin.": "Pagas una vez y es tuya. La licencia de Windows sirve en hasta {0} de tus computadoras, no vence e incluye todas las actualizaciones. La de Android funciona en celulares con la misma cuenta de Google. Pro dura 31 o 366 días y no tiene opción vitalicia. «Todo, para siempre» incluye ambas apps de por vida y 1 año de Pro en el sitio y el plugin."
+    "Pagou uma vez, é seu. A licença do aplicativo para Windows vale em até {0} computadores seus, não vence, e inclui todas as atualizações. A do Android vale nos celulares com a mesma conta Google. O Pro não tem versão vitalícia: é por 31 ou 366 dias. O pacote “Tudo, para sempre” deixa os dois aplicativos vitalícios e inclui 1 ano de Pro no site e no plugin.": "Pagas una vez y es tuya. La licencia de Windows sirve en hasta {0} de tus computadoras, no vence e incluye todas las actualizaciones. La de Android funciona en celulares con la misma cuenta de Google. Pro dura 31 o 366 días y no tiene opción vitalicia. «Todo, para siempre» incluye ambas apps de por vida y 1 año de Pro en el sitio y el plugin.",
+    "Informações da mídia": "Información del archivo",
+    "Efeitos ARGB no espectro de áudio": "Efectos ARGB en el espectro de audio",
+    "Não foi possível compartilhar este arquivo.": "No se pudo compartir este archivo.",
+    "O navegador não permite compartilhar este arquivo. Baixe uma cópia e anexe no aplicativo de destino.": "El navegador no permite compartir este archivo. Descarga una copia y adjúntala en la aplicación de destino.",
+    "Baixar arquivo": "Descargar archivo",
+    "Fechar": "Cerrar",
+    "Não foi possível dublar todas as falas. Tente novamente ou escolha outra voz.": "No se pudieron doblar todas las frases. Vuelve a intentarlo o elige otra voz."
   },
   "ar": {
     "Buscar no PDF": "البحث في PDF",
@@ -30662,6 +30690,13 @@
     "Ele se instala só para o seu usuário, na sua pasta pessoal. Deixe marcado “Ligar o plugin junto com o Windows” para não precisar abrir toda vez.": "يُثبَّت في مجلدك الشخصي لحسابك فقط. أبقِ خيار «تشغيل الإضافة مع Windows» محددًا حتى لا تضطر إلى فتحها كل مرة.",
     "O app sai só pela loja oficial do Android. As atualizações chegam sozinhas, como em qualquer app da Play.": "التطبيق متاح فقط عبر متجر Android الرسمي، وتصل التحديثات تلقائيًا مثل أي تطبيق على Google Play.",
     "Dentro do app, pelo Google Play. Mensal: R$ 19,99/mês, assinatura que renova automaticamente pela Google Play; cancele quando quiser na Play. Vitalícia: R$ 249, pagamento único. As duas valem nos celulares com a mesma conta Google. Quem já tem o “Tudo, para sempre” ativa a chave no app e não paga de novo.": "اشترِ داخل التطبيق عبر Google Play. يتجدد الاشتراك الشهري تلقائيًا مقابل R$ 19,99 شهريًا ويمكن إلغاؤه في Google Play في أي وقت. ترخيص مدى الحياة بدفعة واحدة قدرها R$ 249. يعمل الخياران على الهواتف المرتبطة بحساب Google نفسه. إذا اشتريت «كل شيء إلى الأبد»، فعّل المفتاح في التطبيق دون دفع جديد.",
-    "Pagou uma vez, é seu. A licença do aplicativo para Windows vale em até {0} computadores seus, não vence, e inclui todas as atualizações. A do Android vale nos celulares com a mesma conta Google. O Pro não tem versão vitalícia: é por 31 ou 366 dias. O pacote “Tudo, para sempre” deixa os dois aplicativos vitalícios e inclui 1 ano de Pro no site e no plugin.": "ادفع مرة واحدة واحتفظ بالترخيص. يشمل ترخيص Windows ما يصل إلى {0} من أجهزة الكمبيوتر لديك وكل التحديثات ولا تنتهي صلاحيته. يعمل ترخيص Android على الهواتف بحساب Google نفسه. يتوفر Pro لمدة 31 أو 366 يومًا فقط. تشمل باقة «كل شيء إلى الأبد» التطبيقين مدى الحياة وسنة واحدة (1) من Pro على الموقع والإضافة."
+    "Pagou uma vez, é seu. A licença do aplicativo para Windows vale em até {0} computadores seus, não vence, e inclui todas as atualizações. A do Android vale nos celulares com a mesma conta Google. O Pro não tem versão vitalícia: é por 31 ou 366 dias. O pacote “Tudo, para sempre” deixa os dois aplicativos vitalícios e inclui 1 ano de Pro no site e no plugin.": "ادفع مرة واحدة واحتفظ بالترخيص. يشمل ترخيص Windows ما يصل إلى {0} من أجهزة الكمبيوتر لديك وكل التحديثات ولا تنتهي صلاحيته. يعمل ترخيص Android على الهواتف بحساب Google نفسه. يتوفر Pro لمدة 31 أو 366 يومًا فقط. تشمل باقة «كل شيء إلى الأبد» التطبيقين مدى الحياة وسنة واحدة (1) من Pro على الموقع والإضافة.",
+    "Informações da mídia": "معلومات الوسائط",
+    "Efeitos ARGB no espectro de áudio": "تأثيرات ARGB على الطيف الصوتي",
+    "Não foi possível compartilhar este arquivo.": "تعذرت مشاركة هذا الملف.",
+    "O navegador não permite compartilhar este arquivo. Baixe uma cópia e anexe no aplicativo de destino.": "لا يتيح المتصفح مشاركة هذا الملف. نزّل نسخة وأرفقها في التطبيق المطلوب.",
+    "Baixar arquivo": "تنزيل الملف",
+    "Fechar": "إغلاق",
+    "Não foi possível dublar todas as falas. Tente novamente ou escolha outra voz.": "تعذرت دبلجة بعض العبارات. حاول مجددًا أو اختر صوتًا آخر."
   }
 }

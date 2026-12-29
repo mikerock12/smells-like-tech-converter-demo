@@ -1,5 +1,6 @@
 "use client";
 
+import { SpectrumOption } from "./MediaActions";
 import { useState } from "react";
 import {
   applyPreset,
@@ -79,6 +80,7 @@ export default function PlayerThemes({
       <div className="slt-customize-grid">
         <fieldset className="slt-customize-group">
           <legend><Texto mensagem="Tema do Player" /></legend>
+          <SpectrumOption />
           <div className="slt-player-toolbar">
             <label>
               <Texto mensagem="Predefinição" />

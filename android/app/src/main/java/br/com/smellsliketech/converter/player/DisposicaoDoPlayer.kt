@@ -223,35 +223,36 @@ internal fun AjusteNumerado(
     }
 }
 
-/**
- * O espectro da música. Com o núcleo de áudio ligado, são as bandas reais do som; enquanto
- * ele não chega, as barras se mexem só para mostrar que está tocando, guiadas pelo volume medido.
- */
+/** As duas metades seguem a mesma medição. Sem áudio medido fica só a linha central. */
 @Composable
 internal fun EspectroAnimado(estado: EstadoDoPlayer, modifier: Modifier, grande: Boolean) {
     val cor = MaterialTheme.colorScheme.primary
-    val corClara = MaterialTheme.colorScheme.tertiary
-    val transicao = rememberInfiniteTransition(label = "espectro")
-    val fase by transicao.animateFloat(0f, (2 * Math.PI).toFloat(),
-        infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart), label = "fase")
+    val contexto = androidx.compose.ui.platform.LocalContext.current
+    val efeitos = efeitosDoEspectro(contexto)
+    val fase = if (efeitos && estado.tocando) rememberInfiniteTransition(label = "espectro")
+        .animateFloat(0f, 360f, infiniteRepeatable(tween(18000, easing = LinearEasing), RepeatMode.Restart), label = "fase") else null
     val reais = estado.espectro?.takeIf { estado.tocando && it.isNotEmpty() }
-    val barras = if (grande) 48 else 32
+    val barras = if (grande) 144 else 96
     Canvas(modifier.semantics { contentDescription = traduz("Espectro de áudio") }) {
         val passo = size.width / barras
-        val nivelBase = (estado.rms * 3f).coerceIn(.15f, 1f)
+        val meio = size.height / 2
         for (i in 0 until barras) {
-            val nivel = when {
-                reais != null -> reais[(i * reais.size / barras).coerceIn(0, reais.lastIndex)].coerceIn(0f, 1f)
-                estado.tocando -> (.25f + .55f * abs(sin(fase * 1.7f + i * .45f)) * abs(sin(fase * .6f + i * .13f))) * nivelBase
-                else -> .06f
-            }
-            val altura = (size.height * nivel).coerceAtLeast(2f)
-            drawRoundRect(
-                Brush.verticalGradient(listOf(corClara, cor), startY = size.height - altura, endY = size.height),
-                topLeft = Offset(i * passo + passo * .12f, (size.height - altura) / 2f),
-                size = Size(passo * .76f, altura),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(passo * .3f),
-            )
+            val x = (i + .5f) * passo
+            val pos = i.toFloat() / (barras - 1)
+            val nivel = reais?.let {
+                val indice = pos * it.lastIndex
+                val baixo = indice.toInt()
+                it[baixo] + (it[minOf(baixo + 1, it.lastIndex)] - it[baixo]) * (indice - baixo)
+            } ?: 0f
+            val h = (meio * .9f * nivel.coerceIn(0f, 1f)).coerceAtLeast(1f)
+            val tinta = if (efeitos) Color.hsv((545f - pos * 275f + (fase?.value ?: 0f)) % 360f, .86f, .98f) else cor
+            if (efeitos && h > 3f) {
+                val ponta = tinta.copy(alpha = .16f)
+                val degrade = Brush.verticalGradient(listOf(ponta, tinta, ponta), meio - h, meio + h)
+                drawLine(degrade, Offset(x, meio - h), Offset(x, meio + h), passo * .84f)
+                drawCircle(tinta, passo * .33f, Offset(x, meio - h * 1.06f))
+                drawCircle(tinta, passo * .33f, Offset(x, meio + h * 1.06f))
+            } else drawLine(tinta, Offset(x, meio - h), Offset(x, meio + h), passo * .72f)
         }
     }
 }

@@ -386,6 +386,7 @@ internal fun TelaPlayer(uri: Uri?, selecionar: (Uri?) -> Unit, voltar: () -> Uni
             }
             if (ativo != null && ativo.formato shr 8 == 2 && entrarEmPip != null) BotaoDeIcone(IconeDoPlayer.JANELA_FLUTUANTE,
                 traduz("Janela flutuante"), claro = false) { entrarEmPip(servico?.estado?.value?.proporcao ?: (16f / 9)) }
+            if (ativo != null) AcoesDaMidia(ativo) { erro = it }
             BotaoTornarPadrao()
         }
         energia.aviso?.let { aviso ->

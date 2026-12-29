@@ -143,6 +143,7 @@
                     </Grid>
 
                     <StackPanel Spacing="8">
+                        <CheckBox x:Name="ArgbCheck" Content="{idiomas:Traducao Original='Efeitos ARGB no espectro de áudio'}" />
                         <CheckBox x:Name="DeleteTempCheck" Content="{idiomas:Traducao Original='Apagar a pasta temporária quando o job terminar bem'}" />
                         <CheckBox x:Name="KeepFailedCheck" Content="{idiomas:Traducao Original='Manter a pasta do job com falha para diagnóstico'}" />
                     </StackPanel>
