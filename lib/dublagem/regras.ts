@@ -68,11 +68,11 @@ export class Regras {
     return this.objeto<{ texto: string; previsto: number; longa: boolean }>(OP.resposta, json({ idioma, resposta, original: fala.texto, segundos: comVoz(fala), partes: fala.partes ?? [] }));
   }
   /** Quanto da fala se entende na tomada, comparando o texto com o que o reconhecedor ouviu. */
-  conferir(texto: string, ouvido: string, razao = 0) {
-    return this.objeto<{ nota: number; clara: boolean }>(OP.conferir, json({ texto, ouvido, razao }));
+  conferir(texto: string, ouvido: string, razao = 0, idioma = "") {
+    return this.objeto<{ nota: number; clara: boolean }>(OP.conferir, json({ texto, ouvido, razao, idioma }));
   }
   /** `razao`: duração natural da tomada sobre a da voz original; `ritmo`: o que pedir a uma voz que aceita ritmo, 1 quando já está perto. */
-  encaixar(pcm: Float32Array, pedido: { taxa: number; saida: number; idioma: Idioma; texto: string; alvo: number; maximo: number; rms: number }) {
+  encaixar(pcm: Float32Array, pedido: { taxa: number; saida: number; idioma: Idioma; texto: string; alvo: number; maximo: number; rms: number; f0?: number }) {
     // Uma voz imitada pode não parar de falar. O excesso nunca caberia na fala, e o núcleo recusa áudio longo demais.
     const saida = this.chamar(OP.encaixe, bytes(pcm.subarray(0, 30 * pedido.taxa)), json(pedido));
     const tamanho = new DataView(saida.buffer, saida.byteOffset).getUint32(0, true);

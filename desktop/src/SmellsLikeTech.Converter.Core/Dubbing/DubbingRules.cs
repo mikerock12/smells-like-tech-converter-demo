@@ -109,15 +109,15 @@ public static class DubbingRules
         Read<DubbingText>(ReplyOp, Bytes(new { idioma = language, resposta = answer, original = line.Text, segundos = line.Voiced, partes = line.Parts ?? [] }), []);
 
     /// <summary>Quanto da fala se entende na tomada, comparando o texto com o que o reconhecedor ouviu.</summary>
-    public static DubbingCheck Check(string text, string heard, double ratio = 0) => Read<DubbingCheck>(CheckOp, Bytes(new { texto = text, ouvido = heard, razao = ratio }), []);
+    public static DubbingCheck Check(string text, string heard, double ratio = 0, string idioma = "") => Read<DubbingCheck>(CheckOp, Bytes(new { texto = text, ouvido = heard, razao = ratio, idioma }), []);
 
     /// <summary>Apara, ajusta a duração e o volume e leva a tomada à taxa final.</summary>
-    public static (DubbingTake Take, float[] Pcm) Fit(ReadOnlySpan<float> pcm, int rate, int output, string language, string text, double target, double maximum, float rms)
+    public static (DubbingTake Take, float[] Pcm) Fit(ReadOnlySpan<float> pcm, int rate, int output, string language, string text, double target, double maximum, float rms, float f0 = 0)
     {
         // Uma voz imitada pode não parar de falar. O excesso nunca caberia na fala, e o núcleo recusa áudio longo demais.
         if (pcm.Length > 30 * rate) pcm = pcm[..(30 * rate)];
         var result = Call(FitOp, MemoryMarshal.AsBytes(pcm).ToArray(),
-            Bytes(new { taxa = rate, saida = output, idioma = language, texto = text, alvo = target, maximo = maximum, rms }));
+            Bytes(new { taxa = rate, saida = output, idioma = language, texto = text, alvo = target, maximo = maximum, rms, f0 }));
         var length = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(result.AsSpan(1)));
         return (JsonSerializer.Deserialize<DubbingTake>(result.AsSpan(5, length), Json)!, MemoryMarshal.Cast<byte, float>(result.AsSpan(5 + length)).ToArray());
     }

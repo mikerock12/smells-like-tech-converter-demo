@@ -1,5 +1,6 @@
 "use client";
 
+import { MediaActions } from "./MediaActions";
 import { nextPlaybackIndex, playbackMemory, savePlayback } from "@/lib/player/playback";
 
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, useSyncExternalStore } from "react";
@@ -498,6 +499,7 @@ export default function Player() {
               {unsaved.includes(item.id) || (item.id === current?.id && changed) ? "● " : ""}{item.file.name}</button>)}
         </nav>}
         {current && <div className="slt-player-title"><strong title={current.file.name}>{current.file.name}</strong><div className="slt-player-toolbar">
+          <MediaActions key={current.id} file={current.file} family={family ?? 0} />
           {family === 3 && <button onClick={() => forward("image-editor")}><Texto mensagem="Editar imagem" /></button>}
           {(family === 2 || family === 3) && <button onClick={() => forward("video-studio")}><Texto mensagem="Abrir no Estúdio de Vídeo" /></button>}
           {family === 1 && <button onClick={() => forward("music-studio")}><Texto mensagem="Abrir no Estúdio Musical" /></button>}

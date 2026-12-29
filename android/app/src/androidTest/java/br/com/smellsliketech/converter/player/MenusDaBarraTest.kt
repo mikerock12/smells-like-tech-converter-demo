@@ -73,6 +73,10 @@ class MenusDaBarraTest {
                 foto("3-menu-legendas")
                 tocar("Legenda 1 · Português")
                 esperar("legenda na tela") { achar("Legenda em português") != null }
+                // A mídia tem 40 s. Mesmo em um emulador lento as duas legendas
+                // precisam ser comparadas no mesmo instante, antes de chegar ao fim.
+                tocar("Pausar")
+                esperar("legenda pausada") { achar(traduz("Reproduzir")) != null && achar("Legenda em português") != null }
                 tocar("Legendas")
                 esperar("marcada") { marcada("Legenda 1 · Português") == true }
                 tocar("Segunda legenda")
@@ -90,6 +94,17 @@ class MenusDaBarraTest {
                 tocar("Mais opções de legenda")
                 esperar("painel de legendas") { achar(traduz("Tela cheia")) != null && achar(traduz("Legenda 1")) != null }
                 foto("5-fora-da-tela-cheia")
+                esperar("ações do arquivo") { achar(traduz("Compartilhar")) != null }
+                tocar("Informações da mídia")
+                esperar("dados do vídeo") { raiz()?.let { r -> nos(r).any { it.text?.contains(nome) == true } } == true &&
+                    achar(traduz("Fechar")) != null }
+                foto("6-informacoes")
+                tocar("Fechar")
+                val envio = compartilharMidia(contexto, Fonte(uri, nome, 2 shl 8))
+                assertEquals(Intent.ACTION_SEND, envio.action)
+                assertEquals(uri, envio.clipData?.getItemAt(0)?.uri)
+                assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, envio.flags)
+                assertEquals(resolver.getType(uri), envio.type)
                 val linha = limites(barra).centerY()
                 for (botao in listOf("Faixa de áudio", "Tela cheia"))
                     assertTrue("$botao fora da linha", kotlin.math.abs(limites(traduz(botao)).centerY() - linha) < 24)

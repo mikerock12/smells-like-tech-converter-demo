@@ -27,7 +27,7 @@ export type OpcoesDaDublagem = {
   manterOriginal: boolean;
   legenda: boolean;
 };
-export const PADRAO: OpcoesDaDublagem = { idioma: "pt", modelo: "rapida", origem: "auto", escuta: "small", pessoas: 0, fundo: 100, manterOriginal: true, legenda: false };
+export const PADRAO: OpcoesDaDublagem = { idioma: "pt", modelo: "voz", origem: "auto", escuta: "small", pessoas: 0, fundo: 100, manterOriginal: true, legenda: false };
 
 export function lerOpcoes(texto: unknown): OpcoesDaDublagem {
   try {
@@ -35,7 +35,7 @@ export function lerOpcoes(texto: unknown): OpcoesDaDublagem {
     const juntas = { ...PADRAO, ...lidas };
     if (!IDIOMAS.some((i) => i.id === juntas.idioma)) juntas.idioma = PADRAO.idioma;
     if (!MODELOS.some((m) => m.id === juntas.modelo && m.id !== "canto")) juntas.modelo = PADRAO.modelo;
-    if (!falaEm(modeloDe(juntas.modelo), juntas.idioma)) juntas.modelo = PADRAO.modelo;
+    if (!falaEm(modeloDe(juntas.modelo), juntas.idioma)) juntas.modelo = "rapida";
     juntas.pessoas = Math.max(0, Math.min(20, Math.trunc(Number(juntas.pessoas) || 0)));
     juntas.fundo = Math.max(0, Math.min(200, Number.isFinite(Number(juntas.fundo)) ? Number(juntas.fundo) : 100));
     return juntas;

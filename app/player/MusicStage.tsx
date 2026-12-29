@@ -4,13 +4,16 @@ import { useEffect, useRef } from "react";
 import type { SpectrumFollower } from "@/lib/player/spectrum";
 import { useTexto } from "../IdiomaDoSite";
 
-const BARS = 48;
+import { useArgb } from "./MediaActions";
+
+const BARS = 144;
 
 /** A tela da música: o nome e o espectro do som que está tocando, como no Android e no Windows. */
 export default function MusicStage({ file, title, track, playing, position }: {
   file: File; title: string; track?: number; playing: boolean; position: () => number;
 }) {
   const t = useTexto();
+  const effects = useArgb();
   const canvas = useRef<HTMLCanvasElement>(null);
   const follower = useRef<SpectrumFollower>(null);
   const levels = useRef(new Float32Array(BARS));
@@ -46,28 +49,37 @@ export default function MusicStage({ file, title, track, playing, position }: {
       const width = Math.round(target.clientWidth * scale), height = Math.round(target.clientHeight * scale);
       if (target.width !== width || target.height !== height) { target.width = width; target.height = height; }
       context.clearRect(0, 0, width, height);
-      const gap = width / BARS, bar = gap * .72;
+      const gap = width / BARS, bar = gap * .82;
       let resting = true;
       for (let i = 0; i < BARS; i++) {
         // Sobe na hora e desce devagar, para o olho acompanhar.
         shown[i] = wanted[i] > shown[i] ? wanted[i] : Math.max(wanted[i], shown[i] - step * 1.6);
         if (shown[i] > .002) resting = false;
-        const tall = Math.max(bar * .3, height * .94 * shown[i]);
+        const tall = Math.max(bar * .3, height * .9 * shown[i]);
         const top = (height - tall) / 2;
-        const paint = context.createLinearGradient(0, top, 0, top + tall);
-        paint.addColorStop(0, "#ffd9ad");
-        paint.addColorStop(1, accent);
-        context.fillStyle = paint;
-        context.beginPath();
-        context.roundRect(i * gap + (gap - bar) / 2, top, bar, tall, bar * .4);
-        context.fill();
+        const x = gap * (i + .5);
+        const color = `hsl(${185 - 275 * i / BARS + now * .02} 94% 55%)`;
+        context.fillStyle = effects ? color : accent;
+        if (effects && tall > 4) {
+          const paint = context.createLinearGradient(0, top, 0, top + tall);
+          paint.addColorStop(0, color.replace(")", " / 12%)"));
+          paint.addColorStop(.5, color);
+          paint.addColorStop(1, color.replace(")", " / 12%)"));
+          for (const y of [top - tall * .03, top + tall * 1.03]) {
+            context.beginPath();
+            context.arc(x, y, bar * .4, 0, Math.PI * 2);
+            context.fill();
+          }
+          context.fillStyle = paint;
+        }
+        context.fillRect(x - bar / 2, top, bar, tall);
       }
       target.dataset.level = Math.max(...shown).toFixed(3);
       if (moving || !resting) frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame((now) => { last = now; draw(now); });
     return () => cancelAnimationFrame(frame);
-  }, [playing, position]);
+  }, [playing, position, effects]);
 
   return <div className="slt-album">
     <strong>{title}</strong>

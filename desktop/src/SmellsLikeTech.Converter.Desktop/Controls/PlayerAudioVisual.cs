@@ -17,7 +17,7 @@ internal readonly record struct PlayerVisualFrame(bool Playing, float[]? Bands, 
 public sealed partial class PlayerAudioVisual : Grid
 {
     public const int WaveBins = 96;
-    private const int Bars = 48;
+    private const int Bars = 112;
     private const double Rest = .015;
     private readonly TextBlock title = new()
     {
@@ -30,7 +30,9 @@ public sealed partial class PlayerAudioVisual : Grid
     private readonly Rectangle[] wave;
     private readonly double[] levels = new double[Bars];
     private readonly DispatcherQueueTimer timer;
-    private double phase;
+    private int phase;
+    private readonly Rectangle[] upper, lower;
+    private readonly bool effects = App.Services.Settings.PlayerArgb && new Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
 
     public PlayerAudioVisual()
     {
@@ -48,12 +50,22 @@ public sealed partial class PlayerAudioVisual : Grid
         AutomationProperties.SetName(spectrum, Linguagem.T("Espectro de áudio"));
         AutomationProperties.SetName(waveform, Linguagem.T("Forma de onda"));
         var accent = (Windows.UI.Color)Application.Current.Resources["SystemAccentColor"];
-        var light = (Windows.UI.Color)Application.Current.Resources["SystemAccentColorLight3"];
-        bands = CreateBars(spectrum, Bars, new LinearGradientBrush
+        bands = CreateBars(spectrum, Bars, new SolidColorBrush(accent));
+        upper = CreateBars(spectrum, Bars, null!);
+        lower = CreateBars(spectrum, Bars, null!);
+        if (effects)
         {
-            StartPoint = new(0, 0), EndPoint = new(0, 1),
-            GradientStops = { new GradientStop { Color = light, Offset = 0 }, new GradientStop { Color = accent, Offset = 1 } },
-        });
+            for (var i = 0; i < Bars; i++)
+            {
+                bands[i].Fill = new LinearGradientBrush
+                {
+                    StartPoint = new(0, 0), EndPoint = new(0, 1),
+                    GradientStops = { new GradientStop { Offset = 0 }, new GradientStop { Offset = .5 }, new GradientStop { Offset = 1 } },
+                };
+                upper[i].Fill = lower[i].Fill = new SolidColorBrush();
+            }
+            Paint();
+        }
         wave = CreateBars(waveform, WaveBins, new SolidColorBrush(accent) { Opacity = .6 });
         timer = DispatcherQueue.CreateTimer();
         timer.Interval = TimeSpan.FromMilliseconds(33);
@@ -83,12 +95,12 @@ public sealed partial class PlayerAudioVisual : Grid
         PlayerVisualFrame frame;
         try { frame = Source?.Invoke() ?? default; }
         catch (Exception error) when (error is not OutOfMemoryException) { frame = default; }
-        phase += .087;
+        if (effects && frame.Playing && ++phase % 3 == 0) Paint();
         var moving = false;
         for (var i = 0; i < Bars; i++)
         {
             var target = !frame.Playing ? Rest : frame.Bands is { Length: > 0 } real ? Band(real, i)
-                : .12 + .3 * Math.Abs(Math.Sin(phase * 1.7 + i * .45)) * Math.Abs(Math.Sin(phase * .6 + i * .13));
+                : Rest;
             // Sobe rápido e desce devagar, como nos medidores de áudio.
             levels[i] += (target - levels[i]) * (target > levels[i] ? .6 : .18);
             moving |= Math.Abs(levels[i] - Rest) > .004;
@@ -117,7 +129,30 @@ public sealed partial class PlayerAudioVisual : Grid
     {
         var (width, height) = (spectrum.ActualWidth / Bars, Math.Min(spectrum.ActualHeight, 360));
         if (width <= 0 || height <= 0) return;
-        for (var i = 0; i < Bars; i++) Place(bands[i], i, width, Math.Max(3, levels[i] * height), spectrum.ActualHeight);
+        for (var i = 0; i < Bars; i++)
+        {
+            var h = Math.Max(2, levels[i] * height * .9);
+            Place(bands[i], i, width, h, spectrum.ActualHeight);
+            if (!effects) continue;
+            var dot = h > 4 ? Math.Min(width * .62, 5) : 0;
+            Place(upper[i], i, width, dot, spectrum.ActualHeight - h * 1.06);
+            Place(lower[i], i, width, dot, spectrum.ActualHeight + h * 1.06);
+        }
+    }
+
+    private void Paint()
+    {
+        for (var i = 0; i < Bars; i++)
+        {
+            var hue = (545 - 275.0 * i / Bars + phase * (2.0 / 3)) % 360 / 60;
+            byte Channel(double offset) => (byte)(245 - 212 * Math.Clamp(Math.Min((hue + offset) % 6, 4 - (hue + offset) % 6), 0, 1));
+            var color = Windows.UI.Color.FromArgb(255, Channel(5), Channel(3), Channel(1));
+            var stops = ((LinearGradientBrush)bands[i].Fill).GradientStops;
+            stops[1].Color = color;
+            ((SolidColorBrush)upper[i].Fill).Color = color;
+            color.A = 40;
+            stops[0].Color = stops[2].Color = color;
+        }
     }
 
     private void DrawWave(float[] envelope)

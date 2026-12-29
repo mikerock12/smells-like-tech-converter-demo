@@ -16,6 +16,8 @@
                     AutomationProperties.Name="{i:Traducao Original='Tela cheia'}">
                 <FontIcon x:Name="FullScreenGlyph" Glyph="&#xE740;" />
             </Button>
+            <Button x:Name="InfoButton" Content="{i:Traducao Original='Informações da mídia'}" Click="OnMediaInfo" Visibility="Collapsed" />
+            <Button x:Name="ShareButton" Content="{i:Traducao Original='Compartilhar'}" Click="OnShareMedia" Visibility="Collapsed" />
             <ToggleButton x:Name="ShowSettings" Content="{i:Traducao Original='Mostrar configurações'}" IsChecked="True" Click="OnShowSettings" />
             <Button x:Name="ToStudio" Content="{i:Traducao Original='Editar no estúdio'}" Click="OnToStudio" Visibility="Collapsed" />
             <Button Content="{i:Traducao Original='Formatos do SLT Player'}" Click="OnDefaultApps" />

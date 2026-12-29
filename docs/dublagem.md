@@ -37,6 +37,18 @@ Mudou o catálogo ou o ritmo medido? Mude a tabela também.
 Cada etapa pronta fica guardada por arquivo e opções: cancelar, fechar ou reiniciar não perde o trabalho. O andamento tem
 porcentagem e tempo restante (`DubbingClock`, `RelogioDaDublagem`, `Relogio`), que aprendem o ritmo da máquina.
 
+## Voz, idioma e pausas a partir da 1.0.67
+
+A opção **Mantém a voz** usa amostras de quem fala e é o padrão para novos trabalhos em português, inglês e espanhol. Respeite a escolha salva. **Rápida** usa vozes prontas.
+O núcleo dá preferência à mesma amostra contínua para cada pessoa, separa frases com pausas de pelo menos 750 ms e considera o tom na identificação de quem fala.
+Quando a voz imitada se afasta do registro da pessoa, o ajuste é limitado a cerca de um semitom. O ajuste de tempo compensa essa mudança.
+O modo automático pode confundir pessoas falando juntas. O controle de quantidade de pessoas não separa vozes sobrepostas.
+
+A trilha dublada soma o fundo e as tomadas. Não volta a incluir a voz original nas lacunas da transcrição, o que também pode tirar risos e respirações.
+Ainda podem sobrar sons de voz no fundo se a separação for incompleta. A faixa original permanece disponível quando selecionada.
+Um filtro de palavras características de português e inglês pede nova tradução e rejeita tomadas com sinais de troca de idioma.
+É uma heurística, sujeita a falhas de reconhecimento e a falsos positivos. A versão do cache de trabalho passou a 5.
+
 ## Sincronia com a voz original
 
 Cada **parte** da voz nova começa e termina junto com a parte correspondente da voz original. Uma parte é o que se fala entre duas

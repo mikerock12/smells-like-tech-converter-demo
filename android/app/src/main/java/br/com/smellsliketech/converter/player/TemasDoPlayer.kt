@@ -378,6 +378,7 @@ internal fun PainelDeTemaDoPlayer(
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = traduz("Aparência do Player") },
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AjusteDoEspectro()
             Text(traduz("Tema do Player"), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (preset in PresetDeTemaDoPlayer.entries) {

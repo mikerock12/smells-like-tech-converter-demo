@@ -142,7 +142,7 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
         val trabalhos = File(contexto.filesDir, "dublagem/trabalhos").apply { mkdirs() }
         trabalhos.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > VALIDADE }?.forEach { it.deleteRecursively() }
         val chave = withContext(Dispatchers.IO) {
-            LegendaAutomatica.impressao(video.length(), "dublagem-3:${modelo.id}:${opcoes.pessoas}:${resumo(salvas)}", "${opcoes.origem}>${opcoes.idioma}") { video.inputStream() }
+            LegendaAutomatica.impressao(video.length(), "dublagem-5:${modelo.id}:${opcoes.pessoas}:${resumo(salvas)}", "${opcoes.origem}>${opcoes.idioma}") { video.inputStream() }
         }
         val t = Trabalho(File(trabalhos, chave))
         val chaves = catalogo.chavesDe(modelo, opcoes.idioma, escutar = salvas == null || modelo.clona)
@@ -307,7 +307,10 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
             faltam.forEachIndexed { k, i ->
                 val primeira = pedir(i, "")
                 var texto = primeira?.first.orEmpty()
-                if (primeira?.third == true) {
+                if (texto.isBlank()) {
+                    texto = pedir(i, "|")?.first.orEmpty()
+                    if (texto.isBlank()) throw ErroDeConversao("Não foi possível traduzir as falas deste arquivo.")
+                } else if (primeira?.third == true) {
                     // Não cabe na fala original: pede uma versão mais curta e fica com a menor.
                     val curta = pedir(i, primeira.first)
                     if (curta != null && curta.first.isNotEmpty() && curta.second < primeira.second) texto = curta.first
@@ -322,6 +325,10 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
     }
 
     private suspend fun falar(t: Trabalho, opcoes: OpcoesDaDublagem, modelo: ModeloDeDublagem) {
+        // Uma interrupção ou tentativa esgotada sem áudio precisa ser recuperável.
+        if (modelo.clona) t.tentativas.indices.forEach { i ->
+            if (t.tomadas[i] <= 0 && t.tentativas[i] >= TENTATIVAS) t.tentativas[i] = 0.0
+        }
         val faltam = t.falas.indices.filter { !t.textos[it].isNullOrBlank() && if (modelo.clona) t.tentativas.getOrElse(it) { 0.0 } < TENTATIVAS else t.tomadas[it] <= 0 }
         if (faltam.isEmpty()) return
         val pendentes = faltam.sumOf { t.falas[it].segundos }
@@ -336,7 +343,8 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
             fun encaixar(i: Int, pcm: FloatArray, taxa: Int): Encaixe {
                 val fala = t.falas[i]
                 val proxima = t.falas.getOrNull(i + 1)?.inicio ?: fim
-                return RegrasDaDublagem.encaixar(pcm, taxa, TAXA, opcoes.idioma, t.textos[i]!!, fala.segundos, maxOf(fala.segundos, proxima - fala.inicio - 0.05), t.volumes[i])
+                return RegrasDaDublagem.encaixar(pcm, taxa, TAXA, opcoes.idioma, t.textos[i]!!, fala.segundos, maxOf(fala.segundos, proxima - fala.inicio - 0.05), t.volumes[i],
+                    if (modelo.clona) t.elenco.pessoas[t.elenco.falas[i]].f0 else 0.0)
             }
             fun concluir(i: Int) { prontas++; feito += t.falas[i].segundos; mostrar() }
 
@@ -374,7 +382,7 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
                 tentarAteFicarClaro(t, opcoes, modelo, faltam, amostra, ::encaixar) { f, texto -> relogio.relatar(de + (1 - de) * f, texto) }
             }
         }
-        if (t.tomadas.all { it <= 0 }) throw ErroDeConversao("Nenhuma fala pôde ser dublada.")
+        if (t.tomadas.indices.any { t.tomadas[it] <= 0 && !t.textos[it].isNullOrBlank() }) throw ErroDeConversao("Não foi possível dublar todas as falas. Tente novamente ou escolha outra voz.")
         relogio.medir(modelo.id, pendentes)
     }
 
@@ -416,7 +424,7 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
                 conferir.forEachIndexed { k, i ->
                     avisar(base + parte * (0.85 + 0.15 * k / conferir.size), traduz("Conferindo se as vozes ficaram claras"))
                     val pcm = FloatArray((t.nova(i).length() / 4).toInt()).also { ByteBuffer.wrap(t.nova(i).readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(it) }
-                    val (nota, clara) = RegrasDaDublagem.conferir(t.textos[i]!!, motor.transcrever(wav(pcm, TAXA), opcoes.idioma).orEmpty(), t.razoes[i])
+                    val (nota, clara) = RegrasDaDublagem.conferir(t.textos[i]!!, motor.transcrever(wav(pcm, TAXA), opcoes.idioma).orEmpty(), t.razoes[i], opcoes.idioma)
                     if (nota > t.notas[i]) {
                         t.tomada(i).delete()
                         check(t.nova(i).renameTo(t.tomada(i))) { "Não foi possível guardar a fala dublada." }
@@ -486,7 +494,7 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
         return saida
     }
 
-    /** O fundo é o som original menos a voz separada: fora das frases dubladas, nada muda. */
+    /** A voz separada fica fora da trilha dublada inclusive nas pausas. */
     private suspend fun misturar(t: Trabalho, fundo: Double, destino: File, andamento: (Double) -> Unit) {
         class Nova(val i: Int, val inicio: Long, val quadros: Long, val trecho: Pair<Double, Double>)
         val novas = t.falas.mapIndexed { i, f -> Nova(i, (f.inicio * TAXA).toLong(), (t.tomadas[i] * TAXA).roundToLong(), f.inicioDaFrase to maxOf(f.fimDaFrase, f.inicio + t.tomadas[i])) }.filter { it.quadros > 0 }

@@ -108,8 +108,8 @@ for (const driver of [chromium, firefox].filter((entry) => !process.env.SLT_PLAY
       for (let i = 0; i < 40; i++) {
         const { data, width, height } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
         let melhor = 0, onde = 0;
-        for (let bar = 0; bar < 48; bar++) {
-          const x = Math.floor((bar + .5) * width / 48);
+        for (let bar = 0; bar < 144; bar++) {
+          const x = Math.floor((bar + .5) * width / 144);
           let soma = 0;
           for (let y = 0; y < height; y += 3) if (data[(y * width + x) * 4 + 3] > 100) soma++;
           if (soma > melhor) { melhor = soma; onde = bar; }
@@ -119,9 +119,36 @@ for (const driver of [chromium, firefox].filter((entry) => !process.env.SLT_PLAY
       }
       return [...vistas];
     });
-    assert.ok(alturas.some((bar) => bar < 20) && alturas.some((bar) => bar > 28), `barras: ${alturas}`);
+    assert.ok(alturas.some((bar) => bar < 60) && alturas.some((bar) => bar > 84), `barras: ${alturas}`);
     await page.getByRole("button", { name: "Pausar", exact: true }).click();
     await page.waitForFunction(() => Number(document.querySelector(".slt-album canvas").dataset.level) < .01);
+    // Confere o arquivo de origem sem disparar o seletor nativo no computador.
+    await page.getByRole("button", { name: "Informações da mídia", exact: true }).click();
+    const info = page.getByRole("dialog");
+    await info.getByText("musica-de-teste.flac", { exact: true }).waitFor();
+    await info.getByRole("button", { name: "Fechar", exact: true }).click();
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "canShare", { configurable: true, value: ({ files }) => files.length === 1 });
+      Object.defineProperty(navigator, "share", { value: async ({ files }) => {
+        window.shared = [files[0].name, files[0].size];
+      } });
+    });
+    await page.getByRole("button", { name: "Compartilhar", exact: true }).click();
+    const [nome, bytes] = await page.evaluate(() => window.shared);
+    assert.equal(nome, "musica-de-teste.flac");
+    assert.ok(bytes > 0);
+    await page.evaluate(() => Object.defineProperty(navigator, "canShare", { value: () => false }));
+    await page.getByRole("button", { name: "Compartilhar", exact: true }).click();
+    const link = info.getByRole("link", { name: "Baixar arquivo", exact: true });
+    assert.equal(await link.getAttribute("download"), nome);
+    assert.equal(await link.evaluate(async a => (await (await fetch(a.href)).blob()).size), bytes);
+    await info.getByRole("button", { name: "Fechar", exact: true }).click();
+    await page.getByText("Aparência e atalhos", { exact: true }).first().click();
+    const efeitos = page.getByRole("checkbox", { name: "Efeitos ARGB no espectro de áudio" });
+    await efeitos.uncheck();
+    assert.equal(await page.evaluate(() => localStorage.getItem("slt.player.argb")), "off");
+    await efeitos.check();
+    await page.getByText("Aparência e atalhos", { exact: true }).first().click();
     // Celular: nada sai da tela.
     await page.setViewportSize({ width: 390, height: 780 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "rolagem lateral no celular");

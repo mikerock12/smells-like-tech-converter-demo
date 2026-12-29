@@ -254,7 +254,15 @@ fn share(parts: &mut [Part], words: &[Word], cues: &[Line], slack: f64, rate: f6
                         break;
                     }
                     let (cost, origin) = arrive[k - low];
-                    let total = cost + mismatch(said, length) + far - end;
+                    // A drawn-out answer (several voices calling out together, for
+                    // example) can be much slower than the rest of the dialogue.
+                    // Keep its last words on the measured tail instead of treating
+                    // the tail as noise. Only relax the cost inside the ASR cue.
+                    let cue = &cues[last.cue];
+                    let sustained = said < length && part.from >= cue.inicio - slack
+                        && part.to <= cue.fim + slack && last.at >= part.from - 0.4;
+                    let duration_cost = mismatch(said, length) * if sustained { 0.45 } else { 1. };
+                    let total = cost + duration_cost + far - end;
                     if total < chosen.0 {
                         chosen = (total, k, origin);
                     }
@@ -321,7 +329,7 @@ fn group(parts: &[Part], words: &[Word], out: &mut Vec<Vec<Part>>) {
     let gap = |i: usize| parts[i].from - parts[i - 1].to;
     let ends = |i: usize| words[parts[i].first - 1].mark;
     let long = last.to - first.from > MAX_LINE || parts.len() > MOST_PARTS;
-    let at = (1..parts.len()).find(|&i| ends(i) == 2 || gap(i) >= 1.2).or_else(|| {
+    let at = (1..parts.len()).find(|&i| ends(i) == 2 || gap(i) >= 0.75).or_else(|| {
         long.then(|| {
             (1..parts.len()).max_by(|a, b| {
                 let score = |i: usize| {
@@ -620,7 +628,10 @@ fn choose_samples(out: &mut Opened) {
     }).collect();
     for (line, &person) in out.falas.iter_mut().zip(&out.elenco.falas) {
         if let Some(Some([phrase, part])) = samples.get(person) {
-            line.amostras = if line.fim - line.inicio < 1.3 { [*part, *phrase] } else { [*phrase, *part] };
+            // Prefer one uninterrupted reference per speaker across all lines.
+            // Only fall back to a phrase if even the best sample is very short.
+            let primary = if part[1] - part[0] >= 1.3 { *part } else { *phrase };
+            line.amostras = [primary, *part];
         }
     }
 }
@@ -663,6 +674,19 @@ mod tests {
         near(&parts[1]["inicio"], 3.4);
         near(&out[1]["inicio"], 6.6);
         near(&out[1]["fim"], 9.);
+    }
+
+    #[test]
+    fn a_slow_reply_keeps_the_last_group_of_words_on_the_final_stretch() {
+        let loud = voice(12., &[(0.4, 5.2), (5.94, 9.04), (9.22, 10.92)]);
+        let out = hear(&loud, json!({"folga": 0.2, "falas": [
+            {"inicio": 0.4, "fim": 5.2, "texto": "Hoje estamos todos reunidos para conversar e passar um tempo com os amigos."},
+            {"inicio": 5.94, "fim": 10.92, "texto": "Boa noite, pessoal, boa noite!"}]}));
+        let last = out.last().unwrap();
+        near(&last["fim"], 10.92);
+        let parts = last["partes"].as_array().unwrap();
+        near(&parts.last().unwrap()["inicio"], 9.22);
+        assert!(parts.last().unwrap()["texto"].as_str().unwrap().ends_with("noite!"));
     }
 
     #[test]
@@ -761,7 +785,7 @@ mod tests {
         assert_eq!(out["falas"][1]["frase"], json!([0., 3.]));
         assert_eq!(out["legendas"][0]["texto"], "um dois");
         // Short lines start from the part without pauses.
-        assert_eq!(out["falas"][0]["amostras"], json!([[2., 3.], [0., 3.]]));
+        assert_eq!(out["falas"][0]["amostras"], json!([[0., 3.], [2., 3.]]));
         assert_eq!(out["falas"][2]["amostras"], json!([[4., 5.], [4., 5.]]));
         assert_eq!(run(OP_PARTS, br#"{"falas":[],"textos":["a"],"volumes":[],"elenco":{"falas":[],"pessoas":[]}}"#, b"").unwrap()[0], 6);
     }

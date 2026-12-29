@@ -28,6 +28,13 @@ class CatalogoDaDublagemTest {
         assertEquals("rapida", OpcoesDaDublagem.ler("""{"idioma":"ar","modelo":"voz"}""", catalogo).modelo)
     }
 
+    @Test fun prefereImitarAVozSemTrocarUmaEscolhaExplicita() {
+        assertEquals("voz", OpcoesDaDublagem().modelo)
+        assertEquals("voz", OpcoesDaDublagem.ler("""{"idioma":"en"}""", catalogo).modelo)
+        assertEquals("rapida", OpcoesDaDublagem.ler("""{"idioma":"en","modelo":"rapida"}""", catalogo).modelo)
+        assertEquals("rapida", OpcoesDaDublagem.ler("""{"idioma":"zh"}""", catalogo).modelo)
+    }
+
     @Test fun opcoesVoltamIguaisERecusamValoresEstranhos() {
         val o = OpcoesDaDublagem("es", "voz", "en", 3, 40, manterOriginal = false, legenda = true)
         assertEquals(o, OpcoesDaDublagem.ler(o.paraJson().toString(), catalogo))
