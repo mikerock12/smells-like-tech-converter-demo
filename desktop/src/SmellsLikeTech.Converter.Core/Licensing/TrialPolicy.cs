@@ -88,6 +88,7 @@ public static class TrialPolicy
     private static LicenseRefusal Refusal(LicenseClaims claims, DateTimeOffset now, LicenseContext context)
     {
         if (context.RevokedIds?.Contains(claims.Id) == true) return LicenseRefusal.Revoked;
+        if (claims.Version == 2) return claims.MachineCode == context.DeviceId ? LicenseRefusal.None : LicenseRefusal.DeviceLimit;
         if (string.IsNullOrEmpty(context.DeviceId)) return LicenseRefusal.None;
         if (SignedDocuments.ActivationMatches(context.ActivationReceipt, claims.Id, context.DeviceId)) return LicenseRefusal.None;
         if (context.RefusedForDeviceLimit == claims.Id) return LicenseRefusal.DeviceLimit;

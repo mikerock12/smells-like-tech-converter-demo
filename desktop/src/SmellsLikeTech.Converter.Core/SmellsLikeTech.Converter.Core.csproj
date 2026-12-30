@@ -7,6 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
     <!-- Presets do estudio: a mesma fonte do site e do Android. -->
     <EmbeddedResource Include="..\..\..\packages\converter-core\estudio-presets.json" LogicalName="estudio-presets.json" Link="Studio\estudio-presets.json" />
     <EmbeddedResource Include="..\..\..\packages\converter-core\musica-catalogo\efeitos.json" LogicalName="musica-efeitos.json" Link="Music\efeitos.json" />

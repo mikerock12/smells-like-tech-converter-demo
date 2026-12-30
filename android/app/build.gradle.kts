@@ -38,8 +38,8 @@ android {
         minSdk = 28
         // A Google Play exige o Android 16 como alvo desde 31/08/2026.
         targetSdk = 36
-        versionCode = 92
-        versionName = "1.0.67"
+        versionCode = 93
+        versionName = "1.0.68"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         if (providers.gradleProperty("validacaoR8").orNull == "true")
             testApplicationId = "br.com.smellsliketech.converter.validacao.test"
@@ -236,7 +236,10 @@ dependencies {
     // Play Store, não o app.
     "playImplementation"("com.android.billingclient:billing-ktx:9.1.0")
     "playImplementation"("com.google.android.play:asset-delivery:2.3.0")
-    "playImplementation"("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
+    implementation(platform("com.google.firebase:firebase-bom:34.7.0"))
+    implementation("com.google.firebase:firebase-auth")
+    implementation("com.google.firebase:firebase-firestore")
 
     testImplementation("junit:junit:4.13.2")
     // org.json de verdade nos testes do computador (o android.jar só tem a casca).
@@ -248,4 +251,10 @@ dependencies {
         implementation("com.google.errorprone:error_prone_annotations:2.36.0")
     }
     androidTestImplementation("com.google.errorprone:error_prone_annotations:2.36.0")
+}
+
+// Abrange as duas distribuições, inclusive em CI sem variante explícita.
+tasks.register("testDebugUnitTest") {
+    group = "verification"
+    dependsOn("testPlayDebugUnitTest", "testSiteDebugUnitTest")
 }

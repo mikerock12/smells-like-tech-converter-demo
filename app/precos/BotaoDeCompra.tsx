@@ -49,12 +49,13 @@ export default function BotaoDeCompra({
       return;
     }
 
+    const machineCode = window.location.pathname === "/comprar" ? new URLSearchParams(window.location.search).get("machineCode") : null;
     setEnviando(true);
     try {
       const resposta = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ produto, email: email.trim(), origem }),
+        body: JSON.stringify({ produto, email: email.trim(), origem, machineCode }),
       });
       const corpo = (await resposta.json()) as { url?: string; erro?: string; ref?: string; segredo?: string };
       if (!resposta.ok || !corpo.url) {

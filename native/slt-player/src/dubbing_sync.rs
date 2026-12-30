@@ -576,29 +576,43 @@ struct Opened {
 pub(crate) fn parts(data: &[u8]) -> Option<Vec<u8>> {
     let mut open: Open = from(data)?;
     let n = open.falas.len();
-    if open.textos.len() != n || open.volumes.len() != n || open.elenco.falas.len() != n {
+    // A question and its answer may be translated together but spoken by different
+    // people. Older saved jobs have one speaker per phrase instead of per part.
+    let count = open.elenco.falas.len();
+    let per_part = count != n;
+    if open.textos.len() != n || open.volumes.len() != count
+        || (per_part && open.falas.iter().map(|f| f.partes.len().max(1)).sum::<usize>() != count) {
         return None;
     }
     let mut out = Opened { falas: Vec::new(), textos: Vec::new(), volumes: Vec::new(), elenco: Cast { falas: Vec::new(), pessoas: Vec::new() }, legendas: Vec::new() };
-    let mut places: Vec<Vec<usize>> = vec![Vec::new(); n];
+    let mut places: Vec<Vec<usize>> = vec![Vec::new(); count];
+    let mut offset = 0;
     for (i, phrase) in open.falas.into_iter().enumerate() {
+        let first = offset;
+        offset += if per_part { phrase.partes.len().max(1) } else { 1 };
+        let mixed = open.elenco.falas[first..offset].iter().any(|&who| who != open.elenco.falas[first]);
         let text = open.textos[i].take().unwrap_or_default();
         let pieces: Vec<&str> = text.split(MARK).map(str::trim).collect();
         let whole = pieces.iter().filter(|p| !p.is_empty()).copied().collect::<Vec<_>>().join(" ");
         let frase = [phrase.inicio, phrase.fim];
-        let mut say = |line: Line, text: &str| {
-            places[i].push(out.falas.len());
+        let mut say = |line: Line, text: &str, k: usize| {
+            let index = if per_part { first + k } else { first };
+            places[index].push(out.falas.len());
+            // No reference (including the full-phrase fallback) may include the other speaker.
+            let frase = if mixed { [line.inicio, line.fim] } else { frase };
             out.falas.push(Piece { inicio: line.inicio, fim: line.fim, texto: line.texto, frase, amostras: [frase; 2] });
             out.textos.push(text.to_owned());
-            out.volumes.push(open.volumes[i]);
-            out.elenco.falas.push(open.elenco.falas[i]);
+            out.volumes.push(open.volumes[index]);
+            out.elenco.falas.push(open.elenco.falas[index]);
         };
         if phrase.partes.len() > 1 && pieces.len() == phrase.partes.len() {
-            for (line, text) in phrase.partes.into_iter().zip(&pieces) {
-                say(line, text);
+            for (k, (line, text)) in phrase.partes.into_iter().zip(&pieces).enumerate() {
+                say(line, text, k);
             }
+        } else if mixed {
+            return None;
         } else {
-            say(Line { inicio: phrase.inicio, fim: phrase.fim, texto: phrase.texto }, &whole);
+            say(Line { inicio: phrase.inicio, fim: phrase.fim, texto: phrase.texto }, &whole, 0);
         }
         if !whole.is_empty() {
             out.legendas.push(Line { inicio: frase[0], fim: frase[1], texto: whole });
@@ -616,7 +630,7 @@ pub(crate) fn parts(data: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// The voice model copies the pace and the pauses of its sample. Several stretches glued together make it
-/// ramble, so each person has one whole phrase and, for the short lines, one part without any pause.
+/// ramble. Alternate between two uninterrupted stretches of the same speaker if possible.
 fn choose_samples(out: &mut Opened) {
     let longest = |all: &mut dyn Iterator<Item = [f64; 2]>| {
         all.filter(|s| s[1] - s[0] <= 12.).max_by(|a, b| (a[1] - a[0]).total_cmp(&(b[1] - b[0])))
@@ -624,14 +638,17 @@ fn choose_samples(out: &mut Opened) {
     let samples: Vec<Option<[[f64; 2]; 2]>> = out.elenco.pessoas.iter().map(|person| {
         let list: Vec<usize> = serde_json::from_value(person.get("referencia")?.clone()).ok()?;
         let mine = || list.iter().filter_map(|&i| out.falas.get(i));
-        Some([longest(&mut mine().map(|l| l.frase))?, longest(&mut mine().map(|l| [l.inicio, l.fim]))?])
+        let parts = || mine().map(|l| [l.inicio, l.fim]);
+        let part = longest(&mut parts())?;
+        if part[1] - part[0] < 1.3 {
+            return Some([longest(&mut mine().map(|l| l.frase)).unwrap_or(part), part]);
+        }
+        let other = longest(&mut parts().filter(|s| *s != part && s[1] - s[0] >= 1.3));
+        Some([part, other.unwrap_or(part)])
     }).collect();
     for (line, &person) in out.falas.iter_mut().zip(&out.elenco.falas) {
-        if let Some(Some([phrase, part])) = samples.get(person) {
-            // Prefer one uninterrupted reference per speaker across all lines.
-            // Only fall back to a phrase if even the best sample is very short.
-            let primary = if part[1] - part[0] >= 1.3 { *part } else { *phrase };
-            line.amostras = [primary, *part];
+        if let Some(Some(pair)) = samples.get(person) {
+            line.amostras = *pair;
         }
     }
 }
@@ -768,6 +785,41 @@ mod tests {
         assert_eq!(lost["texto"].as_str().unwrap().replace(" | ", " "), "Por que você não admite que está apavorado com a minha mão robótica?");
         assert_eq!(reply("Por | que | você não admite que está apavorado com a minha mão robótica?")["texto"].as_str().unwrap().split(" | ").next().unwrap().split(' ').count() > 2, true);
         assert_eq!(reply("Sim.")["texto"].as_str().unwrap().split('|').filter(|p| p.trim() == "Sim.").count(), 1);
+    }
+
+    #[test]
+    fn question_and_answer_can_share_a_translation_but_not_a_voice_sample() {
+        let mut input = json!({
+            "falas": [
+                {"inicio": 0., "fim": 2., "texto": "a b", "partes": [
+                    {"inicio": 0., "fim": 0.8, "texto": "a"}, {"inicio": 1., "fim": 2., "texto": "b"}]},
+                {"inicio": 3., "fim": 5., "texto": "c"}],
+            "textos": ["Ok? | Yes.", "Good."], "volumes": [0.1, 0.2, 0.3],
+            "elenco": {"falas": [0, 1, 0], "pessoas": [{"referencia": [0, 2]}, {"referencia": [1]}]}});
+        let out: Value = serde_json::from_slice(&run(OP_PARTS, &to(&input), b"").unwrap()[1..]).unwrap();
+        assert_eq!(out["legendas"][0]["texto"], "Ok? Yes.");
+        assert_eq!(out["elenco"]["falas"], json!([0, 1, 0]));
+        assert_eq!(out["volumes"], input["volumes"]);
+        assert_eq!(out["falas"][0]["amostras"][0], json!([3., 5.]));
+        assert_eq!(out["falas"][1]["amostras"], json!([[1., 2.], [1., 2.]]));
+        assert_eq!(out["falas"][0]["frase"], json!([0., 0.8]));
+        input["elenco"]["falas"] = json!([0, 1, 0, 1]);
+        assert_eq!(run(OP_PARTS, &to(&input), b"").unwrap()[0], 6);
+    }
+
+    #[test]
+    fn retry_uses_a_different_continuous_sample_from_the_same_speaker() {
+        let input = json!({
+            "falas": [
+                {"inicio": 0., "fim": 5., "texto": "a b", "partes": [
+                    {"inicio": 0., "fim": 2., "texto": "a"}, {"inicio": 2.5, "fim": 5., "texto": "b"}]},
+                {"inicio": 6., "fim": 9., "texto": "c", "partes": [{"inicio": 6., "fim": 9., "texto": "c"}]}],
+            "textos": ["um | dois", "três"], "volumes": [0.1, 0.2],
+            "elenco": {"falas": [0, 1], "pessoas": [{"referencia": [0]}, {"referencia": [1]}]}});
+        let out: Value = serde_json::from_slice(&run(OP_PARTS, &to(&input), b"").unwrap()[1..]).unwrap();
+        assert_eq!(out["falas"][0]["amostras"], json!([[2.5, 5.], [0., 2.]]));
+        assert_eq!(out["falas"][1]["amostras"], out["falas"][0]["amostras"]);
+        assert_eq!(out["falas"][2]["amostras"], json!([[6., 9.], [6., 9.]]));
     }
 
     #[test]

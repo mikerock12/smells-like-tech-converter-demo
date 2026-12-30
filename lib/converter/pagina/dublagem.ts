@@ -222,7 +222,10 @@ async function entender(trabalho: Trabalho, relogio: Relogio, regras: Regras, op
   try {
     const vetores: Float32Array[] = [];
     const tons: { f0: number; rms: number }[] = [];
-    for (const fala of estado.falas) {
+    // Uma frase reconhecida pode conter uma pergunta e a resposta de outra pessoa.
+    const partes = estado.falas.flatMap((f) => f.partes?.length ? f.partes : [f]);
+    const trechos = partes.length <= 4000 ? partes : estado.falas;
+    for (const fala of trechos) {
       sinal.throwIfAborted();
       let pcm = trecho(fala);
       tons.push(regras.tom(pcm));
@@ -231,7 +234,7 @@ async function entender(trabalho: Trabalho, relogio: Relogio, regras: Regras, op
       vetores.push(await personagens.vetor(regras.fbank(pcm)));
     }
     estado.volumes = tons.map((t) => t.rms);
-    estado.elenco = regras.pessoas(vetores, estado.falas.map((f, i) => ({ segundos: segundosDe(f), f0: tons[i].f0 })), opcoes.pessoas, vozesDe(modelo, opcoes.idioma));
+    estado.elenco = regras.pessoas(vetores, trechos.map((f, i) => ({ segundos: segundosDe(f), f0: tons[i].f0 })), opcoes.pessoas, vozesDe(modelo, opcoes.idioma));
   } finally { personagens.fechar(); }
   estado.textos = estado.falas.map(() => null);
   estado.tomadas = estado.falas.map(() => 0);
@@ -280,10 +283,8 @@ async function falar(trabalho: Trabalho, relogio: Relogio, regras: Regras, opcoe
   const falas = estado.falas!;
   const elenco = estado.elenco!;
   const fim = estado.quadros / estado.taxa;
-  estado.tentativas?.forEach((n, i, tentativas) => {
-    if (!(estado.tomadas[i] > 0) && n >= TENTATIVAS) tentativas[i] = 0;
-  });
-  const faltam = falas.map((_, i) => i).filter((i) => estado.textos[i]?.trim() && (modelo.clona ? (estado.tentativas?.[i] ?? 0) < TENTATIVAS : !(estado.tomadas[i] > 0)));
+  const faltam = falas.map((_, i) => i).filter((i) => estado.textos[i]?.trim() &&
+    (!(estado.tomadas[i] > 0) || (modelo.clona && (estado.tentativas?.[i] ?? 0) < TENTATIVAS)));
   if (!faltam.length) return;
   const todas = falas.reduce((t, f) => t + segundosDe(f), 0);
   const pendentes = faltam.reduce((t, i) => t + segundosDe(falas[i]), 0);
@@ -314,7 +315,8 @@ async function falar(trabalho: Trabalho, relogio: Relogio, regras: Regras, opcoe
         const longe = (t: { razao: number }) => Math.abs(Math.log(t.razao + 1e-3));
         let tomada = await dizer(1);
         // Falar mais rápido ou mais devagar soa melhor que esticar o som pronto.
-        if (tomada.ritmo !== 1) { const outra = await dizer(tomada.ritmo); if (longe(outra) < longe(tomada)) tomada = outra; }
+        if (!tomada.pcm.length) tomada = await dizer(0.85);
+        else if (tomada.ritmo !== 1) { const outra = await dizer(tomada.ritmo); if (outra.pcm.length && longe(outra) < longe(tomada)) tomada = outra; }
         const { pcm } = tomada;
         if (pcm.length) {
           await trabalho.gravar(`tomada-${i}.f32`, pcm as Float32Array<ArrayBuffer>);
@@ -326,8 +328,17 @@ async function falar(trabalho: Trabalho, relogio: Relogio, regras: Regras, opcoe
     } finally { sinal.removeEventListener("abort", parar); vozes.fechar(); }
   } else {
     const amostra = async (i: number) => {
+      if (tentativas[i] >= TENTATIVAS && tentativas[i] % 2 === 0) {
+        // Uma voz já conferida no idioma de destino, sempre da mesma pessoa.
+        let melhor = -1;
+        estado.tomadas.forEach((duracao, k) => {
+          if (k !== i && elenco.falas[k] === elenco.falas[i] && notas[k] >= 0.75 && duracao >= 1 && duracao <= 12 &&
+            (melhor < 0 || duracao > estado.tomadas[melhor])) melhor = k;
+        });
+        if (melhor >= 0) return wav(new Float32Array(await (await trabalho.ler(`tomada-${melhor}.f32`)).arrayBuffer()), estado.taxa);
+      }
       const { inicio, fim, amostras = [[inicio, fim]] } = falas[i];
-      const [a, b] = amostras[estado.tentativas![i] % amostras.length];
+      const [a, b] = amostras[tentativas[i] % amostras.length];
       return wav(await trabalho.mono(a, Math.min(b, a + 12)), estado.taxa);
     };
     // Vozes imitadas às vezes saem ininteligíveis: cada tomada é ouvida, e as ruins ganham outra chance.
@@ -336,11 +347,13 @@ async function falar(trabalho: Trabalho, relogio: Relogio, regras: Regras, opcoe
     estado.esperando ??= falas.map(() => 0);
     estado.razoes ??= falas.map(() => 0);
     const { tentativas, notas, esperando, razoes } = estado;
+    // Na retomada, manter a sequência de sementes. Só tentar mais duas vezes se ainda faltar áudio.
+    const limites = tentativas.map((n) => Math.max(TENTATIVAS, n - n % 2) + 2);
     const somar = (lista: number[]) => lista.reduce((t, i) => t + segundosDe(falas[i]), 0);
     let base = 0;
     for (;;) {
-      const gerar = faltam.filter((i) => tentativas[i] < TENTATIVAS && !(esperando[i] > 0));
-      const ouvir = faltam.filter((i) => tentativas[i] < TENTATIVAS);
+      const ouvir = faltam.filter((i) => tentativas[i] < TENTATIVAS || (!(estado.tomadas[i] > 0) && tentativas[i] < limites[i]));
+      const gerar = ouvir.filter((i) => !(esperando[i] > 0));
       if (!ouvir.length) break;
       const parte = (1 - base) * 0.65;
       const andar = (texto: string, f: number) => relogio.relatar(de + (1 - de) * (base + parte * f), texto);

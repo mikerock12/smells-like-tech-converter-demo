@@ -54,11 +54,17 @@ export default function TermosDoAndroid() {
           <h2 className="panel__title">3. Assinatura, licença e restauração</h2>
           <ul className="ressalvas">
             <li>
-              <strong>Assinatura mensal pelo Google Play.</strong> Renova automaticamente até ser cancelada. O valor, a moeda,
+              <strong>Planos unificados.</strong> Compras únicas na Google Play de 31 ou 366 dias,
+              sem renovação automática, incluem Windows, Android e Pro no site e no plugin.
+              A compra vitalícia inclui os aplicativos para sempre e o Pro por 366 dias.
+              Para restaurar, entre com o e-mail confirmado na compra, inclusive após consumir o produto temporário.
+            </li>
+            <li>
+              <strong>Assinatura mensal anterior pelo Google Play.</strong> Renova automaticamente até ser cancelada. O valor, a moeda,
               o período e as condições vigentes aparecem no Google Play antes da confirmação.
             </li>
             <li>
-              <strong>Licença vitalícia para Android.</strong> Compra única, sem mensalidade ou vencimento periódico.
+              <strong>Licença vitalícia anterior para Android.</strong> Compra única, sem mensalidade ou vencimento periódico.
               Ela é separada da licença do Windows.
             </li>
             <li>

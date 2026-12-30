@@ -28,10 +28,15 @@ Mudou o catálogo ou o ritmo medido? Mude a tabela também.
 3. Descobrir quem fala (CAM++).
 4. Traduzir (Hy-MT3 1.8B), com uma segunda versão mais curta quando não cabe no tempo. **Não envie a frase anterior como contexto:**
    o tradutor a repetia (7 de 24 frases erradas; sem ela, nenhuma). Endereço de site ou e-mail da fala original prevalece na tradução.
-5. Criar as vozes. Na voz imitada, o Qwen3-ASR ouve cada fala e ela é refeita até 4 vezes; fica a melhor.
+5. Criar as vozes. Na voz imitada, o Qwen3-ASR ouve cada fala e fica a melhor de até quatro tentativas normais.
    Na Qualidade máxima as tentativas alternam a amostra (a própria fala, pela emoção, e a amostra da pessoa) e, se nenhuma ficar
    clara, a fala vai para o ZONOS3 (pt, en e es; no computador, só se o modelo já estiver baixado). O registro `speech.log` guarda
    a clareza de cada tentativa e o resultado avisa quantas falas ficaram pouco claras.
+   Se nenhuma tentativa produzir áudio aceito, há duas chances extras só para a fala que falta. A primeira usa,
+   se disponível, outra fala já dublada da mesma pessoa com nota de pelo menos 0,75 e duração de 1 a 12 s.
+   A segunda usa uma amostra original. Ambas passam pela mesma conferência de idioma. Se continuarem faltando
+   falas, o trabalho fica salvo e a próxima execução usa novas sementes. Em Rápida, uma tomada vazia é refeita
+   a 85% da velocidade com a mesma voz.
 6. Misturar sobre o som original e gravar. O vídeo não é recodificado; o som original fica como segunda faixa.
 
 Cada etapa pronta fica guardada por arquivo e opções: cancelar, fechar ou reiniciar não perde o trabalho. O andamento tem
@@ -40,7 +45,11 @@ porcentagem e tempo restante (`DubbingClock`, `RelogioDaDublagem`, `Relogio`), q
 ## Voz, idioma e pausas a partir da 1.0.67
 
 A opção **Mantém a voz** usa amostras de quem fala e é o padrão para novos trabalhos em português, inglês e espanhol. Respeite a escolha salva. **Rápida** usa vozes prontas.
-O núcleo dá preferência à mesma amostra contínua para cada pessoa, separa frases com pausas de pelo menos 750 ms e considera o tom na identificação de quem fala.
+O núcleo separa frases com pausas de pelo menos 750 ms e considera o tom na identificação de quem fala.
+Uma pergunta e sua resposta às vezes entram na mesma frase. Por isso o CAM++ recebe os trechos entre pausas
+individualmente, ainda que sejam traduzidos juntos. Em uma frase com pessoas diferentes, cada trecho tem sua própria
+janela de referência. Quando há dois trechos contínuos de pelo menos 1,3 s da mesma pessoa, as tentativas alternam entre eles.
+Acima de 4.000 trechos, limite da identificação, ou em trabalhos antigos com o elenco salvo, vale a identificação por frase.
 Quando a voz imitada se afasta do registro da pessoa, o ajuste é limitado a cerca de um semitom. O ajuste de tempo compensa essa mudança.
 O modo automático pode confundir pessoas falando juntas. O controle de quantidade de pessoas não separa vozes sobrepostas.
 
@@ -64,7 +73,7 @@ pausas audíveis; uma **frase** (até 10 s e seis partes) é o que se traduz e o
    certo, porque falar mais rápido soa melhor que esticar; o resto é acertado por `fit`, que tira as pausas que o original não tem
    e o sopro antes da primeira palavra e estica entre 0,75× e 1,6×. A voz imitada não aceita ritmo: a tentativa muito longa ou muito curta perde nota e é refeita.
    Ela também copia o ritmo e as pausas da amostra, e se perde com vários pedaços colados: a amostra é **um trecho só** da
-   pessoa (`amostras`, uma frase inteira ou, nas falas curtas, uma parte sem pausa), trocado a cada tentativa.
+   pessoa (`amostras`, de preferência uma parte sem pausa ou, se for curta demais, a frase de uma só pessoa).
 5. **O som começa no zero do vídeo** mesmo quando a trilha começa depois (`aresample=async=1:first_pts=0`; no site, o início da trilha).
    Vale também para "Tirar ou isolar a voz" de vídeo.
 

@@ -215,19 +215,21 @@
                     <TextBlock x:Name="LicenseStatusText" FontSize="13" TextWrapping="Wrap"
                                Foreground="{StaticResource BrandAmberBrush}" />
                     <TextBlock
-                        Text="{idiomas:Traducao Original='O aplicativo começa com 7 dias de teste completo. Depois, escolha a licença vitalícia (paga uma vez) ou a de 31 dias (R$ 19,99 por 31 dias, sem renovação automática). Compre em converter.smellsliketech.com.br/precos e cole a chave aqui. Até 3 ativações somando Windows, site e plugin; ela é conferida sem internet.'}"
+                        Text="{idiomas:Traducao Original='Teste por 7 dias. Importe a licença recebida por e-mail ou cole a chave abaixo. Até 3 ativações entre Windows, site e plugin.'}"
                         FontSize="12" TextWrapping="Wrap"
                         Foreground="{StaticResource BrandTextMutedBrush}" />
                     <StackPanel>
                         <TextBlock Text="{idiomas:Traducao Original='Chave da licença'}" Style="{StaticResource FieldLabelStyle}" />
-                        <TextBox x:Name="LicenseBox" PlaceholderText="{idiomas:Traducao Original='SLT1.…'}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" />
+                        <TextBox x:Name="LicenseBox" PlaceholderText="{idiomas:Traducao Original='SLT1.… / SLT2.…'}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button Content="{idiomas:Traducao Original='Ativar a licença'}" Click="OnActivateLicense" Style="{StaticResource BrandActionButtonStyle}"
                                 HorizontalAlignment="Left" Padding="16,10" />
                         <Button Content="{idiomas:Traducao Original='Remover deste computador'}" Click="OnRemoveLicense" />
-                        <HyperlinkButton NavigateUri="https://converter.smellsliketech.com.br/precos" Content="{idiomas:Traducao Original='Comprar a licença'}" />
+                        <HyperlinkButton x:Name="PurchaseLicense" Content="{idiomas:Traducao Original='Comprar a licença'}" />
                     </StackPanel>
+                    <TextBox x:Name="MachineCodeBox" IsReadOnly="True" Header="{idiomas:Traducao Original='Código deste computador'}" />
+                    <Button Content="{idiomas:Traducao Original='Importar arquivo .lic'}" Click="OnImportLicense" />
                     <InfoBar x:Name="LicenseBar" IsOpen="False" IsClosable="True" Severity="Success" />
                 </StackPanel>
             </Border>

@@ -241,7 +241,14 @@ public sealed partial class PlayerPage : Page
             {
                 case 1:
                 case 2:
-                    OpenMedia(file, selected, format >> 8 == 1, playAfterOpen);
+                    PlayerFfmpegMedia? hdr = null;
+                    if (format >> 8 == 2)
+                    {
+                        try { hdr = await PlayerFfmpegMedia.OpenHdrAsync(file.Path, CancellationToken.None); }
+                        catch (Exception e) when (e is not OutOfMemoryException) { App.Services.Log.Error("player_hdr", file.Name, e); }
+                        if (selected != generation) { hdr?.Dispose(); return; }
+                    }
+                    OpenMedia(file, selected, format >> 8 == 1, playAfterOpen, hdr);
                     if (format >> 8 == 1 && file.Path.Length != 0) EditMusic.Visibility = Visibility.Visible;
                     if (format >> 8 == 2 && file.Path.Length != 0) EditVideo.Visibility = Visibility.Visible;
                     break;

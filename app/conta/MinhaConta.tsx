@@ -17,6 +17,7 @@ type Licenca = {
   ref: string;
   produto: string;
   plano: string;
+  unificada?: boolean;
   estado: string;
   centavos: number;
   pagoEm: string | null;
@@ -531,6 +532,7 @@ function CartaoDaLicenca({
       {estornada && <p className="instalacao__detalhe"><Texto mensagem={"O valor voltou pelo Mercado Pago, e a chave deste pedido não aparece mais."} /></p>}
       {licenca.chave && (
         <>
+          {licenca.unificada && <a className="button" href={"/ativar?pedido="+encodeURIComponent(licenca.ref)}><Texto mensagem="Ativar no Windows" /></a>}
           <details className="conta__chave">
             <summary><Texto mensagem={"Ver a chave"} /></summary>
             <pre className="chave">{chaveLegivel(licenca.chave)}</pre>

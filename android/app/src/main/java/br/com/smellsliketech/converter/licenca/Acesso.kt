@@ -24,11 +24,26 @@ class Acesso(
     sealed interface Situacao {
         val podeConverter: Boolean
         data class Teste(val diasRestantes: Int) : Situacao { override val podeConverter = true }
+        data class Unificada(val ate: Instant?) : Situacao { override val podeConverter = true }
         data class Ativa(val carga: Licenca.Carga) : Situacao { override val podeConverter = true }
         data class Comprada(val recibo: ReciboDaPlay.Recibo) : Situacao { override val podeConverter = true }
         /** Assinatura mensal da Play, confirmada por ela em `confirmadaEm`. */
         data class Assinada(val recibo: ReciboDaPlay.Recibo, val confirmadaEm: Instant) : Situacao { override val podeConverter = true }
         data object TesteAcabou : Situacao { override val podeConverter = false }
+    }
+
+    fun atualizarConta(plano: String?, fim: Long? = null, inicio: Long? = null,
+                       dias: Int? = null, visto: Long? = null, bloqueada: Boolean = false) {
+        val edicao = preferencias.edit().putLong("conta_fim", when {
+            bloqueada -> 0L
+            plano == "lifetime" -> Long.MAX_VALUE
+            plano == "temporary" -> fim ?: 0L
+            else -> 0L
+        }).putBoolean("conta_bloqueada", bloqueada)
+            .putInt("teste_conta", (dias ?: DIAS_DE_TESTE).coerceIn(7, 366))
+        if (inicio != null) edicao.putLong(PRIMEIRA_ABERTURA, minOf(inicio, preferencias.getLong(PRIMEIRA_ABERTURA, inicio)))
+        if (visto != null) edicao.putLong(ULTIMO_VISTO, maxOf(visto, preferencias.getLong(ULTIMO_VISTO, 0)))
+        edicao.apply()
     }
 
     fun situacao(agoraDoRelogio: Instant = Instant.now()): Situacao {
@@ -46,9 +61,12 @@ class Acesso(
         }
         compraGuardada()?.let { return Situacao.Comprada(it) }
         assinaturaGuardada(agora)?.let { return it }
+        if (preferencias.getBoolean("conta_bloqueada", false)) return Situacao.TesteAcabou
+        val fim = preferencias.getLong("conta_fim", 0)
+        if (fim > agora.toEpochMilli()) return Situacao.Unificada(if (fim == Long.MAX_VALUE) null else Instant.ofEpochMilli(fim))
         val inicio = preferencias.getLong(PRIMEIRA_ABERTURA, 0L).takeIf { it > 0 }
             ?: agora.toEpochMilli().also { preferencias.edit().putLong(PRIMEIRA_ABERTURA, it).apply() }
-        val restantes = diasDeTeste(Instant.ofEpochMilli(inicio), agora)
+        val restantes = diasDeTeste(Instant.ofEpochMilli(inicio), agora) + preferencias.getInt("teste_conta", DIAS_DE_TESTE) - DIAS_DE_TESTE
         return if (restantes > 0) Situacao.Teste(restantes) else Situacao.TesteAcabou
     }
 

@@ -3,6 +3,19 @@
 A partir do Android 1.0.64, do Windows 0.9.57 e do site de 26/12/2026. O que se usa durante a reprodução fica ao lado
 da barra de busca, igual na janela e na tela cheia; as configurações guardam só o ajuste fino.
 
+## Vídeos HDR de celular no Windows
+
+Em alguns computadores o Windows abre a trilha de áudio de um vídeo HEVC com HDR10
+sem apresentar a imagem nem avisar que houve falha. Nos vídeos HEVC com BT.2020 e PQ,
+o SLT Player usa o FFmpeg para decodificar a imagem quando os dois executáveis estão
+disponíveis em Configurações → Motores. O ffprobe confirma o codec e a orientação.
+O arquivo original é preservado. A saída de vídeo desse decodificador é NV12 de 8 bits,
+sem reprodução dos metadados dinâmicos de HDR10+.
+
+Para conferir a imagem sem abrir janelas, indique em `SLT_TESTE_VIDEO_HDR` um vídeo
+HEVC PQ vertical com áudio e execute `VideoHdrDeCelularEntregaImagemVerticalComSom`.
+O teste lê os pixels de oito quadros no Windows e verifica a orientação e a trilha de som.
+
 ## O que há na barra
 
 - **Faixa de áudio:** idioma, título e número de canais de cada faixa. Trocar mantém a posição.

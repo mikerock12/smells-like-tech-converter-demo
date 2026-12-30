@@ -54,6 +54,32 @@ class OficinaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
     /** O preço que a loja mostra (só a Google Play sabe) e o último recado dela. */
     var precoDaLoja by mutableStateOf<String?>(null)
         private set
+    var emailDaConta by mutableStateOf<String?>(null)
+        private set
+    var ocupada by mutableStateOf(false)
+        private set
+    private val conta = br.com.smellsliketech.converter.loja.ContaUnificada(aplicacao) { recarregarConta() }
+    private fun recarregarConta() {
+        emailDaConta = conta.email
+        atualizarSituacao()
+    }
+    fun sairDaConta() = conta.sair()
+    fun entrarNaConta(email: String, codigo: String?) {
+        if (ocupada) return
+        ocupada = true
+        viewModelScope.launch {
+            try {
+                conta.entrar(email, codigo)
+                recadoDaLoja = if (codigo == null) "Confira seu e-mail." else null
+                if (codigo != null) loja.sincronizar()
+            } catch (_: Exception) {
+                recadoDaLoja = "Confira o e-mail, o código e a conexão."
+            } finally { ocupada = false }
+        }
+    }
+    var precoAnualDaLoja by mutableStateOf<String?>(null)
+        private set
+    fun comprarAnual(atividade: Activity) = loja.comprarAnual(atividade)
     var precoMensalDaLoja by mutableStateOf<String?>(null)
         private set
     var recadoDaLoja by mutableStateOf<String?>(null)
@@ -95,8 +121,11 @@ class OficinaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
     })
 
     init {
+        emailDaConta = conta.email
+        conta.acompanhar()
         viewModelScope.launch {
             loja.sincronizar()
+            precoAnualDaLoja = loja.precoAnual()
             precoDaLoja = loja.preco()
             precoMensalDaLoja = loja.precoMensal()
         }
@@ -111,13 +140,14 @@ class OficinaViewModel(aplicacao: Application) : AndroidViewModel(aplicacao) {
     fun restaurar() {
         viewModelScope.launch {
             loja.sincronizar()
-            if (situacao !is Acesso.Situacao.Comprada && situacao !is Acesso.Situacao.Assinada && recadoDaLoja == null) {
+            if (situacao !is Acesso.Situacao.Comprada && situacao !is Acesso.Situacao.Assinada && situacao !is Acesso.Situacao.Unificada && recadoDaLoja == null) {
                 recadoDaLoja = "A Google Play não achou a compra nesta conta. Confira se a Play Store está com a conta usada na compra."
             }
         }
     }
 
     override fun onCleared() {
+        conta.encerrar()
         loja.encerrar()
     }
     val entradas = mutableStateListOf<Entrada>()

@@ -19,8 +19,8 @@ import BotaoDeCompra from "../precos/BotaoDeCompra";
  * trazer a pessoa de novo à conversão que parou.
  */
 export default function Paywall({ bloqueio, ferramenta }: { bloqueio: Bloqueio; ferramenta?: Ferramenta }) {
-  const mensal = produto("pro-mensal")!;
-  const app = produto("app-vitalicio")!;
+  const mensal = produto("unificado-mensal")!;
+  const app = produto("completo-vitalicio")!;
   const origem = `limite:${bloqueio.contador}`;
   // Sem ferramenta, o aviso é do estúdio.
   const soNoPro = ferramenta?.plano === "pro" && bloqueio.contador === "pesado";

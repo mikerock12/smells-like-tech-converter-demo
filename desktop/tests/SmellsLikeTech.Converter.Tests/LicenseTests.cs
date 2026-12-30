@@ -13,6 +13,21 @@ namespace SmellsLikeTech.Converter.Tests;
 /// </summary>
 public class LicenseTests
 {
+    [Fact]
+    public void WorkerEd25519RequiresExactComputerAndValidPeriod()
+    {
+        // Exemplo emitido pelo Worker para um dia de janeiro de 2000.
+        const string key = "SLT2.eyJ2IjoyLCJpZCI6IlNMVC1URVNULTAwMDEiLCJwbGFubyI6ImFwcCIsImVtYWlsIjoidGVzdGVAZXhhbXBsZS5pbnZhbGlkIiwiZW1pdGlkYSI6IjIwMDAtMDEtMDFUMDA6MDA6MDAuMDAwWiIsImV4cGlyYSI6IjIwMDAtMDEtMDJUMDA6MDA6MDAuMDAwWiIsIm1hcXVpbmFzIjozLCJtYWNoaW5lQ29kZSI6IjAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwIn0.h2HYwYFQCW3DTBpdkVXm01wU1Y5-t_CYulqUknEOGZPmqPFGo9fOkoj3Pz0nCetb3Z4_DaPfqs7Xb-scaqTgDQ";
+        var time = DateTimeOffset.FromUnixTimeSeconds(946685000);
+        var context = new LicenseContext { DeviceId = new string('0', 32) };
+        var start = time.AddDays(-15);
+        Assert.Equal(DesktopAccess.Licensed, TrialPolicy.Evaluate(key, start, time, context).Access);
+        Assert.Equal(DesktopAccess.TrialExpired, TrialPolicy.Evaluate(key, start, time.AddDays(2), context).Access);
+        Assert.Equal(DesktopAccess.TrialExpired, TrialPolicy.Evaluate(key, start, time, new LicenseContext()).Access);
+        Assert.Equal(DesktopAccess.TrialExpired, TrialPolicy.Evaluate(key, start, time, context with { DeviceId = new string('1',32) }).Access);
+        Assert.NotEqual(LicenseStatus.Valid, LicenseVerifier.Verify(key[..^4] + "AAAA").Status);
+    }
+
     private static (string PublicKey, string Key) Sign(LicenseClaims claims, ECDsa? signer = null)
     {
         using var ecdsa = signer ?? ECDsa.Create(ECCurve.NamedCurves.nistP256);

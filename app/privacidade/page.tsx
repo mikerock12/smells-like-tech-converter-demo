@@ -116,6 +116,14 @@ export default function PaginaDePrivacidade() {
         <section className="plugin-page__secao">
           <h2 className="panel__title">5. A conta</h2>
           <p>
+            Para ativar compras unificadas no Android, confirmamos o e-mail com um código enviado pelo Resend.
+            O Firebase Authentication autentica a sessão. O Firestore armazena o identificador da conta, o início
+            do teste, os prazos e o registro da compra. A Google Play recebe um identificador pseudonimizado.
+            Conferimos o token de compra com a Google e guardamos seu resumo para evitar cobranças creditadas
+            em duplicidade. A licença do Windows usa um código aleatório da instalação. Nenhuma mídia é enviada
+            para ativar o produto.
+          </p>
+          <p>
             A conta é opcional e serve para quem comprou encontrar as próprias chaves em qualquer navegador. Ela nasce
             quando você paga um pedido ou quando entra pela primeira vez com o código que mandamos ao seu e-mail. Não
             existe senha.

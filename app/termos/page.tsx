@@ -41,6 +41,12 @@ export default function PaginaDeTermos() {
         <section className="plugin-page__secao">
           <h2 className="panel__title">2. Chaves e licenças</h2>
           <p>
+            Os planos unificados valem por 31 ou 366 dias no Android, no Windows, no site e no plugin.
+            No vitalício, Windows e Android não vencem e o Pro no site e no plugin dura 366 dias.
+            Use o e-mail da compra no Android e o arquivo .lic no Windows. O limite de {MAQUINAS_POR_LICENCA}
+            {" "}ativações soma Windows, site e plugin. Valem as condições originais das licenças anteriores.
+          </p>
+          <p>
             O plano Pro é liberado por uma chave de acesso válida pelo período comprado (31 ou 366 dias), no site e no
             plugin, em qualquer computador seu. Não há renovação automática: ao fim do período, a chave passa a valer
             como plano grátis até que você compre outra.

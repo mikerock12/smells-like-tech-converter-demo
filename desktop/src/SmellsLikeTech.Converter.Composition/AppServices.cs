@@ -235,6 +235,11 @@ public sealed class AppServices : IAsyncDisposable
         progress?.Report(new StartupStage("Lendo configurações e presets", 0.42));
         var settingsStore = new SettingsStore(database);
         var settings = await settingsStore.LoadAsync(cancellationToken);
+        if (string.IsNullOrEmpty(settings.LicenseDeviceId))
+        {
+            settings = settings with { LicenseDeviceId = Convert.ToHexStringLower(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16)) };
+            await settingsStore.SaveAsync(settings, cancellationToken);
+        }
 
         // A primeira abertura marca o inicio dos sete dias de teste do aplicativo.
         if (string.IsNullOrWhiteSpace(settings.FirstRunAt))
@@ -349,7 +354,7 @@ public sealed class AppServices : IAsyncDisposable
             }
 
             var verificacao = LicenseVerifier.Verify(atual.LicenseKey);
-            if (verificacao is { Status: LicenseStatus.Valid, Claims: { UnlocksDesktop: true } claims }
+            if (verificacao is { Status: LicenseStatus.Valid, Claims: { UnlocksDesktop: true, Version: 1 } claims }
                 && !SignedDocuments.ActivationMatches(atual.LicenseActivation, claims.Id, atual.LicenseDeviceId))
             {
                 using var resposta = await http.PostAsJsonAsync($"{SiteDaLicenca}/api/licenca/ativar",
@@ -384,7 +389,9 @@ public sealed class AppServices : IAsyncDisposable
     public async Task<LicenseVerification> ActivateLicenseAsync(string key, CancellationToken cancellationToken = default)
     {
         var verification = LicenseVerifier.Verify(key);
-        if (verification.Status == LicenseStatus.Valid && verification.Claims is { UnlocksDesktop: true })
+        if (verification.Claims is { Version: 2 } v2 && v2.MachineCode != Settings.LicenseDeviceId)
+            return new LicenseVerification(LicenseStatus.WrongDevice, null);
+        if (verification.Status == LicenseStatus.Valid && verification.Claims is { UnlocksDesktop: true } valid && !valid.IsExpired(DateTimeOffset.UtcNow))
         {
             Settings = Settings with
             {

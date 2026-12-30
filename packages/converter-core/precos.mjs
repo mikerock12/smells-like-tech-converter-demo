@@ -89,6 +89,14 @@ export const PLANOS = deepFreeze({
  */
 export const PRODUTOS = deepFreeze([
   {
+    id: "unificado-mensal", plano: "completo", titulo: "Converter · 31 dias", centavos: 1999, dias: 31,
+    periodo: "por 31 dias", nota: "Windows, Android, site e plugin Pro por 31 dias, sem renovação automática.",
+  },
+  {
+    id: "unificado-anual", plano: "completo", titulo: "Converter · 366 dias", centavos: 14900, dias: 366,
+    periodo: "por 366 dias", nota: "Windows, Android, site e plugin Pro por 366 dias, sem renovação automática.",
+  },
+  {
     id: "pro-mensal",
     plano: "pro",
     titulo: "Pro · 31 dias",
@@ -157,7 +165,7 @@ export const PRODUTOS = deepFreeze([
 export const PRODUTOS_POR_ID = deepFreeze(Object.fromEntries(PRODUTOS.map((produto) => [produto.id, produto])));
 
 export function produto(id) {
-  return PRODUTOS_POR_ID[id] ?? null;
+  return Object.hasOwn(PRODUTOS_POR_ID, id) ? PRODUTOS_POR_ID[id] : null;
 }
 
 /** Quantos computadores uma licença vitalícia do aplicativo pode ativar. */

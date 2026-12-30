@@ -303,7 +303,10 @@ public sealed partial class DubbingEngine(
             using var source = new MappedWavSource(low);
             var embeddings = new List<float[]>();
             var tones = new List<DubbingTone>();
-            foreach (var line in state.Lines!)
+            // O reconhecedor pode juntar a pergunta e a resposta na mesma frase.
+            var turns = state.Lines!.SelectMany(l => l.Parts is { Count: > 0 } parts ? parts : new[] { l }).ToList();
+            if (turns.Count > 4000) turns = state.Lines!;
+            foreach (var line in turns)
             {
                 token.ThrowIfCancellationRequested();
                 var pcm = Mono(source, 16_000, line.Start, line.End);
@@ -311,7 +314,7 @@ public sealed partial class DubbingEngine(
                 tones.Add(DubbingRules.Pitch(pcm));
             }
             state.Levels = [.. tones.Select(t => t.Rms)];
-            state.Cast = DubbingRules.Speakers(embeddings, [.. state.Lines!.Select((l, i) => (l.Seconds, tones[i].Pitch))], choice.People, model.VoicesFor(choice.Language));
+            state.Cast = DubbingRules.Speakers(embeddings, [.. turns.Select((l, i) => (l.Seconds, tones[i].Pitch))], choice.People, model.VoicesFor(choice.Language));
             state.Texts = [.. state.Lines!.Select(_ => (string?)null)];
             state.Takes = [.. state.Lines!.Select(_ => 0.0)];
         }, token);
@@ -487,10 +490,8 @@ public sealed partial class DubbingEngine(
         var spare = model.Id == "maxima" && DubbingCatalog.Default.Model("voz") is { } other && other.Speaks(choice.Language)
             && (choice.Remote || Models.Missing(other.Files!.Select(f => DubbingCatalog.Default.Files[f])) == 0) ? other : null;
         var limit = spare is null ? Tries : Tries + SpareTries;
-        if (model.Clones && state.Tries is { } tries)
-            for (var i = 0; i < lines.Count; i++)
-                if (state.Takes[i] <= 0 && tries[i] >= limit) tries[i] = 0;
-        var pending = Enumerable.Range(0, lines.Count).Where(i => !string.IsNullOrWhiteSpace(state.Texts[i]) && (model.Clones ? (state.Tries?[i] ?? 0) < limit : state.Takes[i] <= 0)).ToList();
+        var pending = Enumerable.Range(0, lines.Count).Where(i => !string.IsNullOrWhiteSpace(state.Texts[i]) &&
+            (state.Takes[i] <= 0 || model.Clones && (state.Tries?[i] ?? 0) < limit)).ToList();
         if (pending.Count == 0) return;
         double all = lines.Sum(l => l.Seconds), ready = 1 - pending.Sum(i => lines[i].Seconds) / all;
         clock.Begin("vozes", ready);
@@ -518,11 +519,11 @@ public sealed partial class DubbingEngine(
                     var (pcm, rate) = voices.Speak(state.Texts[i]!, voice, 1, token);
                     var (take, fitted) = Fitted(i, pcm, rate);
                     // Falar mais rápido ou mais devagar soa melhor que esticar o som pronto.
-                    if (take.Pace != 1)
+                    if (fitted.Length == 0 || take.Pace != 1)
                     {
-                        (pcm, rate) = voices.Speak(state.Texts[i]!, voice, take.Pace, token);
+                        (pcm, rate) = voices.Speak(state.Texts[i]!, voice, fitted.Length == 0 ? 0.85 : take.Pace, token);
                         var (again, better) = Fitted(i, pcm, rate);
-                        if (Math.Abs(Math.Log(again.Ratio + 1e-3)) < Math.Abs(Math.Log(take.Ratio + 1e-3))) fitted = better;
+                        if (better.Length > 0 && (fitted.Length == 0 || Math.Abs(Math.Log(again.Ratio + 1e-3)) < Math.Abs(Math.Log(take.Ratio + 1e-3)))) fitted = better;
                     }
                     if (fitted.Length > 0)
                     {
@@ -542,6 +543,14 @@ public sealed partial class DubbingEngine(
             byte[] ReferenceOf(int i) => model.Reference == "fala" && state.Tries![i] is 0 or 2 && lines[i].PhraseEnd - lines[i].PhraseStart >= 2.5 ? Wave(Mono(source, Rate, lines[i].PhraseStart, lines[i].PhraseEnd)) : Sample(i);
             byte[] Sample(int i)
             {
+                if (state.Tries![i] >= limit && state.Tries[i] % 2 == 0)
+                {
+                    // A mesma pessoa já falando no idioma de destino, com uma tomada conferida.
+                    var other = Enumerable.Range(0, lines.Count).Where(k => k != i && state.Cast!.Lines[k] == state.Cast.Lines[i]
+                        && state.Scores![k] >= 0.75 && state.Takes[k] is >= 1 and <= 12)
+                        .OrderByDescending(k => state.Takes[k]).FirstOrDefault(-1);
+                    if (other >= 0) return Wave(System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(File.ReadAllBytes(TakePath(work, other))).ToArray());
+                }
                 var stretch = lines[i].Samples is { Length: > 0 } all ? all[state.Tries![i] % all.Length] : [lines[i].Start, lines[i].End];
                 return Wave(Mono(source, Rate, stretch[0], stretch[1]));
             }
@@ -549,7 +558,7 @@ public sealed partial class DubbingEngine(
             {
                 var body = new JsonObject { ["input"] = state.Texts[i], ["lang"] = choice.Language, ["seed"] = 7 + state.Tries![i] };
                 // No VoxCPM2 a temperatura é a escala do ruído, treinada em 1: com 0,5 as falas saem ininteligíveis.
-                var vox = model.Id == "maxima" && state.Tries[i] < Tries;
+                var vox = model.Id == "maxima" && (spare is null || state.Tries[i] < Tries);
                 body["temperature"] = vox ? 1.0 : 0.5;
                 // 160 quadros são 25 segundos: se ele não parar de falar, não gasta minutos nisso.
                 if (vox) body["n_predict"] = 160;
@@ -564,12 +573,15 @@ public sealed partial class DubbingEngine(
             state.Scores ??= [.. lines.Select(_ => -1.0)];
             state.Waiting ??= [.. lines.Select(_ => 0.0)];
             state.Ratios ??= [.. lines.Select(_ => 0.0)];
+            // Na retomada, manter as sementes já usadas fora da nova dupla de tentativas.
+            var limits = state.Tries.Select(n => Math.Max(limit, n - n % 2) + 2).ToArray();
             string FreshPath(int i) => Path.Combine(work, $"nova-{i}.f32");
             for (double from = 0; ;)
             {
                 var open = pending.Where(i => state.Tries[i] < Tries).ToList();
                 var voices = model;
                 if (open.Count == 0 && spare is not null) (open, voices) = (pending.Where(i => state.Tries[i] < limit).ToList(), spare);
+                if (open.Count == 0) open = pending.Where(i => state.Takes[i] <= 0 && state.Tries[i] < limits[i]).ToList();
                 if (open.Count == 0) break;
                 var part = (1 - from) * 0.65;
                 void Step(string text, double f) => clock.Report(ready + (1 - ready) * (from + part * f), text);
