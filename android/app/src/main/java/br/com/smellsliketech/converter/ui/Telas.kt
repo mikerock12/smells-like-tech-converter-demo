@@ -391,7 +391,7 @@ private fun Cabecalho(situacao: Acesso.Situacao, abrirLicenca: () -> Unit) {
                 Text(traduz("CONVERTER"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, letterSpacing = 3.sp)
             }
             val (texto, destaque) = when (situacao) {
-                is Acesso.Situacao.Ativa, is Acesso.Situacao.Comprada, is Acesso.Situacao.Assinada -> "Licença ativa" to false
+                is Acesso.Situacao.Unificada, is Acesso.Situacao.Ativa, is Acesso.Situacao.Comprada, is Acesso.Situacao.Assinada -> "Licença ativa" to false
                 is Acesso.Situacao.Teste -> (if (situacao.diasRestantes == 1) traduz("Teste: 1 dia") else traduz("Teste: {0} dias", situacao.diasRestantes.toString())) to false
                 Acesso.Situacao.TesteAcabou -> "Teste acabou" to true
             }
@@ -812,6 +812,10 @@ private fun TelaDaLicenca(modelo: OficinaViewModel, fechar: () -> Unit) {
             item {
                 Painel {
                     when (val situacao = modelo.situacao) {
+                        is Acesso.Situacao.Unificada -> {
+                            Rotulo(traduz("LICENÇA ATIVA"))
+                            Text(situacao.ate?.let { traduz("vale até {0}", it.toString().take(10)) } ?: traduz("não vence"))
+                        }
                         is Acesso.Situacao.Ativa -> {
                             Rotulo(traduz("LICENÇA ATIVA"))
                             Text("${nomeDoPlano(situacao.carga.plano)} · ${situacao.carga.email}", fontWeight = FontWeight.SemiBold)
@@ -838,25 +842,42 @@ private fun TelaDaLicenca(modelo: OficinaViewModel, fechar: () -> Unit) {
                         is Acesso.Situacao.Teste -> {
                             Rotulo(traduz("TESTE GRÁTIS"))
                             Text(if (situacao.diasRestantes == 1) traduz("Falta 1 dia de teste completo.") else traduz("Faltam {0} dias de teste completo.", situacao.diasRestantes.toString()), fontWeight = FontWeight.SemiBold)
-                            Text(traduz("Depois, escolha: assinatura mensal ou licença vitalícia."), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                            Text(traduz("31 ou 366 dias, sem renovação automática, ou licença vitalícia."), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                         }
                         Acesso.Situacao.TesteAcabou -> {
                             Rotulo(traduz("O TESTE ACABOU"))
-                            Text(traduz("Para continuar convertendo, assine por mês ou compre a licença vitalícia."), fontWeight = FontWeight.SemiBold)
+                            Text(traduz("31 ou 366 dias, sem renovação automática, ou licença vitalícia."), fontWeight = FontWeight.SemiBold)
                         }
                     }
                     if (modelo.situacao !is Acesso.Situacao.Ativa) modelo.recusaDaChave?.let {
                         Text(traduzNumerada(it), color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
                     }
-                    val ativa = modelo.situacao is Acesso.Situacao.Ativa || modelo.situacao is Acesso.Situacao.Comprada
+                    val emailAtual = modelo.emailDaConta
+                    if (emailAtual == null) {
+                        var email by remember { mutableStateOf("") }
+                        var codigo by remember { mutableStateOf("") }
+                        OutlinedTextField(email, { email = it }, label = { Text(traduz("E-mail da compra")) }, singleLine = true)
+                        TextButton({ modelo.entrarNaConta(email, null) }, enabled = !modelo.ocupada && '@' in email) { Text(traduz("Enviar código")) }
+                        OutlinedTextField(codigo, { codigo = it.filter(Char::isDigit).take(6) }, label = { Text(traduz("Código de 6 números")) }, singleLine = true)
+                        Button({ modelo.entrarNaConta(email, codigo) }, enabled = !modelo.ocupada && codigo.length == 6) { Text(traduz("Entrar")) }
+                    } else {
+                        Text(emailAtual)
+                        TextButton(modelo::sairDaConta) { Text(traduz("Sair")) }
+                    }
+                    val podeComprar = atividade != null && (!pelaPlay || emailAtual != null)
+                    val ativa = (modelo.situacao as? Acesso.Situacao.Unificada)?.let { it.ate == null } == true || modelo.situacao is Acesso.Situacao.Ativa || modelo.situacao is Acesso.Situacao.Comprada
                     val assinada = modelo.situacao is Acesso.Situacao.Assinada
                     if (!ativa && !assinada) {
-                        Button(onClick = { atividade?.let { modelo.comprar(it, mensal = true) } }, enabled = atividade != null) {
-                            Text(modelo.precoMensalDaLoja?.let { traduz("Assinar por mês · {0}/mês", it) } ?: traduz("Assinar por mês"))
+                        Dica(traduz("Windows e Android. Site e plugin Pro por 366 dias no vitalício ou pelo prazo do plano."))
+                        Button(onClick = { atividade?.let { modelo.comprar(it, mensal = true) } }, enabled = podeComprar) {
+                            Text(traduz("31 dias") + (modelo.precoMensalDaLoja?.let { " · $it" } ?: ""))
+                        }
+                        OutlinedButton(onClick = { atividade?.let(modelo::comprarAnual) }, enabled = podeComprar) {
+                            Text(traduz("366 dias") + (modelo.precoAnualDaLoja?.let { " · $it" } ?: ""))
                         }
                     }
                     if (!ativa) {
-                        OutlinedButton(onClick = { atividade?.let { modelo.comprar(it) } }, enabled = atividade != null) {
+                        OutlinedButton(onClick = { atividade?.let { modelo.comprar(it) } }, enabled = podeComprar) {
                             Text(modelo.precoDaLoja?.let { traduz("Licença vitalícia · {0}, uma vez", it) } ?: traduz("Licença vitalícia, uma vez"))
                         }
                     }
@@ -901,8 +922,7 @@ private fun TelaDaLicenca(modelo: OficinaViewModel, fechar: () -> Unit) {
             }
             item {
                 Text(
-                    if (pelaPlay) "A assinatura renova todo mês e pode ser cancelada na Google Play; a vitalícia não vence. As duas valem nos celulares com a mesma conta Google."
-                    else "Pelo site, a mensal libera 31 dias por pagamento, sem renovação automática; pela Google Play, ela é uma assinatura que renova sozinha. A vitalícia vale em até 3 celulares seus (o app registra cada um) e não vence. Minha conta, no site, guarda todas as suas chaves e mostra os aparelhos.",
+                    traduz("31 ou 366 dias, sem renovação automática, ou licença vitalícia."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp,
                 )

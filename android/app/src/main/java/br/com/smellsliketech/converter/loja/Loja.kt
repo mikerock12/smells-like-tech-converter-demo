@@ -7,13 +7,15 @@ import android.app.Activity
  * src/site (abre a página de preços do site) e src/play (faturamento da Google Play).
  */
 interface Loja {
-    /** O preço como a loja mostra ("R$ 249,00"), ou nulo quando ela não sabe. */
+    /** O preço como a loja mostra, ou nulo quando ela não sabe. */
     suspend fun preco(): String?
 
-    /** O preço da assinatura mensal ("R$ 19,99"), ou nulo quando a loja não sabe. */
+    /** O preço do plano anual na Play, ou nulo quando a loja não sabe. */
+    suspend fun precoAnual(): String? = null
+    fun comprarAnual(atividade: Activity) = comprar(atividade)
     suspend fun precoMensal(): String? = null
 
-    /** Abre a compra (vitalícia, ou a assinatura `mensal`). O que acontecer chega pelo [Ouvinte]. */
+    /** Abre a compra (vitalícia, ou o acesso de 31 dias). O que acontecer chega pelo [Ouvinte]. */
     fun comprar(atividade: Activity, mensal: Boolean = false)
 
     /**

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import br.com.smellsliketech.converter.licenca.ReciboDaPlay
 import com.android.billingclient.api.AcknowledgePurchaseParams
+import com.android.billingclient.api.ConsumeParams
 import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClient.BillingResponseCode
 import com.android.billingclient.api.BillingClientStateListener
@@ -26,10 +27,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
-/**
- * A versão da Google Play: a licença vitalícia é um produto único, e a mensal, uma assinatura
- * com renovação automática; as duas são pagas pelo Google Play.
- */
 fun novaLoja(contexto: Context, ouvinte: Loja.Ouvinte): Loja = LojaDaPlay(contexto.applicationContext, ouvinte)
 
 /**
@@ -61,16 +58,14 @@ private class LojaDaPlay(contexto: Context, private val ouvinte: Loja.Ouvinte) :
         }
     }
 
-    private suspend fun detalhes(mensal: Boolean = false): ProductDetails? {
-        val id = if (mensal) ReciboDaPlay.PRODUTO_MENSAL else ReciboDaPlay.PRODUTO
-        produtos[id]?.let { return it }
+    private suspend fun detalhes(id: String): ProductDetails? {
         if (!conectar()) return null
         val pedido = QueryProductDetailsParams.newBuilder()
             .setProductList(
                 listOf(
                     QueryProductDetailsParams.Product.newBuilder()
                         .setProductId(id)
-                        .setProductType(if (mensal) BillingClient.ProductType.SUBS else BillingClient.ProductType.INAPP)
+                        .setProductType(BillingClient.ProductType.INAPP)
                         .build(),
                 ),
             )
@@ -78,30 +73,23 @@ private class LojaDaPlay(contexto: Context, private val ouvinte: Loja.Ouvinte) :
         return cliente.queryProductDetails(pedido).productDetailsList?.firstOrNull()?.also { produtos[id] = it }
     }
 
-    /** A oferta do plano básico (sem promoção): é ela que vale depois dos 7 dias de teste do app. */
-    private fun ofertaMensal(detalhes: ProductDetails) =
-        detalhes.subscriptionOfferDetails?.let { ofertas -> ofertas.firstOrNull { it.offerId == null } ?: ofertas.firstOrNull() }
+    private suspend fun valor(id: String) = detalhes(id)?.oneTimePurchaseOfferDetailsList?.firstOrNull()?.formattedPrice
+    override suspend fun preco() = valor(PlanosPlay.VITALICIO)
+    override suspend fun precoMensal() = valor(PlanosPlay.MENSAL)
+    override suspend fun precoAnual() = valor(PlanosPlay.ANUAL)
+    override fun comprarAnual(atividade: Activity) = abrir(atividade, PlanosPlay.ANUAL)
+    override fun comprar(atividade: Activity, mensal: Boolean) =
+        abrir(atividade, if (mensal) PlanosPlay.MENSAL else PlanosPlay.VITALICIO)
 
-    override suspend fun preco(): String? = detalhes()?.oneTimePurchaseOfferDetails?.formattedPrice
-
-    override suspend fun precoMensal(): String? =
-        detalhes(mensal = true)?.let(::ofertaMensal)?.pricingPhases?.pricingPhaseList?.lastOrNull()?.formattedPrice
-
-    override fun comprar(atividade: Activity, mensal: Boolean) {
+    private fun abrir(atividade: Activity, id: String) {
         escopo.launch {
-            val detalhes = detalhes(mensal) ?: return@launch ouvinte.falhou(
-                "A Google Play não respondeu. Confira se a Play Store está atualizada e com a sua conta, e tente de novo.",
-            )
+            val uid = ContaUnificada.uid() ?: return@launch ouvinte.falhou("Entre com seu e-mail.")
+            val detalhes = detalhes(id) ?: return@launch ouvinte.falhou("Produto indisponível na Google Play.")
             val item = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(detalhes)
-            if (mensal) {
-                val oferta = ofertaMensal(detalhes) ?: return@launch ouvinte.falhou("A assinatura mensal ainda não está disponível na Google Play.")
-                item.setOfferToken(oferta.offerToken)
-            } else {
-                detalhes.oneTimePurchaseOfferDetailsList?.firstOrNull()?.offerToken?.let(item::setOfferToken)
-            }
+            detalhes.oneTimePurchaseOfferDetailsList?.firstOrNull()?.offerToken?.let(item::setOfferToken)
             val resultado = cliente.launchBillingFlow(
                 atividade,
-                BillingFlowParams.newBuilder().setProductDetailsParamsList(listOf(item.build())).build(),
+                BillingFlowParams.newBuilder().setObfuscatedAccountId(uid).setProductDetailsParamsList(listOf(item.build())).build(),
             )
             when (resultado.responseCode) {
                 BillingResponseCode.OK, BillingResponseCode.USER_CANCELED -> Unit
@@ -123,6 +111,26 @@ private class LojaDaPlay(contexto: Context, private val ouvinte: Loja.Ouvinte) :
     }
 
     private suspend fun tratar(compra: Purchase) {
+        val novo = compra.products.singleOrNull()?.takeIf(PlanosPlay::reconhece)
+        if (novo != null) {
+            if (compra.purchaseState == Purchase.PurchaseState.PENDING) return ouvinte.pendente()
+            if (compra.purchaseState != Purchase.PurchaseState.PURCHASED || ContaUnificada.uid() == null) return
+            val ok = runCatching {
+                if (!ContaUnificada.validar(novo, compra.purchaseToken)) return@runCatching false
+                val codigo = if (PlanosPlay.ehConsumivel(novo)) {
+                    suspendCancellableCoroutine<Int> { espera ->
+                        cliente.consumeAsync(ConsumeParams.newBuilder().setPurchaseToken(compra.purchaseToken).build()) { res, _ ->
+                            if (espera.isActive) espera.resume(res.responseCode)
+                        }
+                    }
+                } else if (!compra.isAcknowledged) {
+                    cliente.acknowledgePurchase(AcknowledgePurchaseParams.newBuilder().setPurchaseToken(compra.purchaseToken).build()).responseCode
+                } else BillingResponseCode.OK
+                codigo == BillingResponseCode.OK || codigo == BillingResponseCode.ITEM_NOT_OWNED
+            }.getOrDefault(false)
+            if (!ok) ouvinte.falhou("Verificação pendente. Restaure a compra com o e-mail usado no pagamento.")
+            return
+        }
         val produto = compra.products.firstOrNull { it == ReciboDaPlay.PRODUTO || it == ReciboDaPlay.PRODUTO_MENSAL } ?: return
         when (compra.purchaseState) {
             Purchase.PurchaseState.PURCHASED -> {
@@ -149,6 +157,7 @@ private class LojaDaPlay(contexto: Context, private val ouvinte: Loja.Ouvinte) :
             QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build(),
         )
         if (vitalicia.billingResult.responseCode == BillingResponseCode.OK) {
+            vitalicia.purchasesList.filter { it.products.any(PlanosPlay::reconhece) }.forEach { tratar(it) }
             val nossas = vitalicia.purchasesList.filter { ReciboDaPlay.PRODUTO in it.products }
             if (nossas.isEmpty()) ouvinte.semCompra() else nossas.forEach { tratar(it) }
         }

@@ -268,7 +268,9 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
             FonteWav(arquivo).use { fonte ->
                 val vetores = ArrayList<FloatArray>()
                 val tons = ArrayList<Pair<Double, Double>>()
-                for (fala in t.falas) {
+                // A pergunta e a resposta podem estar na mesma frase do reconhecedor.
+                val trechos = t.falas.flatMap { it.partes.ifEmpty { listOf(it) } }.takeIf { it.size <= 4000 } ?: t.falas
+                for (fala in trechos) {
                     currentCoroutineContext().ensureActive()
                     var pcm = mono(fonte, 16_000, fala.inicio, fala.fim)
                     tons += RegrasDaDublagem.tom(pcm)
@@ -282,7 +284,7 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
                     } finally { fluxo.release() }
                 }
                 t.volumes = DoubleArray(tons.size) { tons[it].second }
-                t.elencoJson = RegrasDaDublagem.pessoas(vetores, t.falas, tons.map { it.first }, opcoes.pessoas, modelo.vozesDe(opcoes.idioma))
+                t.elencoJson = RegrasDaDublagem.pessoas(vetores, trechos, tons.map { it.first }, opcoes.pessoas, modelo.vozesDe(opcoes.idioma))
             }
         } finally { extrator.release() }
         t.textos = arrayOfNulls(t.falas.size)
@@ -325,11 +327,8 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
     }
 
     private suspend fun falar(t: Trabalho, opcoes: OpcoesDaDublagem, modelo: ModeloDeDublagem) {
-        // Uma interrupção ou tentativa esgotada sem áudio precisa ser recuperável.
-        if (modelo.clona) t.tentativas.indices.forEach { i ->
-            if (t.tomadas[i] <= 0 && t.tentativas[i] >= TENTATIVAS) t.tentativas[i] = 0.0
-        }
-        val faltam = t.falas.indices.filter { !t.textos[it].isNullOrBlank() && if (modelo.clona) t.tentativas.getOrElse(it) { 0.0 } < TENTATIVAS else t.tomadas[it] <= 0 }
+        val faltam = t.falas.indices.filter { !t.textos[it].isNullOrBlank() &&
+            (t.tomadas[it] <= 0 || modelo.clona && t.tentativas.getOrElse(it) { 0.0 } < TENTATIVAS) }
         if (faltam.isEmpty()) return
         val pendentes = faltam.sumOf { t.falas[it].segundos }
         val de = (1 - pendentes / t.falas.sumOf { it.segundos }).coerceAtLeast(0.0)
@@ -362,7 +361,9 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
                         }
                         var tomada = dizer(1.0)
                         // Falar mais rápido ou mais devagar soa melhor que esticar o som pronto.
-                        if (tomada.ritmo != 1.0) tomada = listOf(tomada, dizer(tomada.ritmo)).minBy { abs(ln(it.razao + 1e-3)) }
+                        if (tomada.pcm.isEmpty()) tomada = dizer(0.85)
+                        else if (tomada.ritmo != 1.0) tomada = listOf(tomada, dizer(tomada.ritmo))
+                            .filter { it.pcm.isNotEmpty() }.minBy { abs(ln(it.razao + 1e-3)) }
                         val pcm = tomada.pcm
                         if (pcm.isNotEmpty()) {
                             gravar(t.tomada(i), pcm)
@@ -375,15 +376,24 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
             } else {
                 val amostra = { i: Int ->
                     val fala = t.falas[i]
-                    val (a, b) = fala.amostras.ifEmpty { listOf(fala.inicio to fala.fim) }.let { it[t.tentativas[i].toInt() % it.size] }
+                    val tentativa = t.tentativas[i].toInt()
+                    val (a, b) = fala.amostras.ifEmpty { listOf(fala.inicio to fala.fim) }.let { it[tentativa % it.size] }
+                    // Se a referência original falhou, tente uma fala clara da mesma pessoa já no idioma de destino.
+                    val outra = if (tentativa >= TENTATIVAS && tentativa % 2 == 0)
+                        referenciaClara(i, t.elenco.falas, t.tomadas, t.notas) else null
+                    val pcm = if (outra != null) lerPcm(t.tomada(outra)) else mono(voz, TAXA, a, minOf(b, a + 12))
                     // Doze segundos bastam para imitar uma voz; mais que isso só gasta memória.
-                    android.util.Base64.encodeToString(wav(mono(voz, TAXA, a, minOf(b, a + 12)), TAXA), android.util.Base64.NO_WRAP)
+                    android.util.Base64.encodeToString(wav(pcm, TAXA), android.util.Base64.NO_WRAP)
                 }
                 tentarAteFicarClaro(t, opcoes, modelo, faltam, amostra, ::encaixar) { f, texto -> relogio.relatar(de + (1 - de) * f, texto) }
             }
         }
         if (t.tomadas.indices.any { t.tomadas[it] <= 0 && !t.textos[it].isNullOrBlank() }) throw ErroDeConversao("Não foi possível dublar todas as falas. Tente novamente ou escolha outra voz.")
         relogio.medir(modelo.id, pendentes)
+    }
+
+    private fun lerPcm(arquivo: File): FloatArray = FloatArray((arquivo.length() / 4).toInt()).also {
+        ByteBuffer.wrap(arquivo.readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(it)
     }
 
     private fun gravar(arquivo: File, pcm: FloatArray) {
@@ -400,9 +410,11 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
         encaixar: (Int, FloatArray, Int) -> Encaixe, avisar: (Double, String) -> Unit) {
         val quantas = t.falas.size
         if (t.tentativas.size != quantas) { t.tentativas = DoubleArray(quantas); t.notas = DoubleArray(quantas) { -1.0 }; t.esperando = DoubleArray(quantas); t.razoes = DoubleArray(quantas) }
+        // Não zerar as sementes na retomada. Só as falas sem áudio ganham mais duas tentativas.
+        val limites = IntArray(quantas) { limiteDeTentativas(t.tentativas[it].toInt()) }
         var base = 0.0
         while (true) {
-            val abertas = faltam.filter { t.tentativas[it] < TENTATIVAS }
+            val abertas = faltam.filter { t.tentativas[it] < TENTATIVAS || t.tomadas[it] <= 0 && t.tentativas[it] < limites[it] }
             if (abertas.isEmpty()) return
             val parte = (1 - base) * 0.65
             val gerar = abertas.filter { t.esperando[it] <= 0 }
@@ -423,7 +435,7 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
             if (conferir.isNotEmpty()) ServidorLlama.abrir(contexto, modelos.caminho("escuta"), modelos.caminho("escuta_audio")).use { motor ->
                 conferir.forEachIndexed { k, i ->
                     avisar(base + parte * (0.85 + 0.15 * k / conferir.size), traduz("Conferindo se as vozes ficaram claras"))
-                    val pcm = FloatArray((t.nova(i).length() / 4).toInt()).also { ByteBuffer.wrap(t.nova(i).readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(it) }
+                    val pcm = lerPcm(t.nova(i))
                     val (nota, clara) = RegrasDaDublagem.conferir(t.textos[i]!!, motor.transcrever(wav(pcm, TAXA), opcoes.idioma).orEmpty(), t.razoes[i], opcoes.idioma)
                     if (nota > t.notas[i]) {
                         t.tomada(i).delete()
@@ -536,6 +548,11 @@ class Dublagem(contexto: Context, private val avisar: (String, Int, Int) -> Unit
         private const val FOLGA = 0.2
         /** Quantas vezes uma voz imitada pode tentar a mesma fala até ficar clara. */
         private const val TENTATIVAS = 4
+        internal fun limiteDeTentativas(feitas: Int) = maxOf(TENTATIVAS, feitas - feitas % 2) + 2
+
+        internal fun referenciaClara(i: Int, pessoas: List<Int>, duracoes: DoubleArray, notas: DoubleArray): Int? =
+            pessoas.indices.filter { it != i && pessoas[it] == pessoas[i] && duracoes[it] in 1.0..12.0 && notas[it] >= 0.75 }
+                .maxByOrNull { duracoes[it] }
         private const val VALIDADE = 7L * 24 * 3600 * 1000
         private val SO_AUDIO = setOf("m4a", "mp3", "wav")
         private val umaPorVez = Mutex()

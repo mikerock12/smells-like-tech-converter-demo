@@ -29,6 +29,9 @@ public sealed record LicenseClaims
     [JsonPropertyName("expira")]
     public string? ExpiresAt { get; init; }
 
+    [JsonPropertyName("machineCode")]
+    public string? MachineCode { get; init; }
+
     [JsonPropertyName("maquinas")]
     public int Machines { get; init; }
 
@@ -51,7 +54,8 @@ public enum LicenseStatus
     /// <summary>Forma certa, assinatura errada: nao foi emitida por nos ou foi alterada.</summary>
     BadSignature = 1,
 
-    Valid = 2
+    Valid = 2,
+    WrongDevice = 3
 }
 
 public sealed record LicenseVerification(LicenseStatus Status, LicenseClaims? Claims);
@@ -68,6 +72,7 @@ public sealed record LicenseVerification(LicenseStatus Status, LicenseClaims? Cl
 /// </summary>
 public static class LicenseVerifier
 {
+    public const string Ed25519PublicKey = "rugpOtUEHf5S8CiYH1Uj_3834FQhNVBhODaawU8Vcv8";
     public const string Prefix = "SLT1";
 
     /// <summary>
@@ -85,7 +90,7 @@ public static class LicenseVerifier
     {
         var compact = new string((key ?? string.Empty).Where(character => !char.IsWhiteSpace(character)).ToArray());
         var parts = compact.Split('.');
-        if (parts.Length != 3 || parts[0] != Prefix)
+        if (parts.Length != 3 || parts[0] != Prefix && parts[0] != "SLT2")
         {
             return new LicenseVerification(LicenseStatus.Malformed, null);
         }
@@ -115,6 +120,20 @@ public static class LicenseVerifier
         catch (JsonException)
         {
             return new LicenseVerification(LicenseStatus.Malformed, null);
+        }
+
+        if (parts[0] == "SLT2")
+        {
+            if (claims is not { Version: 2, Plan: "app", MachineCode.Length: 32 } ||
+                string.IsNullOrWhiteSpace(claims.Id) || !claims.MachineCode.All(char.IsAsciiHexDigitLower) ||
+                (claims.ExpiresAt != null && !DateTimeOffset.TryParse(claims.ExpiresAt, out _)) ||
+                parts[1] != ToBase64Url(payload) || parts[2] != ToBase64Url(signature))
+                return new LicenseVerification(LicenseStatus.Malformed, null);
+            var data = Encoding.ASCII.GetBytes("SLT2." + parts[1]);
+            var valid = Org.BouncyCastle.Math.EC.Rfc8032.Ed25519.Verify(signature, 0,
+                FromBase64Url(Ed25519PublicKey), 0, data, 0, data.Length);
+            return valid ? new LicenseVerification(LicenseStatus.Valid, claims)
+                : new LicenseVerification(LicenseStatus.BadSignature, null);
         }
 
         if (claims is null || claims.Version != 1 || string.IsNullOrEmpty(claims.Id) || string.IsNullOrEmpty(claims.Plan))

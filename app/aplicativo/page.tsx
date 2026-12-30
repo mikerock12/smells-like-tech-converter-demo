@@ -44,8 +44,8 @@ const passos = [
 
 export default function PaginaDoAplicativo() {
   const download = lerAplicativoParaBaixar();
-  const licenca = produto("app-vitalicio")!;
-  const mensal = produto("app-mensal")!;
+  const licenca = produto("completo-vitalicio")!;
+  const mensal = produto("unificado-mensal")!;
   const completo = produto("completo-vitalicio")!;
 
   return (

@@ -88,7 +88,7 @@ fun TelaInicial(
                         Text(traduz("CONVERTER"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, letterSpacing = 3.sp)
                     }
                     val (texto, alerta) = when (situacao) {
-                        is Acesso.Situacao.Ativa, is Acesso.Situacao.Comprada, is Acesso.Situacao.Assinada -> "Licença ativa" to false
+                        is Acesso.Situacao.Unificada, is Acesso.Situacao.Ativa, is Acesso.Situacao.Comprada, is Acesso.Situacao.Assinada -> "Licença ativa" to false
                         is Acesso.Situacao.Teste -> (if (situacao.diasRestantes == 1) traduz("Teste: 1 dia") else traduz("Teste: {0} dias", situacao.diasRestantes.toString())) to false
                         Acesso.Situacao.TesteAcabou -> "Teste acabou" to true
                     }

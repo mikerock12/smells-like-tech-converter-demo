@@ -170,6 +170,70 @@ public sealed class PlayerAvTests(ITestOutputHelper diagnostics)
         finally { Marshal.ReleaseComObject(source); }
     }
 
+    [Fact]
+    public async Task VideoSdrContinuaNoDecodificadorDoWindows()
+    {
+        Assert.Null(await PlayerFfmpegMedia.OpenHdrAsync(Fixture("flash.mp4"), CancellationToken.None));
+    }
+
+    // Vídeo de câmera HEVC PQ vertical, com rotação de 90° no contêiner.
+    // A amostra não é distribuída. Confere pixels reais, não só o evento MediaOpened.
+    [Fact]
+    public async Task VideoHdrDeCelularEntregaImagemVerticalComSom()
+    {
+        if (Environment.GetEnvironmentVariable("SLT_TESTE_VIDEO_HDR") is not { Length: > 0 } path) return;
+        using var media = await PlayerFfmpegMedia.OpenHdrAsync(path, CancellationToken.None);
+        Assert.NotNull(media);
+        Assert.True(media.Info.Height > media.Info.Width);
+        Assert.True(media.Info.HasAudio);
+        using var source = MediaSource.CreateFromMediaStreamSource(media.Source);
+        using var player = new MediaPlayer { IsMuted = true, IsVideoFrameServerEnabled = true };
+        player.CommandManager.IsEnabled = false;
+        using var gpu = new PlayerVideoGpu(DriverType.Warp);
+        gpu.Resize(90, 160);
+        using var device = gpu.DxgiDevice.QueryInterface<ID3D11Device>();
+        using var target = device.CreateTexture2D(new Texture2DDescription(Format.B8G8R8A8_UNorm, 90, 160, 1, 1, BindFlags.RenderTarget));
+        using var surface = target.QueryInterface<IDXGISurface>();
+        using var staging = device.CreateTexture2D(new Texture2DDescription(Format.B8G8R8A8_UNorm, 90, 160, 1, 1,
+            BindFlags.None, ResourceUsage.Staging, CpuAccessFlags.Read));
+        using var context = device.ImmediateContext;
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var visible = 0;
+        player.MediaOpened += (_, _) => player.Play();
+        player.MediaFailed += (_, args) => ready.TrySetException(new InvalidDataException(args.ErrorMessage));
+        player.VideoFrameAvailable += (_, _) =>
+        {
+            if (ready.Task.IsCompleted) return;
+            try
+            {
+                player.CopyFrameToVideoSurface(gpu.Frame);
+                gpu.Draw(surface, Vector2.Zero, new());
+                context.CopyResource(staging, target);
+                var mapped = context.Map(staging, 0, MapMode.Read, Vortice.Direct3D11.MapFlags.None);
+                var lit = 0;
+                try
+                {
+                    for (var y = 0; y < 160; y += 8)
+                        for (var x = 0; x < 90; x += 6)
+                            if (Marshal.ReadByte(mapped.DataPointer, y * (int)mapped.RowPitch + 4 * x + 1) > 24) lit++;
+                }
+                finally { context.Unmap(staging, 0); }
+                if (lit >= 30 && Interlocked.Increment(ref visible) >= 8) ready.TrySetResult();
+            }
+            catch (Exception error) { ready.TrySetException(error); }
+        };
+        var item = new MediaPlaybackItem(source);
+        player.Source = item;
+        try
+        {
+            await ready.Task.WaitAsync(TimeSpan.FromSeconds(45));
+            Assert.Single(item.AudioTracks);
+            var video = Assert.Single(item.VideoTracks).GetEncodingProperties();
+            Assert.True(video.Height > video.Width);
+        }
+        finally { player.Source = null; }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

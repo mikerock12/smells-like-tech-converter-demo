@@ -40,7 +40,7 @@ const lugares = [
   },
   {
     nome: "No aplicativo",
-    resumo: `O programa completo · ${formatarReais(produto("app-vitalicio")!.centavos)} uma vez`,
+    resumo: `O programa completo · ${formatarReais(produto("completo-vitalicio")!.centavos)} uma vez`,
     detalhe: "Para quem converte o dia inteiro: fila com histórico, lote a partir de pastas, presets e ajuste fino. Funciona sem internet.",
     acao: { texto: "Conhecer o aplicativo", destino: "/aplicativo" },
   },
@@ -134,12 +134,12 @@ const CAMINHOS = [
 export default function Home() {
   const { total, noNavegador } = contagem();
   const { total: paginas } = contagemDePaginas();
-  const mensal = produto("pro-mensal")!;
-  const anual = produto("pro-anual")!;
-  const app = produto("app-vitalicio")!;
+  const mensal = produto("unificado-mensal")!;
+  const anual = produto("unificado-anual")!;
+  const app = produto("completo-vitalicio")!;
   const completo = produto("completo-vitalicio")!;
-  const android = produto("android-vitalicio")!;
-  const androidMensal = produto("android-mensal")!;
+  const android = produto("completo-vitalicio")!;
+  const androidMensal = produto("unificado-mensal")!;
 
   return (
     <main>
@@ -216,7 +216,7 @@ export default function Home() {
           <div className="app-android__teste">
             <div>
               <strong>{DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias grátis, com tudo liberado."} /></strong>
-              <p><Texto mensagem={"Instale e use todas as funções por "} />{DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias, sem cartão e sem criar conta no app. Depois, se quiser continuar, escolha dentro do app: a assinatura de "} />{formatarReais(androidMensal.centavos)}<Texto mensagem={" por mês, que você cancela na própria Google Play, ou a licença vitalícia de "} />{formatarReais(android.centavos)}<Texto mensagem={", paga uma vez. Quem leva o pacote completo ("} />{formatarReais(completo.centavos)}<Texto mensagem={") usa o Android, o Windows e o Pro do site com uma chave só."} /></p>
+              <p><Texto mensagem={"Instale e use todas as funções por "} />{DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias, sem cartão e sem criar conta no app. Depois, se quiser continuar, escolha dentro do app: a licença de "} />{formatarReais(androidMensal.centavos)}<Texto mensagem={" por 31 dias ou a licença vitalícia de "} />{formatarReais(android.centavos)}<Texto mensagem={", paga uma vez. Quem leva o pacote completo ("} />{formatarReais(completo.centavos)}<Texto mensagem={") usa o Android e o Windows para sempre e recebe 366 dias de Pro."} /></p>
             </div>
             <div className="app-android__acoes">
               <BotaoGooglePlay />
@@ -312,8 +312,8 @@ export default function Home() {
             <dd><Texto mensagem={"Lote, fila, offline, até "} />{MAQUINAS_POR_LICENCA}<Texto mensagem={" PCs."} /></dd>
           </div>
           <div>
-            <dt><Texto mensagem={"App para Android · "} />{formatarReais(androidMensal.centavos)}<Texto mensagem={"/mês ou "} />{formatarReais(android.centavos)}<Texto mensagem={" vitalício"} /></dt>
-            <dd>{DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias grátis, depois pela Google Play; o mensal renova automaticamente pela Play e se cancela lá."} /></dd>
+            <dt><Texto mensagem={"App para Android · "} />{formatarReais(androidMensal.centavos)}<Texto mensagem={" por 31 dias ou "} />{formatarReais(android.centavos)}<Texto mensagem={" vitalício"} /></dt>
+            <dd>{DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias grátis. Novas compras pela Google Play sem renovação automática."} /></dd>
           </div>
           <div>
             <dt><Texto mensagem={"Tudo, para sempre (apps vitalícios + 1 ano de Pro) · "} />{formatarReais(completo.centavos)}</dt>

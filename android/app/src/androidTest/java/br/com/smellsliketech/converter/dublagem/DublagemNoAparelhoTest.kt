@@ -20,6 +20,7 @@ import org.junit.runner.RunWith
  * A dublagem inteira no aparelho, com os modelos de verdade em /data/local/tmp/dublagem/ (avd.ps1 -Dados).
  * Um vídeo curto de teste vai junto como entrada.mp4. O teste interrompe a dublagem no meio e confere que
  * ela continua de onde parou. Um idioma.txt ao lado troca o idioma da dublagem (sem ele, português).
+ * Para fixar o idioma original, use o argumento de instrumentação -e origem pt.
  */
 @RunWith(AndroidJUnit4::class)
 class DublagemNoAparelhoTest {
@@ -30,7 +31,9 @@ class DublagemNoAparelhoTest {
     private fun preparar(modelo: String): Pair<CatalogoDaDublagem, OpcoesDaDublagem> {
         val catalogo = CatalogoDaDublagem.obter(contexto)
         assumeTrue("motor de dublagem neste processador", CatalogoDaDublagem.suportado(contexto))
-        val opcoes = OpcoesDaDublagem.ler("""{"idioma":"$idioma","modelo":"$modelo"}""", catalogo)
+        val idiomaOriginal = InstrumentationRegistry.getArguments().getString("origem", "auto")
+        val opcoes = OpcoesDaDublagem.ler("""{"idioma":"$idioma","modelo":"$modelo","origem":"$idiomaOriginal"}""", catalogo)
+        assertEquals(idiomaOriginal, opcoes.origem)
         val pasta = File(contexto.filesDir, "modelos/dublagem").apply { mkdirs() }
         for (chave in catalogo.chavesDe(catalogo.modelo(modelo), idioma)) {
             val a = catalogo.arquivos.getValue(chave)

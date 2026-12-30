@@ -75,8 +75,27 @@ public sealed partial class SettingsPage : Page
 
     private void UpdateLicense()
     {
+        MachineCodeBox.Text = App.Services.Settings.LicenseDeviceId;
+        PurchaseLicense.NavigateUri = new Uri("https://converter.smellsliketech.com.br/comprar?machineCode=" + Uri.EscapeDataString(MachineCodeBox.Text));
         LicenseStatusText.Text = LicenseGate.Describe();
         LicenseBox.Text = App.Services.Settings.LicenseKey;
+    }
+
+    private async void OnImportLicense(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var picker = new Microsoft.Windows.Storage.Pickers.FileOpenPicker(App.MainWindow!.AppWindow.Id) { FileTypeFilter = { ".lic" } };
+            var path = (await picker.PickSingleFileAsync())?.Path;
+            if (path is null) return;
+            if (new System.IO.FileInfo(path).Length > 16384) throw new System.IO.InvalidDataException();
+            LicenseBox.Text = await System.IO.File.ReadAllTextAsync(path);
+            OnActivateLicense(sender, e);
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.IO.InvalidDataException)
+        {
+            ShowLicense("Não foi possível ler o arquivo .lic.", InfoBarSeverity.Error);
+        }
     }
 
     private async void OnActivateLicense(object sender, RoutedEventArgs e)
@@ -103,11 +122,14 @@ public sealed partial class SettingsPage : Page
             case LicenseStatus.Valid:
                 ShowLicense("Essa chave é do plano Pro do site e do plugin. O aplicativo precisa da licença do aplicativo, vitalícia ou mensal (ou do pacote completo).", InfoBarSeverity.Warning);
                 break;
+            case LicenseStatus.WrongDevice:
+                ShowLicense("Esta licença pertence a outro computador.", InfoBarSeverity.Error);
+                break;
             case LicenseStatus.BadSignature:
                 ShowLicense("Essa chave não foi emitida por nós, ou foi alterada. Confira se copiou inteira.", InfoBarSeverity.Error);
                 break;
             default:
-                ShowLicense("Isso não parece uma chave. Ela começa com SLT1. e tem três partes separadas por ponto.", InfoBarSeverity.Error);
+                ShowLicense("Isso não parece uma chave. Ela começa com SLT1. ou SLT2. e tem três partes separadas por ponto.", InfoBarSeverity.Error);
                 break;
         }
 

@@ -10,7 +10,7 @@ fun novaLoja(@Suppress("UNUSED_PARAMETER") contexto: Context, @Suppress("UNUSED_
 
 private object LojaDoSite : Loja {
     private const val PRECOS = "https://converter.smellsliketech.com.br/precos?origem=android"
-    private const val MENSAL = "https://converter.smellsliketech.com.br/precos?origem=android-mensal#android-mensal"
+    private const val MENSAL = "https://converter.smellsliketech.com.br/precos?origem=android-mensal#unificado-mensal"
 
     override suspend fun preco(): String? = null
 

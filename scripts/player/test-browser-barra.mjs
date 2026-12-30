@@ -2,7 +2,7 @@
 // fora da tela cheia, e o espectro da música sem ligar nada. Uso: node scripts/player/test-browser-barra.mjs <site local>
 // Sem som: o Chromium abre mudo e o Firefox com volume zero.
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium, firefox } from "playwright";
 
@@ -141,7 +141,9 @@ for (const driver of [chromium, firefox].filter((entry) => !process.env.SLT_PLAY
     await page.getByRole("button", { name: "Compartilhar", exact: true }).click();
     const link = info.getByRole("link", { name: "Baixar arquivo", exact: true });
     assert.equal(await link.getAttribute("download"), nome);
-    assert.equal(await link.evaluate(async a => (await (await fetch(a.href)).blob()).size), bytes);
+    const [copia] = await Promise.all([page.waitForEvent("download"), link.press("Enter")]);
+    assert.equal(copia.suggestedFilename(), nome);
+    assert.deepEqual(await readFile(await copia.path()), await readFile(midia(nome)));
     await info.getByRole("button", { name: "Fechar", exact: true }).click();
     await page.getByText("Aparência e atalhos", { exact: true }).first().click();
     const efeitos = page.getByRole("checkbox", { name: "Efeitos ARGB no espectro de áudio" });

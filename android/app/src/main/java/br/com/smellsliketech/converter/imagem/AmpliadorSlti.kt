@@ -21,14 +21,16 @@ object AmpliadorSlti {
     }
     private suspend fun instalar(context: Context): ByteArray = withContext(Dispatchers.IO) {
         val acesso = Acesso(context)
-        when (acesso.situacao()) {
+        when (val situacao = acesso.situacao()) {
             is Acesso.Situacao.Comprada, is Acesso.Situacao.Assinada -> conferir(pesosDaPlay(context))
-            is Acesso.Situacao.Ativa -> {
-                val chave = requireNotNull(acesso.chaveAndroidAtiva())
+            is Acesso.Situacao.Ativa, is Acesso.Situacao.Unificada -> {
                 val file = File(context.filesDir, "ampliador-$SHA.json")
                 if (file.isFile && file.length() <= 4096) {
                     runCatching { conferir(file.readBytes()) }.getOrNull()?.let { return@withContext it }
                 }
+                val chave = if (situacao is Acesso.Situacao.Unificada)
+                    br.com.smellsliketech.converter.loja.ContaUnificada.token()
+                else requireNotNull(acesso.chaveAndroidAtiva())
                 val conn = URL("https://converter.smellsliketech.com.br/api/motores/ampliador-slti?cliente=android").openConnection() as HttpsURLConnection
                 val bytes = try {
                     conn.requestMethod = "POST"

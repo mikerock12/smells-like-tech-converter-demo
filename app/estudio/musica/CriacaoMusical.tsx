@@ -837,7 +837,7 @@ export default function CriacaoMusical() {
 }
 
 function AvisoDoLimite({ mensagem }: { mensagem: string }) {
-  const mensal = produto("pro-mensal")!;
+  const mensal = produto("unificado-mensal")!;
   return (
     <aside className="paywall" aria-live="polite">
       <h3 className="paywall__titulo"><Texto mensagem={"O grátis chegou no limite da semana. O projeto que você já tem continua aberto."} /></h3>

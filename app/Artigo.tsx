@@ -23,10 +23,10 @@ import { SiteFooter, SiteHeader } from "./SiteChrome";
 
 /** Preços e limites como texto, lidos da tabela única: nenhum artigo fica com número velho. */
 export const PRECOS = {
-  pro: formatarReais(produto("pro-mensal")!.centavos),
-  diasDoPro: produto("pro-mensal")!.dias,
-  proAnual: formatarReais(produto("pro-anual")!.centavos),
-  app: formatarReais(produto("app-vitalicio")!.centavos),
+  pro: formatarReais(produto("unificado-mensal")!.centavos),
+  diasDoPro: produto("unificado-mensal")!.dias,
+  proAnual: formatarReais(produto("unificado-anual")!.centavos),
+  app: formatarReais(produto("completo-vitalicio")!.centavos),
   completo: formatarReais(produto("completo-vitalicio")!.centavos),
   maquinas: MAQUINAS_POR_LICENCA,
   lote: LIMITES.gratis.lote,

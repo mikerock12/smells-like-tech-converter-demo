@@ -27,13 +27,13 @@ const passos = [
   {
     titulo: "Gostou? Assine ou compre uma vez",
     corpo:
-      "Dentro do app, pelo Google Play. Mensal: R$ 19,99/mês, assinatura que renova automaticamente pela Google Play; cancele quando quiser na Play. Vitalícia: R$ 249, pagamento único. As duas valem nos celulares com a mesma conta Google. Quem já tem o “Tudo, para sempre” ativa a chave no app e não paga de novo.",
+      "Na Google Play, escolha 31 dias, 366 dias ou a licença vitalícia. Entre com o e-mail da compra para usar os aplicativos. As compras anteriores continuam válidas.",
   },
 ];
 
 export default function PaginaDoAndroid() {
-  const licenca = produto("android-vitalicio")!;
-  const mensal = produto("android-mensal")!;
+  const licenca = produto("completo-vitalicio")!;
+  const mensal = produto("unificado-mensal")!;
 
   return (
     <>
@@ -47,7 +47,7 @@ export default function PaginaDoAndroid() {
             <em><Texto mensagem={"mensal ou vitalício, você escolhe."} /></em>
           </h1>
           <p className="plugin-page__lead"><Texto mensagem={"O plugin é um programa para Windows e "} /><strong><Texto mensagem={"não funciona no celular"} /></strong><Texto mensagem={". No celular, quem faz tudo é este app: as mesmas conversões do aplicativo para Windows (imagem, vídeo, áudio, PDF e documentos), transcrição com o Whisper, OCR e narração, no próprio aparelho e sem o site. Nenhum arquivo sai do celular. Teste tudo por"} />{" "}
-            {DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias; se ficar, a licença vitalícia custa "} /><strong>{formatarReais(licenca.centavos)}</strong><Texto mensagem={", pago uma vez só dentro do app, ou assine por "} /><strong>{formatarReais(mensal.centavos)}</strong><Texto mensagem={" por mês, com renovação automática pela Google Play, e cancele quando quiser na Play."} /></p>
+            {DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias; se ficar, a licença vitalícia custa "} /><strong>{formatarReais(licenca.centavos)}</strong><Texto mensagem={", ou escolha "} /><strong>{formatarReais(mensal.centavos)}</strong><Texto mensagem={" por 31 dias. Há também o plano de 366 dias."} /></p>
 
           {ANDROID_NA_PLAY ? (
             <div className="android-planos__acoes">
@@ -121,7 +121,7 @@ export default function PaginaDoAndroid() {
             <li>
               <strong><Texto mensagem={"Transcrever pesa."} /></strong><Texto mensagem={" Quanto maior o modelo, mais preciso e mais lento; num celular simples, o Medium e o Large demoram bastante. Para horas de gravação, o "} /><a href="/aplicativo"><Texto mensagem={"aplicativo para Windows"} /></a><Texto mensagem={" é mais rápido."} /></li>
             <li>
-              <strong><Texto mensagem={"Depois de "} />{DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias, pede a licença."} /></strong><Texto mensagem={" O teste é completo, sem cartão, sem marca d'água nem qualidade reduzida. A compra do Android é separada da licença do Windows; o “Tudo, para sempre” vale nos dois, com a chave do pacote ativada no app."} /></li>
+              <strong><Texto mensagem={"Depois de "} />{DIAS_DE_TESTE_DO_APP}<Texto mensagem={" dias, pede a licença."} /></strong><Texto mensagem={" O teste é completo, sem cartão, sem marca d'água nem qualidade reduzida. A licença inclui o Windows e o Android."} /></li>
             <li>
               <strong><Texto mensagem={"Reembolso."} /></strong><Texto mensagem={" A compra no app é feita pela Google Play e segue a política de reembolso da Google Play: você pede pela própria Play, em play.google.com, na página de pedidos. Se preferir, escreva para converter@smellsliketech.com.br em até 7 dias da compra que a gente ajuda a pedir. A assinatura mensal se cancela na Play e não cobra os meses seguintes."} /></li>
           </ul>

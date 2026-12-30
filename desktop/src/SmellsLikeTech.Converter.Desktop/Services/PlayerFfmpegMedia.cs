@@ -115,6 +115,19 @@ internal sealed partial class PlayerFfmpegMedia : IDisposable
         return new PlayerFfmpegMedia(tools.Ffmpeg, path, info, Math.Clamp(audioTrack, 0, Math.Max(0, info.AudioTracks - 1)));
     }
 
+    // A Media Foundation pode abrir um MP4 PQ com som, duração e até uma trilha de
+    // vídeo, mas sem entregar imagem. Nesse caso MediaFailed nunca chama a reserva.
+    internal static async Task<PlayerFfmpegMedia?> OpenHdrAsync(string path, CancellationToken cancellation)
+    {
+        if (path.Length == 0 || Tools() is not { } tools) return null;
+        var color = await Task.Run(() => PlayerVideoColor.Read(path, 0), cancellation);
+        if (color is not { Primaries: 9, Transfer: 16 }) return null;
+        var info = await ProbeAsync(tools.Ffprobe, path, 0, cancellation);
+        return info is { HasVideo: true, VideoCodec: "hevc" }
+            ? new PlayerFfmpegMedia(tools.Ffmpeg, path, info, 0)
+            : null;
+    }
+
     public static async Task<PlayerFfmpegInfo?> ProbeAsync(string path, CancellationToken cancellation) =>
         Tools() is { } tools ? await ProbeAsync(tools.Ffprobe, path, 0, cancellation) : null;
 
