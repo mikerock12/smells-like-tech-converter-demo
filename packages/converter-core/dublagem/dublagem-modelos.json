@@ -112,17 +112,20 @@
       "bytes": 64482,
       "sha256": "743f402181fcfebf76cc2f0546b71fa26476e626fbe4e460fb7b4c3a7a8bd5bd"
     },
-    "zonos": {
-      "nome": "dub-zonos3-mini-q8.gguf",
-      "bytes": 854726208,
-      "sha256": "60568efc88e2f9231f4f5c061e246421f575986642d72ab9ae68f77d6cf76be4",
-      "origem": "https://huggingface.co/ggml-org/ZONOS3-Mini-GGUF/resolve/932e429e3c75b5eda8325bf9c21f6c3d2b3059e2/ZONOS3-Mini-Q8_0.gguf"
+    "qwen_tts": {
+      "nome": "dub-qwen3-tts-0.6b-q8.gguf",
+      "bytes": 646210784,
+      "sha256": "63675c15181a087eeb90446fd2c5b1f443f394a9344d03d25054888e3d394af2"
     },
-    "zonos_audio": {
-      "nome": "dub-zonos3-mini-audio-f32.gguf",
-      "bytes": 1142502880,
-      "sha256": "aeeb92325b4b6927bef656390b78e1246148065f947d8b59c2663557a809414d",
-      "origem": "https://huggingface.co/ggml-org/ZONOS3-Mini-GGUF/resolve/932e429e3c75b5eda8325bf9c21f6c3d2b3059e2/mmproj-ZONOS3-Mini-F32.gguf"
+    "qwen_tts_audio": {
+      "nome": "dub-qwen3-tts-0.6b-audio.gguf",
+      "bytes": 587081536,
+      "sha256": "b390f9d4b334af3aed9c340e8ba0bc19f9888d2e741588fc3c6474369c6ac042",
+      "web": {
+        "nome": "dub-qwen3-tts-0.6b-audio-web.gguf",
+        "bytes": 587081536,
+        "sha256": "a34102b54b34c8ecf2c1c0a19a97ad1ce47ad756874415f39ed72ef97f090729"
+      }
     },
     "voxcpm": {
       "nome": "dub-voxcpm2-q8.gguf",
@@ -154,7 +157,7 @@
     "escuta": 0.35,
     "traducao": 4,
     "rapida": 0.55,
-    "voz": 12,
+    "voz": 20,
     "maxima": 9,
     "mistura": 0.03,
     "remoto": {
@@ -228,6 +231,7 @@
       },
       "passos": 8,
       "memoriaMb": 2300,
+      "celular": { "memoriaMb": 5400, "nucleos": 2, "mhz": 2000 },
       "locais": [
         "windows",
         "android",
@@ -243,16 +247,17 @@
         "en",
         "es"
       ],
-      "tecnico": "ZONOS3-Mini",
+      "tecnico": "Qwen3-TTS 0.6B",
       "motor": "llama",
       "clona": true,
       "separacao": "spleeter",
       "arquivos": [
-        "zonos",
-        "zonos_audio"
+        "qwen_tts",
+        "qwen_tts_audio"
       ],
       "referencia": "pessoa",
       "memoriaMb": 3000,
+      "celular": { "memoriaMb": 7000, "nucleos": 4, "mhz": 2200, "instrucoes": "asimddp" },
       "locais": [
         "windows",
         "android",

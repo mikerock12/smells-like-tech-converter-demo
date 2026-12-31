@@ -12,6 +12,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.content.res.AssetFileDescriptor
+import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
@@ -123,6 +124,7 @@ internal class ServicoDoPlayer : Service() {
     private var abertura: Job? = null
     /** Quantas vezes a reserva do FFmpeg já foi tentada para o arquivo aberto (0, 1 = copiando, 2 = recodificando). */
     private var tentativasDaReserva = 0
+    private var abertoEm = 0L
     private var cancelamento: CancellationSignal? = null
     private var motor: MediaPlayer? = null
     private var nucleo: AudioDoNucleo? = null
@@ -209,7 +211,12 @@ internal class ServicoDoPlayer : Service() {
                 override fun onPlay() = reproduzir()
                 override fun onPause() = pausar()
                 override fun onSeekTo(pos: Long) = buscar(pos)
-                override fun onStop() = parar()
+                override fun onStop() {
+                    // O sistema descarta o cartão do arquivo anterior com atraso e manda parar a sessão, que já é a do novo.
+                    val doSistema = sessao.currentControllerInfo.packageName == "com.android.systemui"
+                    if (doSistema && android.os.SystemClock.elapsedRealtime() - abertoEm < ATRASO_DO_CARTAO_MS) return
+                    parar()
+                }
             }, handler)
         }
     }
@@ -240,6 +247,7 @@ internal class ServicoDoPlayer : Service() {
         iniciarAoPreparar = iniciar
         erroAoPreparar = motivo
         metricas.iniciarAbertura()
+        abertoEm = android.os.SystemClock.elapsedRealtime()
         geracao = transporte.comando(Comando.ABRIR, 0)
         if (geracao <= 0) {
             estadoAtual.value = EstadoDoPlayer(uri = fonte.uri, erro = "Não foi possível iniciar a sessão do Player.")
@@ -306,6 +314,7 @@ internal class ServicoDoPlayer : Service() {
             erroAoPreparar?.let(::erro)
             erroAoPreparar = null
             sessao.setMetadata(MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, fonte.nome)
+                .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, capa)
                 .putLong(MediaMetadata.METADATA_KEY_DURATION, duracao.coerceAtLeast(0).toLong()).build())
             publicarSessao()
         }
@@ -372,13 +381,20 @@ internal class ServicoDoPlayer : Service() {
      * copiando o que o aparelho decodifica, depois recodificando) e o Player abre essa cópia.
      */
     private fun abrirPelaReserva(fonte: Fonte) {
+        // Há arquivo que o Android só recusa depois de "pronto", já tocando (ProRes, por exemplo). A sessão
+        // recomeça, senão recusaria a cópia do FFmpeg, e o pedido de tocar vale para ela.
+        if (estadoAtual.value.pronto) {
+            iniciarAoPreparar = iniciarAoPreparar || estadoAtual.value.tocando
+            handler.removeCallbacks(relogio)
+            geracao = transporte.comando(Comando.ABRIR, 0)
+        }
         val atual = geracao
         tentativasDaReserva++
         val recodificar = tentativasDaReserva > 1
         val anterior = motor
         motor = null
         anterior?.release()
-        estadoAtual.value = estadoAtual.value.copy(carregando = true, pronto = false, erro = null, preparandoComFfmpeg = 0)
+        estadoAtual.value = estadoAtual.value.copy(carregando = true, pronto = false, tocando = false, erro = null, preparandoComFfmpeg = 0)
         abertura = escopo.launch {
             try {
                 val pronto = ReservaDoFfmpegNoPlayer.preparar(this@ServicoDoPlayer, fonte.uri, recodificar) { porcento ->
@@ -960,16 +976,21 @@ internal class ServicoDoPlayer : Service() {
         if (primeiroPlano) notificacoes.notify(NOTIFICACAO, notificacao())
     }
 
+    /** Sem capa, o Android repete o ícone pequeno no lugar da imagem. */
+    private val capa by lazy { BitmapFactory.decodeResource(resources, R.drawable.capa_slt_player) }
+
     private fun abrirTela() = PendingIntent.getActivity(this, NOTIFICACAO, Intent(this, telaDoPlayer)
         .setAction(ABRIR_TELA), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
+    // O endereço separa um arquivo do outro. Sem ele, o aviso atrasado de que a notificação anterior saiu
+    // chegaria com a geração atual e pararia o arquivo que acabou de abrir.
     private fun acao(acao: String, id: Int) = PendingIntent.getService(this, id,
-        Intent(this, ServicoDoPlayer::class.java).setAction(acao).putExtra(GERACAO, geracao),
+        Intent(this, ServicoDoPlayer::class.java).setAction(acao).setData(Uri.parse("slt-player:$geracao")).putExtra(GERACAO, geracao),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     private fun notificacao(): Notification {
         val tocar = estadoAtual.value.tocando
-        return Notification.Builder(this, CANAL).setSmallIcon(R.drawable.ic_conversao)
+        return Notification.Builder(this, CANAL).setSmallIcon(R.drawable.ic_slt_player).setLargeIcon(capa)
             .setContentTitle(arquivo?.nome ?: "SLT Player").setContentText("SLT Player")
             .setContentIntent(abrirTela()).setOnlyAlertOnce(true).setOngoing(tocar)
             .setVisibility(Notification.VISIBILITY_PRIVATE).setDeleteIntent(acao(PARAR, 3))
@@ -1003,6 +1024,7 @@ internal class ServicoDoPlayer : Service() {
         private const val ACIONAR = "player.play"
         private const val PAUSAR = "player.pause"
         private const val PARAR = "player.stop"
+        private const val ATRASO_DO_CARTAO_MS = 4_000L
         private const val GERACAO = "geracao"
         private const val INICIO_LOCAL = "inicio-local"
         private const val CANAL = "slt-player-media"

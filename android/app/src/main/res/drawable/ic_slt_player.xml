@@ -1,0 +1,6 @@
+<!-- SLT Player na barra de notificações: o guaxinim, as ondas de música dos lados e a claquete de vídeo embaixo. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M6.4,1.2 C7.9,1.2 9.2,2 10,3.1 C11.3,2.8 12.7,2.8 14,3.1 C14.8,2 16.1,1.2 17.6,1.2 C18.2,3 18,4.8 17.2,6.1 C17.9,7.2 18.6,8.5 18.8,10 C16.9,11 15.6,12.6 14.3,13.9 C12.9,15.2 11.1,15.2 9.7,13.9 C8.4,12.6 7.1,11 5.2,10 C5.4,8.5 6.1,7.2 6.8,6.1 C6,4.8 5.8,3 6.4,1.2 Z M7,8.9 C8.3,7.1 10.2,6.9 11.2,8.2 C11.2,9.6 10.4,10.7 9.2,10.7 C8.3,10.4 7.6,9.7 7,8.9 Z M17,8.9 C15.7,7.1 13.8,6.9 12.8,8.2 C12.8,9.6 13.6,10.7 14.8,10.7 C15.7,10.4 16.4,9.7 17,8.9 Z M10.9,12 L13.1,12 L12,13.3 Z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.5" android:strokeLineCap="round" android:pathData="M4.1,5.4 C3,7.6 3,10.2 4.1,12.4 M19.9,5.4 C21,7.6 21,10.2 19.9,12.4 M1.7,3.8 C0.5,7 0.5,10.8 1.7,14 M22.3,3.8 C23.5,7 23.5,10.8 22.3,14" />
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M5,16.6 H19 V23 H5 Z M7.2,16.6 L8.6,18.5 H10.6 L9.2,16.6 Z M11.2,16.6 L12.6,18.5 H14.6 L13.2,16.6 Z M15.2,16.6 L16.6,18.5 H18.4 L17.2,16.6 Z M10.8,19.4 V22.2 L13.6,20.8 Z" />
+</vector>

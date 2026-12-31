@@ -2,7 +2,7 @@ import { Texto } from "@/app/IdiomaDoSite";
 
 /** Uma linha por qualidade: onde roda, o que baixa, o que a máquina precisa ter e quanto demora. */
 type Linha = { nome: string; baixa: string; memoria: string; placa: string; tempo: string };
-type Lugar = { titulo: string; nota: string; linhas: Linha[] };
+type Lugar = { titulo: string; nota: string; aviso?: string; linhas: Linha[] };
 
 const NAO_PRECISA = "Não precisa";
 
@@ -13,7 +13,7 @@ const LUGARES: Lugar[] = [
     nota: "Windows 10 ou 11 de 64 bits. Tempos medidos num processador de 4 núcleos de 2015, sem placa de vídeo dedicada: um computador mais novo termina antes.",
     linhas: [
       { nome: "Rápida", baixa: "1,6 GB", memoria: "2,3 GB", placa: NAO_PRECISA, tempo: "cerca de 15 min" },
-      { nome: "Mantém a voz", baixa: "4,4 GB", memoria: "3 GB", placa: "Não precisa; com uma dedicada fica mais rápido", tempo: "de 45 min a 1 h 25 min" },
+      { nome: "Mantém a voz", baixa: "3,6 GB", memoria: "3 GB", placa: "Não precisa; com uma dedicada fica mais rápido", tempo: "de 2 h a 3 h" },
       { nome: "Qualidade máxima", baixa: "6 GB", memoria: "5,6 GB", placa: "Dedicada, com 8 GB ou mais", tempo: "cerca de 1 h (estimativa)" },
       { nome: "Música cantada (experimental)", baixa: "11 GB, e 18 GB livres no disco", memoria: "12 GB", placa: "NVIDIA com 12 GB ou mais", tempo: "cerca de 5 min por música (estimativa)" },
     ],
@@ -29,18 +29,19 @@ const LUGARES: Lugar[] = [
   },
   {
     titulo: "Celular Android",
-    nota: "Android 9 ou mais novo, processador de 64 bits e 8 GB de memória no aparelho. Tempos estimados para um celular como o POCO X7 Pro; o aplicativo mede a velocidade do seu na primeira dublagem. Deixe carregando em trabalhos longos.",
+    nota: "Precisa de um celular de alto desempenho: Android 9 ou mais novo, processador ARM de 64 bits com 4 núcleos de 2,2 GHz ou mais e 8 GB de memória (12 GB é o ideal). A placa de vídeo não é usada. O aplicativo mede o aparelho antes de gerar e, se ele não der conta, indica a versão para PC. Tempos estimados para um POCO X7 Pro de 12 GB.",
     linhas: [
-      { nome: "Rápida", baixa: "2,5 GB", memoria: "2,3 GB", placa: NAO_PRECISA, tempo: "cerca de 25 min (estimativa)" },
-      { nome: "Mantém a voz", baixa: "4,4 GB", memoria: "3 GB", placa: NAO_PRECISA, tempo: "cerca de 2 h (estimativa)" },
+      { nome: "Rápida", baixa: "2,5 GB", memoria: "2,3 GB, num celular com 6 GB ou mais", placa: NAO_PRECISA, tempo: "cerca de 25 min (estimativa)" },
+      { nome: "Mantém a voz", baixa: "3,6 GB", memoria: "3 GB, num celular com 8 GB ou mais", placa: NAO_PRECISA, tempo: "de 3 h a 4 h (estimativa)" },
     ],
   },
   {
     titulo: "Navegador, sem instalar nada",
     nota: "Chrome ou Edge atualizados, num computador com 8 GB de memória ou mais. A aba precisa ficar aberta, mas pode ficar em segundo plano.",
+    aviso: "Num vídeo com mais de 2 ou 3 minutos, a opção que mantém a voz fica muito mais rápida no aplicativo ou no plugin.",
     linhas: [
       { nome: "Rápida", baixa: "2,5 GB", memoria: "2,3 GB", placa: "Ajuda bastante (WebGPU)", tempo: "de 1 h a 1 h 40 min" },
-      { nome: "Mantém a voz", baixa: "4,4 GB", memoria: "3 GB", placa: "Ajuda bastante (WebGPU)", tempo: "cerca de 3 h (estimativa)" },
+      { nome: "Mantém a voz", baixa: "3,6 GB", memoria: "3 GB", placa: "Ajuda bastante (WebGPU)", tempo: "de 4 h a 5 h (estimativa)" },
     ],
   },
 ];
@@ -53,7 +54,7 @@ export default function RequisitosDaDublagem() {
       {LUGARES.map((lugar) => (
         <div key={lugar.titulo} className="requisitos__lugar">
           <h3><Texto mensagem={lugar.titulo} /></h3>
-          <p><small><Texto mensagem={lugar.nota} /></small></p>
+          <p><small><Texto mensagem={lugar.nota} />{lugar.aviso && <> <Texto mensagem={lugar.aviso} /></>}</small></p>
           <div className="requisitos__rolagem">
             <table>
               <thead><tr>

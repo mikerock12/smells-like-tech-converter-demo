@@ -184,7 +184,7 @@ internal object TarefasDeLegenda {
         barra.createNotificationChannel(NotificationChannel(CANAL, traduz("Legendas prontas"), NotificationManager.IMPORTANCE_DEFAULT))
         val abrir = PendingIntent.getActivity(app, NOTIFICACAO, telaDoArquivo(app, tarefa.uri),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        barra.notify(NOTIFICACAO, NotificationCompat.Builder(app, CANAL).setSmallIcon(R.drawable.ic_conversao)
+        barra.notify(NOTIFICACAO, NotificationCompat.Builder(app, CANAL).setSmallIcon(R.drawable.ic_slt_player)
             .setContentTitle(tarefa.nome).setContentText(traduz(texto)).setStyle(NotificationCompat.BigTextStyle().bigText(traduz(texto)))
             .setContentIntent(abrir).setAutoCancel(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build())
     }

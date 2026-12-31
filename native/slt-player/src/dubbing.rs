@@ -25,6 +25,7 @@ pub const OP_ALIGN: u32 = 39;
 pub const OP_CHECK: u32 = 40;
 pub const OP_PHRASES: u32 = 41;
 pub const OP_PARTS: u32 = 42;
+pub const OP_VOICE: u32 = 43;
 
 const STATUS_INVALID: u8 = 6;
 /// Longest line sent to a voice model: longer ones lose rhythm and memory.
@@ -89,6 +90,7 @@ pub fn run(op: u32, data: &[u8], arg: &[u8]) -> Option<Vec<u8>> {
             OP_CHECK => check(data),
             OP_PHRASES => crate::dubbing_sync::phrases(data, arg),
             OP_PARTS => crate::dubbing_sync::parts(data),
+            OP_VOICE => voice(data, arg),
             _ => return None,
         }
         .unwrap_or_else(|| status(STATUS_INVALID)),
@@ -890,6 +892,46 @@ fn speech(loud: &[f32], floor: f32, voice: f32) -> Option<(usize, usize)> {
     Some((edge(first, &|i| i.checked_sub(1)), edge(last, &|i| Some(i + 1))))
 }
 
+/// Cloned voices sometimes collapse into a steady whistle or a low roar instead of
+/// words. No sentence keeps almost all of its energy in a single narrow band for
+/// more than half a second, nor below 80 Hz. `pcm` is mono at 16 kHz.
+fn collapsed(pcm: &[f32]) -> bool {
+    const FRAME: usize = 1024;
+    const HOP: usize = 320;
+    const LONGEST: usize = 30;
+    let window: Vec<f32> = (0..FRAME)
+        .map(|i| (0.5 - 0.5 * (std::f64::consts::TAU * i as f64 / (FRAME - 1) as f64).cos()) as f32)
+        .collect();
+    let mut frames: Vec<(f32, bool, bool)> = Vec::new();
+    let mut im = vec![0_f32; FRAME];
+    for frame in pcm.windows(FRAME).step_by(HOP) {
+        let mut re: Vec<f32> = frame.iter().zip(&window).map(|(v, w)| v * w).collect();
+        im.fill(0.);
+        fft(&mut re, &mut im);
+        let power: Vec<f32> = re[..FRAME / 2].iter().zip(&im).map(|(a, b)| a * a + b * b).collect();
+        let total: f32 = power.iter().sum::<f32>() + 1e-12;
+        // 60 Hz to 7 kHz, in steps of 15.6 Hz.
+        let voice = &power[4..448];
+        let peak = (0..voice.len()).max_by(|&a, &b| voice[a].total_cmp(&voice[b])).unwrap_or(0);
+        let narrow: f32 = voice[peak.saturating_sub(2)..(peak + 3).min(voice.len())].iter().sum();
+        let whistle = narrow > 0.88 * (voice.iter().sum::<f32>() + 1e-12);
+        let roar = power[1..6].iter().sum::<f32>() > 0.6 * total;
+        frames.push((total, whistle, roar));
+    }
+    let top = frames.iter().fold(0_f32, |m, f| m.max(f.0));
+    frames.retain(|f| f.0 > top * 0.01);
+    let (mut run, mut longest) = (0, 0);
+    for (_, whistle, _) in &frames {
+        run = if *whistle { run + 1 } else { 0 };
+        longest = longest.max(run);
+    }
+    let share = |n: usize| n as f32 / frames.len().max(1) as f32;
+    frames.len() >= 8
+        && (longest >= LONGEST
+            || share(frames.iter().filter(|f| f.1).count()) > 0.7
+            || share(frames.iter().filter(|f| f.2).count()) > 0.5)
+}
+
 /// Trims, times, resamples and levels one synthesized line.
 fn fit(data: &[u8], arg: &[u8]) -> Option<Vec<u8>> {
     let fit: Fit = from(arg)?;
@@ -905,7 +947,8 @@ fn fit(data: &[u8], arg: &[u8]) -> Option<Vec<u8>> {
     let peak = pcm.chunks(window).map(rms).fold(0., f32::max);
     let floor = (peak * 0.02).max(2e-4);
     let loud: Vec<f32> = pcm.chunks(window).map(rms).collect();
-    let Some((first, last)) = speech(&loud, floor, peak * 0.09) else {
+    let probe = stretch(Tempo::output_resampler(fit.taxa, RATE as u32, 1), &pcm, pcm.len() as f64 * RATE as f64 / rate);
+    let Some((first, last)) = speech(&loud, floor, peak * 0.09).filter(|_| !collapsed(&probe)) else {
         return Some(with_audio(
             &to(&Fitted { velocidade: 1., segundos: 0., razao: 0., ritmo: 1., refazer: true }),
             std::iter::empty(),
@@ -956,12 +999,14 @@ fn fit(data: &[u8], arg: &[u8]) -> Option<Vec<u8>> {
     }
     let out = f64::from(fit.saida);
     audio.truncate(((fit.maximo + 0.05) * out) as usize);
-    let fade = ((out * 0.012) as usize).min(audio.len() / 2);
     let total = audio.len();
-    for i in 0..fade {
-        let gain = (i as f32 + 0.5) / fade as f32;
-        audio[i] *= gain;
-        audio[total - 1 - i] *= gain;
+    // The model may stop in the middle of a sound: a longer, rounded end avoids the click.
+    for (seconds, end) in [(0.012, false), (0.045, true)] {
+        let fade = ((out * seconds) as usize).min(total / 3);
+        for i in 0..fade {
+            let gain = 0.5 - 0.5 * (std::f32::consts::PI * (i as f32 + 0.5) / fade as f32).cos();
+            audio[if end { total - 1 - i } else { i }] *= gain;
+        }
     }
     let level = active(&audio, fit.saida);
     let mut gain = if fit.rms > 1e-4 && level > 1e-5 {
@@ -1033,6 +1078,12 @@ struct Heard {
     /// Natural length of the take over the length of the original, from [`fit`].
     #[serde(default)]
     razao: f64,
+    /// Cosine between the speaker model on the take and on the person's own voice, when measured.
+    #[serde(default)]
+    semelhanca: Option<f64>,
+    /// How many takes this line had before this one.
+    #[serde(default)]
+    tentativa: u32,
 }
 
 #[derive(Serialize)]
@@ -1041,6 +1092,35 @@ struct Checked {
     nota: f64,
     /// Good enough to stop trying other seeds.
     clara: bool,
+    /// The take with the highest value stays: among the clear ones, the closest to the person.
+    escolha: f64,
+}
+
+/// Below this likeness to the person, one more take is worth the wait.
+const LIKE: f64 = 0.4;
+/// Lines with fewer letters are too short for the speaker model to judge a voice.
+const JUDGED: usize = 12;
+
+#[derive(Deserialize)]
+struct Voice {
+    taxa: u32,
+}
+
+/// Any mono sound at 16 kHz, what the speaker model listens to.
+fn voice(data: &[u8], arg: &[u8]) -> Option<Vec<u8>> {
+    let Voice { taxa } = from(arg)?;
+    let pcm = samples(data)?;
+    if !(8_000..=192_000).contains(&taxa) || pcm.len() > taxa as usize * 60 {
+        return None;
+    }
+    let mut out = status(STATUS_OK);
+    if !pcm.is_empty() {
+        let frames = pcm.len() as f64 * RATE as f64 / f64::from(taxa);
+        for value in stretch(Tempo::output_resampler(taxa, RATE as u32, 1), &pcm, frames) {
+            out.extend_from_slice(&value.to_le_bytes());
+        }
+    }
+    Some(out)
 }
 
 /// Compares the line with what the speech recognizer heard in the take. Cloned
@@ -1052,11 +1132,11 @@ fn check(data: &[u8]) -> Option<Vec<u8>> {
         return Some(status(STATUS_LIMIT));
     }
     if wrong_language(&heard.ouvido, &heard.idioma) && !wrong_language(&heard.texto, &heard.idioma) {
-        return Some(ok(&to(&Checked { nota: -1., clara: false })));
+        return Some(ok(&to(&Checked { nota: -1., clara: false, escolha: -1. })));
     }
     let (want, got) = (letters(&heard.texto), letters(&heard.ouvido));
     if want.is_empty() {
-        return Some(ok(&to(&Checked { nota: 1., clara: true })));
+        return Some(ok(&to(&Checked { nota: 1., clara: true, escolha: 1. })));
     }
     // A recognizer that loops must not cost more than the line itself.
     let got = &got[..got.len().min(want.len() * 3)];
@@ -1074,7 +1154,10 @@ fn check(data: &[u8]) -> Option<Vec<u8>> {
     let far = if heard.razao > 0. { (heard.razao / 1.55).max(0.65 / heard.razao) } else { 1. };
     // Very short lines ("Oi!") are easily misheard.
     let clara = nota >= if want.len() < 8 { 0.5 } else { 0.75 } && far <= 1.;
-    Some(ok(&to(&Checked { nota: nota - (far - 1.).clamp(0., 0.4), clara })))
+    let nota = nota - (far - 1.).clamp(0., 0.4);
+    let like = heard.semelhanca.unwrap_or(1.);
+    let escolha = nota.min(0.85) + 0.5 * like.clamp(0., 1.);
+    Some(ok(&to(&Checked { nota, clara: clara && (like >= LIKE || heard.tentativa > 0 || want.len() < JUDGED), escolha })))
 }
 
 /// Letters and digits only, without case nor Latin accents.
@@ -1138,29 +1221,67 @@ struct Mix {
     taxa: u32,
     /// Volume of the music and effects, 1 as recorded.
     fundo: f32,
+    /// First frame of this block.
+    #[serde(default)]
+    inicio: u64,
+    /// Stretches, in seconds, that no voice could say: the original stays there.
+    #[serde(default)]
+    originais: Vec<[f64; 2]>,
 }
 
 /// One block of the final sound: `background`, `original voice` (interleaved
-/// stereo) and `takes` (mono) in; interleaved stereo out. Never reopen the
-/// isolated stem: missing words and timing errors would leak the source language.
+/// stereo) and `takes` (mono) in; interleaved stereo out. The isolated stem only
+/// returns in `originais`: missing words and timing errors would leak the source language.
 fn mix(data: &[u8], arg: &[u8]) -> Option<Vec<u8>> {
     let mix: Mix = from(arg)?;
     let input = samples(data)?;
-    if !input.len().is_multiple_of(5) || mix.taxa == 0 || !(0. ..=2.).contains(&mix.fundo) {
+    if !input.len().is_multiple_of(5) || mix.taxa == 0 || !(0. ..=2.).contains(&mix.fundo) || mix.originais.len() > MAX_LINES {
         return None;
     }
     let frames = input.len() / 5;
     let (background, rest) = input.split_at(frames * 2);
-    let takes = &rest[frames * 2..];
+    let (voice, takes) = rest.split_at(frames * 2);
+    let tone = room(background, voice, mix.taxa) * mix.fundo.min(1.);
+    let rate = f64::from(mix.taxa);
+    let stay = |i: usize| {
+        let t = (mix.inicio as f64 + i as f64) / rate;
+        mix.originais.iter().map(|[a, b]| ((t - a).min(b - t) / 0.02 + 1.).clamp(0., 1.)).fold(0., f64::max) as f32
+    };
+    let mut seed = (mix.inicio as u32) ^ 0x9e37_79b9;
+    let mut noise = [0_f32; 2];
     let mut out = status(STATUS_OK);
     out.reserve(frames * 8);
     for i in 0..frames {
+        let kept = if mix.originais.is_empty() { 0. } else { stay(i) };
         for c in 0..2 {
-            let value = background[i * 2 + c] * mix.fundo + takes[i];
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            // A soft hiss, darker than white noise, like the one of a room.
+            noise[c] += (seed as f32 / u32::MAX as f32 - 0.5 - noise[c]) * 0.25;
+            let value = background[i * 2 + c] * mix.fundo + voice[i * 2 + c] * kept + takes[i] + noise[c] * tone;
             out.extend_from_slice(&soft(value).to_le_bytes());
         }
     }
     Some(out)
+}
+
+/// The sound of the place goes away with the separated voice, and the pauses become
+/// a digital silence that makes every line start and stop like a switch. This is how
+/// much of a quiet hiss gives it back: never above what the recording had.
+fn room(background: &[f32], voice: &[f32], rate: u32) -> f32 {
+    let window = (rate as usize / 50).max(1) * 2;
+    let quiet = |at: &dyn Fn(usize) -> f32| {
+        let mut loud: Vec<f32> = (0..background.len() / window)
+            .map(|w| ((w * window..(w + 1) * window).map(|i| at(i) * at(i)).sum::<f32>() / window as f32).sqrt())
+            .collect();
+        loud.sort_by(f32::total_cmp);
+        loud.get(loud.len() / 10).copied().unwrap_or(0.)
+    };
+    let had = quiet(&|i| background[i] + voice[i]).min(0.0025);
+    let has = quiet(&|i| background[i]);
+    // The filtered noise has an effective value of 0.109.
+    if has < had * 0.7 { (had * had - has * has).sqrt() / 0.109 } else { 0. }
 }
 
 /// Transparent up to 0.9; above it the peaks round off instead of clipping.
@@ -1344,6 +1465,45 @@ mod tests {
     }
 
     #[test]
+    fn collapsed_takes_are_refused_and_voices_are_not() {
+        let arg = json!({"taxa": RATE, "saida": RATE, "idioma": "en", "texto": "Merry Christmas!", "alvo": 1.7, "maximo": 1.8});
+        let wave = |hz: f64| -> Vec<f32> { (0..RATE * 17 / 10).map(|i| ((std::f64::consts::TAU * hz * i as f64 / RATE as f64).sin() * 0.3) as f32).collect() };
+        for bad in [wave(620.), wave(70.)] {
+            let (head, pcm) = audio(&call(OP_FIT, &bytes(&bad), &arg));
+            assert!(pcm.is_empty() && head["refazer"] == true, "{head}");
+        }
+        for hz in [95., 180., 330.] {
+            assert!(!audio(&call(OP_FIT, &bytes(&tone(RATE, hz, 1.7, 0.3)), &arg)).1.is_empty(), "{hz}");
+        }
+    }
+
+    #[test]
+    fn a_take_cut_in_the_middle_of_a_sound_ends_softly() {
+        let arg = json!({"taxa": RATE, "saida": RATE, "idioma": "en", "texto": "How are you?", "alvo": 1.5, "maximo": 1.55});
+        let (_, pcm) = audio(&call(OP_FIT, &bytes(&tone(RATE, 200., 1.5, 0.3)), &arg));
+        let level = |back: usize| rms(&pcm[pcm.len() - back - 160..pcm.len() - back]);
+        assert!(level(0) < level(1600) * 0.12 && level(320) > level(1600) * 0.4);
+    }
+
+    #[test]
+    fn mix_gives_back_the_room_and_only_the_lines_no_voice_could_say() {
+        // Digital silence in the background; the voice stem holds the hiss of the room and one line.
+        let frames = RATE * 4;
+        let mut data = vec![0_f32; frames * 2];
+        data.extend((0..frames * 2).map(|i| {
+            let line = (RATE * 2..RATE * 3).contains(&(i / 2));
+            if line { 0.2 * (i as f32 * 0.05).sin() } else { 0.001 * if i / 2 % 2 == 0 { 1. } else { -1. } }
+        }));
+        data.extend(vec![0.; frames]);
+        let mixed = |falas: Value| samples(&call(OP_MIX, &bytes(&data), &json!({"taxa": RATE, "inicio": 0, "fundo": 1.0, "originais": falas}))).unwrap();
+        let (none, kept) = (mixed(json!([])), mixed(json!([[2., 3.]])));
+        let level = |x: &[f32], a: usize, b: usize| rms(&x[a * RATE * 2..b * RATE * 2]);
+        assert!((0.0007..0.0013).contains(&level(&none, 0, 1)), "{}", level(&none, 0, 1));
+        assert!(level(&none, 2, 3) < 0.0013);
+        assert!((level(&kept, 2, 3) - 0.1414).abs() < 0.01 && level(&kept, 0, 1) < 0.0013);
+    }
+
+    #[test]
     fn mix_never_restores_unrecognized_source_speech_between_blocks() {
         let frames = 4000;
         let block = |inicio: u64| {
@@ -1382,15 +1542,32 @@ mod tests {
         let rushed = value(&call(OP_CHECK, rushed.to_string().as_bytes(), &json!({})));
         assert!(rushed["clara"] == false && rushed["nota"].as_f64().unwrap() < 0.7);
         assert_eq!(check("Não.", &"não ".repeat(500))["clara"], false);
+        // Among clear takes the closest voice wins; the first distant one deserves another try.
+        let voice = |ouvido: &str, semelhanca: f64, tentativa: u32| value(&call(OP_CHECK, json!({"texto": "Vamos para casa agora.", "ouvido": ouvido,
+            "semelhanca": semelhanca, "tentativa": tentativa}).to_string().as_bytes(), &json!({})));
+        let (far, near, mute) = (voice("vamos para casa agora", 0.3, 0), voice("vamos para casa agora", 0.6, 0), voice("vamos rasa", 0.8, 0));
+        assert!(far["clara"] == false && near["clara"] == true && voice("vamos para casa agora", 0.3, 1)["clara"] == true);
+        assert_eq!(value(&call(OP_CHECK, json!({"texto": "Feliz Natal!", "ouvido": "feliz natal", "semelhanca": 0.1}).to_string().as_bytes(), &json!({})))["clara"], true);
+        assert!(near["escolha"].as_f64() > far["escolha"].as_f64() && far["escolha"].as_f64() > mute["escolha"].as_f64());
         // Every operation has to pass through the shared entry point of the three apps.
-        for op in OP_FBANK..=OP_PARTS {
+        for op in OP_FBANK..=OP_VOICE {
             assert!(crate::text_tools::run(op, b"{}", b"{}").is_some(), "op {op}");
         }
     }
 
     #[test]
+    fn takes_are_brought_to_the_rate_of_the_speaker_model() {
+        let tone: Vec<f32> = (0..44_100).map(|i| (i as f32 * 2. * std::f32::consts::PI * 200. / 44_100.).sin() * 0.2).collect();
+        let out = call(OP_VOICE, &bytes(&tone), &json!({"taxa": 44_100}));
+        assert_eq!(out.len(), RATE * 4);
+        let pcm: Vec<f32> = out.chunks_exact(4).map(|b| f32::from_le_bytes(b.try_into().unwrap())).collect();
+        let crossings = pcm[1000..15_000].windows(2).filter(|w| w[0] <= 0. && w[1] > 0.).count();
+        assert!((173..=177).contains(&crossings), "{crossings}");
+    }
+
+    #[test]
     fn hostile_calls_are_refused_without_panics() {
-        for op in OP_FBANK..=OP_PARTS {
+        for op in OP_FBANK..=OP_VOICE {
             for data in [&b""[..], b"{}", b"[1]", &[255; 7], &[0; 4096]] {
                 for arg in [&b""[..], b"{}", br#"{"taxa":0,"inicio":0,"falas":[],"fundo":1}"#,
                     br#"{"dimensao":1024,"falas":[]}"#, br#"{"taxa":44100,"saida":44100,"idioma":"pt","texto":"","alvo":1e-9,"maximo":1e-9}"#] {

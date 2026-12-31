@@ -92,6 +92,23 @@ public sealed class DubbingTests(ITestOutputHelper output)
     private sealed class Direct(Action<JobProgress> send) : IProgress<JobProgress> { public void Report(JobProgress value) => send(value); }
 
     [Fact]
+    public void LinesNobodyCouldSay_KeepTheOriginalVoice()
+    {
+        DubbingLine Part(double a, double b, double from, double to) => new(a, b, "x") { Phrase = [from, to] };
+        DubbingLine[] lines = [Part(0, 1, 0, 3), Part(2, 3, 0, 3), new(4, 5, "x"), new(6, 7, "x"), new(8, 9, "x")];
+        // A segunda parte ficou sem palavras porque a primeira diz a frase toda; a quarta não teve tradução; a quinta não teve voz.
+        Assert.Equal([3, 4], DubbingRules.Unspoken(lines, ["tudo", "", "ok", null, "sem voz"], [1, 0, 1, 0, 0]));
+
+        const int rate = 1000, frames = 4000;
+        var data = new float[frames * 5];
+        Array.Fill(data, 0.2f, frames * 2, frames * 2);
+        var mixed = DubbingRules.Mix(data, rate, 0, [new DubbingLine(1, 2, "")], 1);
+        Assert.InRange(mixed[1500 * 2], 0.19f, 0.21f);
+        Assert.InRange(Math.Abs(mixed[500 * 2]), 0f, 0.02f);
+        Assert.InRange(Math.Abs(mixed[3000 * 2]), 0f, 0.02f);
+    }
+
+    [Fact]
     public void Rules_JoinFitAndMixThroughTheSharedCore()
     {
         // Voz de 0,1 a 1,2 s, de 1,7 a 2,8 s e de 6 a 8 s: a primeira frase tem uma pausa no meio.
@@ -108,12 +125,16 @@ public sealed class DubbingTests(ITestOutputHelper output)
         Assert.Equal((0.1, 2.8), (Math.Round(parts.Lines[1].PhraseStart, 2), Math.Round(parts.Lines[1].PhraseEnd, 2)));
         Assert.Equal([0, 1, 2], parts.Cast.People[0].Reference);
         Assert.Equal(["Olá, meu querido amigo.", "Venha comigo agora."], parts.Subtitles.Select(s => s.Text));
-        var tone = Enumerable.Range(0, 24000 * 2).Select(i => MathF.Sin(i * MathF.Tau * 180 / 24000) * 0.3f).ToArray();
+        // Com harmônicos, como uma voz: um apito puro é o defeito que o núcleo recusa.
+        static float[] Voice(int rate, int seconds) => [.. Enumerable.Range(0, rate * seconds).Select(i => (MathF.Sin(i * MathF.Tau * 180 / rate) + MathF.Sin(i * MathF.Tau * 540 / rate) + MathF.Sin(i * MathF.Tau * 1260 / rate)) * 0.1f)];
+        var tone = Voice(24000, 2);
         Assert.Equal("La noche es joven, el viento llama;\nmi corazón vuela como un cohete.", DubbingEngine.Verses("La noche es joven, el viento llama; mi corazón vuela como un cohete."));
         var (take, pcm) = DubbingRules.Fit(tone, 24000, 44100, "pt", "Uma frase de teste normal.", 1.8, 2.5, 0.1f);
         // Uma voz que não para de falar é cortada, em vez de derrubar a dublagem inteira.
-        var endless = Enumerable.Range(0, 48000 * 60).Select(i => MathF.Sin(i * 0.05f) * 0.3f).ToArray();
+        var endless = Voice(48000, 60);
         Assert.InRange(DubbingRules.Fit(endless, 48000, 44100, "zh", "你好", 1.8, 2.5, 0.1f).Pcm.Length, 1, (int)(2.6 * 44100));
+        var whistle = DubbingRules.Fit([.. Enumerable.Range(0, 48000).Select(i => MathF.Sin(i * MathF.Tau * 620 / 24000) * 0.3f)], 24000, 44100, "pt", "Uma frase de teste normal.", 1.8, 2.5, 0.1f);
+        Assert.True(whistle.Take.Retry && whistle.Pcm.Length == 0);
         Assert.False(take.Retry);
         Assert.InRange(pcm.Length / 44100.0, 1.8, 1.9);
         Assert.InRange(take.Ratio, 1.05, 1.15);

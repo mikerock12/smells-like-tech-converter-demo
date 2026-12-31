@@ -105,7 +105,7 @@ internal fun AbaDaDublagem(modelo: FigurinhasViewModel) {
         return
     }
     AjustesDaDublagem(modelo.arquivoParaDublar, opcoes, soAudio = true, trecho = modelo.segundosParaDublar) { opcoes = it }
-    if (!br.com.smellsliketech.converter.dublagem.CatalogoDaDublagem.suportado(LocalContext.current)) return
+    if (!podeDublar(opcoes)) return
     if (modelo.podeUsarEfeitos) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(traduz("Pôr a tradução como legenda na figurinha"), fontSize = 13.sp, modifier = Modifier.weight(1f))
         Switch(checked = comLegenda, onCheckedChange = { comLegenda = it })

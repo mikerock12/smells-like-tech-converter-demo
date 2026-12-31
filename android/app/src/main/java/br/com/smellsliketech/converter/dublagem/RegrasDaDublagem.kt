@@ -6,9 +6,9 @@ import java.nio.ByteOrder
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** [partes] são os trechos entre as pausas da voz original; [frase], o início e o fim da frase a que uma parte pertence; [amostras], trechos da pessoa para imitar a voz, um por tentativa. */
+/** [partes] são os trechos entre as pausas da voz original; [frase], o início e o fim da frase a que uma parte pertence; [amostras], trechos da pessoa para imitar a voz, um por tentativa; [citacao], um trecho longo dela com as palavras que diz. */
 data class FalaDublada(val inicio: Double, val fim: Double, val texto: String, val partes: List<FalaDublada> = emptyList(), val frase: Pair<Double, Double>? = null,
-    val amostras: List<Pair<Double, Double>> = emptyList()) {
+    val amostras: List<Pair<Double, Double>> = emptyList(), val citacao: FalaDublada? = null) {
     val segundos get() = fim - inicio
     /** Segundos com voz, sem as pausas. */
     val comVoz get() = if (partes.isEmpty()) segundos else partes.sumOf { it.segundos }
@@ -18,6 +18,7 @@ data class FalaDublada(val inicio: Double, val fim: Double, val texto: String, v
         if (partes.isNotEmpty()) put("partes", lista(partes))
         frase?.let { put("frase", par(it)) }
         if (amostras.isNotEmpty()) put("amostras", JSONArray().apply { amostras.forEach { put(par(it)) } })
+        citacao?.let { put("citacao", it.paraJson()) }
     }
     companion object {
         private fun par(p: Pair<Double, Double>) = JSONArray().put(p.first).put(p.second)
@@ -26,13 +27,15 @@ data class FalaDublada(val inicio: Double, val fim: Double, val texto: String, v
         fun ler(a: JSONArray): List<FalaDublada> = List(a.length()) { ler(a.getJSONObject(it)) }
         fun ler(o: JSONObject): FalaDublada = FalaDublada(o.getDouble("inicio"), o.getDouble("fim"), o.optString("texto"),
             o.optJSONArray("partes")?.let(::ler).orEmpty(), o.optJSONArray("frase")?.let(::par),
-            o.optJSONArray("amostras")?.let { a -> List(a.length()) { par(a.getJSONArray(it)) } }.orEmpty())
+            o.optJSONArray("amostras")?.let { a -> List(a.length()) { par(a.getJSONArray(it)) } }.orEmpty(), o.optJSONObject("citacao")?.let(::ler))
     }
 }
 /** As frases traduzidas abertas em partes: uma tomada para cada trecho da voz original. */
 class PartesDaDublagem(val falas: List<FalaDublada>, val textos: List<String>, val volumes: DoubleArray, val elenco: String, val legendas: List<FalaDublada>)
 data class Personagem(val voz: Int?, val referencia: List<Int>, val f0: Double = 0.0)
 data class Elenco(val falas: List<Int>, val pessoas: List<Personagem>)
+/** [escolha]: fica a tomada de maior valor; entre as claras, a mais parecida com a pessoa. */
+data class Conferencia(val nota: Double, val clara: Boolean, val escolha: Double)
 /** [razao]: duração natural da tomada sobre a da voz original; [ritmo]: o que pedir a uma voz que aceita ritmo, 1 quando já está perto. */
 class Encaixe(val refazer: Boolean, val razao: Double, val ritmo: Double, val pcm: FloatArray)
 
@@ -52,6 +55,7 @@ internal object RegrasDaDublagem {
     private const val CONFERIR = 40
     private const val FRASES = 41
     private const val PARTES = 42
+    private const val VOZ = 43
 
     private fun chamar(op: Int, dados: ByteArray, argumento: ByteArray = ByteArray(0)): ByteBuffer {
         val saida = PlayerNative.textTool(op, dados, argumento)
@@ -115,9 +119,23 @@ internal object RegrasDaDublagem {
             .put("partes", FalaDublada.lista(fala.partes))))))
             .let { Triple(it.getString("texto"), it.getDouble("previsto"), it.getBoolean("longa")) }
 
-    /** Quanto da fala se entende na tomada e se já está clara, pelo que o reconhecedor ouviu. */
-    fun conferir(texto: String, ouvido: String, razao: Double, idioma: String = ""): Pair<Double, Boolean> =
-        JSONObject(texto(chamar(CONFERIR, bytes(JSONObject().put("texto", texto).put("ouvido", ouvido).put("idioma", idioma).put("razao", razao))))).let { it.getDouble("nota") to it.getBoolean("clara") }
+    /**
+     * Quanto da fala se entende na tomada e se já está clara, pelo que o reconhecedor ouviu. [semelhanca] é o quanto a voz
+     * parece a da pessoa e [tentativa], quantas tomadas a fala já teve antes desta.
+     */
+    fun conferir(texto: String, ouvido: String, razao: Double, idioma: String = "", semelhanca: Double? = null, tentativa: Int = 0): Conferencia =
+        JSONObject(texto(chamar(CONFERIR, bytes(JSONObject().put("texto", texto).put("ouvido", ouvido).put("idioma", idioma).put("razao", razao)
+            .putOpt("semelhanca", semelhanca).put("tentativa", tentativa))))).let { Conferencia(it.getDouble("nota"), it.getBoolean("clara"), it.getDouble("escolha")) }
+
+    /** Leva um som mono aos 16 kHz que o modelo de quem fala escuta. */
+    fun voz(pcm: FloatArray, taxa: Int): FloatArray = numeros(chamar(VOZ, bytes(pcm), bytes(JSONObject().put("taxa", taxa))))
+
+    /** Cosseno entre duas vozes: 1 é a mesma, perto de 0 são pessoas diferentes. */
+    fun semelhanca(a: FloatArray, b: FloatArray): Double {
+        var (junto, x, y) = Triple(0.0, 0.0, 0.0)
+        for (i in 0 until minOf(a.size, b.size)) { junto += a[i] * b[i]; x += a[i] * a[i]; y += b[i] * b[i] }
+        return if (x > 0 && y > 0) junto / kotlin.math.sqrt(x * y) else 0.0
+    }
 
     /** Apara, ajusta a duração e o volume e leva a tomada à taxa final. */
     fun encaixar(pcm: FloatArray, taxa: Int, saida: Int, idioma: String, texto: String, alvo: Double, maximo: Double, rms: Double, f0: Double = 0.0): Encaixe {
@@ -129,8 +147,21 @@ internal object RegrasDaDublagem {
         return Encaixe(o.getBoolean("refazer"), o.getDouble("razao"), o.getDouble("ritmo"), numeros(b))
     }
 
-    /** Fundo e voz originais (estéreo intercalado) seguidos das vozes novas (mono); devolve estéreo intercalado. */
-    fun misturar(dados: FloatArray, taxa: Int, inicio: Long, falas: List<Pair<Double, Double>>, fundo: Double) =
+    /**
+     * As falas que nenhuma voz conseguiu dizer e as frases que ficaram sem tradução: nelas a voz original permanece.
+     * Uma parte sem palavras não conta quando as outras partes da mesma frase já dizem a tradução.
+     */
+    fun semVoz(falas: List<FalaDublada>, textos: Array<String?>, tomadas: DoubleArray): List<Int> {
+        fun frase(f: FalaDublada) = f.inicioDaFrase to f.fimDaFrase
+        val ditas = falas.indices.filter { !textos[it].isNullOrBlank() }.map { frase(falas[it]) }.toSet()
+        return falas.indices.filter { tomadas[it] <= 0 && (!textos[it].isNullOrBlank() || frase(falas[it]) !in ditas) }
+    }
+
+    /**
+     * Fundo e voz originais (estéreo intercalado) seguidos das vozes novas (mono); devolve estéreo intercalado.
+     * A voz original só volta em [originais], em segundos.
+     */
+    fun misturar(dados: FloatArray, taxa: Int, inicio: Long, originais: List<Pair<Double, Double>>, fundo: Double) =
         numeros(chamar(MISTURA, bytes(dados), bytes(JSONObject().put("taxa", taxa).put("inicio", inicio).put("fundo", fundo)
-            .put("falas", JSONArray().apply { falas.forEach { put(JSONArray().put(it.first).put(it.second)) } }))))
+            .put("originais", JSONArray().apply { originais.forEach { put(JSONArray().put(it.first).put(it.second)) } }))))
 }

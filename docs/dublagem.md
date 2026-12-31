@@ -13,7 +13,7 @@ As regras são do núcleo Rust, iguais nos três (`native/slt-player/src/dubbing
 | Qualidade | Modelo | Onde roda | O que faz |
 | --- | --- | --- | --- |
 | Rápida | Supertonic 3 (chinês: Kokoro-82M) | Windows, plugin, Android, navegador | Vozes prontas, uma por personagem, pelo tom da voz original |
-| Mantém a voz | ZONOS3-Mini | os mesmos, VPS e Colab | Imita a voz de cada pessoa; só português, inglês e espanhol |
+| Mantém a voz | Qwen3-TTS 0.6B Base (Q8) | os mesmos, VPS e Colab | Imita a voz de cada pessoa; só português, inglês e espanhol |
 | Qualidade máxima | VoxCPM2 | Windows com placa de 8 GB, VPS e Colab | Imita voz, emoção e jeito de cada fala |
 | Música cantada (experimental) | ACE-Step 1.5 | Windows com placa NVIDIA de 12 GB, VPS e Colab | Recria a música com a letra em outro idioma |
 
@@ -30,12 +30,14 @@ Mudou o catálogo ou o ritmo medido? Mude a tabela também.
    o tradutor a repetia (7 de 24 frases erradas; sem ela, nenhuma). Endereço de site ou e-mail da fala original prevalece na tradução.
 5. Criar as vozes. Na voz imitada, o Qwen3-ASR ouve cada fala e fica a melhor de até quatro tentativas normais.
    Na Qualidade máxima as tentativas alternam a amostra (a própria fala, pela emoção, e a amostra da pessoa) e, se nenhuma ficar
-   clara, a fala vai para o ZONOS3 (pt, en e es; no computador, só se o modelo já estiver baixado). O registro `speech.log` guarda
+   clara, a fala vai para o Qwen3-TTS (pt, en e es; no computador, só se o modelo já estiver baixado). O registro `speech.log` guarda
    a clareza de cada tentativa e o resultado avisa quantas falas ficaram pouco claras.
+   O CAM++ compara cada tomada com a voz original da pessoa: entre as claras fica a mais parecida, e a primeira que sair
+   muito diferente (menos de 0,4) ganha outra chance. Uma tomada que vira apito ou ronco parado é recusada (`collapsed`).
    Se nenhuma tentativa produzir áudio aceito, há duas chances extras só para a fala que falta. A primeira usa,
    se disponível, outra fala já dublada da mesma pessoa com nota de pelo menos 0,75 e duração de 1 a 12 s.
-   A segunda usa uma amostra original. Ambas passam pela mesma conferência de idioma. Se continuarem faltando
-   falas, o trabalho fica salvo e a próxima execução usa novas sementes. Em Rápida, uma tomada vazia é refeita
+   A segunda usa uma amostra original. Ambas passam pela mesma conferência de idioma. A fala que ainda assim não sair fica com a
+   voz original, e o resultado avisa quantas foram: uma fala ruim não derruba mais a dublagem inteira. Em Rápida, uma tomada vazia é refeita
    a 85% da velocidade com a mesma voz.
 6. Misturar sobre o som original e gravar. O vídeo não é recodificado; o som original fica como segunda faixa.
 
@@ -54,9 +56,11 @@ Quando a voz imitada se afasta do registro da pessoa, o ajuste é limitado a cer
 O modo automático pode confundir pessoas falando juntas. O controle de quantidade de pessoas não separa vozes sobrepostas.
 
 A trilha dublada soma o fundo e as tomadas. Não volta a incluir a voz original nas lacunas da transcrição, o que também pode tirar risos e respirações.
+A voz original só permanece nas falas que nenhuma voz conseguiu dizer. Um ruído de ambiente muito leve, no máximo o que a gravação já tinha,
+preenche as pausas, para não haver silêncio digital, e cada tomada entra em 12 ms e sai em 45 ms.
 Ainda podem sobrar sons de voz no fundo se a separação for incompleta. A faixa original permanece disponível quando selecionada.
 Um filtro de palavras características de português e inglês pede nova tradução e rejeita tomadas com sinais de troca de idioma.
-É uma heurística, sujeita a falhas de reconhecimento e a falsos positivos. A versão do cache de trabalho passou a 5.
+É uma heurística, sujeita a falhas de reconhecimento e a falsos positivos. A versão do cache de trabalho passou a 6 na 1.0.69.
 
 ## Sincronia com a voz original
 
@@ -72,8 +76,8 @@ pausas audíveis; uma **frase** (até 10 s e seis partes) é o que se traduz e o
 4. **Cada parte tem a sua tomada** (operação 42 abre as frases em partes). O Supertonic e o Kokoro são chamados de novo no ritmo
    certo, porque falar mais rápido soa melhor que esticar; o resto é acertado por `fit`, que tira as pausas que o original não tem
    e o sopro antes da primeira palavra e estica entre 0,75× e 1,6×. A voz imitada não aceita ritmo: a tentativa muito longa ou muito curta perde nota e é refeita.
-   Ela também copia o ritmo e as pausas da amostra, e se perde com vários pedaços colados: a amostra é **um trecho só** da
-   pessoa (`amostras`, de preferência uma parte sem pausa ou, se for curta demais, a frase de uma só pessoa).
+   A amostra da voz imitada alterna entre um trecho contínuo de 3 a 10 s da pessoa com a transcrição dele (`citacao`, de preferência um que
+   termine uma frase; sem ele, o texto ganha o ponto que falta) e vários trechos dela juntos. O VoxCPM2 segue com **um trecho só**.
 5. **O som começa no zero do vídeo** mesmo quando a trilha começa depois (`aresample=async=1:first_pts=0`; no site, o início da trilha).
    Vale também para "Tirar ou isolar a voz" de vídeo.
 
@@ -92,6 +96,31 @@ Medições de 27/12/2026 no arquivo entregue, comparando onde cada voz soa (come
 Os piores casos da cena vêm de risos e ruídos, que não são falas e não são dublados. Limites: fala muito mais curta que a tradução
 (menos de 1 s) pode invadir um pouco do silêncio seguinte, e a voz imitada ainda erra algumas palavras soltas em cenas ruidosas.
 Na mesma cena, a troca da amostra levou as falas pouco claras de 3 para 1 e o tempo de 24 para 7 minutos.
+
+## O que o celular precisa ter (Android, a partir da 1.0.69)
+
+O aplicativo mede memória, processador e placa de vídeo (`CapacidadeDoAparelho.kt`) e mostra o resultado em "Seu celular". A placa aparece só
+para informar: a dublagem usa o processador. As exigências ficam no catálogo, em `celular`:
+
+| Qualidade | Memória | Processador |
+| --- | --- | --- |
+| Rápida | 6 GB | ARM de 64 bits, 2 núcleos de 2 GHz |
+| Mantém a voz | 8 GB (12 GB é o ideal) | ARM de 64 bits com `asimddp`, 4 núcleos de 2,2 GHz |
+
+Aparelho de referência: POCO X7 Pro de 12 GB (Dimensity 8400-Ultra). Quem não atende vê o motivo e o link da versão para PC, e a geração fica
+bloqueada em todas as telas e também em trabalho retomado (`exigir`). O que o sistema não informa não bloqueia ninguém.
+
+## Troca do ZONOS3-Mini pelo Qwen3-TTS (30/12/2026)
+
+O ZONOS3 às vezes devolvia um ronco ou apito parado no lugar da fala e errava palavras. Em 408 falas (68 por modelo), ouvidas pelo Whisper small, saíram claras
+100% das do Qwen3-TTS 1.7B e 87% das do ZONOS3. O 0.6B, que cabe no celular, chegou a 97% com a amostra só de som e a 98 a 100% com um trecho longo transcrito.
+Licença Apache-2.0. Pesos: 1,23 GB (eram 2,0 GB). Os arquivos do ZONOS3 continuam no R2 para as versões antigas.
+
+**Velocidade.** O decodificador do Qwen3-TTS trabalha em janelas fixas de 5,8 s de áudio e cobra a janela inteira até de "Hello."; com a amostra
+transcrita (`citacao`) são duas. Medido em 31/12/2026: 20 s por segundo de fala num i5-6500 (Windows) e uns 45 s no navegador, sem placa de vídeo.
+O navegador usa os mesmos pesos em BF16 (`web` no catálogo, feitos por `scripts/voz-para-o-navegador.py`): o WebAssembly não tem instruções para F16, e
+a fala com citação caiu de 108 para cerca de 50 s. O som difere em 31 a 43 dB abaixo da voz, sem diferença audível. O motor do navegador tem no máximo
+4 GB e não devolve tudo depois de uma fala: `dizer`, em `lib/converter/pagina/dublagem.ts`, o reabre quando a memória acaba.
 
 ## Música cantada
 

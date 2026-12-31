@@ -7,7 +7,7 @@
  */
 
 /** A versão no endereço (gravada por scripts/player/build.mjs) impede que uma cópia antiga guardada pelo navegador atenda o código novo. */
-export const TEXT_WASM = "/motores/player/slt_player_text.wasm?v=d80d90efaa2d7bed";
+export const TEXT_WASM = "/motores/player/slt_player_text.wasm?v=df2aae77f9766bb2";
 export const TEXT_OP = { find: 1, replace: 2, stats: 3, json: 4, diff: 5, line: 6, highlight: 7, markdown: 8, csv: 9, csvSet: 10, decode: 13, encode: 14, subtitles: 15, writeSubtitles: 16, translateEncode: 17, translateDecode: 18 } as const;
 export const SEARCH = { regex: 1, ignoreCase: 2, wholeWord: 4 } as const;
 export const STATUS = { ok: 0, invalidPattern: 1, limit: 2, invalidJson: 3, unmappable: 4, outOfRange: 5, invalid: 6 } as const;

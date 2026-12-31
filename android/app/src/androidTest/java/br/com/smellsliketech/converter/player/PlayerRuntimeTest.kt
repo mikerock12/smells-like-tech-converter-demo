@@ -23,6 +23,7 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.lifecycle.Lifecycle
+import br.com.smellsliketech.converter.R
 import androidx.test.core.app.ActivityScenario
 import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -327,6 +328,21 @@ class PlayerRuntimeTest {
         }
     }
 
+    private fun fotografarNotificacao() {
+        val i = InstrumentationRegistry.getInstrumentation()
+        fun shell(comando: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(i.uiAutomation.executeShellCommand(comando)).use { it.readBytes() }
+        shell("cmd statusbar expand-notifications")
+        // A capa entra no cartão depois, com uma transição do próprio sistema.
+        for (vez in 1..2) {
+            Thread.sleep(if (vez == 1) 2500 else 5000)
+            i.uiAutomation.takeScreenshot()?.let { b ->
+                java.io.File(i.targetContext.getExternalFilesDir(null), "notificacao-do-player-$vez.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            }
+        }
+        shell("cmd statusbar collapse")
+        Thread.sleep(800)
+    }
+
     @Test fun sessaoControlaAudioDepoisQueAtividadeSaiDaTela() {
         assumeTrue(Build.VERSION.SDK_INT >= 33)
         val contexto = InstrumentationRegistry.getInstrumentation().targetContext
@@ -347,7 +363,7 @@ class PlayerRuntimeTest {
             override fun onServiceDisconnected(name: ComponentName) = Unit
         }
         try {
-            requireNotNull(resolver.openOutputStream(uri)).use { it.write(wave(15)) }
+            requireNotNull(resolver.openOutputStream(uri)).use { it.write(wave(40)) }
             ActivityScenario.launch(MainActivity::class.java).use { activity ->
                 assertTrue(contexto.bindService(Intent(contexto, ServicoDoPlayer::class.java), conexao, Context.BIND_AUTO_CREATE))
                 try {
@@ -357,6 +373,10 @@ class PlayerRuntimeTest {
                     esperar { servico.estado.value.tocando && servico.estado.value.posicao > 50 }
                     val notificacoes = contexto.getSystemService(NotificationManager::class.java)
                     val notificacao = notificacoes.activeNotifications.first { it.notification.channelId == "slt-player-media" }
+                    // O guaxinim do Player, e não as setas genéricas do sistema.
+                    assertEquals(R.drawable.ic_slt_player, notificacao.notification.smallIcon.resId)
+                    assertTrue(notificacao.notification.getLargeIcon() != null)
+                    fotografarNotificacao()
                     val token = requireNotNull(notificacao.notification.extras.getParcelable(Notification.EXTRA_MEDIA_SESSION, MediaSession.Token::class.java))
                     val controller = MediaController(contexto, token)
                     assertEquals("SLT-Player-background.wav", controller.metadata?.description?.title?.toString())

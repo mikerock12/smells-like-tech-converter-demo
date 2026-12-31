@@ -65,7 +65,18 @@ hexgrad · Apache License 2.0 · https://huggingface.co/hexgrad/Kokoro-82M
 - https://converter.smellsliketech.com.br/modelos/dub-kokoro-number-zh.fst
   64.482 bytes · SHA-256 743f402181fcfebf76cc2f0546b71fa26476e626fbe4e460fb7b4c3a7a8bd5bd
 
-ZONOS3-Mini · qualidade Mantém a voz
+Qwen3-TTS 0.6B · qualidade Mantém a voz
+Qwen (Alibaba Cloud) · Apache License 2.0 · https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base
+Alteração: conversão para GGUF com o conversor do llama.cpp e quantização do modelo de texto em 8 bits.
+- https://converter.smellsliketech.com.br/modelos/dub-qwen3-tts-0.6b-q8.gguf
+  646.210.784 bytes · SHA-256 63675c15181a087eeb90446fd2c5b1f443f394a9344d03d25054888e3d394af2
+- https://converter.smellsliketech.com.br/modelos/dub-qwen3-tts-0.6b-audio.gguf
+  587.081.536 bytes · SHA-256 b390f9d4b334af3aed9c340e8ba0bc19f9888d2e741588fc3c6474369c6ac042
+- https://converter.smellsliketech.com.br/modelos/dub-qwen3-tts-0.6b-audio-web.gguf
+  587.081.536 bytes · SHA-256 a34102b54b34c8ecf2c1c0a19a97ad1ce47ad756874415f39ed72ef97f090729
+  Alteração, só no navegador: pesos do decodificador de voz em BF16.
+
+ZONOS3-Mini · qualidade Mantém a voz nas versões anteriores (Android até a 1.0.68, Windows e plugin até a 0.9.61)
 Zyphra · Apache License 2.0 · https://huggingface.co/Zyphra/ZONOS3-Mini
 Alteração: conversão para GGUF e quantização em 8 bits.
 - https://converter.smellsliketech.com.br/modelos/dub-zonos3-mini-q8.gguf

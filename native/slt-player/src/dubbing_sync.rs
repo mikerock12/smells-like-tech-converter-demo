@@ -560,6 +560,10 @@ struct Piece {
     frase: [f64; 2],
     /// Voice samples to imitate, one per attempt in turn: a single stretch of the person each.
     amostras: [[f64; 2]; 2],
+    /// A longer uninterrupted stretch of the person with the words it says: models that take both
+    /// come closer to the timbre. Absent when nobody spoke long enough.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    citacao: Option<Line>,
 }
 
 #[derive(Serialize)]
@@ -600,7 +604,7 @@ pub(crate) fn parts(data: &[u8]) -> Option<Vec<u8>> {
             places[index].push(out.falas.len());
             // No reference (including the full-phrase fallback) may include the other speaker.
             let frase = if mixed { [line.inicio, line.fim] } else { frase };
-            out.falas.push(Piece { inicio: line.inicio, fim: line.fim, texto: line.texto, frase, amostras: [frase; 2] });
+            out.falas.push(Piece { inicio: line.inicio, fim: line.fim, texto: line.texto, frase, amostras: [frase; 2], citacao: None });
             out.textos.push(text.to_owned());
             out.volumes.push(open.volumes[index]);
             out.elenco.falas.push(open.elenco.falas[index]);
@@ -646,11 +650,48 @@ fn choose_samples(out: &mut Opened) {
         let other = longest(&mut parts().filter(|s| *s != part && s[1] - s[0] >= 1.3));
         Some([part, other.unwrap_or(part)])
     }).collect();
+    let quotes: Vec<Option<Line>> = (0..out.elenco.pessoas.len()).map(|person| quote(out, person)).collect();
     for (line, &person) in out.falas.iter_mut().zip(&out.elenco.falas) {
         if let Some(Some(pair)) = samples.get(person) {
             line.amostras = *pair;
         }
+        line.citacao = quotes.get(person).and_then(|q| q.as_ref()).map(|q| Line { inicio: q.inicio, fim: q.fim, texto: q.texto.clone() });
     }
+}
+
+/// The longest stretch, from 3 to 10 seconds, that one person says without interruption, with its words.
+/// One that ends a sentence comes first: after half of one, the model tends to go on with it. When there is
+/// no other, the full stop it lacks is added, and listening to the take sorts out the rest.
+fn quote(out: &Opened, person: usize) -> Option<Line> {
+    let mut best: Option<(bool, Line)> = None;
+    let mut i = 0;
+    while i < out.falas.len() {
+        // The parts of a phrase are neighbours; phrases shared by two people were already split.
+        let mut j = i + 1;
+        while j < out.falas.len() && out.falas[j].frase == out.falas[i].frase {
+            j += 1;
+        }
+        if out.elenco.falas[i..j].iter().all(|&who| who == person) {
+            for (a, b) in std::iter::once((i, j)).chain((i..j).map(|k| (k, k + 1))) {
+                let part = &out.falas[a..b];
+                let (inicio, fim) = (part[0].inicio, part[part.len() - 1].fim);
+                let mut texto = part.iter().map(|l| l.texto.trim()).filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" ");
+                let whole = texto.ends_with(ENDS);
+                if texto.is_empty() || !(3. ..=10.).contains(&(fim - inicio)) {
+                    continue;
+                }
+                if best.as_ref().is_none_or(|(ends, q)| (whole, fim - inicio) > (*ends, q.fim - q.inicio)) {
+                    if !whole {
+                        texto.truncate(texto.trim_end_matches(PAUSES).len());
+                        texto.push('.');
+                    }
+                    best = Some((whole, Line { inicio, fim, texto }));
+                }
+            }
+        }
+        i = j;
+    }
+    best.map(|(_, line)| line)
 }
 
 #[cfg(test)]
@@ -802,6 +843,7 @@ mod tests {
         assert_eq!(out["volumes"], input["volumes"]);
         assert_eq!(out["falas"][0]["amostras"][0], json!([3., 5.]));
         assert_eq!(out["falas"][1]["amostras"], json!([[1., 2.], [1., 2.]]));
+        assert!(out["falas"][1].get("citacao").is_none());
         assert_eq!(out["falas"][0]["frase"], json!([0., 0.8]));
         input["elenco"]["falas"] = json!([0, 1, 0, 1]);
         assert_eq!(run(OP_PARTS, &to(&input), b"").unwrap()[0], 6);
@@ -812,7 +854,7 @@ mod tests {
         let input = json!({
             "falas": [
                 {"inicio": 0., "fim": 5., "texto": "a b", "partes": [
-                    {"inicio": 0., "fim": 2., "texto": "a"}, {"inicio": 2.5, "fim": 5., "texto": "b"}]},
+                    {"inicio": 0., "fim": 2., "texto": "a"}, {"inicio": 2.5, "fim": 5., "texto": "b."}]},
                 {"inicio": 6., "fim": 9., "texto": "c", "partes": [{"inicio": 6., "fim": 9., "texto": "c"}]}],
             "textos": ["um | dois", "três"], "volumes": [0.1, 0.2],
             "elenco": {"falas": [0, 1], "pessoas": [{"referencia": [0]}, {"referencia": [1]}]}});
@@ -820,6 +862,10 @@ mod tests {
         assert_eq!(out["falas"][0]["amostras"], json!([[2.5, 5.], [0., 2.]]));
         assert_eq!(out["falas"][1]["amostras"], out["falas"][0]["amostras"]);
         assert_eq!(out["falas"][2]["amostras"], json!([[6., 9.], [6., 9.]]));
+        // The whole phrase, with its words, is the longest stretch of the first person.
+        assert_eq!(out["falas"][1]["citacao"], json!({"inicio": 0., "fim": 5., "texto": "a b."}));
+        // The second one never ends a sentence: the words get the full stop they lack.
+        assert_eq!(out["falas"][2]["citacao"], json!({"inicio": 6., "fim": 9., "texto": "c."}));
     }
 
     #[test]

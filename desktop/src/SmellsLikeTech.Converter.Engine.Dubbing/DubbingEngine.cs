@@ -67,6 +67,8 @@ public sealed partial class DubbingEngine(
         [JsonPropertyName("tomadas")] public List<double> Takes { get; set; } = [];
         [JsonPropertyName("tentativas")] public List<int>? Tries { get; set; }
         [JsonPropertyName("notas")] public List<double>? Scores { get; set; }
+        /// <summary>Clareza e semelhança com a pessoa, juntas: decide qual tomada fica.</summary>
+        [JsonPropertyName("escolhas")] public List<double>? Choices { get; set; }
         /// <summary>Tomadas geradas que ainda não foram ouvidas (segundos).</summary>
         [JsonPropertyName("esperando")] public List<double>? Waiting { get; set; }
         /// <summary>Duração natural de cada uma delas sobre a da voz original.</summary>
@@ -106,7 +108,7 @@ public sealed partial class DubbingEngine(
         try
         {
             CleanOld();
-            var key = PlayerAsrCache.Fingerprint(input, $"dublagem-5:{model.Id}:{choice.SpeechModel}:{choice.People}:{choice.Remote}:{Digest(own)}{(singing ? $":{choice.Lyrics}:{choice.Style}" : "")}", $"{choice.SourceLanguage}>{choice.Language}");
+            var key = PlayerAsrCache.Fingerprint(input, $"dublagem-6:{model.Id}:{choice.SpeechModel}:{choice.People}:{choice.Remote}:{Digest(own)}{(singing ? $":{choice.Lyrics}:{choice.Style}" : "")}", $"{choice.SourceLanguage}>{choice.Language}");
             var work = Path.Combine(folder, "trabalhos", key);
             Directory.CreateDirectory(work);
             Directory.SetLastWriteTimeUtc(work, DateTime.UtcNow);
@@ -168,7 +170,8 @@ public sealed partial class DubbingEngine(
             log.Write(LogChannel.Speech, $"{context.Job.Id:N} · dublagem concluída · {phrases} fala(s) · {state.Cast!.People.Count} voz(es) · {model.Id}{(choice.Remote ? $" · {remote!.Name}" : "")}");
             try { Directory.Delete(work, true); } catch (IOException) { }
             var unclear = state.Scores?.Count(s => s is >= 0 and < 0.6) ?? 0;
-            return new EngineResult([output], $"{phrases} fala(s) · {state.Cast!.People.Count} voz(es) · {model.Technical}{(choice.Remote ? $" · {remote!.Name}" : "")} · vozes criadas por IA{(unclear > 0 ? $" · {unclear} fala(s) pouco clara(s)" : "")}");
+            var kept = DubbingRules.Unspoken(state.Lines!, state.Texts, state.Takes).Count;
+            return new EngineResult([output], $"{phrases} fala(s) · {state.Cast!.People.Count} voz(es) · {model.Technical}{(choice.Remote ? $" · {remote!.Name}" : "")} · vozes criadas por IA{(unclear > 0 ? $" · {unclear} fala(s) pouco clara(s)" : "")}{(kept > 0 ? $" · {kept} trecho(s) ficaram com a voz original" : "")}");
         }
         finally { OneAtATime.Release(); }
     }
@@ -360,7 +363,7 @@ public sealed partial class DubbingEngine(
         var stage = new RemoteStage("dublagem", null, new JsonObject
         {
             ["entrada"] = "pedidos", ["tarefa"] = task,
-            ["arquivos"] = new JsonArray([.. keys.Select(k => catalog.Files[k]).Select(f => (JsonNode)new JsonObject { ["arquivo"] = f.Name, ["bytes"] = f.Bytes, ["sha256"] = f.Sha256, ["url"] = f.Url ?? f.Origin })]),
+            ["arquivos"] = new JsonArray([.. keys.Select(k => catalog.Files[k]).Select(f => (JsonNode)new JsonObject { ["arquivo"] = f.Name, ["bytes"] = f.Bytes, ["sha256"] = f.Sha256, ["url"] = f.Origin ?? catalog.UrlOf(f) })]),
         });
         // Em lotes: se a conexão cair, só o lote atual é refeito.
         const int Batch = 40;
@@ -463,7 +466,8 @@ public sealed partial class DubbingEngine(
                 var (i, text, expected) = shorten[k];
                 if (Read(i, answer) is { Text.Length: > 0 } shorter && shorter.Expected < expected) state.Texts[i] = shorter.Text;
                 else if (first[i].Length > 0) state.Texts[i] = first[i];
-                else throw new ConversionException("translation_failed", "Não foi possível traduzir as falas deste arquivo.");
+                // Se nem a segunda vier no idioma certo, só esta frase fica com a voz original.
+                else state.Texts[i] = "";
             }, (f, d) => Report(0.85 + f * 0.15, d), server, token);
         Save(statePath, state);
         if (state.Texts.All(string.IsNullOrWhiteSpace)) throw new ConversionException("translation_failed", "Não foi possível traduzir as falas deste arquivo.");
@@ -486,13 +490,14 @@ public sealed partial class DubbingEngine(
         var lines = state.Lines!;
         using var source = new MappedWavSource(Path.Combine(work, "voz.wav"));
         var end = source.Frames / (double)Rate;
-        // O VoxCPM2 às vezes não entende a amostra de uma cena barulhenta: a fala vai para o ZONOS3, que imita a mesma voz.
+        // O VoxCPM2 às vezes não entende a amostra de uma cena barulhenta: a fala vai para o Qwen3-TTS, que imita a mesma voz.
         var spare = model.Id == "maxima" && DubbingCatalog.Default.Model("voz") is { } other && other.Speaks(choice.Language)
             && (choice.Remote || Models.Missing(other.Files!.Select(f => DubbingCatalog.Default.Files[f])) == 0) ? other : null;
         var limit = spare is null ? Tries : Tries + SpareTries;
         var pending = Enumerable.Range(0, lines.Count).Where(i => !string.IsNullOrWhiteSpace(state.Texts[i]) &&
             (state.Takes[i] <= 0 || model.Clones && (state.Tries?[i] ?? 0) < limit)).ToList();
         if (pending.Count == 0) return;
+        var people = new Dictionary<int, float[]>();
         double all = lines.Sum(l => l.Seconds), ready = 1 - pending.Sum(i => lines[i].Seconds) / all;
         clock.Begin("vozes", ready);
         var count = lines.Count - pending.Count;
@@ -540,9 +545,13 @@ public sealed partial class DubbingEngine(
         else
         {
             // Na Qualidade máxima a amostra é a própria fala, pela emoção; se não ficou clara, a tentativa seguinte usa a amostra da pessoa.
+            bool Base(int i) => model.Id == "maxima" && (spare is null || state.Tries![i] < Tries);
             byte[] ReferenceOf(int i) => model.Reference == "fala" && state.Tries![i] is 0 or 2 && lines[i].PhraseEnd - lines[i].PhraseStart >= 2.5 ? Wave(Mono(source, Rate, lines[i].PhraseStart, lines[i].PhraseEnd)) : Sample(i);
+            // Um trecho longo com a transcrição dele imita melhor o timbre; se não ficar claro, a tentativa seguinte usa só o som.
+            DubbingLine? QuoteOf(int i) => !Base(i) && state.Tries![i] % 2 == 0 && state.Tries[i] < limit ? lines[i].Quote : null;
             byte[] Sample(int i)
             {
+                if (QuoteOf(i) is { } quote) return Wave(Mono(source, Rate, quote.Start, quote.End));
                 if (state.Tries![i] >= limit && state.Tries[i] % 2 == 0)
                 {
                     // A mesma pessoa já falando no idioma de destino, com uma tomada conferida.
@@ -551,26 +560,43 @@ public sealed partial class DubbingEngine(
                         .OrderByDescending(k => state.Takes[k]).FirstOrDefault(-1);
                     if (other >= 0) return Wave(System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(File.ReadAllBytes(TakePath(work, other))).ToArray());
                 }
-                var stretch = lines[i].Samples is { Length: > 0 } all ? all[state.Tries![i] % all.Length] : [lines[i].Start, lines[i].End];
+                // O timbre fica mais fiel com vários trechos da pessoa do que com um só, quase sempre curto.
+                // O VoxCPM2 também copia o ritmo da amostra e se perde com pedaços colados: ele continua com um trecho só.
+                var several = Base(i) ? [] : state.Cast!.People[state.Cast.Lines[i]].Reference.Where(k => k < lines.Count).Select(k => lines[k]).ToList();
+                if (several.Count > 1 && (state.Tries[i] % 2 == 0 || lines[i].Quote is not null))
+                    return Wave([.. several.SelectMany(l => Mono(source, Rate, l.Start, l.End).Concat(new float[Rate / 10]))]);
+                var turn = Base(i) ? state.Tries[i] : state.Tries[i] / 2;
+                var stretch = lines[i].Samples is { Length: > 0 } all ? all[turn % all.Length] : [lines[i].Start, lines[i].End];
                 return Wave(Mono(source, Rate, stretch[0], stretch[1]));
             }
             await PerformAsync(i =>
             {
                 var body = new JsonObject { ["input"] = state.Texts[i], ["lang"] = choice.Language, ["seed"] = 7 + state.Tries![i] };
                 // No VoxCPM2 a temperatura é a escala do ruído, treinada em 1: com 0,5 as falas saem ininteligíveis.
-                var vox = model.Id == "maxima" && (spare is null || state.Tries[i] < Tries);
-                body["temperature"] = vox ? 1.0 : 0.5;
-                // 160 quadros são 25 segundos: se ele não parar de falar, não gasta minutos nisso.
-                if (vox) body["n_predict"] = 160;
+                if (Base(i)) body["temperature"] = 1.0;
+                // Uma voz que não para de falar não gasta minutos: 160 quadros do VoxCPM2 são 25 s, e os do Qwen3-TTS têm 80 ms.
+                body["n_predict"] = Base(i) ? 160 : Math.Clamp((int)((lines[i].Seconds * 2.5 + 3) * 12.5), 50, 320);
+                if (QuoteOf(i) is { } quote) body["speaker_ref_text"] = quote.Text;
                 return new Ask(body, lines[i].Seconds, ReferenceOf(i));
             });
         }
 
-        // Vozes imitadas às vezes saem ininteligíveis: cada tomada é ouvida, e as ruins ganham outra chance.
+        // A voz original de cada pessoa, para medir o quanto uma tomada se parece com ela.
+        float[] PersonOf(DubbingSpeakerModel speaker, int i)
+        {
+            var who = state.Cast!.Lines[i];
+            if (people.TryGetValue(who, out var known)) return known;
+            var own = state.Cast.People[who].Reference.Where(k => k < lines.Count).Select(k => lines[k]).DefaultIfEmpty(lines[i]);
+            var pcm = own.SelectMany(l => Mono(source, Rate, l.Start, l.End)).Take(Rate * 12).ToArray();
+            return people[who] = speaker.Compute(DubbingRules.Voice(pcm, Rate));
+        }
+
+        // Vozes imitadas às vezes saem ininteligíveis ou com outro timbre: cada tomada é ouvida, e as ruins ganham outra chance.
         async Task PerformAsync(Func<int, Ask> request)
         {
             state.Tries ??= [.. lines.Select(_ => 0)];
             state.Scores ??= [.. lines.Select(_ => -1.0)];
+            state.Choices ??= [.. state.Scores!];
             state.Waiting ??= [.. lines.Select(_ => 0.0)];
             state.Ratios ??= [.. lines.Select(_ => 0.0)];
             // Na retomada, manter as sementes já usadas fora da nova dupla de tentativas.
@@ -611,6 +637,7 @@ public sealed partial class DubbingEngine(
                 {
                     var ears = DubbingCatalog.Default.Shared["escuta"];
                     using var server = choice.Remote ? null : await LlamaServer.StartAsync(Models.PathOf(ears[0]), Models.PathOf(ears[1]), 2000, token);
+                    using var speaker = new DubbingSpeakerModel(Models.PathOf("personagens"));
                     const string Listening = "Conferindo se as vozes ficaram claras";
                     Step(Listening, 0.85);
                     float[] Fresh(int i) => System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(File.ReadAllBytes(FreshPath(i))).ToArray();
@@ -618,13 +645,15 @@ public sealed partial class DubbingEngine(
                     {
                         var i = check[k];
                         var heard = answer is null ? "" : Prefix().Replace(JsonDocument.Parse(answer).RootElement.GetProperty("text").GetString() ?? "", "");
-                        var result = DubbingRules.Check(state.Texts[i]!, heard, state.Ratios[i], choice.Language);
-                        log.Write(LogChannel.Speech, $"dublagem · fala {i + 1} · tentativa {state.Tries[i] + 1} · {voices.Technical} · clareza {result.Score:0.00} · duração {state.Ratios[i]:0.00}");
-                        if (result.Score > state.Scores[i])
+                        var likeness = DubbingRules.Likeness(PersonOf(speaker, i), speaker.Compute(DubbingRules.Voice(Fresh(i), Rate)));
+                        var result = DubbingRules.Check(state.Texts[i]!, heard, state.Ratios[i], choice.Language, likeness, state.Tries[i]);
+                        log.Write(LogChannel.Speech, $"dublagem · fala {i + 1} · tentativa {state.Tries[i] + 1} · {voices.Technical} · clareza {result.Score:0.00} · voz {likeness:0.00} · duração {state.Ratios[i]:0.00}");
+                        if (result.Choice > state.Choices[i])
                         {
                             Replace(FreshPath(i), TakePath(work, i));
                             state.Takes[i] = state.Waiting[i];
                             state.Scores[i] = result.Score;
+                            state.Choices[i] = result.Choice;
                         }
                         state.Waiting[i] = 0;
                         state.Tries[i] = result.Clear ? limit : state.Tries[i] + 1;
@@ -635,7 +664,8 @@ public sealed partial class DubbingEngine(
             }
         }
 
-        if (state.Takes.Where((t, i) => t <= 0 && !string.IsNullOrWhiteSpace(state.Texts[i])).Any()) throw new ConversionException("dubbing_failed", "Não foi possível dublar todas as falas. Tente novamente ou escolha outra voz.");
+        // Uma fala que nenhuma tentativa resolveu fica com a voz original: ela não derruba a dublagem inteira.
+        if (!state.Takes.Any(t => t > 0)) throw new ConversionException("dubbing_failed", "Não foi possível criar as vozes deste arquivo. Tente novamente ou escolha outra qualidade.");
         clock.Learn(model.Id, pending.Sum(i => lines[i].Seconds));
     }
 
@@ -725,7 +755,7 @@ public sealed partial class DubbingEngine(
         return output;
     }
 
-    /// <summary>A voz separada fica fora da trilha dublada inclusive nas pausas.</summary>
+    /// <summary>A voz separada fica fora da trilha dublada inclusive nas pausas; só volta nas falas que nenhuma voz conseguiu dizer.</summary>
     private static void Mix(string work, State state, double background, string output, Action<double> report, CancellationToken token)
     {
         using var audio = new MappedWavSource(Path.Combine(work, "audio.wav"));
@@ -733,8 +763,7 @@ public sealed partial class DubbingEngine(
         using var writer = new StreamingWavWriter(output, 2, Rate);
         const int Block = Rate * 5;
         var dubbed = state.Lines!.Select((line, i) => (line, i, frames: (long)Math.Round(state.Takes[i] * Rate), start: (long)(line.Start * Rate))).Where(t => t.frames > 0).ToList();
-        // A voz original some durante a frase inteira, também entre as partes e quando a nova passa um pouco dela.
-        var silenced = dubbed.Select(t => t.line with { Start = t.line.PhraseStart, End = Math.Max(t.line.PhraseEnd, t.line.Start + state.Takes[t.i]) }).ToList();
+        var originals = DubbingRules.Unspoken(state.Lines!, state.Texts, state.Takes).Select(i => state.Lines![i]).ToList();
         float[] a = new float[Block], v = new float[Block];
         float[][] channels = [new float[Block], new float[Block]];
         for (long at = 0; at < audio.Frames; at += Block)
@@ -761,7 +790,7 @@ public sealed partial class DubbingEngine(
                 for (var i = 0; i < length; i++) data[n * 4 + to + i] += pcm[i];
             }
             double from = at / (double)Rate - 1, until = (at + n) / (double)Rate + 1;
-            var mixed = DubbingRules.Mix(data, Rate, at, silenced.Where(l => l.End > from && l.Start < until), background);
+            var mixed = DubbingRules.Mix(data, Rate, at, originals.Where(l => l.End > from && l.Start < until), background);
             for (var i = 0; i < n; i++) { channels[0][i] = mixed[i * 2]; channels[1][i] = mixed[i * 2 + 1]; }
             writer.Write(channels, 0, n);
             report((at + n) / (double)audio.Frames);

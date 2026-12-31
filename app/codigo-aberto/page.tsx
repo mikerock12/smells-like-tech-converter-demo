@@ -35,7 +35,7 @@ const dublagem: Componente[] = [
   { nome: "Qwen3-ASR 0.6B (Qwen)", uso: "escuta das falas", licenca: "Apache-2.0", link: "https://huggingface.co/Qwen/Qwen3-ASR-0.6B" },
   { nome: "CAM++ (3D-Speaker)", uso: "descobre quem fala", licenca: "Apache-2.0", link: "https://github.com/modelscope/3D-Speaker" },
   { nome: "Supertonic 3 (Supertone)", uso: "vozes prontas", licenca: "MIT e BigScience Open RAIL-M, com regras de uso", link: "/modelos/dublagem-supertonic-licenca.txt" },
-  { nome: "ZONOS3-Mini (Zyphra)", uso: "imita a voz original", licenca: "Apache-2.0", link: "https://huggingface.co/Zyphra/ZONOS3-Mini" },
+  { nome: "Qwen3-TTS 0.6B (Qwen)", uso: "imita a voz original", licenca: "Apache-2.0", link: "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base" },
   { nome: "VoxCPM2 (OpenBMB)", uso: "qualidade máxima, no Windows, na VPS ou no Colab", licenca: "Apache-2.0", link: "https://huggingface.co/openbmb/VoxCPM2" },
   { nome: "ACE-Step 1.5 (ACE Studio e StepFun)", uso: "música cantada (experimental), no Windows, na VPS ou no Colab", licenca: "MIT", link: "https://huggingface.co/ACE-Music/Ace-Step1.5" },
 ];
