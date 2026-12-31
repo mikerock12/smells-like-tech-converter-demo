@@ -23,6 +23,9 @@ public sealed record DubbingLine(
     /// <summary>Trechos da pessoa que servem de amostra para imitar a voz, um por tentativa.</summary>
     [JsonPropertyName("amostras"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double[][]? Samples { get; init; }
 
+    /// <summary>Um trecho longo da pessoa com as palavras que diz: imita melhor o timbre nos modelos que aceitam os dois.</summary>
+    [JsonPropertyName("citacao"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public DubbingLine? Quote { get; init; }
+
     [JsonIgnore] public double PhraseStart => Phrase?[0] ?? Start;
     [JsonIgnore] public double PhraseEnd => Phrase?[1] ?? End;
     /// <summary>Segundos com voz, sem as pausas.</summary>
@@ -50,7 +53,8 @@ public sealed record DubbingCast([property: JsonPropertyName("falas")] IReadOnly
 
 public sealed record DubbingText([property: JsonPropertyName("texto")] string Text, [property: JsonPropertyName("previsto")] double Expected, [property: JsonPropertyName("longa")] bool TooLong);
 
-public sealed record DubbingCheck([property: JsonPropertyName("nota")] double Score, [property: JsonPropertyName("clara")] bool Clear);
+/// <param name="Choice">Fica a tomada de maior valor: entre as claras, a mais parecida com a pessoa.</param>
+public sealed record DubbingCheck([property: JsonPropertyName("nota")] double Score, [property: JsonPropertyName("clara")] bool Clear, [property: JsonPropertyName("escolha")] double Choice);
 
 /// <param name="Ratio">Duração natural da tomada sobre a da voz original.</param>
 /// <param name="Pace">Ritmo a pedir a uma voz que aceita ritmo; 1 quando a tomada já está perto.</param>
@@ -63,7 +67,7 @@ public sealed record DubbingTake([property: JsonPropertyName("velocidade")] doub
 /// </summary>
 public static class DubbingRules
 {
-    private const uint PitchOp = 32, SpeakersOp = 33, PromptOp = 34, ReplyOp = 35, FitOp = 36, MixOp = 37, EnvelopeOp = 38, CheckOp = 40, PhrasesOp = 41, PartsOp = 42;
+    private const uint PitchOp = 32, SpeakersOp = 33, PromptOp = 34, ReplyOp = 35, FitOp = 36, MixOp = 37, EnvelopeOp = 38, CheckOp = 40, PhrasesOp = 41, PartsOp = 42, VoiceOp = 43;
     private static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>Volume a cada 20 ms (mono, 16 kHz, blocos de minutos inteiros).</summary>
@@ -109,7 +113,21 @@ public static class DubbingRules
         Read<DubbingText>(ReplyOp, Bytes(new { idioma = language, resposta = answer, original = line.Text, segundos = line.Voiced, partes = line.Parts ?? [] }), []);
 
     /// <summary>Quanto da fala se entende na tomada, comparando o texto com o que o reconhecedor ouviu.</summary>
-    public static DubbingCheck Check(string text, string heard, double ratio = 0, string idioma = "") => Read<DubbingCheck>(CheckOp, Bytes(new { texto = text, ouvido = heard, razao = ratio, idioma }), []);
+    /// <param name="likeness">O quanto a voz da tomada parece a da pessoa (<see cref="Likeness"/>).</param>
+    /// <param name="attempt">Quantas tomadas a fala já teve antes desta.</param>
+    public static DubbingCheck Check(string text, string heard, double ratio = 0, string idioma = "", double? likeness = null, int attempt = 0) =>
+        Read<DubbingCheck>(CheckOp, Bytes(new { texto = text, ouvido = heard, razao = ratio, idioma, semelhanca = likeness, tentativa = attempt }), []);
+
+    /// <summary>Leva um som mono aos 16 kHz que o modelo de quem fala escuta.</summary>
+    public static float[] Voice(ReadOnlySpan<float> pcm, int rate) => MemoryMarshal.Cast<byte, float>(Call(VoiceOp, MemoryMarshal.AsBytes(pcm).ToArray(), Bytes(new { taxa = rate })).AsSpan(1)).ToArray();
+
+    /// <summary>Cosseno entre duas vozes: 1 é a mesma, perto de 0 são pessoas diferentes.</summary>
+    public static double Likeness(float[] a, float[] b)
+    {
+        double dot = 0, x = 0, y = 0;
+        for (var i = 0; i < Math.Min(a.Length, b.Length); i++) { dot += a[i] * b[i]; x += a[i] * a[i]; y += b[i] * b[i]; }
+        return x > 0 && y > 0 ? dot / Math.Sqrt(x * y) : 0;
+    }
 
     /// <summary>Apara, ajusta a duração e o volume e leva a tomada à taxa final.</summary>
     public static (DubbingTake Take, float[] Pcm) Fit(ReadOnlySpan<float> pcm, int rate, int output, string language, string text, double target, double maximum, float rms, float f0 = 0)
@@ -122,10 +140,21 @@ public static class DubbingRules
         return (JsonSerializer.Deserialize<DubbingTake>(result.AsSpan(5, length), Json)!, MemoryMarshal.Cast<byte, float>(result.AsSpan(5 + length)).ToArray());
     }
 
-    /// <summary>Um bloco final: fundo e voz originais (estéreo intercalado) e as tomadas (mono).</summary>
-    public static float[] Mix(ReadOnlySpan<float> backgroundVoiceTakes, int rate, long start, IEnumerable<DubbingLine> lines, double background) =>
+    /// <summary>
+    /// As falas que nenhuma voz conseguiu dizer e as frases que ficaram sem tradução: nelas a voz original permanece.
+    /// Uma parte sem palavras não conta quando as outras partes da mesma frase já dizem a tradução.
+    /// </summary>
+    public static IReadOnlyList<int> Unspoken(IReadOnlyList<DubbingLine> lines, IReadOnlyList<string?> texts, IReadOnlyList<double> takes)
+    {
+        var all = Enumerable.Range(0, lines.Count);
+        var said = all.Where(i => !string.IsNullOrWhiteSpace(texts[i])).Select(i => (lines[i].PhraseStart, lines[i].PhraseEnd)).ToHashSet();
+        return [.. all.Where(i => takes[i] <= 0 && (!string.IsNullOrWhiteSpace(texts[i]) || !said.Contains((lines[i].PhraseStart, lines[i].PhraseEnd))))];
+    }
+
+    /// <summary>Um bloco final: fundo e voz originais (estéreo intercalado) e as tomadas (mono). A voz original só volta em <paramref name="originals"/>.</summary>
+    public static float[] Mix(ReadOnlySpan<float> backgroundVoiceTakes, int rate, long start, IEnumerable<DubbingLine> originals, double background) =>
         MemoryMarshal.Cast<byte, float>(Call(MixOp, MemoryMarshal.AsBytes(backgroundVoiceTakes).ToArray(),
-            Bytes(new { taxa = rate, inicio = start, falas = lines.Select(l => new[] { l.Start, l.End }), fundo = background })).AsSpan(1)).ToArray();
+            Bytes(new { taxa = rate, inicio = start, originais = originals.Select(l => new[] { l.Start, l.End }), fundo = background })).AsSpan(1)).ToArray();
 
     private static byte[] Bytes(object value) => JsonSerializer.SerializeToUtf8Bytes(value, Json);
 

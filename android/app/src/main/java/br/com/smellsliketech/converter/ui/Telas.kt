@@ -453,7 +453,8 @@ private fun CartaoDoTipo(modelo: OficinaViewModel, tipo: Tipo) {
         arquivos.firstOrNull { it.pasta.isNotEmpty() }?.let { primeiro ->
             if (!ferramenta.juntaTudo && !ferramenta.transcreve) Dica(traduz("O resultado vai para Downloads/SmellsLikeTech/{0}, com as mesmas subpastas.", primeiro.lugarNaSaida(ferramenta).substringBefore('/')))
         }
-        Button(onClick = { modelo.converter(tipo) }, modifier = Modifier.fillMaxWidth()) {
+        val dubla = ferramenta == Ferramenta.VIDEO_DUBLAR || ferramenta == Ferramenta.AUDIO_DUBLAR
+        Button(onClick = { modelo.converter(tipo) }, enabled = !dubla || podeDublar(opcoes.dublagem), modifier = Modifier.fillMaxWidth()) {
             Text(if (arquivos.size == 1 || ferramenta.juntaTudo) traduz(ferramenta.titulo) else "${traduz(ferramenta.titulo)} (${arquivos.size})")
         }
     }
@@ -1082,7 +1083,7 @@ fun tamanho(bytes: Long): String = when {
     else -> "%.2f GB".format(Locale("pt", "BR"), bytes / 1073741824.0)
 }
 
-private fun abrirNoNavegador(contexto: Context, endereco: String) {
+internal fun abrirNoNavegador(contexto: Context, endereco: String) {
     runCatching { contexto.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(endereco))) }
 }
 

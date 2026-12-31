@@ -14,7 +14,9 @@ export type Idioma = "pt" | "en" | "es" | "zh" | "hi" | "ar";
 
 export const IDIOMAS = dados.idiomas as { id: Idioma; rotulo: string }[];
 export const MODELOS = dados.modelos as unknown as ModeloDeDublagem[];
-export const ARQUIVOS = dados.arquivos as Record<string, ArquivoDoModelo>;
+/** `web`: os mesmos pesos em BF16. O WebAssembly soma F32 com instruções vetoriais e F16 não, e a voz sai na metade do tempo. */
+export const ARQUIVOS = Object.fromEntries(Object.entries(dados.arquivos as Record<string, ArquivoDoModelo & { web?: ArquivoDoModelo }>)
+  .map(([chave, { web, ...arquivo }]) => [chave, web ?? arquivo])) as Record<string, ArquivoDoModelo>;
 const COMUNS = dados.comuns as Record<string, string[]>;
 
 export type OpcoesDaDublagem = {
@@ -56,7 +58,7 @@ export function chavesDe(modelo: ModeloDeDublagem, idioma: Idioma): string[] {
 
 const RITMO = dados.ritmo as unknown as Record<string, number>;
 /** No navegador tudo é mais lento que no PC de referência até ele medir a própria velocidade. */
-const FOLGA: Record<string, number> = { separacao: 3, escuta: 6, traducao: 2, rapida: 4, voz: 2 };
+const FOLGA: Record<string, number> = { separacao: 3, escuta: 6, traducao: 2, rapida: 4, voz: 2.25 };
 const CHAVE = "dublagem:ritmos";
 
 function ritmos(): Record<string, number> {

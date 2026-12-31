@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -36,9 +37,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.com.smellsliketech.converter.conversao.Trabalho
 import br.com.smellsliketech.converter.conversao.textoDoAndamento
+import br.com.smellsliketech.converter.dublagem.Aparelho
+import br.com.smellsliketech.converter.dublagem.CapacidadeDoAparelho
 import br.com.smellsliketech.converter.dublagem.CatalogoDaDublagem
 import br.com.smellsliketech.converter.dublagem.DenunciaDeIa
 import br.com.smellsliketech.converter.dublagem.DublagensDosEstudios
+import br.com.smellsliketech.converter.dublagem.ExigenciaDoCelular
+import br.com.smellsliketech.converter.dublagem.ModeloDeDublagem
 import br.com.smellsliketech.converter.dublagem.ModelosDaDublagem
 import br.com.smellsliketech.converter.dublagem.OpcoesDaDublagem
 import br.com.smellsliketech.converter.dublagem.RelogioDaDublagem
@@ -85,9 +90,15 @@ internal fun AjustesDaDublagem(arquivo: Uri?, json: String, soAudio: Boolean = f
     LaunchedEffect(opcoes.idioma, conferir) {
         faltas = withContext(Dispatchers.IO) { catalogo.doAparelho.associate { it.id to modelos.falta(catalogo.chavesDe(it, opcoes.idioma)) } }
     }
-    if (!CatalogoDaDublagem.suportado(contexto)) {
-        Text(traduz("A dublagem precisa de um celular com processador ARM de 64 bits."), color = Cores.amarelo, fontSize = 13.sp)
-        return
+    val aparelho by produceState<Aparelho?>(null) { value = withContext(Dispatchers.Default) { CapacidadeDoAparelho.medir(contexto) } }
+    val celular = aparelho ?: return
+    fun falta(m: ModeloDeDublagem) = m.celular?.let(celular::falta).orEmpty()
+    val rodam = catalogo.doAparelho.filter { falta(it).isEmpty() }
+    EsteCelular(celular, rodam.isNotEmpty())
+    if (rodam.isEmpty()) return
+    // Se a qualidade marcada não roda aqui, a que roda assume o lugar dela.
+    LaunchedEffect(opcoes.modelo, opcoes.idioma) {
+        if (rodam.none { it.id == opcoes.modelo }) rodam.firstOrNull { it.fala(opcoes.idioma) }?.let { mudar(opcoes.copy(modelo = it.id)) }
     }
     Text(traduz("Dublar para"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -97,10 +108,12 @@ internal fun AjustesDaDublagem(arquivo: Uri?, json: String, soAudio: Boolean = f
     }
     Text(traduz("Qualidade da dublagem"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
     for (m in catalogo.doAparelho) {
-        val pode = m.fala(opcoes.idioma)
-        val exige = if (!pode) listOf(m.tecnico, traduz("disponível em português, inglês e espanhol")) else listOf(
+        val faltam = falta(m)
+        val pode = m.fala(opcoes.idioma) && faltam.isEmpty()
+        val exige = if (faltam.isNotEmpty()) listOf(m.tecnico, traduz("Não roda neste celular: {0}.", oQueFalta(celular, m.celular!!, faltam)), traduz("Use esta qualidade na versão para PC.")) else if (!pode) listOf(m.tecnico, traduz("disponível em português, inglês e espanhol")) else listOf(
             m.tecnico + " · " + (faltas[m.id] ?: 0L).let { if (it > 0) traduz("baixa {0} uma vez", Formatter.formatShortFileSize(contexto, it)) else traduz("modelos já baixados") },
             traduz("Precisa de cerca de {0} de memória livre", Formatter.formatShortFileSize(contexto, m.memoriaMb * 1_000_000L)),
+            m.celular!!.let { traduz("Celular: {0} GB de memória ou mais e {1} núcleos de {2} GHz ou mais", gigas(it.memoriaMb), it.nucleos, ghz(it.mhz)) },
             if (segundos > 0) traduz("Tempo estimado para este arquivo: cerca de {0}", duracaoEmTexto(relogio.estimar(segundos, m.id)))
             else traduz("Tempo estimado: cerca de {0} para cada minuto", duracaoEmTexto(relogio.estimar(60.0, m.id))))
         Row(Modifier.fillMaxWidth().clickable(enabled = pode) { mudar(opcoes.copy(modelo = m.id)) }, verticalAlignment = Alignment.CenterVertically) {
@@ -113,9 +126,9 @@ internal fun AjustesDaDublagem(arquivo: Uri?, json: String, soAudio: Boolean = f
         }
     }
     Dica("Os tempos são estimativas: cada dublagem mede a velocidade desta máquina e a próxima previsão fica mais certa.")
-    // O Android reserva parte da memória: abaixo desta folga o sistema pode encerrar o motor.
-    if (CatalogoDaDublagem.memoriaDoAparelho(contexto) < catalogo.modelo(opcoes.modelo).memoriaMb * 1_000_000L * 2)
-        Text(traduz("Este celular tem pouca memória para a dublagem. Feche outros apps antes; se ela parar, tente de novo e ela continua de onde parou."), color = Cores.amarelo, fontSize = 12.sp)
+    // Sem esta folga agora, o Android fecha outros apps ou o próprio motor.
+    if (celular.livreMb < catalogo.modelo(opcoes.modelo).memoriaMb)
+        Text(traduz("Há pouca memória livre agora. Feche outros apps antes; se a dublagem parar, tente de novo e ela continua de onde parou."), color = Cores.amarelo, fontSize = 12.sp)
     Dica("A Qualidade máxima (VoxCPM2) não cabe no celular: ela roda no aplicativo do Windows, com a sua VPS ou o Colab.")
     Dica("Para refazer uma música cantada em outro idioma (experimental, ACE-Step 1.5), use o aplicativo do Windows: ela roda numa placa NVIDIA de 12 GB, na sua VPS ou no Colab.")
 
@@ -150,6 +163,46 @@ internal fun AjustesDaDublagem(arquivo: Uri?, json: String, soAudio: Boolean = f
     Dica("Pode trocar de app ou apagar a tela: o andamento fica na barra de notificações, e o Converter avisa quando terminar. Se algo interromper, a dublagem do mesmo arquivo continua de onde parou.")
     Dica("As vozes são criadas por IA. Use em gravações suas ou que você tem direito de usar, e não imite a voz de alguém sem autorização.")
     DenunciarConteudoDeIa(opcoes.modelo, opcoes.idioma)
+}
+
+/** A memória que a loja anuncia: o sistema mostra um pouco menos do que o aparelho tem. */
+private fun gigas(mb: Int) = (mb + 1023) / 1024 + if (mb % 1024 > 0 && (mb + 1023) / 1024 % 2 == 1) 1 else 0
+private fun ghz(mhz: Int) = String.format(java.util.Locale.getDefault(), "%.1f", mhz / 1000.0)
+
+private fun oQueFalta(a: Aparelho, e: ExigenciaDoCelular, faltam: List<Aparelho.Falta>) = faltam.joinToString(" · ") {
+    when (it) {
+        Aparelho.Falta.MOTOR -> traduz("precisa de um processador ARM de 64 bits")
+        Aparelho.Falta.MEMORIA -> traduz("precisa de {0} GB de memória e ele tem {1} GB", gigas(e.memoriaMb), gigas(a.memoriaMb))
+        Aparelho.Falta.PROCESSADOR -> traduz("precisa de {0} núcleos de {1} GHz ou mais e ele tem {2}", e.nucleos, ghz(e.mhz), a.nucleosAcimaDe(e.mhz))
+    }
+}
+
+/** O que o aplicativo mediu neste celular e se ele dá conta da dublagem. */
+@Composable
+private fun EsteCelular(a: Aparelho, roda: Boolean) {
+    val contexto = LocalContext.current
+    Text(traduz("Seu celular"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+    Column(Modifier.fillMaxWidth()) {
+        val rapidos = a.frequencias.maxOrNull()?.takeIf { it > 0 }
+        Text("${traduz("Processador")}: ${a.processador} · " + (rapidos?.let { traduz("{0} núcleos, até {1} GHz", a.frequencias.size, ghz(it)) } ?: traduz("{0} núcleos", a.frequencias.size)), fontSize = 12.sp)
+        Text("${traduz("Memória")}: " + traduz("{0} GB no total, {1} livres agora", gigas(a.memoriaMb), Formatter.formatShortFileSize(contexto, a.livreMb * 1_048_576L)), fontSize = 12.sp)
+        if (a.placa.isNotEmpty()) Text("${traduz("Placa de vídeo")}: ${a.placa} · ${traduz("a dublagem usa só o processador")}", fontSize = 12.sp)
+    }
+    if (roda) {
+        Text(traduz("Este celular roda a dublagem."), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        Dica("As vozes são criadas no próprio celular, sem enviar o vídeo. Isso pede um aparelho de alto desempenho, e o app confere antes de gerar.")
+    } else {
+        Text(traduz("Este celular não tem o necessário para criar a dublagem. Ela pede um aparelho de alto desempenho; use a versão para PC, que faz o mesmo no computador."), color = Cores.amarelo, fontSize = 13.sp)
+        TextButton(onClick = { abrirNoNavegador(contexto, CapacidadeDoAparelho.PC) }) { Text(traduz("Ver a versão para PC")) }
+    }
+}
+
+/** Falso enquanto a qualidade escolhida não roda neste celular: o botão de gerar fica travado. */
+@Composable
+internal fun podeDublar(opcoes: String): Boolean {
+    val contexto = LocalContext.current.applicationContext
+    val pode by produceState(false, opcoes) { value = withContext(Dispatchers.Default) { CapacidadeDoAparelho.podeGerar(contexto, opcoes) } }
+    return pode
 }
 
 /** Denúncia de voz ou fala criada por IA, sem sair do app. */

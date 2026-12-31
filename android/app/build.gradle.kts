@@ -38,8 +38,8 @@ android {
         minSdk = 28
         // A Google Play exige o Android 16 como alvo desde 31/08/2026.
         targetSdk = 36
-        versionCode = 93
-        versionName = "1.0.68"
+        versionCode = 94
+        versionName = "1.0.69"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         if (providers.gradleProperty("validacaoR8").orNull == "true")
             testApplicationId = "br.com.smellsliketech.converter.validacao.test"
@@ -97,6 +97,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // A regra do Firebase Auth prende todo o gms.internal; a parte necessária está em proguard-rules.pro.
+            optimization { keepRules { ignoreFrom("com.google.firebase:firebase-auth") } }
+            if (providers.gradleProperty("testeRelease").orNull == "true") proguardFile("proguard-validacao.pro")
             testProguardFiles("proguard-test.pro")
             if (assinatura.isNotEmpty()) signingConfig = signingConfigs.getByName("publicacao")
         }
@@ -112,6 +115,7 @@ android {
         create("validacao") {
             initWith(getByName("release"))
             applicationIdSuffix = ".validacao"
+            proguardFile("proguard-validacao.pro")
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
         }

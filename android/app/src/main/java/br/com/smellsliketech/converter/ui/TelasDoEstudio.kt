@@ -909,6 +909,6 @@ private fun DublarClipe(modelo: EstudioViewModel, clipe: Clipe, podeExportar: Bo
     TextButton({ aberto = !aberto }, enabled = !rodando) { Text(traduz("Dublar este clipe para outro idioma")) }
     if (!aberto || rodando) return
     AjustesDaDublagem(Uri.fromFile(File(clipe.arquivo)), opcoes) { opcoes = it }
-    Button({ if (podeExportar) { aberto = false; modelo.dublarClipe(clipe, opcoes) } else abrirLicenca() }) { Text(traduz("Dublar")) }
+    Button({ if (podeExportar) { aberto = false; modelo.dublarClipe(clipe, opcoes) } else abrirLicenca() }, enabled = podeDublar(opcoes)) { Text(traduz("Dublar")) }
     Dica("O clipe é trocado quando a dublagem ficar pronta. Desfazer volta ao áudio original.")
 }

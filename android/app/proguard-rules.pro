@@ -5,15 +5,12 @@
 -keep class br.com.smellsliketech.converter.conversao.KokoroCallback { *; }
 
 # A instrumentação assinada testa o APK de publicação, não uma cópia sem otimização.
-# Preserva a API dos motores e os contratos Kotlin chamados pelo APK de testes.
-# A interface Compose e as demais dependências continuam otimizadas pelo R8.
+# Preserva a API dos motores chamada pelo APK de testes. O que só os testes usam do Kotlin e das
+# corrotinas fica em proguard-validacao.pro, fora do que é publicado.
 -keep class br.com.smellsliketech.converter.conversao.** { *; }
 -keep class br.com.smellsliketech.converter.estudio.** { *; }
 -keep class br.com.smellsliketech.converter.ui.PlayerImediato { *; }
 -keep class br.com.smellsliketech.converter.figurinhas.** { *; }
--keep class kotlin.** { *; }
--keep class kotlinx.coroutines.** { *; }
--keep class androidx.tracing.** { *; }
 
 # PDFBox: as regras de reflexão vêm do proguard.txt da própria biblioteca.
 # Não manter pacotes inteiros: isso impedia remover codificadores nunca usados.
@@ -36,3 +33,10 @@
 # no modo completo do R8, e o processo morria na partida, antes da primeira tela
 # (InstantiationException em WorkDatabase, 1.0.31).
 -keep class * extends androidx.room.RoomDatabase { <init>(); }
+
+# Firebase Auth (conta dos planos unificados): a regra da biblioteca prende todo o pacote
+# com.google.android.gms.internal, inclusive ML Kit e Google Play Billing, e derrubou a nota do R8
+# na Play de 64% para 48% na 1.0.68. O build.gradle.kts ignora o arquivo dela e a parte necessária
+# fica aqui. Não remova: o login cria as respostas do servidor por reflexão, pelo construtor vazio,
+# e lê os campos dos protos pelo nome.
+-keep class com.google.android.gms.internal.firebase-auth-api.** { *; }

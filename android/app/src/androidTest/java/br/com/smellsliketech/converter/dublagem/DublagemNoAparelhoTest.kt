@@ -28,8 +28,12 @@ class DublagemNoAparelhoTest {
     private val dados = File("/data/local/tmp/dublagem")
     private val idioma = File(dados, "idioma.txt").takeIf { it.exists() }?.readText()?.trim() ?: "pt"
 
+    @org.junit.After fun limpar() { CapacidadeDoAparelho.simulado = null }
+
     private fun preparar(modelo: String): Pair<CatalogoDaDublagem, OpcoesDaDublagem> {
         val catalogo = CatalogoDaDublagem.obter(contexto)
+        // O emulador tem menos memória do que a dublagem exige; aqui interessa o caminho inteiro, não a trava do aparelho.
+        CapacidadeDoAparelho.simulado = Aparelho("Mediatek MT6899", listOf(2100, 2100, 2100, 2100, 3000, 3000, 3000, 3250), null, 11_312, 5_128, "", true)
         assumeTrue("motor de dublagem neste processador", CatalogoDaDublagem.suportado(contexto))
         val idiomaOriginal = InstrumentationRegistry.getArguments().getString("origem", "auto")
         val opcoes = OpcoesDaDublagem.ler("""{"idioma":"$idioma","modelo":"$modelo","origem":"$idiomaOriginal"}""", catalogo)

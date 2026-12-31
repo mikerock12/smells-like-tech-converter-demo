@@ -1,5 +1,7 @@
 "use client";
 
+import type { SpeechParams } from "@wllama/wllama";
+
 import { FORMATOS_DE_EXPORTACAO } from "@/packages/converter-core/musica-master.mjs";
 import { codificar } from "@/lib/musica/exportar";
 import { SeparadorNoNavegador, garantirModelo, reamostrar } from "@/lib/musica/separacao";
@@ -9,7 +11,8 @@ import { adjustedCues, exportSubtitles } from "@/lib/player/subtitles";
 import { baixarModelos, faltaBaixar } from "@/lib/dublagem/arquivos";
 import { IDIOMAS, Relogio, chavesDe, lerOpcoes, modeloDe, ritmo, vozesDe, type ModeloDeDublagem, type OpcoesDaDublagem } from "@/lib/dublagem/catalogo";
 import { VozesNoNavegador, abrirLlama, abrirPersonagens, tamanhoDe } from "@/lib/dublagem/motor";
-import { Regras, type Elenco, type Fala } from "@/lib/dublagem/regras";
+import { Regras, semelhanca, type Elenco, type Fala } from "@/lib/dublagem/regras";
+import { semVoz } from "@/lib/dublagem/sem-voz";
 
 import { duracaoDaMidia } from "../limites";
 import { ConversionError, type ContextoDoMotor, type Saida } from "../protocol";
@@ -20,7 +23,7 @@ import { juntar, lerTrilha } from "./faixas";
  * descobre quem fala, traduz, cria as vozes e mistura de volta com a música e os efeitos. Cada passo
  * pronto fica no OPFS: se a aba fechar, dublar o mesmo arquivo continua de onde parou.
  */
-type Estado = { falas?: Fala[]; volumes?: number[]; elenco?: Elenco; textos: (string | null)[]; tomadas: number[]; tentativas?: number[]; notas?: number[]; esperando?: number[]; razoes?: number[]; legendas?: Fala[]; taxa: number; quadros: number; inicio: number };
+type Estado = { falas?: Fala[]; volumes?: number[]; elenco?: Elenco; textos: (string | null)[]; tomadas: number[]; tentativas?: number[]; notas?: number[]; escolhas?: number[]; esperando?: number[]; razoes?: number[]; legendas?: Fala[]; taxa: number; quadros: number; inicio: number };
 const ISO: Record<string, string> = { pt: "por", en: "eng", es: "spa", zh: "zho", hi: "hin", ar: "ara" };
 const LIMITE = 30 * 60;
 const VALIDADE = 7 * 86_400_000;
@@ -92,6 +95,8 @@ const segundosDe = (f: Fala) => f.fim - f.inicio;
 const semPrefixo = (texto: string) => texto.replace(/^language\s+\S+\s*<asr_text>/i, "").trim();
 /** Quantas vezes uma voz imitada pode tentar a mesma fala até ficar clara. */
 const TENTATIVAS = 4;
+/** Limite da fala criada, em quadros de 80 ms: folga de sobra para uma voz lenta. */
+const quadrosDaVoz = (segundos: number) => Math.min(320, Math.max(50, Math.floor((segundos * 2.5 + 3) * 12.5)));
 
 /** Uma dublagem por vez neste navegador: duas juntas esgotariam a memória. */
 let fila: Promise<unknown> = Promise.resolve();
@@ -115,7 +120,7 @@ async function executar(contexto: ContextoDoMotor): Promise<{ saidas: Saida[]; n
     const proprias = await findSaved(entrada.arquivo as File).then((t) => t?.find((x) => x && !x.translated && x.cues.length > 0) ?? null).catch(() => null);
     const cues = proprias ? adjustedCues(proprias.cues, proprias.timing) : null;
     const assinatura = cues ? [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(cues.map((c) => [c.start, c.end, c.text])))))].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("") : "asr";
-    const nome = await asrFingerprint(entrada.arquivo, `dublagem-5:${modelo.id}:${opcoes.pessoas}:${assinatura}`, `${opcoes.origem}>${opcoes.idioma}`);
+    const nome = await asrFingerprint(entrada.arquivo, `dublagem-6:${modelo.id}:${opcoes.pessoas}:${assinatura}`, `${opcoes.origem}>${opcoes.idioma}`);
     const trabalho = await Trabalho.abrir(nome);
     const chaves = chavesDe(modelo, opcoes.idioma).filter((c) => !proprias || modelo.clona || !c.startsWith("escuta"));
     relogio.planejar("modelos", (await faltaBaixar(chaves).catch(() => tamanhoDe(chaves))) / 6e6);
@@ -139,7 +144,8 @@ async function executar(contexto: ContextoDoMotor): Promise<{ saidas: Saida[]; n
     const saida = await terminar(contexto, trabalho, relogio, regras, opcoes);
     const { legendas, elenco } = trabalho.estado;
     await trabalho.apagar();
-    return { saidas: [saida], nota: `${legendas!.length} fala(s) · ${elenco!.pessoas.length} voz(es) · ${modelo.tecnico} · vozes criadas por IA` };
+    const originais = semVoz(trabalho.estado.falas!, trabalho.estado.textos, trabalho.estado.tomadas).length;
+    return { saidas: [saida], nota: `${legendas!.length} fala(s) · ${elenco!.pessoas.length} voz(es) · ${modelo.tecnico} · vozes criadas por IA${originais ? ` · ${originais} trecho(s) ficaram com a voz original` : ""}` };
   } catch (erro) {
     if (contexto.cancelado()) throw new ConversionError("cancelado", "Cancelado.");
     if (erro instanceof ConversionError) throw erro;
@@ -227,11 +233,9 @@ async function entender(trabalho: Trabalho, relogio: Relogio, regras: Regras, op
     const trechos = partes.length <= 4000 ? partes : estado.falas;
     for (const fala of trechos) {
       sinal.throwIfAborted();
-      let pcm = trecho(fala);
+      const pcm = trecho(fala);
       tons.push(regras.tom(pcm));
-      // Falas curtas demais são repetidas até meio segundo, como nos outros aplicativos.
-      if (pcm.length < 8000) { const curta = pcm; pcm = Float32Array.from({ length: 8000 }, (_, i) => curta[i % Math.max(1, curta.length)] ?? 0); }
-      vetores.push(await personagens.vetor(regras.fbank(pcm)));
+      vetores.push(await personagens.vetor(regras.fbank(aoMenosMeioSegundo(pcm))));
     }
     estado.volumes = tons.map((t) => t.rms);
     estado.elenco = regras.pessoas(vetores, trechos.map((f, i) => ({ segundos: segundosDe(f), f0: tons[i].f0 })), opcoes.pessoas, vozesDe(modelo, opcoes.idioma));
@@ -240,6 +244,9 @@ async function entender(trabalho: Trabalho, relogio: Relogio, regras: Regras, op
   estado.tomadas = estado.falas.map(() => 0);
   await trabalho.salvar();
 }
+
+/** Falas curtas demais são repetidas até meio segundo, como nos outros aplicativos. */
+const aoMenosMeioSegundo = (pcm: Float32Array) => pcm.length >= 8000 ? pcm : Float32Array.from({ length: 8000 }, (_, i) => pcm[i % Math.max(1, pcm.length)] ?? 0);
 
 async function traduzir(trabalho: Trabalho, relogio: Relogio, regras: Regras, opcoes: OpcoesDaDublagem, sinal: AbortSignal) {
   const { estado } = trabalho;
@@ -261,8 +268,8 @@ async function traduzir(trabalho: Trabalho, relogio: Relogio, regras: Regras, op
       const primeira = await pedir(i, "");
       let texto = primeira.texto;
       if (!texto.trim()) {
+        // Se nem a segunda vier no idioma certo, só esta frase fica com a voz original.
         texto = (await pedir(i, "|")).texto;
-        if (!texto.trim()) throw new ConversionError("traducao_falhou", "Não foi possível traduzir as falas deste arquivo.");
       } else if (primeira.longa) {
         // Não cabe na fala original: pede uma versão mais curta e fica com a menor.
         const curta = await pedir(i, primeira.texto);
@@ -327,7 +334,18 @@ async function falar(trabalho: Trabalho, relogio: Relogio, regras: Regras, opcoe
       }
     } finally { sinal.removeEventListener("abort", parar); vozes.fechar(); }
   } else {
-    const amostra = async (i: number) => {
+    const trechosDe = (i: number) => elenco.pessoas[elenco.falas[i]].referencia.map((k) => falas[k]).filter(Boolean);
+    /** Trechos da mesma pessoa, com uma pausa curta entre eles, até doze segundos. */
+    const juntar = async (trechos: Fala[]) => {
+      const [saida, pausa] = [new Float32Array(estado.taxa * 12), Math.round(estado.taxa / 10)];
+      let em = 0;
+      for (const f of trechos) { const pcm = await trabalho.mono(f.inicio, f.fim); saida.set(pcm.subarray(0, Math.max(0, saida.length - em)), Math.min(em, saida.length)); em += pcm.length + pausa; }
+      return saida.subarray(0, Math.min(em, saida.length));
+    };
+    const amostra = async (i: number): Promise<{ speaker_ref: ArrayBuffer; speaker_ref_text?: string }> => {
+      // Um trecho longo com a transcrição dele imita melhor o timbre; se não ficar claro, a tentativa seguinte usa só o som.
+      const { citacao } = falas[i];
+      if (citacao && tentativas[i] % 2 === 0 && tentativas[i] < TENTATIVAS) return { speaker_ref: wav(await trabalho.mono(citacao.inicio, citacao.fim), estado.taxa), speaker_ref_text: citacao.texto };
       if (tentativas[i] >= TENTATIVAS && tentativas[i] % 2 === 0) {
         // Uma voz já conferida no idioma de destino, sempre da mesma pessoa.
         let melhor = -1;
@@ -335,18 +353,22 @@ async function falar(trabalho: Trabalho, relogio: Relogio, regras: Regras, opcoe
           if (k !== i && elenco.falas[k] === elenco.falas[i] && notas[k] >= 0.75 && duracao >= 1 && duracao <= 12 &&
             (melhor < 0 || duracao > estado.tomadas[melhor])) melhor = k;
         });
-        if (melhor >= 0) return wav(new Float32Array(await (await trabalho.ler(`tomada-${melhor}.f32`)).arrayBuffer()), estado.taxa);
+        if (melhor >= 0) return { speaker_ref: wav(new Float32Array(await (await trabalho.ler(`tomada-${melhor}.f32`)).arrayBuffer()), estado.taxa) };
       }
+      // O timbre fica mais fiel com vários trechos da pessoa do que com um só, quase sempre curto.
+      if ((citacao || tentativas[i] % 2 === 0) && trechosDe(i).length > 1) return { speaker_ref: wav(await juntar(trechosDe(i)), estado.taxa) };
       const { inicio, fim, amostras = [[inicio, fim]] } = falas[i];
-      const [a, b] = amostras[tentativas[i] % amostras.length];
-      return wav(await trabalho.mono(a, Math.min(b, a + 12)), estado.taxa);
+      const [a, b] = amostras[Math.floor(tentativas[i] / 2) % amostras.length];
+      return { speaker_ref: wav(await trabalho.mono(a, Math.min(b, a + 12)), estado.taxa) };
     };
-    // Vozes imitadas às vezes saem ininteligíveis: cada tomada é ouvida, e as ruins ganham outra chance.
+    // Vozes imitadas às vezes saem ininteligíveis ou com outro timbre: cada tomada é ouvida, e as ruins ganham outra chance.
     estado.tentativas ??= falas.map(() => 0);
     estado.notas ??= falas.map(() => -1);
+    estado.escolhas ??= [...estado.notas];
     estado.esperando ??= falas.map(() => 0);
     estado.razoes ??= falas.map(() => 0);
-    const { tentativas, notas, esperando, razoes } = estado;
+    const { tentativas, notas, escolhas, esperando, razoes } = estado;
+    const pessoas = new Map<number, Float32Array>();
     // Na retomada, manter a sequência de sementes. Só tentar mais duas vezes se ainda faltar áudio.
     const limites = tentativas.map((n) => Math.max(TENTATIVAS, n - n % 2) + 2);
     const somar = (lista: number[]) => lista.reduce((t, i) => t + segundosDe(falas[i]), 0);
@@ -360,12 +382,27 @@ async function falar(trabalho: Trabalho, relogio: Relogio, regras: Regras, opcoe
       if (gerar.length) {
         const total = somar(gerar);
         let feito = 0;
-        const motor = await abrirLlama(modelo.arquivos!, 2048);
+        let motor = await abrirLlama(modelo.arquivos!, 2048);
+        let gasto = false;
+        const reabrir = async () => { await motor.exit().catch(() => undefined); motor = await abrirLlama(modelo.arquivos!, 2048); gasto = false; };
+        // O motor tem no máximo 4 GB no navegador e não devolve tudo depois de uma fala: a seguinte pode não caber.
+        // Aberto de novo, ele a diz; sem isso, uma só falha estragaria todas as que vêm depois.
+        const dizer = async (pedido: SpeechParams & { speaker_ref: ArrayBuffer }) => {
+          for (let vez = gasto ? 1 : 0; ; vez += 1) {
+            sinal.throwIfAborted();
+            if (gasto) await reabrir();
+            // A amostra vai em cópia: o motor pode ficar com a que recebe, e a segunda vez precisa dela.
+            try { return await motor.createSpeech({ ...pedido, speaker_ref: pedido.speaker_ref.slice(0), stream: false }); } catch (erro) {
+              gasto = true;
+              if (vez) { console.warn("[dublagem] fala recusada:", erro); return null; }
+            }
+          }
+        };
         try {
           for (const [k, i] of gerar.entries()) {
             sinal.throwIfAborted();
             andar(base ? "Refazendo as falas que não ficaram claras" : `Criando as vozes · fala ${falas.length - gerar.length + k + 1} de ${falas.length}`, (feito / total) * 0.85);
-            const som = await motor.createSpeech({ input: estado.textos[i]!, lang: opcoes.idioma, seed: 7 + tentativas[i], temperature: 0.5, speaker_ref: await amostra(i), response_format: "pcm" }).catch((erro) => { console.warn("[dublagem] fala recusada:", erro); return null; });
+            const som = await dizer({ input: estado.textos[i]!, lang: opcoes.idioma, seed: 7 + tentativas[i], n_predict: quadrosDaVoz(segundosDe(falas[i])), ...(await amostra(i)), response_format: "pcm" });
             const tomada = som && encaixar(i, new Float32Array(som.audio), som.sample_rate);
             if (tomada?.pcm.length) { await trabalho.gravar(`nova-${i}.f32`, tomada.pcm as Float32Array<ArrayBuffer>); esperando[i] = tomada.pcm.length / estado.taxa; razoes[i] = tomada.razao; }
             else tentativas[i] += 1;
@@ -376,37 +413,45 @@ async function falar(trabalho: Trabalho, relogio: Relogio, regras: Regras, opcoe
       }
       const conferir = faltam.filter((i) => esperando[i] > 0);
       if (conferir.length) {
-        const motor = await abrirLlama(["escuta", "escuta_audio"], 2048);
+        const personagens = await abrirPersonagens();
+        const vetor = (pcm: Float32Array) => personagens.vetor(regras.fbank(aoMenosMeioSegundo(regras.voz(pcm, estado.taxa))));
+        const motor = await abrirLlama(["escuta", "escuta_audio"], 2048).catch((erro) => { personagens.fechar(); throw erro; });
         try {
           for (const [k, i] of conferir.entries()) {
             sinal.throwIfAborted();
             andar("Conferindo se as vozes ficaram claras", 0.85 + (k / conferir.length) * 0.15);
             const pcm = new Float32Array(await (await trabalho.ler(`nova-${i}.f32`)).arrayBuffer());
             const { text } = await motor.createTranscription({ file: wav(pcm, estado.taxa), language: opcoes.idioma, temperature: 0, max_tokens: 300 });
-            const { nota, clara } = regras.conferir(estado.textos[i]!, semPrefixo(text), razoes[i], opcoes.idioma);
-            if (nota > notas[i]) {
+            const quem = elenco.falas[i];
+            // A voz original da pessoa, para medir o quanto a tomada se parece com ela.
+            if (!pessoas.has(quem)) pessoas.set(quem, await vetor(await juntar(trechosDe(i).length ? trechosDe(i) : [falas[i]])));
+            const { nota, clara, escolha } = regras.conferir(estado.textos[i]!, semPrefixo(text), razoes[i], opcoes.idioma, semelhanca(pessoas.get(quem)!, await vetor(pcm)), tentativas[i]);
+            if (escolha > escolhas[i]) {
               await trabalho.gravar(`tomada-${i}.f32`, pcm);
               estado.tomadas[i] = esperando[i];
               notas[i] = nota;
+              escolhas[i] = escolha;
             }
             esperando[i] = 0;
             tentativas[i] = clara ? TENTATIVAS : tentativas[i] + 1;
             await trabalho.salvar();
           }
-        } finally { await motor.exit().catch(() => undefined); }
+        } finally { personagens.fechar(); await motor.exit().catch(() => undefined); }
       }
       base += parte;
     }
   }
-  if (estado.tomadas.some((t, i) => !(t > 0) && estado.textos[i]?.trim())) throw new ConversionError("dublagem_falhou", "Não foi possível dublar todas as falas. Tente novamente ou escolha outra voz.");
+  // Uma fala que nenhuma tentativa resolveu fica com a voz original: ela não derruba a dublagem inteira.
+  if (!estado.tomadas.some((t) => t > 0)) throw new ConversionError("dublagem_falhou", "Não foi possível criar as vozes deste arquivo. Tente novamente ou escolha outra qualidade.");
   relogio.medir(modelo.id, pendentes);
 }
 
-/** A voz separada fica fora da trilha dublada inclusive nas pausas. */
+/** A voz separada fica fora da trilha dublada inclusive nas pausas; só volta nas falas que nenhuma voz conseguiu dizer. */
 async function misturar(trabalho: Trabalho, regras: Regras, fundo: number, avisar: (f: number) => void) {
   const { estado } = trabalho;
   const { taxa, quadros } = estado;
-  const novas = estado.falas!.map((f, i) => ({ i, inicio: Math.floor(f.inicio * taxa), quadros: Math.round(estado.tomadas[i] * taxa), falas: [f.frase?.[0] ?? f.inicio, Math.max(f.frase?.[1] ?? f.fim, f.inicio + estado.tomadas[i])] as [number, number] })).filter((t) => t.quadros > 0);
+  const novas = estado.falas!.map((f, i) => ({ i, inicio: Math.floor(f.inicio * taxa), quadros: Math.round(estado.tomadas[i] * taxa) })).filter((t) => t.quadros > 0);
+  const originais = semVoz(estado.falas!, estado.textos, estado.tomadas).map((i): [number, number] => [estado.falas![i].inicio, estado.falas![i].fim]);
   const esq = new Float32Array(quadros);
   const dir = new Float32Array(quadros);
   const bloco = taxa * 5;
@@ -422,7 +467,7 @@ async function misturar(trabalho: Trabalho, regras: Regras, fundo: number, avisa
       const pcm = new Float32Array(await (await trabalho.ler(`tomada-${nova.i}.f32`)).slice(pular * 4, (pular + Math.min(nova.quadros - pular, n - para)) * 4).arrayBuffer());
       for (let i = 0; i < pcm.length; i += 1) dados[n * 4 + para + i] += pcm[i];
     }
-    const perto = novas.map((t) => t.falas).filter(([a, b]) => b > em / taxa - 1 && a < (em + n) / taxa + 1);
+    const perto = originais.filter(([a, b]) => b > em / taxa - 1 && a < (em + n) / taxa + 1);
     const pronta = regras.misturar(dados, taxa, em, perto, fundo);
     for (let i = 0; i < n; i += 1) { esq[em + i] = pronta[i * 2]; dir[em + i] = pronta[i * 2 + 1]; }
     avisar((em + n) / quadros);

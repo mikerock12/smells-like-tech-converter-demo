@@ -1,6 +1,5 @@
 package br.com.smellsliketech.converter.dublagem
 
-import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
 import org.json.JSONArray
@@ -11,7 +10,7 @@ data class VozesProntas(val arquivos: List<String>, val femininas: List<Int>, va
 data class ModeloDeDublagem(
     val id: String, val rotulo: String, val resumo: String, val tecnico: String, val clona: Boolean,
     val arquivos: List<String>, val vozes: Map<String, VozesProntas>, val passos: Int, val memoriaMb: Int,
-    val locais: List<String>, val idiomas: List<String>,
+    val locais: List<String>, val idiomas: List<String>, val celular: ExigenciaDoCelular?,
 ) {
     /** Imitar a voz não funciona em todo idioma: o catálogo só libera os que passaram na medição. */
     fun fala(idioma: String) = idiomas.isEmpty() || idioma in idiomas
@@ -48,6 +47,7 @@ class CatalogoDaDublagem(json: String) {
                     VozesProntas(v.getJSONArray("arquivos").textos(), v.getJSONArray("femininas").inteiros(), v.getJSONArray("masculinas").inteiros())
                 }.orEmpty(),
                 m.optInt("passos", 8), m.getInt("memoriaMb"), m.getJSONArray("locais").textos(), m.optJSONArray("idiomas").textos(),
+                m.optJSONObject("celular")?.let { ExigenciaDoCelular(it.getInt("memoriaMb"), it.getInt("nucleos"), it.getInt("mhz"), it.optString("instrucoes").ifEmpty { null }) },
             )
         }
     }
@@ -68,10 +68,6 @@ class CatalogoDaDublagem(json: String) {
 
         /** O motor (llama.cpp) vem só para celulares de 64 bits. */
         fun suportado(contexto: Context): Boolean = Build.SUPPORTED_64_BIT_ABIS.isNotEmpty() && ServidorLlama.disponivel(contexto)
-
-        fun memoriaDoAparelho(contexto: Context): Long = ActivityManager.MemoryInfo().also {
-            contexto.getSystemService(ActivityManager::class.java).getMemoryInfo(it)
-        }.totalMem
     }
 }
 

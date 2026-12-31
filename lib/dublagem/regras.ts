@@ -5,14 +5,14 @@
 import { runTextTool, TEXT_WASM, type TextToolWasm } from "../player/text-tools";
 import type { Idioma, VozesProntas } from "./catalogo";
 
-/** `partes` são os trechos entre as pausas da voz original; `frase`, o início e o fim da frase a que uma parte pertence; `amostras`, os trechos da pessoa para imitar a voz, um por tentativa. */
-export type Fala = { inicio: number; fim: number; texto: string; partes?: Fala[]; frase?: [number, number]; amostras?: [number, number][] };
+/** `partes` são os trechos entre as pausas da voz original; `frase`, o início e o fim da frase a que uma parte pertence; `amostras`, os trechos da pessoa para imitar a voz, um por tentativa; `citacao`, um trecho longo dela com as palavras que diz. */
+export type Fala = { inicio: number; fim: number; texto: string; partes?: Fala[]; frase?: [number, number]; amostras?: [number, number][]; citacao?: Fala };
 /** As frases traduzidas abertas em partes: uma tomada para cada trecho da voz original. */
 export type Partes = { falas: Fala[]; textos: string[]; volumes: number[]; elenco: Elenco; legendas: Fala[] };
 export type Pessoa = { f0: number; feminina: boolean; voz: number | null; segundos: number; referencia: number[] };
 export type Elenco = { falas: number[]; pessoas: Pessoa[] };
 
-const OP = { fbank: 31, tom: 32, pessoas: 33, pedido: 34, resposta: 35, encaixe: 36, mistura: 37, volume: 38, alinhar: 39, conferir: 40, frases: 41, partes: 42 } as const;
+const OP = { fbank: 31, tom: 32, pessoas: 33, pedido: 34, resposta: 35, encaixe: 36, mistura: 37, volume: 38, alinhar: 39, conferir: 40, frases: 41, partes: 42, voz: 43 } as const;
 const escrever = new TextEncoder();
 const ler = new TextDecoder();
 const comVoz = (f: Fala) => (f.partes?.length ? f.partes : [f]).reduce((t, p) => t + p.fim - p.inicio, 0);
@@ -21,6 +21,13 @@ const bytes = (f: Float32Array) => new Uint8Array(f.buffer, f.byteOffset, f.byte
 const json = (valor: unknown) => escrever.encode(JSON.stringify(valor));
 /** O núcleo devolve um byte de estado antes dos números: copia para alinhar. */
 const numeros = (b: Uint8Array) => new Float32Array(b.slice().buffer);
+
+/** Cosseno entre duas vozes: 1 é a mesma, perto de 0 são pessoas diferentes. */
+export function semelhanca(a: Float32Array, b: Float32Array): number {
+  let [junto, x, y] = [0, 0, 0];
+  for (let i = 0; i < Math.min(a.length, b.length); i++) { junto += a[i] * b[i]; x += a[i] ** 2; y += b[i] ** 2; }
+  return x > 0 && y > 0 ? junto / Math.sqrt(x * y) : 0;
+}
 
 export class Regras {
   private constructor(private readonly nucleo: TextToolWasm) {}
@@ -67,10 +74,15 @@ export class Regras {
   resposta(idioma: Idioma, resposta: string, fala: Fala) {
     return this.objeto<{ texto: string; previsto: number; longa: boolean }>(OP.resposta, json({ idioma, resposta, original: fala.texto, segundos: comVoz(fala), partes: fala.partes ?? [] }));
   }
-  /** Quanto da fala se entende na tomada, comparando o texto com o que o reconhecedor ouviu. */
-  conferir(texto: string, ouvido: string, razao = 0, idioma = "") {
-    return this.objeto<{ nota: number; clara: boolean }>(OP.conferir, json({ texto, ouvido, razao, idioma }));
+  /**
+   * Quanto da fala se entende na tomada, comparando o texto com o que o reconhecedor ouviu. `semelhanca` é o quanto a voz
+   * parece a da pessoa; fica a tomada de maior `escolha`: entre as claras, a mais parecida.
+   */
+  conferir(texto: string, ouvido: string, razao = 0, idioma = "", semelhanca?: number, tentativa = 0) {
+    return this.objeto<{ nota: number; clara: boolean; escolha: number }>(OP.conferir, json({ texto, ouvido, razao, idioma, semelhanca, tentativa }));
   }
+  /** Leva um som mono aos 16 kHz que o modelo de quem fala escuta. */
+  voz(pcm: Float32Array, taxa: number) { return numeros(this.chamar(OP.voz, bytes(pcm), json({ taxa }))); }
   /** `razao`: duração natural da tomada sobre a da voz original; `ritmo`: o que pedir a uma voz que aceita ritmo, 1 quando já está perto. */
   encaixar(pcm: Float32Array, pedido: { taxa: number; saida: number; idioma: Idioma; texto: string; alvo: number; maximo: number; rms: number; f0?: number }) {
     // Uma voz imitada pode não parar de falar. O excesso nunca caberia na fala, e o núcleo recusa áudio longo demais.
@@ -78,8 +90,8 @@ export class Regras {
     const tamanho = new DataView(saida.buffer, saida.byteOffset).getUint32(0, true);
     return { ...(JSON.parse(ler.decode(saida.subarray(4, 4 + tamanho))) as { velocidade: number; segundos: number; refazer: boolean; razao: number; ritmo: number }), pcm: numeros(saida.subarray(4 + tamanho)) };
   }
-  /** Fundo e voz originais (estéreo intercalado) seguidos das vozes novas (mono); devolve estéreo intercalado. */
-  misturar(dados: Float32Array, taxa: number, inicio: number, falas: [number, number][], fundo: number) {
-    return numeros(this.chamar(OP.mistura, bytes(dados), json({ taxa, inicio, falas, fundo })));
+  /** Fundo e voz originais (estéreo intercalado) seguidos das vozes novas (mono); devolve estéreo intercalado. A voz original só volta em `originais`, em segundos. */
+  misturar(dados: Float32Array, taxa: number, inicio: number, originais: [number, number][], fundo: number) {
+    return numeros(this.chamar(OP.mistura, bytes(dados), json({ taxa, inicio, originais, fundo })));
   }
 }

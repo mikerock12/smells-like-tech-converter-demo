@@ -856,7 +856,7 @@ private fun AbaDeDublar(modelo: MusicaViewModel, projeto: ProjetoMusical) {
             }
         }
         AjustesDaDublagem(android.net.Uri.fromFile(modelo.biblioteca.midia(projeto.id, alvo.second.midia)), opcoes, soAudio = true) { opcoes = it }
-        Button(onClick = { modelo.dublar(alvo.first, alvo.second, opcoes) }, enabled = br.com.smellsliketech.converter.dublagem.DublagensDosEstudios.atual == null, modifier = Modifier.fillMaxWidth()) { Text(traduz("Dublar")) }
+        Button(onClick = { modelo.dublar(alvo.first, alvo.second, opcoes) }, enabled = podeDublar(opcoes) && br.com.smellsliketech.converter.dublagem.DublagensDosEstudios.atual == null, modifier = Modifier.fillMaxWidth()) { Text(traduz("Dublar")) }
     }
 }
 
